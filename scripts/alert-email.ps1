@@ -34,7 +34,7 @@ param(
     [string]$From = '',
     [string]$To = '',
     [string]$Username = '',
-    [string]$Password = '',
+    [SecureString]$Password = $null,
     [bool]$UseSsl = $true
 )
 
@@ -77,13 +77,12 @@ function Save-AlertConfig {
         [int]$Port,
         [string]$FromAddress,
         [string]$ToAddress,
-        [string]$User,
-        [string]$PlainPassword,
+        [string]$SmtpUser,
+        [SecureString]$SecurePassword,
         [bool]$Ssl
     )
-    if ($PlainPassword) {
-        $secure = ConvertTo-SecureString -String $PlainPassword -AsPlainText -Force
-        $protected = ConvertFrom-SecureString -SecureString $secure
+    if ($SecurePassword) {
+        $protected = ConvertFrom-SecureString -SecureString $SecurePassword
     } else {
         $protected = ''
     }
@@ -93,7 +92,7 @@ function Save-AlertConfig {
         smtpPort = $Port
         from = $FromAddress
         to = $ToAddress
-        username = $User
+        username = $SmtpUser
         passwordProtected = $protected
         useSsl = $Ssl
         createdAt = [DateTime]::UtcNow.ToString('o')
@@ -165,10 +164,9 @@ if ($Setup) {
     if (-not $Username) { $Username = Read-Host ('Usuario SMTP [' + $From + ']') }
     if (-not $Username) { $Username = $From }
     if (-not $Password) {
-        $securePassword = Read-Host 'Contrasena SMTP (no se muestra)' -AsSecureString
-        $Password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword))
+        $Password = Read-Host 'Contrasena SMTP (no se muestra)' -AsSecureString
     }
-    Save-AlertConfig -HostName $SmtpHost -Port $SmtpPort -FromAddress $From -ToAddress $To -User $Username -PlainPassword $Password -Ssl $UseSsl
+    Save-AlertConfig -HostName $SmtpHost -Port $SmtpPort -FromAddress $From -ToAddress $To -SmtpUser $Username -SecurePassword $Password -Ssl $UseSsl
     if ($Test) {
         $cfg = Read-AlertConfig
         $plain = ConvertTo-PlainPassword -Protected $cfg.passwordProtected
