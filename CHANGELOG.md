@@ -4,6 +4,22 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.6] - 2026-11-30
+
+### Eliminado
+
+- **Canal de correo privado**: se retira `scripts/alert-email.ps1`, la
+  configuración SMTP y la generación de `.eml`. El correo es un asunto separado
+  del servidor DNS; el analizador deja las alertas en
+  `data/analyzer-events.jsonl` y en `analyzer.log`.
+
+### Cambiado
+
+- **Analizador (`scripts/fortress-analyzer.ps1`)**: se elimina el parámetro
+  `-NoEmail` y toda dependencia del canal de correo. Las reparaciones, el estado
+  y los eventos no cambian.
+- **Versión del paquete**: `2.0.6`.
+
 ## [2.0.5] - 2026-11-30
 
 ### Añadido

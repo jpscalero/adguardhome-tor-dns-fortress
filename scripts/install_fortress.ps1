@@ -176,7 +176,6 @@ $scriptsToCopy = @(
     "dns-probe.js",
     "fortress-health.ps1",
     "fortress-analyzer.ps1",
-    "alert-email.ps1",
     "fortress-doctor.ps1",
     "repair-system.ps1",
     "set-adguard-upstreams.js",

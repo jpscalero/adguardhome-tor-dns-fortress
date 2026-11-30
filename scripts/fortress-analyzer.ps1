@@ -20,17 +20,12 @@
     Estado: data\analyzer-state.json
     Eventos: data\analyzer-events.jsonl
     Log: analyzer.log
-    Correo local: data\private-mail\*.eml
-    SMTP opcional: config\alert-email.json (contrasena DPAPI, ver alert-email.ps1)
 
 .PARAMETER Once
     Ejecuta un solo ciclo y termina. Es el modo de la tarea programada.
 
 .PARAMETER NoRepair
     Solo analiza; no modifica servicios, DNS, firewall ni configuracion.
-
-.PARAMETER NoEmail
-    No intenta enviar por SMTP. El .eml local se sigue generando.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\fortress-analyzer.ps1 -Once
@@ -41,8 +36,7 @@ param(
     [string]$AdGuardDir = '',
     [int]$IntervalSeconds = 60,
     [switch]$Once,
-    [switch]$NoRepair,
-    [switch]$NoEmail
+    [switch]$NoRepair
 )
 
 $ErrorActionPreference = 'Continue'
@@ -62,7 +56,6 @@ $statePath = Join-Path $dataDir 'analyzer-state.json'
 $eventsPath = Join-Path $dataDir 'analyzer-events.jsonl'
 $logPath = Join-Path $AdGuardDir 'analyzer.log'
 $configPath = Join-Path $AdGuardDir 'AdGuardHome.yaml'
-$emailScript = Join-Path $AdGuardDir 'alert-email.ps1'
 
 function Write-AnalyzerLog {
     param([string]$Level, [string]$Message)
@@ -186,31 +179,6 @@ function Repair-UpstreamToTorDns {
     Write-AnalyzerLog 'HEAL' ('Upstream 5336 sustituido por 5350: ' + $Reason)
     Add-AnalyzerEvent -Code 'UPSTREAM_REPAIR' -Level 'WARN' -Message 'Puente 5336 roto; AdGuard pasa a Tor DNSPort 5350.' -Data @{ backup = $backup }
     return $true
-}
-
-function Send-FortressAlert {
-    param([string]$Status, [string]$Body, [string[]]$Issues)
-    $safeBody = $Body + "`r`n`r`n---`r`nGenerado por fortress-analyzer.ps1; no incluye secretos.`r`n"
-    $eml = $null
-    if (Test-Path $emailScript) {
-        try {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $emailScript -SaveEmlOnly -Subject ('[Fortaleza] ' + $Status) -Body $safeBody 2>&1 | Out-Null
-            $eml = @(Get-ChildItem (Join-Path $dataDir 'private-mail') -Filter '*.eml' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
-        } catch { }
-    }
-    $sent = $false
-    $hasConfig = Test-Path (Join-Path $AdGuardDir 'config\alert-email.json')
-    if ((-not $NoEmail) -and $hasConfig -and (Test-Path $emailScript)) {
-        try {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $emailScript -Send -Subject ('[Fortaleza] ' + $Status) -Body $safeBody 2>&1 | Out-Null
-            $sent = ($LASTEXITCODE -eq 0)
-        } catch { $sent = $false }
-    }
-    Add-AnalyzerEvent -Code 'ALERT' -Level ($(if ($Status -eq 'healthy') { 'INFO' } else { 'WARN' })) -Message $Status -Data @{
-        issues = @($Issues)
-        eml = $(if ($eml -and $eml.Count -gt 0) { $eml[0].FullName } else { $null })
-        smtpSent = $sent
-    }
 }
 
 function Invoke-AnalyzerCycle {
@@ -340,7 +308,7 @@ function Invoke-AnalyzerCycle {
     }
 
     $state = [ordered]@{
-        version = '2.0.5'
+        version = '2.0.6'
         lastRun = $now.ToString('o')
         status = $status
         healthy = $healthy
@@ -367,18 +335,15 @@ function Invoke-AnalyzerCycle {
     } catch { }
 
     if ($shouldAlert) {
-        $body = New-Object System.Collections.Generic.List[string]
-        [void]$body.Add('Estado: ' + $status)
-        [void]$body.Add('Fecha UTC: ' + $now.ToString('o'))
-        [void]$body.Add('AdGuard: ' + $aghStatus + ' | DNS UDP=' + $dnsUdp.Success + ' TCP=' + $dnsTcp.Success)
-        [void]$body.Add('Tor: ' + $torStatus + ' | SOCKS=' + $torPort + ' | DNSPort5350=' + $torDns.Success)
-        [void]$body.Add('Upstreams: ' + ($upstreams -join ', '))
-        [void]$body.Add('Adaptadores sin 127.0.0.1: ' + $(if ($badDns.Count) { $badDns -join ', ' } else { 'ninguno' }))
-        [void]$body.Add('CPU=' + $cpu + '% RAM=' + $ram + '% DiscoLibre=' + $disk + '%')
-        if ($issues.Count -gt 0) { [void]$body.Add(''); [void]$body.Add('Incidencias:'); foreach ($i in $issues) { [void]$body.Add('- ' + $i) } }
-        if ($warnings.Count -gt 0) { [void]$body.Add(''); [void]$body.Add('Avisos:'); foreach ($w in $warnings) { [void]$body.Add('- ' + $w) } }
-        if ($repairs.Count -gt 0) { [void]$body.Add(''); [void]$body.Add('Reparaciones:'); foreach ($r in $repairs) { [void]$body.Add('- ' + $r) } }
-        try { Send-FortressAlert -Status $status -Body ($body -join "`r`n") -Issues @($issues) } catch { Write-AnalyzerLog 'ERROR' ('Alerta: ' + $_.Exception.Message) }
+        Add-AnalyzerEvent -Code 'ALERT' -Level ($(if ($status -eq 'healthy') { 'INFO' } else { 'WARN' })) -Message $status -Data ([ordered]@{
+            issues = @($issues)
+            warnings = @($warnings)
+            repairs = @($repairs)
+            dnsUdp = $dnsUdp.Success
+            dnsTcp = $dnsTcp.Success
+            torDns = $torDns.Success
+            upstreams = @($upstreams)
+        })
     }
 
     Write-AnalyzerLog 'INFO' ('Ciclo: ' + $status + '; issues=' + $issues.Count + '; repairs=' + $repairs.Count)

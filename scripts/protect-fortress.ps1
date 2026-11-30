@@ -230,7 +230,7 @@ if (Test-Path $integrity) {
 if (-not $DryRun) {
     $state = [ordered]@{
         protected_at = (Get-Date).ToUniversalTime().ToString('o')
-        version = '2.0.5'
+        version = '2.0.6'
         watchdog_task = $watchdogTask
         guard_task = $guardTask
         services = @('AdGuardHome', 'tor', 'GoodbyeDPI', 'unbound')

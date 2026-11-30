@@ -6,9 +6,19 @@
 > nueva nunca hereda el número de la anterior.
 
 Base 2.0.4 (verificación 23/23, resolutor recursivo, perfiles DNS y protocolos
-locales endurecidos) más el parche 2.0.5 de observabilidad y correo privado.
-**No se elimina nada de 2.0.x**: el perfil por defecto sigue siendo `tor`, el
-puente 5336 es opcional si el YAML usa 5350 y la migración es automática.
+locales endurecidos) más el parche 2.0.6, que retira el correo privado del
+proyecto DNS. **No se elimina nada del analizador**: el perfil por defecto sigue
+siendo `tor`, el puente 5336 es opcional si el YAML usa 5350 y la migración es
+automática.
+
+## Parche 2.0.6 — el correo sale del servidor DNS
+
+- **Canal de correo retirado:** se eliminan `alert-email.ps1`, la configuración
+  SMTP y los mensajes `.eml`. El correo es un asunto separado; el analizador
+  registra sus alertas en `data/analyzer-events.jsonl` y `analyzer.log`.
+- **Analizador:** desaparece `-NoEmail`; las comprobaciones, reparaciones y el
+  estado JSON siguen igual.
+- **Suite:** sigue siendo de 23 comprobaciones.
 
 ## Parche 2.0.5 — analizador y correo privado
 
@@ -128,6 +138,8 @@ Get-Content .\SHA256SUMS
 
 ## Historial de empaquetado
 
+- **2.0.6** — retirada del correo privado del proyecto DNS; analizador y suite
+  23/23 sin cambios funcionales.
 - **2.0.5** — analizador en tiempo real, correo privado SMTP/DPAPI con `.eml`
   local, puente 5336 opcional y comprobación 23 adaptada al upstream 5350.
 - **2.0.4** — verificación integral 23/23, ACL/heartbeat, manifiesto, NetBIOS y
