@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Versión actual: 2.0.4** — parche de verificación y cierre. Suite final 23/23.
+> **Versión actual: 2.0.5** — analizador en tiempo real, correo privado y cierre. Suite final 23/23.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
@@ -78,7 +78,9 @@ flowchart TD
 
 | Módulo | Función y Beneficio |
 | :--- | :--- |
-| **🧅 Túnel Tor SOCKS5 Integral** | AdGuard Home no habla con Internet: envía el DNS al puente local `127.0.0.1:5336`, que sale por Tor `127.0.0.1:9050` hacia Quad9 DoH. Tu ISP no ve los dominios ni el resolutor. |
+| **🧅 Túnel Tor SOCKS5 Integral** | AdGuard Home no habla con Internet: usa el DNSPort de Tor `127.0.0.1:5350` (recomendado) o el puente local `127.0.0.1:5336` como upstream. Tu ISP no ve los dominios ni el resolutor. |
+| **📈 Analizador en tiempo real** | `fortress-analyzer.ps1` revisa cada minuto servicios, DNS UDP/TCP, Tor, adaptadores, reglas anti-fuga, CPU/RAM/disco y fugas directas. Repara servicios, DNS, firewall y upstream; tras dos fallos reinicia AdGuard. Estado en `data/analyzer-state.json` y eventos en `data/analyzer-events.jsonl`. |
+| **✉️ Correo privado de alertas** | Canal SMTP con TLS y contraseña DPAPI (`alert-email.ps1`) más mensajes `.eml` locales con ACL privada. Las credenciales viven fuera de Git en `config/alert-email.json`; sin SMTP configurado solo se genera el `.eml` local. |
 | **🌍 Quad9 DoH con DNSSEC** | El puente usa `9.9.9.9`/`149.112.112.112`, valida el certificado TLS y reenvía el bit DO. Quad9 valida DNSSEC; `.onion` sigue en el DNSPort de Tor. |
 | **⚡ Caché Optimista de Alta Velocidad** | 32 MB de RAM para más de 100.000 dominios. Respuestas instantáneas en 0 ms para dominios recurrentes, refrescando en segundo plano sin latencia de usuario. |
 | **🛡️ Evasión de DPI (GoodbyeDPI)** | Segmentación a nivel de kernel de paquetes TCP y ofuscación de SNI para eludir firewalls gubernamentales, inspección profunda del ISP y censura. |
@@ -109,12 +111,17 @@ La edición real manda: un equipo Home no puede ejecutar módulos de Pro,
 Education o Enterprise, y Pro no puede ejecutar los de Education/Enterprise, ni
 siquiera forzando `-Edition` a mano (el perfil se recorta y se avisa).
 
-**¿Funciona por Ethernet?** Sí. El instalador configura todos los adaptadores
-físicos activos, incluido Ethernet; el firewall bloquea por puerto (no por
-interfaz) y AdGuard/Tor escuchan en loopback. Solo hay que revisar casos
-especiales como adaptadores virtuales, redes IPv6-only, portales cautivos o
-VPN que cambien el DNS. La matriz completa, los comandos de comprobación y esos
-casos están en **[docs/EDICIONES-WINDOWS.md](docs/EDICIONES-WINDOWS.md)**.
+**¿Funciona por Ethernet y Wi-Fi?** Sí. El instalador y el failsafe fijan
+IPv4 `127.0.0.1` en todos los adaptadores no-loopback con IP, incluidas Wi-Fi,
+virtuales y desconectados. IPv6 `::1` se aplica además cuando la pila IPv6 está
+habilitada; en este equipo está deshabilitada por política
+(`DisabledComponents=255`), así que no hay dirección IPv6 que configurar y no
+hay fuga por ese protocolo. El firewall bloquea por puerto (no por interfaz) y
+AdGuard/Tor escuchan en loopback. Revisa los casos especiales
+como VPN que impongan su DNS, redes IPv6-only o portales cautivos. La matriz
+completa, los comandos de comprobación y esos casos están en
+**[docs/EDICIONES-WINDOWS.md](docs/EDICIONES-WINDOWS.md)** y el cambio de DNS
+IPv4/IPv6 en **[docs/DNS-ALL-INTERFACES-2026-11-28.md](docs/DNS-ALL-INTERFACES-2026-11-28.md)**.
 
 ---
 
@@ -162,15 +169,16 @@ powershell.exe -ExecutionPolicy Bypass -File scripts\install_fortress.ps1
 
 El instalador:
 * Neutraliza el secuestro del puerto 53 en Windows 11.
-* Asigna AdGuard Home exclusivamente a `127.0.0.1:53` y `::1:53`.
+* Asigna AdGuard Home exclusivamente a `127.0.0.1:53` (y `::1:53` si IPv6 está habilitado).
 * Copia la plantilla de configuración blindada `AdGuardHome.template.yaml` si no existe una configuración previa.
-* Configura los adaptadores de red de Windows hacia `127.0.0.1`, incluido Ethernet.
+* Configura todos los adaptadores no-loopback con IP hacia `127.0.0.1`; añade `::1` solo si la pila IPv6 está habilitada.
 * Detecta Windows Home/Pro/Education/Enterprise y aplica el hardening que permite cada edición.
 * Aplica el perfil DNS elegido (`-Profile tor|speed|censorship|privacy`); `tor` registra el puente DoH/Tor y `privacy` despliega Unbound recursivo.
 * Uniforma el fingerprint del navegador y aísla cookies (`harden-browser-privacy.ps1`).
 * Desactiva LLMNR, NetBIOS sobre TCP/IP, WPAD y SMBv1 (`harden-network-protocols.ps1`).
 * Blinda scripts, servicios y tareas contra manipulación (`protect-fortress.ps1`).
-* Registra el Watchdog con repetición cada 5 minutos y su guardián cada 10.
+* Registra el Watchdog con repetición cada 5 minutos, el analizador cada minuto y su guardián cada 10.
+* Prepara el correo privado de alertas (SMTP TLS opcional y `.eml` local) sin guardar secretos en el repositorio.
 * Ejecuta la suite de verificación de 23 comprobaciones.
 
 Perfil recursivo propio (opcional, recomendado para máxima privacidad):
@@ -222,13 +230,13 @@ Salida esperada:
 [14] Tarea programada del failsafe registrada... OK
 [15] DoH del navegador desactivado por politica (Chrome/Edge)... OK
 [16] Integridad del binario de AdGuardHome (hash registrado)... OK
-[17] DNS real de Windows apunta a la fortaleza (127.0.0.1)... OK
+[17] DNS real de Windows apunta a la fortaleza en IPv4 (IPv6 ::1 si está habilitado)... OK
 [18] Perfil DNS activo (puente DoH/Tor o Unbound)... OK
 [19] Watchdog con repeticion y guardian anti-manipulacion registrados... OK
 [20] Directorio protegido y servicios con recuperacion automatica... OK
 [21] Integridad de scripts y puertos sensibles cerrados al exterior... OK
 [22] LLMNR, NetBIOS, WPAD y SMBv1 desactivados (red local)... OK
-[23] Puente DoH/Tor activo y AdGuard sin conexiones DNS directas... OK
+[23] Upstream DNS seguro y AdGuard sin conexiones DNS directas... OK
 
 ==========================================================
    ✅ TODAS LAS PRUEBAS SUPERADAS (23/23): FORTALEZA 100% ACTIVA
@@ -236,6 +244,50 @@ Salida esperada:
 ```
 
 ---
+
+## 📈 Analizador en tiempo real y correo privado
+
+El instalador registra `AdGuardHome_Fortress_Analyzer`, que ejecuta un ciclo
+cada minuto. El analizador comprueba los servicios `AdGuardHome`, `tor` y
+`GoodbyeDPI`, el DNS real por UDP y TCP, el DNSPort 5350, el puente 5336 solo
+si el YAML lo usa, los adaptadores, las reglas anti-fuga, el heartbeat, la CPU,
+la RAM y el disco. Si algo falla, arranca servicios, reaplica `127.0.0.1`,
+reactiva reglas y, si el puente configurado no responde pero 5350 sí, cambia el
+upstream a `127.0.0.1:5350`. Tras dos fallos de DNS reinicia AdGuard con
+enfriamiento.
+
+```powershell
+# Una pasada manual (la tarea ya lo hace cada minuto)
+powershell -ExecutionPolicy Bypass -File scripts\fortress-analyzer.ps1 -Once
+
+# Estado, eventos y log
+Get-Content C:\AdGuardHome\data\analyzer-state.json
+Get-Content C:\AdGuardHome\data\analyzer-events.jsonl -Tail 20
+Get-Content C:\AdGuardHome\analyzer.log -Tail 20
+```
+
+El correo privado tiene dos modos. **Sin credenciales** guarda un `.eml`
+privado en `data\private-mail` (útil para revisión local, no se entrega a un
+buzón externo). **Con SMTP** envía por TLS usando una contraseña cifrada con
+DPAPI del usuario que ejecuta la tarea:
+
+```powershell
+# Configuración interactiva; la contraseña no se escribe en el repositorio
+powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\alert-email.ps1 -Setup
+
+# Prueba real de entrega (requiere servidor, remitente y destinatario)
+powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\alert-email.ps1 -Test
+
+# Mensaje local sin red
+powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\alert-email.ps1 -SaveEmlOnly -Subject 'Prueba' -Body 'Texto'
+```
+
+`config/alert-email.json` está excluido de Git y se protege con ACL. No hay
+ninguna cuenta, contraseña ni dirección en el repositorio. Para que el correo
+llegue a un buzón externo hacen falta un servidor SMTP, un remitente y un
+destinatario; sin esos datos el canal queda listo y el `.eml` local es la única
+entrega posible. Detalles y límites en
+[docs/ANALYZER-AND-PRIVATE-MAIL.md](docs/ANALYZER-AND-PRIVATE-MAIL.md).
 
 ## ⚠️ Riesgos Conocidos y Limitaciones Operativas
 
@@ -265,6 +317,8 @@ adguardhome-tor-dns-fortress/
 │   ├── install_fortress.ps1         # Instalador automatizado para Windows 11/10
 │   ├── test_fortress.ps1            # Suite de comprobación de salud y diagnósticos
 │   ├── watchdog.ps1                 # Watchdog de supervisión y autorrecuperación
+│   ├── fortress-analyzer.ps1        # Analizador en tiempo real, estado y reparaciones
+│   ├── alert-email.ps1              # Correo privado SMTP TLS / mensaje .eml local
 │   ├── windows-edition.ps1          # Detección de Home/Pro/Education/Enterprise
 │   ├── apply-edition-hardening.ps1  # Hardening reversible según la edición
 │   ├── ai_dns_guard.js              # Centinela AI de detección de amenazas y DGA
@@ -415,6 +469,7 @@ python tools/validate_fortress_config.py
 | [docs/LIMITS.md](docs/LIMITS.md) | Qué NO protege la fortaleza |
 | [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) | Modelo de amenazas |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Fallos típicos y solución |
+| [docs/ANALYZER-AND-PRIVATE-MAIL.md](docs/ANALYZER-AND-PRIVATE-MAIL.md) | Analizador en tiempo real, reparaciones y correo privado |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Qué falta y en qué orden |
 | [docs/ROADMAP-3.0.0.md](docs/ROADMAP-3.0.0.md) | Plan por versiones: 2.0.x → 3.0.0, con criterios de salida |
 | [docs/LINUX.md](docs/LINUX.md) | Perfil Linux/Docker |

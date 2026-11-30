@@ -123,6 +123,32 @@ icacls C:\AdGuardHome\watchdog.heartbeat /grant *S-1-5-32-544:F *S-1-5-32-545:R 
 No vuelvas a registrar el watchdog como SYSTEM: el ACL puede eliminarlo en el
 siguiente arranque de AdGuard.
 
+## Wi-Fi o IPv6 siguen usando el router
+
+Si una interfaz conserva `192.168.0.1` o un DNS IPv6 `fec0:...`, el problema no
+está en AdGuard sino en la configuración del adaptador. Comprueba todas las
+interfaces, incluidas las virtuales y desconectadas:
+
+```powershell
+Get-DnsClientServerAddress -AddressFamily IPv4,IPv6 |
+  Where-Object { $_.ServerAddresses } |
+  Select-Object InterfaceAlias, AddressFamily, ServerAddresses
+```
+
+En una consola **elevada**, vuelve a aplicar el failsafe:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\failsafe-dns.ps1 -Trace
+Get-Content C:\AdGuardHome\failsafe.log -Tail 15
+```
+
+El estado correcto es `127.0.0.1` para IPv4 en todas las interfaces
+no-loopback con dirección IP. Si la pila IPv6 está habilitada, añade `::1` y la
+comprobación 17 hace una consulta real por IPv6. Si está deshabilitada por
+política (`DisabledComponents=255`), no hay dirección IPv6 que configurar y la
+suite acepta IPv4 como estado completo. Detalle:
+[docs/DNS-ALL-INTERFACES-2026-11-28.md](DNS-ALL-INTERFACES-2026-11-28.md).
+
 ## El DNS vuelve solo a 127.0.0.1
 
 Es el comportamiento esperado del failsafe `AdGuardHome_DNS_Failsafe`: si

@@ -196,7 +196,9 @@ while ($true) {
         # --------------------------------------------------------------------------
         # 1.4. DOH-OVER-TOR BRIDGE HEALTH CHECK
         # --------------------------------------------------------------------------
-        $bridgeHealthy = $false
+        $bridgeRequired = Test-FortressBridgeRequired -AdGuardDir $AdGuardDir
+        $bridgeHealthy = -not $bridgeRequired
+        if ($bridgeRequired) {
         try {
             $bridgePortOpen = Test-PortOpen -IP "127.0.0.1" -Port 5336 -TimeoutMs 1500
             if ($bridgePortOpen) {
@@ -235,6 +237,7 @@ while ($true) {
         } catch {
             Write-WatchdogLog "ERROR" "Error comprobando el puente DoH/Tor: $($_.Exception.Message)"
         }
+        }
 
         # --------------------------------------------------------------------------
         # 1.5. GOODBYEDPI SERVICE HEALTH CHECK (Anti-DPI Evasion)
@@ -261,7 +264,7 @@ while ($true) {
             }
 
             $aghDnsHealthy = $false
-            if ($bridgeHealthy) {
+            if ($aghSvc -and $aghSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) {
                 $dnsProbe = Test-FortressDnsQuery -Name 'example.com' -Port 53 -TimeoutMs 12000
                 $aghDnsHealthy = [bool]$dnsProbe.Success
                 if (-not $aghDnsHealthy) {
@@ -285,7 +288,7 @@ while ($true) {
                 }
             } else {
                 if ($cycle % 10 -eq 0) {
-                    Write-WatchdogLog "INFO" "AdGuard no se valida todavia: el puente 5336 no esta sano."
+                    Write-WatchdogLog "INFO" "AdGuard no esta Running; no se valida DNS."
                 }
             }
         } catch {

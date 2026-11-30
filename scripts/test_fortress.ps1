@@ -311,36 +311,61 @@ Assert-Check "Integridad del binario de AdGuardHome (hash registrado)" {
     return $false
 }
 
-# 17. DNS real de Windows (no solo la consulta explicita a 127.0.0.1)
-Assert-Check "DNS real de Windows apunta a la fortaleza (127.0.0.1)" {
-    $adapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object {
-        $_.Status -eq 'Up' -and
-        $_.InterfaceDescription -notlike '*Virtual*' -and
-        $_.InterfaceDescription -notlike '*Hyper-V*' -and
-        $_.InterfaceDescription -notlike '*Loopback*'
+# 17. DNS real de Windows en IPv4 e IPv6, incluida Wi-Fi
+Assert-Check "DNS real de Windows apunta a la fortaleza en IPv4/IPv6 (127.0.0.1/::1)" {
+    $adapters = @(Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object {
+        $_.Status -ne 'Not Present' -and
+        $_.InterfaceDescription -notlike '*Loopback*' -and
+        $_.Name -notlike 'Loopback*' -and
+        @(Get-NetIPAddress -InterfaceIndex $_.InterfaceIndex -ErrorAction SilentlyContinue).Count -gt 0
     })
     if ($adapters.Count -eq 0) {
-        Write-Host " (sin adaptadores fisicos activos) " -NoNewline -ForegroundColor Yellow
+        Write-Host " (sin adaptadores de red con IP) " -NoNewline -ForegroundColor Yellow
         return "WARN"
     }
 
+    $ipv6Disabled = $false
+    try {
+        $dc17 = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
+        if ($null -ne $dc17 -and [int]$dc17 -eq 255) { $ipv6Disabled = $true }
+    } catch { }
     $bad = @()
     foreach ($adapter in $adapters) {
-        $dns = @(Get-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ServerAddresses | Where-Object { $_ })
-        if (($dns.Count -ne 1) -or ($dns[0] -ne '127.0.0.1')) {
-            $shown = if ($dns.Count -gt 0) { $dns -join ',' } else { 'automatico' }
-            $bad += ('{0}={1}' -f $adapter.Name, $shown)
+        $dns4 = @(Get-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ServerAddresses | Where-Object { $_ })
+        $dns6 = @(Get-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv6 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ServerAddresses | Where-Object { $_ })
+        $v4Ok = ($dns4.Count -eq 1 -and $dns4[0] -eq '127.0.0.1')
+        $v6Ok = $ipv6Disabled -or ($dns6.Count -eq 1 -and $dns6[0] -eq '::1')
+        if (-not ($v4Ok -and $v6Ok)) {
+            $shown4 = if ($dns4.Count -gt 0) { $dns4 -join ',' } else { 'automatico' }
+            $shown6 = if ($dns6.Count -gt 0) { $dns6 -join ',' } else { 'automatico' }
+            $bad += ('{0}=IPv4:{1}/IPv6:{2}' -f $adapter.Name, $shown4, $shown6)
         }
     }
 
     if ($bad.Count -eq 0) {
-        Write-Host ('({0}) ' -f (($adapters | ForEach-Object { $_.Name }) -join ', ')) -NoNewline -ForegroundColor Gray
+        if ($ipv6Disabled) {
+            Write-Host ('({0}; IPv4 127.0.0.1 / IPv6 desactivado por politica) ' -f (($adapters | ForEach-Object { $_.Name }) -join ', ')) -NoNewline -ForegroundColor Gray
+            return $true
+        }
+        $endpoint6 = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -eq '::1' })
+        if ($endpoint6.Count -eq 0) {
+            Write-Host " (AdGuard no esta escuchando en ::1:53) " -NoNewline -ForegroundColor Yellow
+            return $false
+        }
+        try {
+            $probe6 = Resolve-DnsName -Name 'example.com' -Server '::1' -Type A -DnsOnly -ErrorAction Stop | Where-Object { $_.Type -eq 'A' } | Select-Object -First 1
+            if (-not $probe6) { throw 'sin respuesta A por ::1' }
+        } catch {
+            Write-Host (" (consulta IPv6 a ::1 fallo: {0}) " -f $_.Exception.Message) -NoNewline -ForegroundColor Yellow
+            return $false
+        }
+        Write-Host ('({0}; IPv4 127.0.0.1 / IPv6 ::1) ' -f (($adapters | ForEach-Object { $_.Name }) -join ', ')) -NoNewline -ForegroundColor Gray
         return $true
     }
 
     # En modo de verificacion previa el DNS puede seguir en automatico. Eso no es
     # un fallo, es la activacion final pendiente; no se debe forzar el cambio.
-    $onlyAutomatic = (($bad | Where-Object { $_ -notmatch '=automatico$' }).Count -eq 0)
+    $onlyAutomatic = (($bad | Where-Object { $_ -notmatch 'IPv4:automatico/IPv6:automatico$' }).Count -eq 0)
     if ($onlyAutomatic) {
         Write-Host '(DNS en automatico; activacion final pendiente) ' -NoNewline -ForegroundColor Yellow
         return 'WARN'
@@ -362,12 +387,20 @@ Assert-Check "Perfil DNS activo (puente DoH/Tor o Unbound)" {
     if ($profile -eq 'privacy') {
         $port = 5335
         $label = 'Unbound'
+    } elseif ((Get-Command Test-FortressBridgeRequired -ErrorAction SilentlyContinue) -and (-not (Test-FortressBridgeRequired -AdGuardDir $fortressDir18))) {
+        $port = 5350
+        $label = 'Tor DNSPort'
     } else {
         $port = 5336
         $label = 'puente DoH/Tor'
     }
-    $ep = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
-        Where-Object { $_.LocalAddress -in @('127.0.0.1', '::1') }
+    if ($port -eq 5350) {
+        $ep = Get-NetUDPEndpoint -LocalPort $port -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalAddress -in @('127.0.0.1', '::1') }
+    } else {
+        $ep = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalAddress -in @('127.0.0.1', '::1') }
+    }
     if (-not $ep) {
         Write-Host (" (perfil {0} pero {1} no escucha en {2}) " -f $profile, $label, $port) -NoNewline -ForegroundColor Yellow
         return $false
@@ -491,8 +524,40 @@ Assert-Check "LLMNR, NetBIOS, WPAD y SMBv1 desactivados (red local)" {
     return "WARN"
 }
 
-# 23. Puente DoH/Tor y ausencia de fugas directas de AdGuard
-Assert-Check "Puente DoH/Tor activo y AdGuard sin conexiones DNS directas" {
+# 23. Upstream seguro (puente 5336 o Tor DNSPort 5350) y ausencia de fugas de AdGuard
+Assert-Check "Upstream DNS seguro y AdGuard sin conexiones DNS directas" {
+    $fortressDir23 = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+    $bridgeRequired23 = $true
+    if (Get-Command Test-FortressBridgeRequired -ErrorAction SilentlyContinue) {
+        $bridgeRequired23 = Test-FortressBridgeRequired -AdGuardDir $fortressDir23
+    }
+    if (-not $bridgeRequired23) {
+        $udp5350 = Get-NetUDPEndpoint -LocalPort 5350 -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalAddress -in @('127.0.0.1', '::1') }
+        if (-not $udp5350) {
+            Write-Host " (Tor DNSPort 5350 sin listener UDP) " -NoNewline -ForegroundColor Yellow
+            return $false
+        }
+        $probe5350 = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5350 -TimeoutMs 8000
+        if (-not $probe5350.Success) {
+            Write-Host (" (Tor DNSPort 5350 no resuelve: {0}) " -f $probe5350.Error) -NoNewline -ForegroundColor Yellow
+            return $false
+        }
+        $agh23 = Get-Process -Name 'AdGuardHome' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($agh23) {
+            $direct23 = @(Get-NetTCPConnection -OwningProcess $agh23.Id -State Established -ErrorAction SilentlyContinue |
+                Where-Object {
+                    $_.RemoteAddress -notin @('127.0.0.1', '::1') -and
+                    ($_.RemotePort -in @(53, 443, 853))
+                })
+            if ($direct23.Count -gt 0) {
+                Write-Host (" (AdGuard con {0} conexion(es) directas a {1}) " -f $direct23.Count, $direct23[0].RemoteAddress) -NoNewline -ForegroundColor Yellow
+                return $false
+            }
+        }
+        Write-Host "(Tor DNSPort 5350) " -NoNewline -ForegroundColor Gray
+        return $true
+    }
     $bridge = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*doh-tor-bridge.js*' })
     if ($bridge.Count -eq 0) {

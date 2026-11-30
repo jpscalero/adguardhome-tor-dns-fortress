@@ -4,6 +4,51 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.5] - 2026-11-30
+
+### Añadido
+
+- **Analizador en tiempo real (`scripts/fortress-analyzer.ps1`)**: ciclo cada
+  minuto con estado JSON, eventos JSONL y log rotado. Comprueba servicios,
+  DNS UDP/TCP, Tor SOCKS/DNSPort, adaptadores, reglas anti-fuga, heartbeat,
+  CPU, RAM, disco, IPv6 y conexiones directas de AdGuard. Repara servicios,
+  DNS, firewall y upstream; reinicia AdGuard tras dos fallos con enfriamiento.
+- **Correo privado (`scripts/alert-email.ps1`)**: SMTP con TLS y contraseña
+  DPAPI, mensaje `.eml` local con ACL privada y configuración fuera de Git en
+  `config/alert-email.json`. Sin SMTP/destinatario no se inventa una cuenta:
+  el canal queda listo y el `.eml` local es la entrega disponible.
+- **Documentación (`docs/ANALYZER-AND-PRIVATE-MAIL.md`)**: funcionamiento,
+  estado, reparaciones, configuración SMTP, límites y modelo de privacidad.
+
+### Cambiado
+
+- **Puente 5336 opcional**: el watchdog, `fortress-health.ps1` y la
+  comprobación 23 solo lo exigen si `AdGuardHome.yaml` lo declara como
+  upstream. Con el perfil actual (`127.0.0.1:5350`) ya no se genera un fallo
+  ni se bloquea la validación de AdGuard por un puente legacy roto.
+- **Tarea `AdGuardHome_Fortress_Analyzer`**: registro cada minuto en S4U,
+  oculta, con instancia única y límite de cinco minutos. Se elimina en el
+  desinstalador.
+- **Versión del paquete**: `2.0.5`.
+
+### Corregido
+
+- **DNS IPv4/IPv6 en todas las interfaces**: el failsafe, el instalador y
+  `repair-system.ps1` fijan `127.0.0.1` en todos los adaptadores no-loopback con
+  IP, incluidas Wi-Fi, virtuales y desconectados. Añaden `::1` solo si la pila
+  IPv6 está habilitada; con `DisabledComponents=255` no se toca IPv6 y no hay
+  fuga por ese protocolo. Se eliminan los DNS IPv6 `fec0:...` que quedaban en
+  interfaces ocultas.
+- **Comprobación 17 ampliada**: exige IPv4 `127.0.0.1`, IPv6 `::1`, escucha de
+  AdGuard en `::1:53` y una consulta real por IPv6. Sigue siendo una suite de
+  23 comprobaciones.
+
+### Documentación
+
+- **`docs/DNS-ALL-INTERFACES-2026-11-28.md`**: alcance, comandos de
+  verificación, límites y reversión del cambio de DNS por interfaz.
+- README y troubleshooting actualizados para Wi-Fi e IPv6.
+
 ## [2.0.4] - 2026-11-28
 
 Verificación integral de la fortaleza en Windows 11 y corrección de los fallos

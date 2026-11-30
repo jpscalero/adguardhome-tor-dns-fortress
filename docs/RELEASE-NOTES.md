@@ -5,10 +5,26 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base 2.0.3 (resolutor recursivo, perfiles DNS, puente DoH/Tor y protocolos
-locales endurecidos) más el parche de verificación 2.0.4. **No se elimina nada
-de 2.0.x**: el perfil por defecto pasa a `tor` y la migración del YAML es
-automática (con respaldo).
+Base 2.0.4 (verificación 23/23, resolutor recursivo, perfiles DNS y protocolos
+locales endurecidos) más el parche 2.0.5 de observabilidad y correo privado.
+**No se elimina nada de 2.0.x**: el perfil por defecto sigue siendo `tor`, el
+puente 5336 es opcional si el YAML usa 5350 y la migración es automática.
+
+## Parche 2.0.5 — analizador y correo privado
+
+- **Analizador en tiempo real:** tarea `AdGuardHome_Fortress_Analyzer` cada
+  minuto; estado `data/analyzer-state.json`, eventos `data/analyzer-events.jsonl`
+  y log `analyzer.log`. Repara servicios, DNS, firewall y upstream; reinicia
+  AdGuard tras dos fallos y deja rastro de cada reparación.
+- **Puente 5336 opcional:** solo se exige si el YAML lo declara. El perfil
+  actual usa Tor DNSPort `127.0.0.1:5350`; un puente legacy roto ya no bloquea
+  el watchdog ni la comprobación 23.
+- **Correo privado:** SMTP TLS con contraseña DPAPI y `.eml` local con ACL
+  privada. `config/alert-email.json` está fuera de Git; sin servidor SMTP,
+  remitente y destinatario no hay entrega externa, solo el mensaje local. No se
+  incluye ninguna credencial ni cuenta en el paquete.
+- **Suite:** sigue siendo de 23 comprobaciones; la 23 acepta 5350 o el puente
+  según el upstream configurado.
 
 ## Parche 2.0.4 — verificación y cierre
 
@@ -112,6 +128,8 @@ Get-Content .\SHA256SUMS
 
 ## Historial de empaquetado
 
+- **2.0.5** — analizador en tiempo real, correo privado SMTP/DPAPI con `.eml`
+  local, puente 5336 opcional y comprobación 23 adaptada al upstream 5350.
 - **2.0.4** — verificación integral 23/23, ACL/heartbeat, manifiesto, NetBIOS y
   tests estrictos; reparación consolidada. DNS final `127.0.0.1` aprobado tras
   comprobar que el router rechaza DHCP-DNS.

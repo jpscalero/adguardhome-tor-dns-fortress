@@ -60,10 +60,10 @@ if ($DryRun) {
     Write-Host "  1. Neutralizar SharedAccess (IcsDnsEnabled=0, triggers, arranque deshabilitado)"
     Write-Host "  2. Copiar config/AdGuardHome.template.yaml si no existe"
     Write-Host "  3. Desplegar config/torrc.template en las rutas de Tor detectadas"
-    Write-Host "  4. Copiar watchdog, failsafe, centinela, decoy, suite y lanzadores"
+    Write-Host "  4. Copiar watchdog, failsafe, analizador, correo, centinela, decoy, suite y lanzadores"
     Write-Host "  5. Apuntar los adaptadores activos a 127.0.0.1"
     Write-Host "  6. Crear reglas de firewall: 53/UDP, 53/TCP, 853/TCP, 5353/UDP"
-    Write-Host "  7. Registrar tareas: watchdog (boot), failsafe (cada 2 min) y puente DoH/Tor"
+    Write-Host "  7. Registrar tareas: watchdog (boot), failsafe (2 min), analizador (1 min) y puente DoH/Tor"
     Write-Host "  8. Restringir la ACL de config\.env"
     Write-Host "  9. Desactivar el DoH propio de Chrome/Edge/Firefox y uniformar el fingerprint"
     Write-Host " 10. Endurecer LLMNR, NetBIOS, WPAD y SMBv1 (red local)"
@@ -175,6 +175,8 @@ $scriptsToCopy = @(
     "doh-tor-bridge.js",
     "dns-probe.js",
     "fortress-health.ps1",
+    "fortress-analyzer.ps1",
+    "alert-email.ps1",
     "fortress-doctor.ps1",
     "repair-system.ps1",
     "set-adguard-upstreams.js",
@@ -211,14 +213,26 @@ if (Test-Path $launchersDir) {
     }
 }
 
-# 4. Set Windows DNS Client to 127.0.0.1
-Write-Host "[4/6] Configurando adaptadores de red de Windows hacia 127.0.0.1..." -ForegroundColor Yellow
-$adapters = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.InterfaceDescription -notlike '*Virtual*' -and $_.InterfaceDescription -notlike '*Hyper-V*' -and $_.InterfaceDescription -notlike '*Loopback*' }
+# 4. Set Windows DNS Client to 127.0.0.1 (and ::1 only when IPv6 is enabled)
+$ipv6Disabled = $false
+try {
+    $dc = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
+    if ($null -ne $dc -and [int]$dc -eq 255) { $ipv6Disabled = $true }
+} catch { }
+$dnsServers = @("127.0.0.1")
+if (-not $ipv6Disabled) { $dnsServers += "::1" }
+Write-Host ("[4/6] Configurando adaptadores de red de Windows hacia {0}..." -f ($dnsServers -join ' / ')) -ForegroundColor Yellow
+$adapters = Get-NetAdapter -IncludeHidden | Where-Object {
+    $_.Status -ne 'Not Present' -and
+    $_.InterfaceDescription -notlike '*Loopback*' -and
+    $_.Name -notlike 'Loopback*' -and
+    @(Get-NetIPAddress -InterfaceIndex $_.InterfaceIndex -ErrorAction SilentlyContinue).Count -gt 0
+}
 foreach ($adapter in $adapters) {
     try {
-        Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses @("127.0.0.1") -ErrorAction SilentlyContinue
-        Write-Host "  -> Adaptador '$($adapter.Name)' configurado con 127.0.0.1" -ForegroundColor Green
-    } catch {}
+        Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses $dnsServers -ErrorAction Stop
+        Write-Host ("  -> Adaptador '{0}' configurado con {1}" -f $adapter.Name, ($dnsServers -join ' / ')) -ForegroundColor Green
+    } catch { Write-Warning "  -> No se pudo configurar '$($adapter.Name)': $($_.Exception.Message)" }
 }
 Clear-DnsClientCache
 Write-Host "  -> Caché DNS de Windows purgada." -ForegroundColor Green
@@ -268,6 +282,25 @@ if (Test-Path $failsafeScript) {
     Write-Host "  -> Tarea programada '$failsafeTaskName' registrada (cada 2 min)." -ForegroundColor Green
 } else {
     Write-Host "  -> AVISO: no se encontro failsafe-dns.ps1; failsafe no registrado." -ForegroundColor Yellow
+}
+
+# 5.52. Registrar el analizador en tiempo real (cada minuto)
+Write-Host "[5.52/6] Registrando analizador en tiempo real (cada minuto)..." -ForegroundColor Yellow
+$analyzerScript = Join-Path $TargetDir "fortress-analyzer.ps1"
+if (Test-Path $analyzerScript) {
+    $analyzerTaskName = "AdGuardHome_Fortress_Analyzer"
+    $anAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ("-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File `"$analyzerScript`" -Once")
+    $anTriggers = @(
+        (New-ScheduledTaskTrigger -AtStartup),
+        (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650))
+    )
+    $anSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+    $anPrincipal = New-ScheduledTaskPrincipal -UserId $watchdogUser -LogonType S4U -RunLevel Highest
+    Register-ScheduledTask -TaskName $analyzerTaskName -Action $anAction -Trigger $anTriggers -Settings $anSettings -Principal $anPrincipal -Force | Out-Null
+    Start-ScheduledTask -TaskName $analyzerTaskName -ErrorAction SilentlyContinue
+    Write-Host "  -> Tarea '$analyzerTaskName' registrada (cada minuto)." -ForegroundColor Green
+} else {
+    Write-Warning "  -> No se encontro fortress-analyzer.ps1; analizador no registrado."
 }
 
 # 5.55. Registrar el puente DoH-over-Tor (AdGuard -> 5336 -> 9050)

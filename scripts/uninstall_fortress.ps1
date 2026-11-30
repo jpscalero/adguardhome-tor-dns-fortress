@@ -60,7 +60,7 @@ if ($DryRun) {
 }
 
 # 1. Tareas programadas
-foreach ($task in @('AdGuardHome_Fortress_Watchdog', 'AdGuardHome_Fortress_Failsafe', 'AdGuardHome_Fortress_Guard', 'AdGuardHome_Fortress_DoHBridge', 'AdGuardHome_Unbound')) {
+foreach ($task in @('AdGuardHome_Fortress_Watchdog', 'AdGuardHome_Fortress_Failsafe', 'AdGuardHome_Fortress_Analyzer', 'AdGuardHome_Fortress_Guard', 'AdGuardHome_Fortress_DoHBridge', 'AdGuardHome_Unbound')) {
     $existing = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
     if (-not $existing) { continue }
     Step ("Eliminando tarea programada {0}" -f $task)

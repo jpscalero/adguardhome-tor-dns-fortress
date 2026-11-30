@@ -87,17 +87,30 @@ foreach ($spec in @(
     } catch { L ('Firewall inbound ERROR ' + $spec.Name + ': ' + $_.Exception.Message) }
 }
 
-# 3) DNS 127.0.0.1 en todos los adaptadores IPv4 (solo activacion final).
+# 3) DNS 127.0.0.1 (y ::1 solo si IPv6 esta habilitado) en los adaptadores.
 if (-not $SetSystemDns) {
-    L 'DNS del sistema sin cambios (usar -SetSystemDns para apuntarlo a 127.0.0.1).'
+    L 'DNS del sistema sin cambios (usar -SetSystemDns para apuntarlo a la fortaleza).'
 } else {
     try {
-        $adapters = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.ServerAddresses })
+        $ipv6Disabled = $false
+        try {
+            $dc = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
+            if ($null -ne $dc -and [int]$dc -eq 255) { $ipv6Disabled = $true }
+        } catch { }
+        $dnsServers = @('127.0.0.1')
+        if (-not $ipv6Disabled) { $dnsServers += '::1' }
+        $dnsLabel = ($dnsServers -join '/')
+        $adapters = @(Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object {
+            $_.Status -ne 'Not Present' -and
+            $_.InterfaceDescription -notlike '*Loopback*' -and
+            $_.Name -notlike 'Loopback*' -and
+            @(Get-NetIPAddress -InterfaceIndex $_.InterfaceIndex -ErrorAction SilentlyContinue).Count -gt 0
+        })
         foreach ($a in $adapters) {
             try {
-                Set-DnsClientServerAddress -InterfaceIndex $a.InterfaceIndex -ServerAddresses '127.0.0.1' -ErrorAction Stop
-                L ('DNS 127.0.0.1: ' + $a.InterfaceAlias + ' (idx ' + $a.InterfaceIndex + ')')
-            } catch { L ('DNS ERROR ' + $a.InterfaceAlias + ': ' + $_.Exception.Message) }
+                Set-DnsClientServerAddress -InterfaceIndex $a.InterfaceIndex -ServerAddresses $dnsServers -ErrorAction Stop
+                L ('DNS ' + $dnsLabel + ': ' + $a.Name + ' (idx ' + $a.InterfaceIndex + ')')
+            } catch { L ('DNS ERROR ' + $a.Name + ': ' + $_.Exception.Message) }
         }
     } catch { L ('DNS lista ERROR: ' + $_.Exception.Message) }
 }

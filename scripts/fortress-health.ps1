@@ -319,6 +319,31 @@ function Get-FortressBridgeStatus {
     return Get-FortressJsonFile -Path (Join-Path $AdGuardDir 'data\doh-bridge-status.json')
 }
 
+function Get-FortressDnsUpstreams {
+    param([string]$AdGuardDir = $script:FortressDirDefault)
+    $path = Join-Path $AdGuardDir 'AdGuardHome.yaml'
+    if (-not (Test-Path $path)) { return @() }
+    $list = New-Object System.Collections.Generic.List[string]
+    $inside = $false
+    foreach ($line in (Get-Content -Path $path -ErrorAction SilentlyContinue)) {
+        if ($line -match '^  upstream_dns:\s*$') { $inside = $true; continue }
+        if ($inside) {
+            if ($line -match '^    -\s*(.+?)\s*$') {
+                $value = $matches[1].Trim().Trim("'").Trim('"')
+                [void]$list.Add($value)
+                continue
+            }
+            if ($line -match '^\S' -or $line -match '^  [A-Za-z_]+:') { break }
+        }
+    }
+    return @($list.ToArray())
+}
+
+function Test-FortressBridgeRequired {
+    param([string]$AdGuardDir = $script:FortressDirDefault)
+    return (@(Get-FortressDnsUpstreams -AdGuardDir $AdGuardDir | Where-Object { $_ -match '5336' }).Count -gt 0)
+}
+
 function Get-FortressProcessList {
     param([string]$Pattern)
     try {
@@ -340,21 +365,25 @@ function Get-FortressPipeline {
     if ($torPort -and -not $SkipTorExit) {
         $torExit = Test-FortressTorExit -TimeoutMs 12000
     }
-    $bridgePort = Test-FortressTcpPort -Port 5336 -TimeoutMs 1500
+    $bridgeRequired = Test-FortressBridgeRequired -AdGuardDir $AdGuardDir
+    $bridgePort = $null
     $bridgeDns = $null
-    if ($bridgePort) {
-        $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 8000
+    if ($bridgeRequired) {
+        $bridgePort = Test-FortressTcpPort -Port 5336 -TimeoutMs 1500
+        if ($bridgePort) {
+            $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 8000
+        }
     }
     $aghService = Get-FortressServiceStatus -Name 'AdGuardHome'
     $aghDns = $null
     if ($aghService -eq 'Running') {
         $aghDns = Test-FortressDnsQuery -Name 'example.com' -Port 53 -TimeoutMs 8000
     }
+    $bridgeHealthy = [bool]((-not $bridgeRequired) -or ($bridgePort -and $bridgeDns -and $bridgeDns.Success))
     $healthy = [bool](
         $torPort -and
         ($SkipTorExit -or ($torExit -and $torExit.Success)) -and
-        $bridgePort -and
-        ($bridgeDns -and $bridgeDns.Success) -and
+        $bridgeHealthy -and
         ($aghService -eq 'Running') -and
         ($aghDns -and $aghDns.Success)
     )
@@ -362,6 +391,7 @@ function Get-FortressPipeline {
         Healthy = $healthy
         TorPort = $torPort
         TorExit = $torExit
+        BridgeRequired = $bridgeRequired
         BridgePort = $bridgePort
         BridgeDns = $bridgeDns
         AdGuardService = $aghService

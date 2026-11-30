@@ -1,5 +1,7 @@
 # Credentials and Secrets
 .env
+# Configuracion SMTP privada: contrasena DPAPI, nunca en Git.
+config/alert-email.json
 *.pem
 *.key
 *.crt

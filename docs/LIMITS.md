@@ -63,7 +63,10 @@ Comprobación incluida: `dnssec-failed.org` debe ser rechazado.
   cierto software de seguridad) resuelven por su cuenta. Las reglas de firewall
   bloquean 53/UDP, 53/TCP, 853 y mDNS, pero no el DoH por 443.
 - **IPv6**: con `aaaa_disabled: true` se evitan filtraciones por AAAA, a costa de
-  romper servicios IPv6-only. Documentado en `docs/TROUBLESHOOTING.md`.
+  romper servicios IPv6-only. Si la pila IPv6 está habilitada, el DNS IPv6 se
+  fija en `::1` en las interfaces no-loopback con IP; con
+  `DisabledComponents=255` solo se configura IPv4 y no hay direcciones IPv6 que
+  puedan filtrarse. Documentado en `docs/DNS-ALL-INTERFACES-2026-11-28.md`.
 
 ## 6. Latencia y anonimato se pelean
 

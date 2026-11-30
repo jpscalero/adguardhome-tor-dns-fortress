@@ -11,10 +11,12 @@
       - AdGuard NO responde -> MODO EMERGENCIA: apaga las reglas anti-fuga y pone
         DNS publico para no dejar el equipo sin resolucion.
 
-    Si AdGuard responde, restaura 127.0.0.1 en los adaptadores fisicos activos
-    aunque DHCP haya puesto un DNS publico: las reglas anti-fuga bloquean ese
-    DNS externo y dejarlo seria quedarse sin resolucion. En emergencia solo
-    cambia adaptadores que ya apuntaban a la fortaleza.
+    Si AdGuard responde, restaura IPv4 127.0.0.1 en todos los adaptadores
+    fisicos presentes, incluida Wi-Fi, aunque DHCP haya puesto un DNS publico:
+    las reglas anti-fuga bloquean ese DNS externo y dejarlo seria quedarse sin
+    resolucion. Si la pila IPv6 esta habilitada, anade tambien ::1; si esta
+    deshabilitada por politica (DisabledComponents=255), solo toca IPv4. En
+    emergencia solo cambia adaptadores que ya apuntaban a la fortaleza.
 
     Tapon de seguridad: la sonda es TCP al puerto 53 (no Resolve-DnsName, que da
     falsos negativos cuando solo falla un upstream y no el servidor local).
@@ -132,61 +134,82 @@ function Set-FortressRules {
 function Get-TargetAdapters {
     if ($InterfaceAlias.Count -gt 0) { return $InterfaceAlias }
     $names = @()
-    Get-NetAdapter -ErrorAction SilentlyContinue |
+    # Incluye Wi-Fi, adaptadores virtuales y desconectados con direccion IP:
+    # su DNS queda preparado para la proxima conexion y no puede heredar el
+    # DNS del router. Loopback se excluye: no es una salida de red.
+    Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
         Where-Object {
-            $_.Status -eq 'Up' -and
-            $_.InterfaceDescription -notlike '*Virtual*' -and
-            $_.InterfaceDescription -notlike '*Hyper-V*' -and
-            $_.InterfaceDescription -notlike '*Loopback*'
+            $_.Status -ne 'Not Present' -and
+            $_.InterfaceDescription -notlike '*Loopback*' -and
+            $_.Name -notlike 'Loopback*'
+        } |
+        Where-Object {
+            @(Get-NetIPAddress -InterfaceIndex $_.InterfaceIndex -ErrorAction SilentlyContinue).Count -gt 0
         } |
         ForEach-Object { $names += $_.Name }
     return $names
 }
 
 function Get-CurrentDns {
-    param([string]$Alias)
-    $cfg = Get-DnsClientServerAddress -InterfaceAlias $Alias -AddressFamily IPv4 -ErrorAction SilentlyContinue
+    param([string]$Alias, [string]$Family = 'IPv4')
+    $cfg = Get-DnsClientServerAddress -InterfaceAlias $Alias -AddressFamily $Family -ErrorAction SilentlyContinue
     if (-not $cfg) { return @() }
     return @($cfg.ServerAddresses)
 }
 
 function Set-SystemDns {
-    param([string[]]$Servers, [switch]$ForceFortress)
+    param([string[]]$ServersV4, [string[]]$ServersV6, [switch]$ForceFortress)
+    $fortressMode = ($ServersV4 -contains '127.0.0.1')
+    $ipv6Disabled = $false
+    try {
+        $dc = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
+        if ($null -ne $dc -and [int]$dc -eq 255) { $ipv6Disabled = $true }
+    } catch { }
+    $desired = @($ServersV4)
+    if (-not $ipv6Disabled -and @($ServersV6).Count -gt 0) { $desired += $ServersV6 }
+    $desiredText = ($desired -join ',')
     foreach ($alias in Get-TargetAdapters) {
-        $current = Get-CurrentDns $alias
-        $isFortressDns = ($current.Count -eq 1 -and $current[0] -eq '127.0.0.1')
+        $currentV4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
+        $currentV6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
+        $isFortressV4 = ($currentV4.Count -eq 1 -and $currentV4[0] -eq '127.0.0.1')
+        $isFortressV6 = ($currentV6.Count -eq 1 -and $currentV6[0] -eq '::1')
 
-        if ($Servers -contains '127.0.0.1') {
-            if ($isFortressDns) { continue }
-            if ($current.Count -gt 0) {
-                if ($ForceFortress) {
-                    Write-FailsafeLog ("{0}: DNS {1} ajeno; AdGuard responde, adoptando 127.0.0.1" -f $alias, ($current -join ','))
-                } else {
-                    if ($Trace) { Write-FailsafeLog ("{0}: DNS {1} no es de la fortaleza; no se toca" -f $alias, ($current -join ',')) }
-                    continue
-                }
-            }
-        } else {
-            # Emergencia: solo si estaba apuntando a la fortaleza.
-            if (-not $isFortressDns) {
-                if ($Trace) { Write-FailsafeLog ("{0}: DNS {1} ajeno a la fortaleza; no se toca" -f $alias, ($current -join ',')) }
+        if ($fortressMode) {
+            if ($isFortressV4 -and ($ipv6Disabled -or $isFortressV6)) { continue }
+            $hasForeign = (($currentV4.Count -gt 0 -and -not $isFortressV4) -or (-not $ipv6Disabled -and $currentV6.Count -gt 0 -and -not $isFortressV6))
+            if ($hasForeign -and -not $ForceFortress) {
+                if ($Trace) { Write-FailsafeLog ("{0}: DNS {1}/{2} no es de la fortaleza; no se toca" -f $alias, ($currentV4 -join ','), ($currentV6 -join ',')) }
                 continue
             }
-        }
-
-        if ($DryRun) {
-            Write-FailsafeLog ("DRY-RUN: {0} DNS -> {1}" -f $alias, ($Servers -join ','))
+            if ($DryRun) {
+                Write-FailsafeLog ("DRY-RUN: {0} DNS -> {1}" -f $alias, $desiredText)
+                continue
+            }
+            Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $desired -ErrorAction SilentlyContinue
+            if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1}" -f $alias, $desiredText) }
             continue
         }
-        Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $Servers -ErrorAction SilentlyContinue
-        if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1}" -f $alias, ($Servers -join ',')) }
+
+        # Emergencia: solo cambia IPv4 si estaba apuntando a la fortaleza.
+        if (-not $isFortressV4) {
+            if ($Trace) { Write-FailsafeLog ("{0}: DNS {1} ajeno a la fortaleza; no se toca" -f $alias, ($currentV4 -join ',')) }
+            continue
+        }
+        if ($DryRun) {
+            Write-FailsafeLog ("DRY-RUN: {0} DNS -> {1}" -f $alias, ($ServersV4 -join ','))
+            continue
+        }
+        Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $ServersV4 -ErrorAction SilentlyContinue
+        if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1}" -f $alias, ($ServersV4 -join ',')) }
     }
 }
 
 function Reset-SystemDns {
     foreach ($alias in Get-TargetAdapters) {
-        $current = Get-CurrentDns $alias
-        if (-not ($current.Count -gt 0 -and $current[0] -eq '127.0.0.1')) { continue }
+        $currentV4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
+        $currentV6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
+        $isFortress = (($currentV4.Count -eq 1 -and $currentV4[0] -eq '127.0.0.1') -or ($currentV6.Count -eq 1 -and $currentV6[0] -eq '::1'))
+        if (-not $isFortress) { continue }
         if ($DryRun) { Write-FailsafeLog ("DRY-RUN: {0} DNS -> automatico" -f $alias); continue }
         Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -ErrorAction SilentlyContinue
         Write-FailsafeLog ("{0}: DNS devuelto a automatico" -f $alias)
@@ -220,7 +243,7 @@ if ($adguardUp) {
         Set-FortressRules $true
         Write-FailsafeLog 'MODO FORTALEZA restaurado (reglas anti-fuga)'
     }
-    Set-SystemDns -Servers @('127.0.0.1') -ForceFortress
+    Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
     if (-not $DryRun) { Clear-DnsClientCache }
     exit 0
 }
@@ -234,7 +257,7 @@ if ($service -and $service.Status -ne 'Running') {
         if (Test-AdGuard53) {
             Write-FailsafeLog 'AdGuard arranco correctamente; no hace falta el modo emergencia'
             Set-FortressRules $true
-            Set-SystemDns -Servers @('127.0.0.1') -ForceFortress
+            Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
             exit 0
         }
     }
@@ -242,7 +265,7 @@ if ($service -and $service.Status -ne 'Running') {
 
 Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no responde; DNS publico y reglas anti-fuga desactivadas'
 Set-FortressRules $false
-Set-SystemDns $FallbackServers
+Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @()
 if (-not $DryRun) { Clear-DnsClientCache }
 Write-FailsafeLog ("MODO EMERGENCIA activo (DNS {0})" -f ($FallbackServers -join ','))
 exit 0
