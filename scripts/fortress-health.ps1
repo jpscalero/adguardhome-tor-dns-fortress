@@ -260,9 +260,14 @@ function Write-FortressState {
         $path = Join-Path $dataDir 'fortress-state.json'
         $State['updatedAt'] = [DateTime]::UtcNow.ToString('o')
         $json = $State | ConvertTo-Json -Depth 10
-        $tmp = $path + '.tmp'
+        $tmp = $path + '.' + $PID + '.tmp'
         [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
-        Move-Item -Path $tmp -Destination $path -Force
+        try {
+            Move-Item -Path $tmp -Destination $path -Force -ErrorAction Stop
+        } catch {
+            Remove-Item -Path $tmp -Force -ErrorAction SilentlyContinue
+            [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
+        }
     } catch {
         # El estado no debe tumbar el watchdog.
     }
@@ -347,11 +352,12 @@ function Test-FortressBridgeRequired {
 function Get-FortressProcessList {
     param([string]$Pattern)
     try {
-        return @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        [object[]]$items = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
             $_.Name -eq 'node.exe' -and $_.CommandLine -and ($_.CommandLine -like $Pattern)
         })
+        return ,$items
     } catch {
-        return @()
+        return ,@()
     }
 }
 
@@ -364,6 +370,11 @@ function Get-FortressPipeline {
     $torExit = $null
     if ($torPort -and -not $SkipTorExit) {
         $torExit = Test-FortressTorExit -TimeoutMs 12000
+        if (-not $torExit.Success) {
+            # Algunos nodos de salida rechazan el puerto 80 pero permiten 443 (DoH).
+            $torExit443 = Test-FortressTorExit -TargetHost '9.9.9.9' -TargetPort 443 -TimeoutMs 12000
+            if ($torExit443.Success) { $torExit = $torExit443 }
+        }
     }
     $bridgeRequired = Test-FortressBridgeRequired -AdGuardDir $AdGuardDir
     $bridgePort = $null
@@ -371,13 +382,13 @@ function Get-FortressPipeline {
     if ($bridgeRequired) {
         $bridgePort = Test-FortressTcpPort -Port 5336 -TimeoutMs 1500
         if ($bridgePort) {
-            $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 8000
+            $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 12000
         }
     }
     $aghService = Get-FortressServiceStatus -Name 'AdGuardHome'
     $aghDns = $null
     if ($aghService -eq 'Running') {
-        $aghDns = Test-FortressDnsQuery -Name 'example.com' -Port 53 -TimeoutMs 8000
+        $aghDns = Test-FortressDnsQuery -Name 'example.com' -Port 53 -TimeoutMs 12000
     }
     $bridgeHealthy = [bool]((-not $bridgeRequired) -or ($bridgePort -and $bridgeDns -and $bridgeDns.Success))
     $healthy = [bool](

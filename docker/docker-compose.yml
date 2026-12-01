@@ -19,12 +19,15 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.tor
-    image: fortress-tor:2.0.0
+    image: fortress-tor:2.0.7
     container_name: fortress-tor
     restart: unless-stopped
     volumes:
       - tor-data:/var/lib/tor
     ports:
+      - "127.0.0.1:53:53/udp"
+      - "127.0.0.1:53:53/tcp"
+      - "127.0.0.1:3000:3000/tcp"
       - "127.0.0.1:9050:9050"
       - "127.0.0.1:5350:5350/udp"
     networks:
@@ -36,22 +39,37 @@ services:
       start_period: 45s
       retries: 3
 
+  doh-bridge:
+    image: node:20-alpine
+    container_name: fortress-doh-bridge
+    restart: unless-stopped
+    network_mode: "service:tor"
+    depends_on:
+      tor:
+        condition: service_healthy
+    volumes:
+      - ../scripts/doh-tor-bridge.js:/app/doh-tor-bridge.js:ro
+    command: ["node", "/app/doh-tor-bridge.js", "--status-file", "/tmp/doh-bridge-status.json"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=require('net').connect(5336,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
   adguardhome:
     image: adguard/adguardhome:latest
     container_name: fortress-adguard
     restart: unless-stopped
+    network_mode: "service:tor"
     depends_on:
       tor:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:53:53/udp"
-      - "127.0.0.1:53:53/tcp"
-      - "127.0.0.1:3000:3000/tcp"
+      doh-bridge:
+        condition: service_healthy
     volumes:
       - agh-work:/opt/adguardhome/work
       - ./AdGuardHome.yaml:/opt/adguardhome/conf/AdGuardHome.yaml
-    networks:
-      - fortress
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
       interval: 30s

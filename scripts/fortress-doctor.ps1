@@ -59,10 +59,32 @@ try {
 } catch { }
 
 function Get-TailText {
-    param([string]$Path, [int]$Lines = 160)
+    param(
+        [string]$Path,
+        [int]$Lines = 160,
+        [int]$MaxAgeMinutes = 15,
+        [string]$SinceIso = ''
+    )
     try {
         if (-not (Test-Path $Path)) { return '' }
-        return (Get-Content -Path $Path -Tail $Lines -ErrorAction SilentlyContinue) -join "`n"
+        $cutoff = (Get-Date).ToUniversalTime().AddMinutes(-[Math]::Abs($MaxAgeMinutes))
+        if ($SinceIso) {
+            try {
+                $sinceDt = [DateTime]::Parse($SinceIso).ToUniversalTime()
+                if ($sinceDt -gt $cutoff) { $cutoff = $sinceDt }
+            } catch { }
+        }
+        $kept = New-Object System.Collections.Generic.List[string]
+        foreach ($line in (Get-Content -Path $Path -Tail $Lines -ErrorAction SilentlyContinue)) {
+            if ($line -match '^\[(\d{4}-\d{2}-\d{2}T[^\]]+)\]') {
+                try {
+                    $ts = [DateTime]::Parse($Matches[1]).ToUniversalTime()
+                    if ($ts -lt $cutoff) { continue }
+                } catch { }
+            }
+            [void]$kept.Add($line)
+        }
+        return ($kept -join "`n")
     } catch { return '' }
 }
 
@@ -131,11 +153,13 @@ function Add-Finding {
 $bridge = Get-FortressBridgeStatus -AdGuardDir $AdGuardDir
 $decoy = Get-FortressDecoyStatus -AdGuardDir $AdGuardDir
 $state = Get-FortressJsonFile -Path $statePath
-$watchdogText = Get-TailText -Path $watchdogLog -Lines 220
-$bridgeText = Get-TailText -Path $bridgeLog -Lines 120
-$decoyText = Get-TailText -Path $decoyLog -Lines 80
-$aiText = Get-TailText -Path $aiLog -Lines 80
-$failsafeText = Get-TailText -Path $failsafeLog -Lines 60
+$bridgeStartedAt = if ($bridge -and $bridge.startedAt) { [string]$bridge.startedAt } else { '' }
+$watchdogText = Get-TailText -Path $watchdogLog -Lines 220 -MaxAgeMinutes 15
+$bridgeText = Get-TailText -Path $bridgeLog -Lines 120 -MaxAgeMinutes 15 -SinceIso $bridgeStartedAt
+$decoyText = Get-TailText -Path $decoyLog -Lines 80 -MaxAgeMinutes 15
+$aiText = Get-TailText -Path $aiLog -Lines 80 -MaxAgeMinutes 15
+$failsafeText = Get-TailText -Path $failsafeLog -Lines 60 -MaxAgeMinutes 15
+$decoyRunningCount = @(Get-FortressProcessList -Pattern '*decoy_dns.js*').Count
 $decoyRestarts = Get-RecentDecoyRestarts -Path $watchdogLog
 $dnsAdapters = Get-DnsAdapters
 $wpad = $null
@@ -210,7 +234,7 @@ if ($decoyRestarts -ge 3 -or ($decoy -and $decoy.state -eq 'fatal')) {
         -Cause "Se detectaron $decoyRestarts relanzamientos en 15 min. La version vieja termina cuando no hay DNS." `
         -Fix 'Desplegar decoy_dns.js v3 (persistente y con circuit breaker); el watchdog ya no lo relanza si el DNS no esta sano.'
 }
-if ($aghService -eq 'Running' -and $bridgeDns -and $bridgeDns.Success -and $aghDns -and $aghDns.Success -and -not (Get-FortressProcessList -Pattern '*decoy_dns.js*').Count) {
+if ($aghService -eq 'Running' -and $bridgeDns -and $bridgeDns.Success -and $aghDns -and $aghDns.Success -and ($decoyRunningCount -eq 0)) {
     Add-Finding -Code 'DECOY_STOPPED' -Severity 'WARN' -Title 'Decoy detenido con la red sana' `
         -Cause 'El generador de senuelos no esta corriendo; no afecta al DNS, pero se pierde el ruido de privacidad.' `
         -Fix 'Arrancar decoy_dns.js (o esperar al watchdog, que ya lo hara si el pipeline esta sano).'
@@ -223,7 +247,7 @@ if ($aiText -match 'ECONNREFUSED 127\.0\.0\.1:3000') {
 if ($aiText -match 'Gemini HTTP') {
     Add-Finding -Code 'AI_GEMINI_HTTP' -Severity 'WARN' -Title 'Gemini rechaza la peticion' `
         -Cause 'Clave, modelo o cuota invalida. El centinela cae a la heuristica local.' `
-        -Fix 'Revisar GEMINI_API_KEY y GEMINI_MODEL en config\.env; el modelo por defecto es gemini-2.5-flash-lite.'
+        -Fix 'Revisar GEMINI_API_KEY y GEMINI_MODEL en config\.env; el modelo por defecto es gemini-3.5-flash-lite.'
 }
 if ($dnsAdapters.Count -eq 0) {
     Add-Finding -Code 'DNS_ADAPTER' -Severity 'WARN' -Title 'Ningun adaptador apunta a 127.0.0.1' `
@@ -245,7 +269,7 @@ if ($bridgeText -match 'Certificado TLS no valido|alpn|ALPN') {
         -Cause 'El SNI no coincide con el certificado o el upstream no negocia HTTP/2.' `
         -Fix 'Usar dns.quad9.net para Quad9 o cloudflare-dns.com para Cloudflare; no usar una IP como SNI.'
 }
-if ($bridgeText -match 'Timeout SOCKS5|ECONNREFUSED') {
+if ((-not $bridgeDns -or -not $bridgeDns.Success -or -not $torPort) -and ($bridgeText -match 'Timeout SOCKS5|ECONNREFUSED')) {
     Add-Finding -Code 'BRIDGE_TOR' -Severity 'CRITICAL' -Title 'El puente no alcanza Tor' `
         -Cause 'Tor no acepta SOCKS5 en 127.0.0.1:9050.' `
         -Fix 'Arrancar/reiniciar tor y comprobar que 9050 escucha.'
@@ -323,7 +347,7 @@ if ($Fix) {
         }
     }
 
-    if (-not (Get-FortressProcessList -Pattern '*decoy_dns.js*').Count) {
+    if (@(Get-FortressProcessList -Pattern '*decoy_dns.js*').Count -eq 0) {
         try {
             $node = Join-Path $AdGuardDir 'node\node.exe'
             $script = Join-Path $AdGuardDir 'decoy_dns.js'

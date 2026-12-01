@@ -154,11 +154,12 @@ function Get-CurrentDns {
     param([string]$Alias, [string]$Family = 'IPv4')
     $cfg = Get-DnsClientServerAddress -InterfaceAlias $Alias -AddressFamily $Family -ErrorAction SilentlyContinue
     if (-not $cfg) { return @() }
-    return @($cfg.ServerAddresses)
+    return @($cfg.ServerAddresses | Where-Object { $_ -and ([string]$_).Trim().Length -gt 0 })
 }
 
 function Set-SystemDns {
     param([string[]]$ServersV4, [string[]]$ServersV6, [switch]$ForceFortress)
+    $changed = 0
     $fortressMode = ($ServersV4 -contains '127.0.0.1')
     $ipv6Disabled = $false
     try {
@@ -186,6 +187,7 @@ function Set-SystemDns {
                 continue
             }
             Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $desired -ErrorAction SilentlyContinue
+            $changed++
             if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1}" -f $alias, $desiredText) }
             continue
         }
@@ -200,8 +202,10 @@ function Set-SystemDns {
             continue
         }
         Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $ServersV4 -ErrorAction SilentlyContinue
+        $changed++
         if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1}" -f $alias, ($ServersV4 -join ',')) }
     }
+    return $changed
 }
 
 function Reset-SystemDns {
@@ -217,55 +221,77 @@ function Reset-SystemDns {
 }
 
 # ---------------------------------------------------------------------------
-# Ejecucion
+# Ejecucion (con exclusion mutua para evitar condiciones de carrera)
 # ---------------------------------------------------------------------------
 
-if ($Restore) {
-    Write-FailsafeLog 'MODO DESINSTALACION: devolviendo adaptadores a DNS automatico'
-    Reset-SystemDns
-    Set-FortressRules $false
-    Clear-DnsClientCache
-    Write-FailsafeLog 'Desinstalacion completada'
-    exit 0
-}
-
-$adguardUp = Test-AdGuard53
-$rulesState = Get-FortressRulesState
-$service = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
-
-if ($Trace) {
-    Write-FailsafeLog ("traza: adguard_53={0} reglas={1} servicio={2}" -f $adguardUp, $rulesState, $(if ($service) { $service.Status } else { 'ausente' }))
-}
-
-if ($adguardUp) {
-    if ($rulesState -ne 'on') {
-        Write-FailsafeLog ("MODO FORTALEZA: AdGuard responde en 53 y las reglas estan {0}. Restaurando." -f $rulesState)
-        Set-FortressRules $true
-        Write-FailsafeLog 'MODO FORTALEZA restaurado (reglas anti-fuga)'
+$failsafeMutex = New-Object System.Threading.Mutex($false, 'Local\FortressFailsafe')
+$failsafeMutexAcquired = $false
+try {
+    try {
+        $failsafeMutexAcquired = $failsafeMutex.WaitOne(0)
+    } catch [System.Threading.AbandonedMutexException] {
+        $failsafeMutexAcquired = $true
+    } catch {
+        $failsafeMutexAcquired = $false
     }
-    Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
-    if (-not $DryRun) { Clear-DnsClientCache }
-    exit 0
-}
+    if (-not $failsafeMutexAcquired -and -not $Restore -and -not $DryRun) {
+        exit 0
+    }
 
-# AdGuard no responde: intentar levantarlo antes de rendirse
-if ($service -and $service.Status -ne 'Running') {
-    Write-FailsafeLog ("AdGuard no responde en 53 pero el servicio esta {0}. Intentando iniciarlo." -f $service.Status)
-    if (-not $DryRun) {
-        try { Start-Service -Name 'AdGuardHome' -ErrorAction Stop } catch { }
-        Start-Sleep -Seconds 5
-        if (Test-AdGuard53) {
-            Write-FailsafeLog 'AdGuard arranco correctamente; no hace falta el modo emergencia'
+    if ($Restore) {
+        Write-FailsafeLog 'MODO DESINSTALACION: devolviendo adaptadores a DNS automatico'
+        Reset-SystemDns
+        Set-FortressRules $false
+        Clear-DnsClientCache
+        Write-FailsafeLog 'Desinstalacion completada'
+        exit 0
+    }
+
+    $adguardUp = Test-AdGuard53
+    $rulesState = Get-FortressRulesState
+    $service = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+
+    if ($Trace) {
+        Write-FailsafeLog ("traza: adguard_53={0} reglas={1} servicio={2}" -f $adguardUp, $rulesState, $(if ($service) { $service.Status } else { 'ausente' }))
+    }
+
+    if ($adguardUp) {
+        $rulesChanged = ($rulesState -ne 'on')
+        if ($rulesChanged) {
+            Write-FailsafeLog ("MODO FORTALEZA: AdGuard responde en 53 y las reglas estan {0}. Restaurando." -f $rulesState)
             Set-FortressRules $true
-            Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
-            exit 0
+            Write-FailsafeLog 'MODO FORTALEZA restaurado (reglas anti-fuga)'
+        }
+        $dnsChanged = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
+        if ((-not $DryRun) -and ($rulesChanged -or ($dnsChanged -gt 0))) {
+            Clear-DnsClientCache
+        }
+        exit 0
+    }
+
+    # AdGuard no responde: intentar levantarlo antes de rendirse
+    if ($service -and $service.Status -ne 'Running') {
+        Write-FailsafeLog ("AdGuard no responde en 53 pero el servicio esta {0}. Intentando iniciarlo." -f $service.Status)
+        if (-not $DryRun) {
+            try { Start-Service -Name 'AdGuardHome' -ErrorAction Stop } catch { }
+            Start-Sleep -Seconds 5
+            if (Test-AdGuard53) {
+                Write-FailsafeLog 'AdGuard arranco correctamente; no hace falta el modo emergencia'
+                Set-FortressRules $true
+                $dnsChanged = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
+                if (($rulesState -ne 'on') -or ($dnsChanged -gt 0)) { Clear-DnsClientCache }
+                exit 0
+            }
         }
     }
-}
 
-Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no responde; DNS publico y reglas anti-fuga desactivadas'
-Set-FortressRules $false
-Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @()
-if (-not $DryRun) { Clear-DnsClientCache }
-Write-FailsafeLog ("MODO EMERGENCIA activo (DNS {0})" -f ($FallbackServers -join ','))
-exit 0
+    Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no responde; DNS publico y reglas anti-fuga desactivadas'
+    Set-FortressRules $false
+    [void](Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @())
+    if (-not $DryRun) { Clear-DnsClientCache }
+    Write-FailsafeLog ("MODO EMERGENCIA activo (DNS {0})" -f ($FallbackServers -join ','))
+    exit 0
+} finally {
+    if ($failsafeMutexAcquired) { try { $failsafeMutex.ReleaseMutex() } catch { } }
+    $failsafeMutex.Dispose()
+}

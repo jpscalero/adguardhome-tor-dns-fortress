@@ -1,6 +1,6 @@
 # Perfil Docker (Linux)
 
-Núcleo de la fortaleza en Linux: **AdGuard Home + Tor**, con el DNS y el panel
+Núcleo de la fortaleza en Linux: **AdGuard Home + puente DoH/HTTP2 + Tor**, con el DNS y el panel
 accesibles **solo desde `127.0.0.1` del host**.
 
 ## Arranque
@@ -39,17 +39,17 @@ la interfaz del contenedor (`eth0`) y nadie respondería: el panel y el DNS
 quedarían mudos. Y si el mapeo del host fuera `0.0.0.0:53`, estarías sirviendo
 DNS a toda la red sin querer.
 
-Por eso este perfil usa `docker/AdGuardHome.yaml` (con `0.0.0.0` + `tor:9050`) y
-**no** `config/AdGuardHome.template.yaml`, que es el de Windows y escucha en
-loopback.
+Por eso este perfil usa `docker/AdGuardHome.yaml` compartiendo namespace de red
+(`network_mode: "service:tor"`) con `doh-bridge` (`127.0.0.1:5336` -> `127.0.0.1:9050`),
+garantizando cero fugas DNS fuera de Tor y `fallback_dns: []`.
 
 ## Diferencias con la instalación de Windows
 
 | Componente | Windows | Docker/Linux |
 |---|---|---|
-| AdGuard Home + DoH sobre Tor | Sí | Sí |
+| AdGuard Home + DoH sobre Tor | Sí (`doh-tor-bridge.js`) | Sí (`doh-bridge` sidecar) |
 | DNSSEC | Sí | Sí |
-| `.onion` vía DNSPort | `127.0.0.1:5350` | `tor:5350` |
+| `.onion` vía DNSPort | `127.0.0.1:5350` | `127.0.0.1:5350` (red compartida con `tor`) |
 | Watchdog autorreparable | Sí | No (`restart: unless-stopped`) |
 | Failsafe de red | Sí | No (healthchecks + `restart`) |
 | Centinela AI / señuelo | Sí | No implementado |
@@ -57,9 +57,9 @@ loopback.
 
 ## Notas
 
-- El proxy se configura con `http_proxy: socks5://tor:9050`; el nombre `tor` lo
-  resuelve la red interna de Docker. `127.0.0.1:9050` **no** funcionaría aquí:
-  dentro de este contenedor sería el propio AdGuard.
+- Los tres contenedores (`tor`, `doh-bridge` y `adguardhome`) comparten el mismo
+  namespace de red (`network_mode: "service:tor"`), por lo que el puente DoH/HTTP2
+  escucha exclusivamente en `127.0.0.1:5336` y encamina todo el DNS por `127.0.0.1:9050`.
 - `AdGuardHome.yaml` se monta con escritura porque AdGuard guarda cambios de
   configuración al vuelo (filtros, reglas). Está versionado en el repo, así que
   puedes revisar el diff con `git diff docker/AdGuardHome.yaml`.

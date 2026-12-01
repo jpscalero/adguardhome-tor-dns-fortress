@@ -4,6 +4,65 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.7] - 2026-12-01
+
+### Corregido
+
+- **Multiplexación y estabilidad del puente HTTP/2 en `scripts/doh-tor-bridge.js`**:
+  reutiliza sesiones `ClientHttp2Session` activas por resolutor con unión de
+  handshakes concurrentes (`connectingPromise`), neutraliza rechazos tardíos en
+  segundo plano tras `withCallerTimeout` para evitar caídas por
+  `unhandledRejection`, normaliza el Transaction ID DNS en respuestas DoH
+  cacheadas (RFC 8484), soporta pipelining TCP sin cerrar el socket ante un
+  `SERVFAIL` individual y escribe `doh-bridge-status.json` con respaldo seguro
+  ante bloqueos de archivo en Windows.
+- **Protección de red, modelo y panel en `scripts/ai_dns_guard.js`**:
+  carga `.env` antes de derivar `AGH_PORT` (`3000` por defecto), usa cabecera
+  `x-goog-api-key`, aplica siempre `heuristicVerdict` ante errores o timeouts de
+  red hacia Gemini (cerrando el bypass `'SAFE'`), conmuta automáticamente al
+  modelo alternativo (`gemini-2.5-flash-lite` <-> `gemini-3.5-flash-lite`) si la
+  API devuelve `HTTP 404`, pausa el escaneo 31 minutos ante `HTTP 401/403/429` y
+  deduplica marcas temporales de `querylog` para evitar falsos positivos de C2.
+- **Protección anti-cascada y bucle en `scripts/decoy_dns.js`**: limita el
+  resolutor interno a `tries: 1`, mantiene el bucle activo con circuit breaker
+  de 5 minutos cuando AdGuard/Tor están lentos, corrige `BASE_DIR` desplegado y
+  protege la escritura atómica de `decoy-status.json` en Windows.
+- **Lanzadores `.cmd` y `.vbs` (`launchers/*`)**: corrige la sobreescritura de
+  `FORTRESS_DIR` en modo repositorio, normaliza finales de línea CRLF y unifica
+  la delegación VBScript hacia `.cmd` con `node\node.exe` portable bajo `SYSTEM`.
+- **Autocuración sin vaciados de caché ni falsos positivos en `scripts/watchdog.ps1`,
+  `scripts/fortress-analyzer.ps1`, `scripts/fortress-health.ps1` y `scripts/failsafe-dns.ps1`**:
+  elimina el `Clear-DnsClientCache` incondicional cada 60/120 s cuando no hubo
+  reparaciones, sondea `5350` con `.onion` cuando el puente `5336` está activo
+  (evitando degradaciones falsas y preservando `5336` salvo `-AllowUpstreamFallback`),
+  amplía los timeouts sobre Tor a 12 s con verificación de salida en `443` si un
+  nodo rechaza `80`, y espera la parada efectiva de `AdGuardHome` antes de
+  escribir `AdGuardHome.yaml`.
+- **Coherencia de ACLs, guardián e instalador (`protect-fortress.ps1`,
+  `watchdog-guard.ps1`, `install_fortress.ps1`, `integrity-check.ps1`,
+  `repair-system.ps1`, `uninstall_fortress.ps1`)**: actualiza el manifiesto
+  cuando ya existe aunque se invoque `-SkipProtection` (evitando reversiones del
+  guardián), mantiene lectura S4U en `data`/`logs`, crea reglas de bloqueo
+  directo `443` para `AdGuardHome.exe`, retira tareas heredadas duplicadas y solo
+  arranca `unbound` en el perfil `privacy`.
+- **Diagnóstico sin falsos positivos (`scripts/fortress-doctor.ps1`,
+  `scripts/fortress-health.ps1`)**: `Get-FortressProcessList` devuelve siempre
+  un array (en PowerShell 5.1 un único proceso se desempaquetaba y `.Count`
+  valía `$null`), y el doctor solo analiza los últimos 15 minutos de log
+  (y desde el arranque actual del puente) en lugar de errores de días previos.
+- **Despliegue que recarga el código nuevo (`install_fortress.ps1`,
+  `protect-fortress.ps1`)**: detiene el puente previo antes de relanzar la tarea
+  (`-MultipleInstances IgnoreNew` ignoraba el arranque), recicla watchdog,
+  centinela y señuelo, y repara elementos de la raíz con ACL vacía.
+- **Modelo Gemini por defecto**: `gemini-3.5-flash-lite` (con respaldo
+  automático a `gemini-2.5-flash-lite` ante `HTTP 404`).
+- **Perfil Docker y generadores YAML (`docker/*`, `tools/*.js`)**: añade
+  `healthcheck` al sidecar `doh-bridge` antes de arrancar `adguardhome`, repara
+  el particionado por secciones YAML de nivel superior en `tools/generate_config.js`
+  y `tools/build_master_fortress.js` (sin claves duplicadas) e impide que
+  `tools/apply_*.js` y `tools/update_adguard_settings.js` inyecten bootstraps o
+  upstreams públicos fuera de Tor.
+
 ## [2.0.6] - 2026-11-30
 
 ### Eliminado

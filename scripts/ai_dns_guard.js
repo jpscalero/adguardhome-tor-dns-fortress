@@ -1,5 +1,5 @@
 // ==============================================================================
-// 🛡️ AI DNS Centinela v2.1 — Gemini 3.5 Flash Lite + DGA + C2 Beaconing
+// 🛡️ AI DNS Centinela v2.2 — Gemini Flash Lite + DGA + C2 Beaconing
 // ==============================================================================
 // Proactive AI sentinel that monitors AdGuard Home query logs in real-time.
 // Detects algorithmically-generated domains (DGA) via Shannon entropy and
@@ -14,19 +14,50 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-// Portable paths — resolve relative to script location or use env overrides
-const BASE_DIR = process.env.FORTRESS_DIR || path.join(__dirname, '..');
+// Portable paths — detect flat deployment (C:\AdGuardHome) vs repository (scripts/)
+const IS_DEPLOYED = fs.existsSync(path.join(__dirname, 'AdGuardHome.exe')) ||
+  fs.existsSync(path.join(__dirname, 'AdGuardHome.yaml'));
+const BASE_DIR = process.env.FORTRESS_DIR || (IS_DEPLOYED ? __dirname : path.resolve(__dirname, '..'));
 const ENV_PATH = process.env.ENV_FILE || path.join(BASE_DIR, 'config', '.env');
 const CACHE_PATH = process.env.CACHE_FILE || path.join(BASE_DIR, 'data', 'checked_domains.json');
 const LOG_PATH = process.env.AI_GUARD_LOG || path.join(BASE_DIR, 'logs', 'ai_guard.log');
 
-// AdGuard Home connection defaults
-const AGH_HOST = process.env.AGH_HOST || '127.0.0.1';
-const AGH_PORT = parseInt(process.env.AGH_PORT || '80', 10);
+// ─── Load .env (before deriving connection & scan parameters) ───────────────
+let env = {};
+const envPaths = [
+  ENV_PATH,
+  path.join(BASE_DIR, '.env'),
+  path.join(__dirname, '..', 'config', '.env'),
+  path.join(__dirname, '..', '.env')
+];
+if (IS_DEPLOYED || BASE_DIR.toLowerCase() === 'c:\\adguardhome') {
+  envPaths.push('C:\\AdGuardHome\\config\\.env', 'C:\\AdGuardHome\\.env');
+}
+for (const ep of envPaths) {
+  try {
+    if (ep && fs.existsSync(ep)) {
+      const lines = fs.readFileSync(ep, 'utf8').split(/\r?\n/);
+      for (const l of lines) {
+        const trimmed = l.trim();
+        if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith(';')) continue;
+        const m = trimmed.match(/^([A-Za-z0-9_]+)=(.*)$/);
+        if (m) {
+          const val = m[2].trim().replace(/^["']|["']$/g, '');
+          env[m[1].trim()] = val;
+        }
+      }
+      break;
+    }
+  } catch (e) { /* try next candidate */ }
+}
+
+// AdGuard Home connection defaults (matches AdGuardHome.template.yaml 127.0.0.1:3000)
+const AGH_HOST = process.env.AGH_HOST || env.AGH_HOST || '127.0.0.1';
+const AGH_PORT = parseInt(process.env.AGH_PORT || env.AGH_PORT || '3000', 10);
 
 // Scan configuration
-const SCAN_INTERVAL_MS = parseInt(process.env.SCAN_INTERVAL || '50000', 10);
-const QUERY_LIMIT = parseInt(process.env.QUERY_LIMIT || '200', 10);
+const SCAN_INTERVAL_MS = parseInt(process.env.SCAN_INTERVAL || env.SCAN_INTERVAL || '50000', 10);
+const QUERY_LIMIT = parseInt(process.env.QUERY_LIMIT || env.QUERY_LIMIT || '200', 10);
 const AI_RATE_DELAY_MS = 1200; // Delay between Gemini API calls to respect rate limits
 
 // Ensure directories exist
@@ -53,35 +84,23 @@ function log(msg) {
   } catch (e) { /* silent */ }
 }
 
-// ─── Load .env ──────────────────────────────────────────────────────────────
-let env = {};
-const envPaths = [
-  ENV_PATH,
-  path.join(BASE_DIR, '.env'),
-  path.join(__dirname, '..', '.env'),
-  path.join(__dirname, '..', 'config', '.env'),
-  'C:\\AdGuardHome\\.env'
-];
-for (const ep of envPaths) {
-  if (fs.existsSync(ep)) {
-    const lines = fs.readFileSync(ep, 'utf8').split(/\r?\n/);
-    for (const l of lines) {
-      const trimmed = l.trim();
-      if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith(';')) continue;
-      const m = trimmed.match(/^([A-Za-z0-9_]+)=(.*)$/);
-      if (m) {
-        const val = m[2].trim().replace(/^["']|["']$/g, '');
-        env[m[1].trim()] = val;
-      }
-    }
-    break;
-  }
+function isPlaceholderSecret(val) {
+  if (!val) return true;
+  const trimmed = String(val).trim();
+  if (!trimmed) return true;
+  return /^(cambia_esto|your_.*|change_.*|placeholder|changeme|tu_contrasena|__.*__)$/i.test(trimmed);
 }
 
 const AGH_USER = env.ADGUARD_USERNAME || process.env.ADGUARD_USERNAME || 'admin';
 const AGH_PASS = env.ADGUARD_PASSWORD || process.env.ADGUARD_PASSWORD;
-const GEMINI_KEY = env.GEMINI_API_KEY || process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = env.GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+const RAW_GEMINI_KEY = env.GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+const GEMINI_KEY = isPlaceholderSecret(RAW_GEMINI_KEY) ? '' : RAW_GEMINI_KEY;
+const GEMINI_MODEL = env.GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_MODEL = GEMINI_MODEL === 'gemini-3.5-flash-lite'
+  ? 'gemini-2.5-flash-lite'
+  : 'gemini-3.5-flash-lite';
+let activeGeminiModel = GEMINI_MODEL;
+let lastGeminiErrorAt = 0;
 
 // ─── Modo de privacidad del analisis (Fase 3) ───────────────────────────────
 // off       : cero llamadas externas; decide la heuristica local.
@@ -136,12 +155,12 @@ function heuristicVerdict(apex, entropy) {
 }
 
 function assertCredentials() {
-  if (!AGH_PASS) {
-    log('❌ ERROR: falta ADGUARD_PASSWORD en config/.env o en el entorno.');
+  if (isPlaceholderSecret(AGH_PASS)) {
+    log('❌ ERROR: ADGUARD_PASSWORD falta o sigue con un valor de plantilla en config/.env.');
     return false;
   }
   if (AI_MODE !== 'off' && AI_MODE !== 'local' && !GEMINI_KEY) {
-    log('⚠️ AVISO: AI_MODE=' + AI_MODE + ' sin GEMINI_API_KEY; se usara la heuristica local.');
+    log('⚠️ AVISO: AI_MODE=' + AI_MODE + ' sin GEMINI_API_KEY valida; se usara la heuristica local.');
   }
   return true;
 }
@@ -150,6 +169,7 @@ function assertCredentials() {
 function askLocalModel(domain, details, resolve) {
   let settled = false;
   const done = (val) => { if (!settled) { settled = true; resolve(val); } };
+  const fallback = () => heuristicVerdict(extractApexLabel(domain), calculateEntropy(extractApexLabel(domain)));
   const prompt = `You are a cybersecurity analyst. Answer only MALICIOUS or SAFE for the domain "${domain}". Details: ${details}`;
   const payload = JSON.stringify({ model: AI_LOCAL_MODEL, prompt, stream: false });
 
@@ -157,7 +177,7 @@ function askLocalModel(domain, details, resolve) {
   try {
     url = new URL(AI_LOCAL_URL + '/api/generate');
   } catch (e) {
-    done(heuristicVerdict(extractApexLabel(domain), calculateEntropy(extractApexLabel(domain))));
+    done(fallback());
     return;
   }
 
@@ -167,23 +187,37 @@ function askLocalModel(domain, details, resolve) {
     path: url.pathname,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
+    agent: httpAgent,
     timeout: 20000,
   }, (res) => {
     let data = '';
     res.on('data', (chunk) => data += chunk);
+    res.on('aborted', () => {
+      req.destroy();
+      done(fallback());
+    });
     res.on('end', () => {
       try {
         const json = JSON.parse(data);
         const answer = String(json.response || '').toUpperCase();
         done(answer.includes('MALICIOUS') ? 'MALICIOUS' : 'SAFE');
       } catch (e) {
-        done(heuristicVerdict(extractApexLabel(domain), calculateEntropy(extractApexLabel(domain))));
+        done(fallback());
       }
     });
-    res.on('error', () => done(heuristicVerdict(extractApexLabel(domain), calculateEntropy(extractApexLabel(domain)))));
+    res.on('error', () => {
+      req.destroy();
+      done(fallback());
+    });
   });
-  req.on('error', () => done(heuristicVerdict(extractApexLabel(domain), calculateEntropy(extractApexLabel(domain)))));
-  req.on('timeout', () => { req.destroy(); done(heuristicVerdict(extractApexLabel(domain), calculateEntropy(extractApexLabel(domain)))); });
+  req.on('error', () => {
+    req.destroy();
+    done(fallback());
+  });
+  req.on('timeout', () => {
+    req.destroy();
+    done(fallback());
+  });
   req.write(payload);
   req.end();
 }
@@ -329,7 +363,9 @@ function aghRequest(endpoint, method = 'GET', body = null) {
             safeResolve(data);
           }
         } else {
-          safeReject(new Error(`AGH API ${res.statusCode}: ${data}`));
+          const err = new Error(`AGH API ${res.statusCode}: ${data}`);
+          err.statusCode = res.statusCode;
+          safeReject(err);
         }
       });
       res.on('error', (err) => {
@@ -371,7 +407,7 @@ function askGemini(domain, details) {
       askLocalModel(domain, details, safeResolve);
       return;
     }
-    if (AI_MODE === 'aggregate' && !GEMINI_KEY) {
+    if ((AI_MODE === 'aggregate' || AI_MODE === 'full') && !GEMINI_KEY) {
       safeResolve(heuristicVerdict(apexLabel, apexEntropy));
       return;
     }
@@ -388,60 +424,91 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
       contents: [{ parts: [{ text: prompt }] }]
     });
 
-    const req = https.request({
-      hostname: 'generativelanguage.googleapis.com',
-      path: `/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(payload),
-        'x-goog-api-key': GEMINI_KEY
-      },
-      agent: httpsAgent,
-      timeout: 15000
-    }, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('aborted', () => {
+    function queryModel(modelName, allowModelFallback) {
+      const req = https.request({
+        hostname: 'generativelanguage.googleapis.com',
+        path: `/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          'x-goog-api-key': GEMINI_KEY
+        },
+        agent: httpsAgent,
+        timeout: 15000
+      }, (res) => {
+        let data = '';
+        res.on('data', chunk => data += chunk);
+        res.on('aborted', () => {
+          req.destroy();
+          safeResolve(heuristicVerdict(apexLabel, apexEntropy));
+        });
+        res.on('end', () => {
+          if (res.statusCode === 404 && allowModelFallback && FALLBACK_GEMINI_MODEL !== modelName) {
+            log(`Aviso: modelo Gemini "${modelName}" devolvio HTTP 404; cambiando automaticamente a "${FALLBACK_GEMINI_MODEL}".`);
+            activeGeminiModel = FALLBACK_GEMINI_MODEL;
+            queryModel(FALLBACK_GEMINI_MODEL, false);
+            return;
+          }
+          if (res.statusCode !== 200) {
+            const now = Date.now();
+            if (now - lastGeminiErrorAt > 300000) {
+              log(`Gemini HTTP ${res.statusCode} (modelo ${modelName}): ${String(data).slice(0, 300)}`);
+              lastGeminiErrorAt = now;
+            }
+            safeResolve(heuristicVerdict(apexLabel, apexEntropy));
+            return;
+          }
+          try {
+            const json = JSON.parse(data);
+            const answer = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()?.toUpperCase() || '';
+            if (!answer) {
+              safeResolve(heuristicVerdict(apexLabel, apexEntropy));
+            } else if (answer.includes('MALICIOUS')) {
+              safeResolve('MALICIOUS');
+            } else {
+              safeResolve('SAFE');
+            }
+          } catch (e) {
+            log(`Gemini respuesta invalida: ${e.message}`);
+            safeResolve(heuristicVerdict(apexLabel, apexEntropy));
+          }
+        });
+        res.on('error', (err) => {
+          req.destroy();
+          const now = Date.now();
+          if (now - lastGeminiErrorAt > 300000) {
+            log(`Aviso de lectura Gemini (${err.code || err.message}); aplicando heuristica local.`);
+            lastGeminiErrorAt = now;
+          }
+          safeResolve(heuristicVerdict(apexLabel, apexEntropy));
+        });
+      });
+
+      req.on('error', (err) => {
         req.destroy();
+        const now = Date.now();
+        if (now - lastGeminiErrorAt > 300000) {
+          log(`Aviso de red Gemini (${err.code || err.message}); aplicando heuristica local.`);
+          lastGeminiErrorAt = now;
+        }
         safeResolve(heuristicVerdict(apexLabel, apexEntropy));
       });
-      res.on('end', () => {
-        if (res.statusCode !== 200) {
-          log(`Gemini HTTP ${res.statusCode} (modelo ${GEMINI_MODEL}): ${String(data).slice(0, 300)}`);
-          safeResolve(heuristicVerdict(apexLabel, apexEntropy));
-          return;
-        }
-        try {
-          const json = JSON.parse(data);
-          const answer = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()?.toUpperCase() || 'SAFE';
-          if (answer.includes('MALICIOUS')) {
-            safeResolve('MALICIOUS');
-          } else {
-            safeResolve('SAFE');
-          }
-        } catch (e) {
-          log(`Gemini respuesta invalida: ${e.message}`);
-          safeResolve(heuristicVerdict(apexLabel, apexEntropy));
-        }
-      });
-      res.on('error', () => {
+      req.on('timeout', () => {
         req.destroy();
-        safeResolve('SAFE');
+        const now = Date.now();
+        if (now - lastGeminiErrorAt > 300000) {
+          log('Timeout consultando Gemini API (15s); aplicando heuristica local.');
+          lastGeminiErrorAt = now;
+        }
+        safeResolve(heuristicVerdict(apexLabel, apexEntropy));
       });
-    });
 
-    req.on('error', () => {
-      req.destroy();
-      safeResolve('SAFE');
-    });
-    req.on('timeout', () => {
-      req.destroy();
-      safeResolve('SAFE');
-    });
+      req.write(payload);
+      req.end();
+    }
 
-    req.write(payload);
-    req.end();
+    queryModel(activeGeminiModel, true);
   });
 }
 
@@ -484,12 +551,26 @@ function detectBeaconing(times) {
   return null;
 }
 
+function recordDomainTimestamp(map, qname, itemTime, maxEntries = 10) {
+  if (!map.has(qname)) {
+    map.set(qname, []);
+  }
+  const times = map.get(qname);
+  if (!times.includes(itemTime)) {
+    times.push(itemTime);
+    if (times.length > maxEntries) times.shift();
+  }
+  return times;
+}
+
 // ─── Main Scan Loop with Concurrency Lock ───────────────────────────────────
 let isScanning = false;
 let lastScanErrorAt = 0;
+let authLockoutUntil = 0;
 
 async function scanRecentQueries() {
   if (isScanning) return;
+  if (Date.now() < authLockoutUntil) return;
   isScanning = true;
 
   try {
@@ -516,14 +597,11 @@ async function scanRecentQueries() {
         continue;
       }
 
-      // Record timestamps for beaconing detection
+      // Record unique query timestamps for beaconing detection
       const itemTime = item.time ? new Date(item.time).getTime() : now;
-      if (!domainQueryTimes.has(qname)) {
-        domainQueryTimes.set(qname, []);
+      if (!Number.isNaN(itemTime)) {
+        recordDomainTimestamp(domainQueryTimes, qname, itemTime, 10);
       }
-      const times = domainQueryTimes.get(qname);
-      times.push(itemTime);
-      if (times.length > 10) times.shift();
 
       // Only flag for entropy analysis if not already checked
       if (!checkedDomains.has(qname)) {
@@ -573,7 +651,11 @@ async function scanRecentQueries() {
     saveCache();
   } catch (e) {
     const now = Date.now();
-    if (now - lastScanErrorAt > 300000) {
+    if (e && (e.statusCode === 401 || e.statusCode === 403 || e.statusCode === 429)) {
+      authLockoutUntil = now + 31 * 60 * 1000;
+      log(`❌ ERROR de autenticacion HTTP ${e.statusCode} en AdGuard Home (${AGH_HOST}:${AGH_PORT}). Escaneo pausado 31 min para evitar bloqueo del panel web (revisa ADGUARD_PASSWORD y AGH_PORT en config/.env).`);
+      lastScanErrorAt = now;
+    } else if (now - lastScanErrorAt > 300000) {
       log(`Aviso en escaneo: ${e.message}`);
       lastScanErrorAt = now;
     }
@@ -619,6 +701,7 @@ function main() {
 
   process.on('SIGINT', () => gracefulShutdown('SIGINT'));
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGBREAK', () => gracefulShutdown('SIGBREAK'));
 }
 
 if (require.main === module) {
@@ -630,7 +713,9 @@ module.exports = {
   calculateEntropy,
   extractApexLabel,
   detectBeaconing,
+  recordDomainTimestamp,
   isKnownBenign,
+  isPlaceholderSecret,
   redactDomain,
   heuristicVerdict,
 };

@@ -118,7 +118,11 @@ function Register-FortressTask {
         (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes $EveryMinutes) -RepetitionDuration (New-TimeSpan -Days 3650))
     )
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Days 3650)
-    $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    if ($env:USERNAME -eq 'SYSTEM') {
+        $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    } else {
+        $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Highest
+    }
     Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Force | Out-Null
     Write-Host ("  Tarea {0} registrada (cada {1} min)." -f $Name, $EveryMinutes) -ForegroundColor Green
 }
@@ -174,17 +178,32 @@ if (-not $DryRun) {
 }
 
 Set-RestrictedAcl -Path $TargetDir -UsersRead
-foreach ($dir in @('scripts', 'launchers', 'node')) {
+foreach ($dir in @('scripts', 'launchers', 'node', 'data', 'logs')) {
     Set-RestrictedAcl -Path (Join-Path $TargetDir $dir) -UsersRead
 }
-foreach ($dir in @('config', 'data', 'logs')) {
-    Set-RestrictedAcl -Path (Join-Path $TargetDir $dir)
-}
+Set-RestrictedAcl -Path (Join-Path $TargetDir 'config')
 
 $protectedFiles = @(Get-ChildItem -Path $TargetDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.ps1', '.cmd', '.vbs', '.js') })
 foreach ($file in $protectedFiles) {
     if ($DryRun) { continue }
     & icacls $file.FullName /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-32-545:RX' 2>&1 | Out-Null
+}
+# Repara archivos/carpetas de la raiz de TargetDir (fuera de config\) que hayan quedado sin ACL valida
+$otherRootItems = @(Get-ChildItem -Path $TargetDir -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'config' -and ($_.PSIsContainer -or ($_.Extension -notin @('.ps1', '.cmd', '.vbs', '.js'))) })
+foreach ($item in $otherRootItems) {
+    if ($DryRun) { continue }
+    $hasValidAcl = $false
+    try {
+        $itemAcl = Get-Acl -Path $item.FullName -ErrorAction Stop
+        if ($itemAcl.Access.Count -gt 0) { $hasValidAcl = $true }
+    } catch { }
+    if (-not $hasValidAcl) {
+        if ($item.PSIsContainer) {
+            & icacls $item.FullName /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' 2>&1 | Out-Null
+        } else {
+            & icacls $item.FullName /inheritance:e /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-32-545:RX' 2>&1 | Out-Null
+        }
+    }
 }
 Write-Host '  ACL aplicadas.' -ForegroundColor Green
 
@@ -230,11 +249,11 @@ if (Test-Path $integrity) {
 if (-not $DryRun) {
     $state = [ordered]@{
         protected_at = (Get-Date).ToUniversalTime().ToString('o')
-        version = '2.0.6'
+        version = '2.0.7'
         watchdog_task = $watchdogTask
         guard_task = $guardTask
         services = @('AdGuardHome', 'tor', 'GoodbyeDPI', 'unbound')
-        inbound_rules = $inboundRules + @('AdGuard_Block_Inbound_Unbound_5335_UDP')
+        inbound_rules = $inboundRules
     }
     $state | ConvertTo-Json -Depth 4 | Set-Content -Path $stateFile -Encoding UTF8
 }

@@ -64,7 +64,14 @@ function Register-WatchdogTask {
         (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650))
     )
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Days 3650)
-    $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $existingGuard = Get-ScheduledTask -TaskName $guardTask -ErrorAction SilentlyContinue
+    if ($existingGuard -and $existingGuard.Principal -and $existingGuard.Principal.UserId -and ($existingGuard.Principal.UserId -notmatch 'SYSTEM$')) {
+        $principal = New-ScheduledTaskPrincipal -UserId $existingGuard.Principal.UserId -LogonType S4U -RunLevel Highest
+    } elseif ($env:USERNAME -and ($env:USERNAME -ne 'SYSTEM')) {
+        $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Highest
+    } else {
+        $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    }
     Register-ScheduledTask -TaskName $watchdogTask -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Force | Out-Null
     $script:actions += 'watchdog_task_recreated'
 }
@@ -93,9 +100,20 @@ if (-not $task) {
     }
 }
 
-# 2. Servicios del nucleo.
-foreach ($svc in @('AdGuardHome', 'tor', 'unbound')) {
+# 2. Servicios del nucleo (unbound solo si el perfil activo lo usa).
+foreach ($svc in @('AdGuardHome', 'tor')) {
     Ensure-Service -Name $svc
+}
+$unboundNeeded = $false
+$aghYaml = Join-Path $TargetDir 'AdGuardHome.yaml'
+$envFile = Join-Path $TargetDir 'config\.env'
+if ((Test-Path $aghYaml) -and ((Get-Content -Path $aghYaml -Raw -ErrorAction SilentlyContinue) -match '127\.0\.0\.1:5335')) {
+    $unboundNeeded = $true
+} elseif ((Test-Path $envFile) -and ((Get-Content -Path $envFile -Raw -ErrorAction SilentlyContinue) -match '(?m)^\s*DNS_PROFILE\s*=\s*privacy\b')) {
+    $unboundNeeded = $true
+}
+if ($unboundNeeded) {
+    Ensure-Service -Name 'unbound'
 }
 
 # 3. Reglas anti-fuga.
@@ -124,11 +142,14 @@ foreach ($name in $rules) {
 
 # 4. Integridad del codigo.
 if (Test-Path $integrity) {
-    & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Verify -TargetDir $TargetDir | Out-Null
+    $verifyOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Verify -TargetDir $TargetDir 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
         Write-GuardLog 'CRITICAL' 'Integridad de scripts alterada; restaurando copia base.'
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Restore -TargetDir $TargetDir | Out-Null
-        Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
+        if ($verifyOut -match 'AdGuardHome\.exe') {
+            Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
+            $script:actions += 'adguard_restarted_after_exe_restore'
+        }
         $script:actions += 'integrity_restored'
     }
 }

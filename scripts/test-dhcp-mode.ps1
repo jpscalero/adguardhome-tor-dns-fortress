@@ -5,12 +5,43 @@
 # - Deja Ethernet en DHCP y comprueba router, sistema y web.
 # - Restaura SIEMPRE las reglas, el DNS 127.0.0.1 y las tareas.
 # ==============================================================================
+param(
+    [string]$AdGuardDir = 'C:\AdGuardHome',
+    [int]$InterfaceIndex = 0,
+    [string]$Router = ''
+)
+
 $ErrorActionPreference = 'Continue'
-$dir = 'C:\AdGuardHome'
-$log = Join-Path $dir 'data\dhcp-mode-20261128.txt'
-$iface = 14
-$router = '192.168.0.1'
-$tasks = @('AdGuardHome_DNS_Failsafe', 'AdGuardHome_Fortress_Guard', 'AdGuardHome_Fortress_Watchdog')
+$dir = $AdGuardDir
+$dataDir = Join-Path $dir 'data'
+if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
+$log = Join-Path $dataDir ('dhcp-mode-' + (Get-Date -Format 'yyyyMMdd') + '.txt')
+
+if ($InterfaceIndex -le 0 -or -not $Router) {
+    $defaultRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+        Where-Object { $_.NextHop -and $_.NextHop -ne '0.0.0.0' } |
+        Sort-Object RouteMetric, InterfaceMetric |
+        Select-Object -First 1
+    if ($InterfaceIndex -le 0 -and $defaultRoute) { $InterfaceIndex = [int]$defaultRoute.InterfaceIndex }
+    if (-not $Router -and $defaultRoute) { $Router = [string]$defaultRoute.NextHop }
+}
+$iface = if ($InterfaceIndex -gt 0) { $InterfaceIndex } else { 14 }
+$router = if ($Router) { $Router } else { '192.168.0.1' }
+
+$candidateTasks = @(
+    'AdGuardHome_Fortress_Failsafe',
+    'AdGuardHome_Fortress_Analyzer',
+    'AdGuardHome_Fortress_Guard',
+    'AdGuardHome_Fortress_Watchdog',
+    'AdGuardHome_DNS_Failsafe'
+)
+$tasks = @()
+foreach ($ct in $candidateTasks) {
+    $existingTask = Get-ScheduledTask -TaskName $ct -ErrorAction SilentlyContinue
+    if ($existingTask -and $existingTask.State -ne 'Disabled') {
+        $tasks += $ct
+    }
+}
 $rules = @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')
 $origRules = @{}
 $result = $false
@@ -104,11 +135,9 @@ finally {
     foreach ($t in $tasks) {
         try {
             Enable-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue | Out-Null
-            L ('Rehabilitada: ' + $t)
+            Start-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue
+            L ('Rehabilitada y arrancada: ' + $t)
         } catch { L ('ERROR al rehabilitar ' + $t + ': ' + $_.Exception.Message) }
-    }
-    foreach ($t in @('AdGuardHome_DNS_Failsafe', 'AdGuardHome_Fortress_Watchdog', 'AdGuardHome_Fortress_Guard')) {
-        try { Start-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue; L ('Arrancada: ' + $t) } catch { L ('ERROR al arrancar ' + $t + ': ' + $_.Exception.Message) }
     }
     Start-Sleep -Seconds 8
     $after = @(Get-DnsClientServerAddress -InterfaceIndex $iface -AddressFamily IPv4 | Select-Object -ExpandProperty ServerAddresses)

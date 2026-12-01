@@ -18,18 +18,15 @@ yaml = yaml.replace(
   'ratelimit_whitelist:\n    - 127.0.0.1\n    # Add your trusted local client IPs here, e.g.:\n    # - 192.168.1.100'
 );
 
-// Update bootstrap_dns
+// Enforce loopback bootstrap_dns and fail-closed fallback_dns (no direct public DNS leaks)
 const newBootstrap = [
   'bootstrap_dns:',
-  '    - https://9.9.9.9/dns-query',
-  '    - https://1.1.1.1/dns-query',
-  '    - tls://9.9.9.9',
-  '    - tls://1.1.1.1',
-  '    - 9.9.9.9',
-  '    - 1.1.1.1'
+  '    - 127.0.0.1:5336',
+  '',
+  '  fallback_dns: []'
 ].join('\n');
 
-yaml = yaml.replace(/bootstrap_dns:[\s\S]*?fallback_dns:/, newBootstrap + '\n  fallback_dns:');
+yaml = yaml.replace(/bootstrap_dns:[\s\S]*?fallback_dns:\s*\[[^\]]*\]/, newBootstrap);
 
 fs.writeFileSync(configPath, yaml, 'utf8');
-console.log(`AdGuardHome.yaml at ${configPath} successfully updated with ratelimit and encrypted bootstrap.`);
+console.log(`AdGuardHome.yaml at ${configPath} successfully updated with ratelimit and loopback Tor bootstrap.`);

@@ -11,13 +11,8 @@ if (!fs.existsSync(CONFIG_PATH)) {
 
 let yaml = fs.readFileSync(CONFIG_PATH, 'utf8');
 
-// 1. Add Quad9 DoQ to upstream_dns if not present
-if (!yaml.includes('quic://dns.quad9.net')) {
-  yaml = yaml.replace(
-    'quic://dns.adguard-dns.com',
-    'quic://dns.adguard-dns.com\n    - quic://dns.quad9.net'
-  );
-}
+// 1. Preserve fail-closed loopback upstreams (never inject direct UDP/QUIC upstreams outside Tor)
+yaml = yaml.replace(/fallback_dns:\s*\r?\n(?:\s*-\s*.+\r?\n)+/, 'fallback_dns: []\n');
 
 // 2. Bogus NXDOMAIN Protection (ISP DNS Hijacking Protection)
 const bogusIps = [
@@ -61,7 +56,7 @@ const newIgnored = [
 ].join('\n');
 yaml = yaml.replace(/ignored:[\s\S]*?interval: 6h/, newIgnored + '\n  interval: 6h');
 
-// 6. Additional Security & Anti-Phishing Filter Lists
+// 6. Additional Security & Anti-Phishing Filter Lists (idempotent)
 const extraFilters = `  - enabled: true
     url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/fake.txt
     name: HaGeZi Fake, Scam & Typosquatting Blocklist
@@ -75,9 +70,11 @@ const extraFilters = `  - enabled: true
     name: Dan Pollock Someonewhocares Hosts
     id: 1788278022
 `;
-yaml = yaml.replace(/^filters:\r?\n/m, `filters:\n${extraFilters}`);
+if (!yaml.includes('id: 1788278020')) {
+  yaml = yaml.replace(/^filters:\r?\n/m, `filters:\n${extraFilters}`);
+}
 
-// 7. Advanced Anti-Fingerprinting & Tracking Rules
+// 7. Advanced Anti-Fingerprinting & Tracking Rules (idempotent)
 const extraUserRules = `  # Anti-FLoC / Topics API Browser Tracking
   - '||floc.google.com^'
   - '||fledge.google.com^'
@@ -98,7 +95,9 @@ const extraUserRules = `  # Anti-FLoC / Topics API Browser Tracking
   - '||coin-hive.com^'
   - '||crypto-loot.com^'
 `;
-yaml = yaml.replace(/^user_rules:\r?\n/m, `user_rules:\n${extraUserRules}`);
+if (!yaml.includes('||floc.google.com^')) {
+  yaml = yaml.replace(/^user_rules:\r?\n/m, `user_rules:\n${extraUserRules}`);
+}
 
 fs.writeFileSync(CONFIG_PATH, yaml, 'utf8');
 console.log('AdGuardHome.yaml successfully updated with maximum security and privacy.');

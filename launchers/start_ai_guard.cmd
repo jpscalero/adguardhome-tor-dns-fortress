@@ -7,11 +7,17 @@ rem (SYSTEM no tiene "node" en el PATH).
 rem ============================================================================
 setlocal
 
-set "FORTRESS_DIR=%~dp0.."
-if not exist "%FORTRESS_DIR%\scripts\ai_dns_guard.js" set "FORTRESS_DIR=%~dp0"
-if not exist "%FORTRESS_DIR%\ai_dns_guard.js" set "FORTRESS_DIR=C:\AdGuardHome"
+for %%I in ("%~dp0.") do set "SCRIPT_DIR=%%~fI"
+for %%I in ("%~dp0..") do set "PARENT_DIR=%%~fI"
 
-set "AGH_HOST=127.0.0.1"
+set "FORTRESS_DIR=C:\AdGuardHome"
+if exist "%SCRIPT_DIR%\ai_dns_guard.js" (
+  set "FORTRESS_DIR=%SCRIPT_DIR%"
+) else if exist "%PARENT_DIR%\scripts\ai_dns_guard.js" (
+  set "FORTRESS_DIR=%PARENT_DIR%"
+)
+
+if "%AGH_HOST%"=="" set "AGH_HOST=127.0.0.1"
 if "%AGH_PORT%"=="" set "AGH_PORT=3000"
 
 set "NODE_EXE=%FORTRESS_DIR%\node\node.exe"

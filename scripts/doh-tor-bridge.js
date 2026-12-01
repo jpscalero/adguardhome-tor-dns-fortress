@@ -80,6 +80,14 @@ if (opts.help) {
     process.exit(0);
 }
 
+function resolveBaseDir(dir) {
+    if (process.env.FORTRESS_DIR) return process.env.FORTRESS_DIR;
+    const isDeployed = fs.existsSync(path.join(dir, 'AdGuardHome.exe')) ||
+        fs.existsSync(path.join(dir, 'AdGuardHome.yaml'));
+    return isDeployed ? dir : path.resolve(dir, '..');
+}
+
+const BASE_DIR = resolveBaseDir(__dirname);
 const LISTEN_HOST = String(opts.listenHost || '127.0.0.1');
 const LISTEN_PORT = Number(opts.listenPort || 5336);
 const SOCKS_HOST = String(opts.socksHost || '127.0.0.1');
@@ -87,8 +95,9 @@ const SOCKS_PORT = Number(opts.socksPort || 9050);
 const TIMEOUT_MS = Number(opts.timeout || 12000);
 const MAX_INFLIGHT = Number(opts.maxInflight || 32);
 const QUEUE_LIMIT = Number(opts.queueLimit || 256);
+const SESSION_IDLE_MS = 55000;
 const LOG_FILE = String(opts.logFile || '');
-const STATUS_FILE = String(opts.statusFile || path.join(__dirname, 'data', 'doh-bridge-status.json'));
+const STATUS_FILE = String(opts.statusFile || path.join(BASE_DIR, 'data', 'doh-bridge-status.json'));
 
 const DEFAULT_UPSTREAMS = [
     { url: 'https://9.9.9.9/dns-query', sni: 'dns.quad9.net' },
@@ -211,17 +220,26 @@ function writeStatus(force) {
     if (!force && (now - lastStatusWrite) < 1000) return;
     lastStatusWrite = now;
     status.updatedAt = new Date().toISOString();
+    const serialized = JSON.stringify(status, null, 2);
+    const tmp = STATUS_FILE + '.' + process.pid + '.tmp';
     try {
         fs.mkdirSync(path.dirname(STATUS_FILE), { recursive: true });
-        const tmp = STATUS_FILE + '.tmp';
-        fs.writeFileSync(tmp, JSON.stringify(status, null, 2), 'utf8');
-        fs.renameSync(tmp, STATUS_FILE);
+        fs.writeFileSync(tmp, serialized, 'utf8');
+        try {
+            fs.renameSync(tmp, STATUS_FILE);
+        } catch (renameErr) {
+            try { fs.unlinkSync(tmp); } catch (unlinkErr) { /* ignorar */ }
+            fs.writeFileSync(STATUS_FILE, serialized, 'utf8');
+        }
     } catch (err) {
+        try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (unlinkErr) { /* ignorar */ }
         // El estado es diagnostico; no debe tumbar el puente.
     }
 }
 
-writeStatus(true);
+    if (require.main === module) {
+        writeStatus(true);
+    }
 
 function encodeSocksHost(host) {
     const family = net.isIP(host);
@@ -237,9 +255,10 @@ function encodeSocksHost(host) {
     return Buffer.concat([Buffer.from([0x03, name.length]), name]);
 }
 
-function socksConnect(destHost, destPort, timeoutMs) {
+function socksConnect(destHost, destPort, timeoutMs, onSocket) {
     return new Promise((resolve, reject) => {
         const socket = net.connect({ host: SOCKS_HOST, port: SOCKS_PORT });
+        if (typeof onSocket === 'function') onSocket(socket);
         let buffer = Buffer.alloc(0);
         let stage = 'greeting';
         let settled = false;
@@ -249,6 +268,7 @@ function socksConnect(destHost, destPort, timeoutMs) {
             clearTimeout(timer);
             socket.removeListener('data', onData);
             socket.removeListener('error', onError);
+            socket.removeListener('close', onClose);
         }
         function fail(err) {
             if (settled) return;
@@ -259,6 +279,9 @@ function socksConnect(destHost, destPort, timeoutMs) {
         }
         function onError(err) {
             fail(err);
+        }
+        function onClose() {
+            fail(new Error('Socket SOCKS5 cerrado durante el handshake.'));
         }
         function onData(chunk) {
             buffer = Buffer.concat([buffer, chunk]);
@@ -305,6 +328,7 @@ function socksConnect(destHost, destPort, timeoutMs) {
         });
         socket.on('data', onData);
         socket.on('error', onError);
+        socket.on('close', onClose);
     });
 }
 
@@ -347,70 +371,212 @@ function tlsConnect(socket, upstream, timeoutMs) {
     });
 }
 
-function h2Post(secure, upstream, query, timeoutMs) {
+const sessionPool = new Map();
+
+function evictUpstreamSession(upstream, entry, forceDestroy) {
+    if (!entry) return;
+    if (entry.idleTimer) {
+        clearTimeout(entry.idleTimer);
+        entry.idleTimer = null;
+    }
+    if (sessionPool.get(upstream.raw) === entry) {
+        sessionPool.delete(upstream.raw);
+    }
+    if (entry.session) {
+        try {
+            if (forceDestroy) {
+                if (!entry.session.destroyed) entry.session.destroy();
+            } else if (!entry.session.closed && !entry.session.destroyed) {
+                entry.session.close();
+            }
+        } catch (err) { /* ya cerrado */ }
+    }
+    const destroySockets = () => {
+        if (entry.secure && !entry.secure.destroyed) entry.secure.destroy();
+        if (entry.socket && !entry.socket.destroyed) entry.socket.destroy();
+    };
+    if (forceDestroy) {
+        destroySockets();
+    } else {
+        const t = setTimeout(destroySockets, 2000);
+        if (t.unref) t.unref();
+    }
+}
+
+function touchIdleTimer(upstream, entry) {
+    if (entry.idleTimer) clearTimeout(entry.idleTimer);
+    entry.idleTimer = setTimeout(() => {
+        evictUpstreamSession(upstream, entry, false);
+    }, SESSION_IDLE_MS);
+    if (entry.idleTimer.unref) entry.idleTimer.unref();
+}
+
+function closeAllSessions() {
+    for (const [raw, entry] of Array.from(sessionPool.entries())) {
+        evictUpstreamSession({ raw }, entry, true);
+    }
+}
+
+function withCallerTimeout(promise, timeoutMs, message) {
     return new Promise((resolve, reject) => {
         let settled = false;
-        let session = null;
+        const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            reject(new Error(message));
+        }, timeoutMs);
+        promise.then(
+            (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(val);
+            },
+            (err) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                reject(err);
+            }
+        );
+    });
+}
+
+async function getOrCreateSession(upstream, timeoutMs) {
+    const existing = sessionPool.get(upstream.raw);
+    if (existing && existing.session && !existing.session.closed && !existing.session.destroyed &&
+        existing.secure && !existing.secure.destroyed) {
+        touchIdleTimer(upstream, existing);
+        return { entry: existing, reused: true };
+    }
+    if (existing && existing.connectingPromise) {
+        const readyEntry = await withCallerTimeout(existing.connectingPromise, timeoutMs, 'Timeout esperando sesion HTTP/2.');
+        touchIdleTimer(upstream, readyEntry);
+        return { entry: readyEntry, reused: true };
+    }
+
+    const entry = {
+        session: null,
+        secure: null,
+        socket: null,
+        connectingPromise: null,
+        idleTimer: null
+    };
+
+    entry.connectingPromise = (async () => {
+        const connectBudget = Math.max(timeoutMs, TIMEOUT_MS);
+        const connectDeadline = Date.now() + connectBudget;
+        const rem = () => Math.max(1, connectDeadline - Date.now());
+        let socket = null;
+        let secure = null;
+        try {
+            socket = await socksConnect(upstream.host, upstream.port, rem(), (s) => { entry.socket = s; });
+            secure = await tlsConnect(socket, upstream, rem());
+            const session = http2.connect('https://' + upstream.sni, {
+                createConnection: () => secure,
+                settings: { enablePush: false }
+            });
+            entry.socket = socket;
+            entry.secure = secure;
+            entry.session = session;
+
+            session.on('error', () => evictUpstreamSession(upstream, entry, true));
+            session.on('frameError', () => evictUpstreamSession(upstream, entry, true));
+            session.on('goaway', () => evictUpstreamSession(upstream, entry, false));
+            session.on('close', () => evictUpstreamSession(upstream, entry, true));
+            secure.on('error', () => evictUpstreamSession(upstream, entry, true));
+            secure.on('close', () => evictUpstreamSession(upstream, entry, true));
+            socket.on('error', () => evictUpstreamSession(upstream, entry, true));
+
+            entry.connectingPromise = null;
+            touchIdleTimer(upstream, entry);
+            return entry;
+        } catch (err) {
+            entry.connectingPromise = null;
+            if (secure && !secure.destroyed) secure.destroy();
+            if (socket && !socket.destroyed) socket.destroy();
+            evictUpstreamSession(upstream, entry, true);
+            throw err;
+        }
+    })();
+    // Evita que un rechazo tardio en segundo plano tras vencer withCallerTimeout
+    // dispare process.on('unhandledRejection') y mate el proceso del puente.
+    entry.connectingPromise.catch(() => {});
+
+    sessionPool.set(upstream.raw, entry);
+    const readyEntry = await withCallerTimeout(entry.connectingPromise, timeoutMs, 'Timeout conectando sesion HTTP/2.');
+    return { entry: readyEntry, reused: false };
+}
+
+function h2PostOnSession(entry, upstream, query, timeoutMs) {
+    return new Promise((resolve, reject) => {
+        let settled = false;
         let request = null;
         let httpStatus = 0;
+        let gotResponseHeaders = false;
         const chunks = [];
-        const timer = setTimeout(() => fail(new Error('Timeout DoH/HTTP2.')), timeoutMs);
+        const timer = setTimeout(() => {
+            if (request) {
+                try { request.close(http2.constants.NGHTTP2_CANCEL); } catch (err) { /* ya cerrado */ }
+            }
+            fail(new Error('Timeout DoH/HTTP2.'), false);
+        }, timeoutMs);
 
-        function cleanup() {
+        function cleanupStream() {
             clearTimeout(timer);
             if (request) {
                 try { request.close(); } catch (err) { /* ya cerrado */ }
             }
-            if (session) {
-                try { session.close(); } catch (err) { /* ya cerrado */ }
-            }
-            if (!secure.destroyed) secure.destroy();
         }
-        function fail(err) {
+        function fail(err, evictSession) {
             if (settled) return;
             settled = true;
-            cleanup();
+            cleanupStream();
+            if (!gotResponseHeaders) {
+                err.retryableOnFreshSession = true;
+            }
+            if (evictSession) {
+                evictUpstreamSession(upstream, entry, true);
+            }
             reject(err);
         }
         function finish() {
             if (settled) return;
             settled = true;
-            cleanup();
+            cleanupStream();
+            touchIdleTimer(upstream, entry);
             resolve(Buffer.concat(chunks));
         }
 
-        try {
-            session = http2.connect('https://' + upstream.sni, {
-                createConnection: () => secure,
-                settings: { enablePush: false }
-            });
-        } catch (err) {
-            fail(err);
+        if (!entry.session || entry.session.closed || entry.session.destroyed) {
+            const staleErr = new Error('Sesion HTTP/2 cerrada.');
+            staleErr.retryableOnFreshSession = true;
+            evictUpstreamSession(upstream, entry, true);
+            clearTimeout(timer);
+            reject(staleErr);
             return;
         }
 
-        session.on('error', fail);
-        session.on('goaway', (code) => fail(new Error('HTTP/2 GOAWAY ' + code + '.')));
-
         try {
-            request = session.request({
+            request = entry.session.request({
                 ':method': 'POST',
                 ':path': upstream.path,
                 ':authority': upstream.sni,
                 'content-type': 'application/dns-message',
                 'accept': 'application/dns-message',
                 'content-length': query.length,
-                'user-agent': 'AdGuardHome-Fortress-DoH-Tor/2.0'
+                'user-agent': 'AdGuardHome-Fortress-DoH-Tor/2.1'
             });
         } catch (err) {
-            fail(err);
+            fail(err, true);
             return;
         }
 
         request.on('response', (headers) => {
+            gotResponseHeaders = true;
             httpStatus = Number(headers[':status']);
             if (httpStatus !== 200) {
-                fail(new Error('DoH devolvio HTTP ' + httpStatus + '.'));
+                fail(new Error('DoH devolvio HTTP ' + httpStatus + '.'), httpStatus >= 500);
             }
         });
         request.on('data', (chunk) => {
@@ -419,19 +585,24 @@ function h2Post(secure, upstream, query, timeoutMs) {
         request.on('end', () => {
             if (settled) return;
             if (httpStatus !== 200) {
-                fail(new Error('DoH devolvio HTTP ' + httpStatus + '.'));
+                fail(new Error('DoH devolvio HTTP ' + httpStatus + '.'), !gotResponseHeaders || httpStatus >= 500);
                 return;
             }
             if (chunks.length === 0) {
-                fail(new Error('DoH devolvio una respuesta vacia.'));
+                fail(new Error('DoH devolvio una respuesta vacia.'), false);
                 return;
             }
             finish();
         });
-        request.on('error', fail);
+        request.on('close', () => {
+            if (!settled) {
+                fail(new Error('Stream HTTP/2 cerrado antes de completar respuesta.'), !gotResponseHeaders);
+            }
+        });
+        request.on('error', (err) => fail(err, true));
         request.setTimeout(timeoutMs, () => {
             try { request.close(http2.constants.NGHTTP2_CANCEL); } catch (err) { /* ya cerrado */ }
-            fail(new Error('Timeout HTTP/2.'));
+            fail(new Error('Timeout HTTP/2.'), false);
         });
         request.end(query);
     });
@@ -440,15 +611,26 @@ function h2Post(secure, upstream, query, timeoutMs) {
 async function queryUpstream(upstream, query) {
     const deadline = Date.now() + TIMEOUT_MS;
     const remaining = () => Math.max(1, deadline - Date.now());
-    let socket = null;
+    const first = await getOrCreateSession(upstream, remaining());
     try {
-        socket = await socksConnect(upstream.host, upstream.port, remaining());
-        const secure = await tlsConnect(socket, upstream, remaining());
-        return await h2Post(secure, upstream, query, remaining());
+        return await h2PostOnSession(first.entry, upstream, query, remaining());
     } catch (err) {
-        if (socket && !socket.destroyed) socket.destroy();
+        if (first.reused && err && err.retryableOnFreshSession && remaining() > 1500) {
+            const fresh = await getOrCreateSession(upstream, remaining());
+            return await h2PostOnSession(fresh.entry, upstream, query, remaining());
+        }
         throw err;
     }
+}
+
+function normalizeDnsResponseId(query, response) {
+    if (!Buffer.isBuffer(query) || !Buffer.isBuffer(response)) return response;
+    if (query.length < 12 || response.length < 12) return response;
+    const queryId = query.readUInt16BE(0);
+    if (response.readUInt16BE(0) === queryId) return response;
+    const copy = Buffer.from(response);
+    copy.writeUInt16BE(queryId, 0);
+    return copy;
 }
 
 async function forward(query) {
@@ -459,7 +641,7 @@ async function forward(query) {
         try {
             const response = await queryUpstream(upstream, query);
             status.lastUpstream = upstream.raw;
-            return response;
+            return normalizeDnsResponseId(query, response);
         } catch (err) {
             lastError = err;
             log('WARN upstream ' + upstream.raw + ': ' + err.message, 'upstream:' + upstream.raw + ':' + err.message);
@@ -509,128 +691,149 @@ function schedule(task) {
     return true;
 }
 
-const udpServer = dgram.createSocket('udp4');
-udpServer.on('message', (message, remote) => {
-    if (message.length < 12) return;
-    status.totalQueries++;
-    const accepted = schedule(async () => {
-        try {
-            const response = await forward(message);
-            status.successes++;
-            status.consecutiveFailures = 0;
-            status.lastSuccessAt = new Date().toISOString();
-            status.lastError = null;
-            if (!udpServer.closed) udpServer.send(response, remote.port, remote.address);
-        } catch (err) {
-            status.failures++;
-            status.consecutiveFailures++;
-            status.lastFailureAt = new Date().toISOString();
-            status.lastError = err.message;
-            log('ERROR UDP ' + err.message, 'udp:' + err.message);
+function startBridgeServers() {
+    const udpServer = dgram.createSocket('udp4');
+    udpServer.on('message', (message, remote) => {
+        if (message.length < 12) return;
+        status.totalQueries++;
+        const accepted = schedule(async () => {
+            try {
+                const response = await forward(message);
+                status.successes++;
+                status.consecutiveFailures = 0;
+                status.lastSuccessAt = new Date().toISOString();
+                status.lastError = null;
+                if (!udpServer.closed) udpServer.send(response, remote.port, remote.address);
+            } catch (err) {
+                status.failures++;
+                status.consecutiveFailures++;
+                status.lastFailureAt = new Date().toISOString();
+                status.lastError = err.message;
+                log('ERROR UDP ' + err.message, 'udp:' + err.message);
+                const servfail = makeServfail(message);
+                if (servfail && !udpServer.closed) udpServer.send(servfail, remote.port, remote.address);
+            } finally {
+                writeStatus(false);
+            }
+        });
+        if (!accepted) {
             const servfail = makeServfail(message);
             if (servfail && !udpServer.closed) udpServer.send(servfail, remote.port, remote.address);
-        } finally {
-            writeStatus(false);
         }
     });
-    if (!accepted) {
-        const servfail = makeServfail(message);
-        if (servfail && !udpServer.closed) udpServer.send(servfail, remote.port, remote.address);
-    }
-});
-udpServer.on('error', (err) => {
-    log('FATAL UDP ' + err.message, 'fatal:udp');
-    process.exit(1);
-});
-udpServer.bind(LISTEN_PORT, LISTEN_HOST, () => {
-    log('DNS local escuchando en ' + LISTEN_HOST + ':' + LISTEN_PORT + ' (UDP, HTTP/2).');
-});
+    udpServer.on('error', (err) => {
+        log('FATAL UDP ' + err.message, 'fatal:udp');
+        process.exit(1);
+    });
+    udpServer.bind(LISTEN_PORT, LISTEN_HOST, () => {
+        log('DNS local escuchando en ' + LISTEN_HOST + ':' + LISTEN_PORT + ' (UDP, HTTP/2).');
+    });
 
-const tcpServer = net.createServer((socket) => {
-    let buffer = Buffer.alloc(0);
-    socket.setTimeout(30000, () => socket.destroy());
-    socket.on('error', () => {});
-    socket.on('data', (chunk) => {
-        buffer = Buffer.concat([buffer, chunk]);
-        while (buffer.length >= 2) {
-            const length = buffer.readUInt16BE(0);
-            if (length === 0 || buffer.length < 2 + length) break;
-            const query = Buffer.from(buffer.subarray(2, 2 + length));
-            buffer = buffer.subarray(2 + length);
-            status.totalQueries++;
-            const accepted = schedule(async () => {
-                try {
-                    const response = await forward(query);
-                    status.successes++;
-                    status.consecutiveFailures = 0;
-                    status.lastSuccessAt = new Date().toISOString();
-                    status.lastError = null;
-                    if (socket.destroyed) return;
-                    const framed = Buffer.alloc(2 + response.length);
-                    framed.writeUInt16BE(response.length, 0);
-                    response.copy(framed, 2);
-                    socket.write(framed);
-                } catch (err) {
-                    status.failures++;
-                    status.consecutiveFailures++;
-                    status.lastFailureAt = new Date().toISOString();
-                    status.lastError = err.message;
-                    log('ERROR TCP ' + err.message, 'tcp:' + err.message);
-                    if (!socket.destroyed) {
-                        const servfail = makeServfail(query);
-                        if (servfail) {
-                            const framed = Buffer.alloc(2 + servfail.length);
-                            framed.writeUInt16BE(servfail.length, 0);
-                            servfail.copy(framed, 2);
-                            socket.write(framed);
+    const tcpServer = net.createServer((socket) => {
+        let buffer = Buffer.alloc(0);
+        socket.setTimeout(30000, () => socket.destroy());
+        socket.on('error', () => {});
+        socket.on('data', (chunk) => {
+            buffer = Buffer.concat([buffer, chunk]);
+            while (buffer.length >= 2) {
+                const length = buffer.readUInt16BE(0);
+                if (length === 0 || buffer.length < 2 + length) break;
+                const query = Buffer.from(buffer.subarray(2, 2 + length));
+                buffer = buffer.subarray(2 + length);
+                status.totalQueries++;
+                const accepted = schedule(async () => {
+                    try {
+                        const response = await forward(query);
+                        status.successes++;
+                        status.consecutiveFailures = 0;
+                        status.lastSuccessAt = new Date().toISOString();
+                        status.lastError = null;
+                        if (socket.destroyed) return;
+                        const framed = Buffer.alloc(2 + response.length);
+                        framed.writeUInt16BE(response.length, 0);
+                        response.copy(framed, 2);
+                        socket.write(framed);
+                    } catch (err) {
+                        status.failures++;
+                        status.consecutiveFailures++;
+                        status.lastFailureAt = new Date().toISOString();
+                        status.lastError = err.message;
+                        log('ERROR TCP ' + err.message, 'tcp:' + err.message);
+                        if (!socket.destroyed) {
+                            const servfail = makeServfail(query);
+                            if (servfail) {
+                                const framed = Buffer.alloc(2 + servfail.length);
+                                framed.writeUInt16BE(servfail.length, 0);
+                                servfail.copy(framed, 2);
+                                socket.write(framed);
+                            }
                         }
-                        socket.end();
+                    } finally {
+                        writeStatus(false);
                     }
-                } finally {
-                    writeStatus(false);
-                }
-            });
-            if (!accepted && !socket.destroyed) {
-                const servfail = makeServfail(query);
-                if (servfail) {
-                    const framed = Buffer.alloc(2 + servfail.length);
-                    framed.writeUInt16BE(servfail.length, 0);
-                    servfail.copy(framed, 2);
-                    socket.write(framed);
+                });
+                if (!accepted && !socket.destroyed) {
+                    const servfail = makeServfail(query);
+                    if (servfail) {
+                        const framed = Buffer.alloc(2 + servfail.length);
+                        framed.writeUInt16BE(servfail.length, 0);
+                        servfail.copy(framed, 2);
+                        socket.write(framed);
+                    }
                 }
             }
-        }
+        });
     });
-});
-tcpServer.on('error', (err) => {
-    log('FATAL TCP ' + err.message, 'fatal:tcp');
-    process.exit(1);
-});
-tcpServer.listen(LISTEN_PORT, LISTEN_HOST, () => {
-    log('DNS local escuchando en ' + LISTEN_HOST + ':' + LISTEN_PORT + ' (TCP, HTTP/2).');
-});
+    tcpServer.on('error', (err) => {
+        log('FATAL TCP ' + err.message, 'fatal:tcp');
+        process.exit(1);
+    });
+    tcpServer.listen(LISTEN_PORT, LISTEN_HOST, () => {
+        log('DNS local escuchando en ' + LISTEN_HOST + ':' + LISTEN_PORT + ' (TCP, HTTP/2).');
+    });
 
-log('Puente DoH-over-Tor iniciado. SOCKS5 ' + SOCKS_HOST + ':' + SOCKS_PORT +
-    '; upstreams: ' + upstreams.map((u) => u.raw + ' sni=' + u.sni).join(', '));
-writeStatus(true);
-
-function shutdown(signal) {
-    log('Deteniendo por ' + signal + '.', 'shutdown:' + signal);
-    try { udpServer.close(); } catch (err) { /* ya cerrado */ }
-    try { tcpServer.close(); } catch (err) { /* ya cerrado */ }
+    log('Puente DoH-over-Tor iniciado. SOCKS5 ' + SOCKS_HOST + ':' + SOCKS_PORT +
+        '; upstreams: ' + upstreams.map((u) => u.raw + ' sni=' + u.sni).join(', '));
     writeStatus(true);
-    process.exit(0);
+
+    function shutdown(signal) {
+        log('Deteniendo por ' + signal + '.', 'shutdown:' + signal);
+        closeAllSessions();
+        try { udpServer.close(); } catch (err) { /* ya cerrado */ }
+        try { tcpServer.close(); } catch (err) { /* ya cerrado */ }
+        writeStatus(true);
+        process.exit(0);
+    }
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGBREAK', () => shutdown('SIGBREAK'));
+    process.on('uncaughtException', (err) => {
+        log('FATAL ' + (err.stack || err), 'fatal:uncaught');
+        closeAllSessions();
+        writeStatus(true);
+        process.exit(1);
+    });
+    process.on('unhandledRejection', (err) => {
+        log('FATAL ' + (err && err.stack ? err.stack : err), 'fatal:rejection');
+        closeAllSessions();
+        writeStatus(true);
+        process.exit(1);
+    });
 }
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGBREAK', () => shutdown('SIGBREAK'));
-process.on('uncaughtException', (err) => {
-    log('FATAL ' + (err.stack || err), 'fatal:uncaught');
-    writeStatus(true);
-    process.exit(1);
-});
-process.on('unhandledRejection', (err) => {
-    log('FATAL ' + (err && err.stack ? err.stack : err), 'fatal:rejection');
-    writeStatus(true);
-    process.exit(1);
-});
+
+if (require.main === module) {
+    startBridgeServers();
+}
+
+module.exports = {
+    parseArgs,
+    resolveBaseDir,
+    isLoopback,
+    encodeSocksHost,
+    makeServfail,
+    normalizeDnsResponseId,
+    withCallerTimeout,
+    getOrCreateSession,
+    sessionPool,
+    closeAllSessions
+};

@@ -115,7 +115,21 @@ function Test-RepairCooldown {
     return (((Get-Date) - $Last).TotalSeconds -ge $Seconds)
 }
 
-Write-WatchdogLog "INFO" "Watchdog de Autorreparacion v3.0 iniciado. Monitoreando Tor, AdGuard Home, puente DoH, GoodbyeDPI, Centinela AI y Decoy DNS..."
+$watchdogMutex = New-Object System.Threading.Mutex($false, 'Local\FortressWatchdog')
+$watchdogMutexAcquired = $false
+try {
+    $watchdogMutexAcquired = $watchdogMutex.WaitOne(0)
+} catch [System.Threading.AbandonedMutexException] {
+    $watchdogMutexAcquired = $true
+} catch {
+    $watchdogMutexAcquired = $false
+}
+if (-not $watchdogMutexAcquired) {
+    $watchdogMutex.Dispose()
+    exit 0
+}
+
+Write-WatchdogLog "INFO" "Watchdog de Autorreparacion v3.1 iniciado. Monitoreando Tor, AdGuard Home, puente DoH, GoodbyeDPI, Centinela AI y Decoy DNS..."
 
 # Check prior heartbeat on startup
 try {
@@ -172,12 +186,18 @@ while ($true) {
                         Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando Tor Service por falta de respuesta en puerto 9050..."
                         Add-FortressEvent -Code 'TOR_RESTART' -Level 'WARN' -Message 'Puerto 9050 sin respuesta; reinicio de Tor.' -AdGuardDir $AdGuardDir
                         $lastTorRestart = Get-Date
-                        if ($torSvc -and $torSvc.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running) {
-                            Start-Service -Name "tor" -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 5
-                        } else {
-                            Write-WatchdogLog "WARN" "Tor sigue ejecutandose pero 9050 no responde; no se reinicia automaticamente para evitar bloqueos. Revisa Tor manualmente."
+                        if ($torSvc -and $torSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) {
+                            Stop-Service -Name "tor" -Force -ErrorAction SilentlyContinue
+                            Start-Sleep -Seconds 2
+                            $torCheckStop = Get-Service -Name "tor" -ErrorAction SilentlyContinue
+                            if ($torCheckStop -and $torCheckStop.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped) {
+                                Get-Process -Name "tor" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                                Start-Sleep -Seconds 1
+                            }
                         }
+                        Start-Service -Name "tor" -ErrorAction SilentlyContinue
+                        Start-Sleep -Seconds 5
+                        $torPortOpen = Test-PortOpen -IP "127.0.0.1" -Port 9050 -TimeoutMs 2000
                         $torFailCount = 0
                     } elseif ($cycle % 10 -eq 0) {
                         Write-WatchdogLog "WARN" "Tor sigue sin responder; reinicio en espera por cooldown de 5 minutos."
@@ -202,7 +222,7 @@ while ($true) {
         try {
             $bridgePortOpen = Test-PortOpen -IP "127.0.0.1" -Port 5336 -TimeoutMs 1500
             if ($bridgePortOpen) {
-                $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 8000
+                $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 12000
                 if ($bridgeProbe.Success) {
                     $bridgeHealthy = $true
                 } else {
@@ -225,7 +245,7 @@ while ($true) {
                 Start-ScheduledTask -TaskName "AdGuardHome_Fortress_DoHBridge" -ErrorAction SilentlyContinue
                 Start-Sleep -Seconds 4
                 if (Test-PortOpen -IP "127.0.0.1" -Port 5336 -TimeoutMs 2000) {
-                    $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 8000
+                    $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 12000
                     $bridgeHealthy = [bool]$bridgeProbe.Success
                 }
                 if ($bridgeHealthy) {
@@ -268,17 +288,22 @@ while ($true) {
                 $dnsProbe = Test-FortressDnsQuery -Name 'example.com' -Port 53 -TimeoutMs 12000
                 $aghDnsHealthy = [bool]$dnsProbe.Success
                 if (-not $aghDnsHealthy) {
-                    $aghFailCount++
-                    Write-WatchdogLog "WARN" "AdGuard Home no respondio consulta DNS real (Fallo $aghFailCount de 2): $($dnsProbe.Error)."
-                    if ($aghFailCount -ge 2 -and (Test-RepairCooldown -Last $lastAghRestart -Seconds 300)) {
-                        Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando AdGuard Home por falta de respuesta DNS..."
-                        Add-FortressEvent -Code 'ADGUARD_RESTART' -Level 'WARN' -Message 'AdGuard no resuelve con el puente sano; reinicio controlado.' -AdGuardDir $AdGuardDir
-                        $lastAghRestart = Get-Date
-                        Restart-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
-                        Start-Sleep -Seconds 4
+                    if (-not $bridgeHealthy) {
                         $aghFailCount = 0
-                    } elseif ($aghFailCount -ge 2) {
-                        Write-WatchdogLog "WARN" "AdGuard sigue sin resolver; reinicio en espera por cooldown de 5 minutos."
+                        Write-WatchdogLog "WARN" "AdGuard Home no pudo resolver porque el puente/upstream no esta sano ($($dnsProbe.Error)); se omite reiniciar AdGuard."
+                    } else {
+                        $aghFailCount++
+                        Write-WatchdogLog "WARN" "AdGuard Home no respondio consulta DNS real (Fallo $aghFailCount de 2): $($dnsProbe.Error)."
+                        if ($aghFailCount -ge 2 -and (Test-RepairCooldown -Last $lastAghRestart -Seconds 300)) {
+                            Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando AdGuard Home por falta de respuesta DNS..."
+                            Add-FortressEvent -Code 'ADGUARD_RESTART' -Level 'WARN' -Message 'AdGuard no resuelve con el puente sano; reinicio controlado.' -AdGuardDir $AdGuardDir
+                            $lastAghRestart = Get-Date
+                            Restart-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
+                            Start-Sleep -Seconds 4
+                            $aghFailCount = 0
+                        } elseif ($aghFailCount -ge 2) {
+                            Write-WatchdogLog "WARN" "AdGuard sigue sin resolver; reinicio en espera por cooldown de 5 minutos."
+                        }
                     }
                 } else {
                     if ($aghFailCount -gt 0) {
@@ -317,8 +342,13 @@ while ($true) {
                         Write-WatchdogLog "WARN" "Cambio de IP de red detectado ($boundIp -> $activeIp). Actualizando bind_hosts..."
                         $newBlock = $bindBlock.Replace($boundIp, $activeIp)
                         $cfg = $cfg.Replace($bindBlock, $newBlock)
+                        Stop-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
+                        try {
+                            $aghWait = Get-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
+                            if ($aghWait) { $aghWait.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) }
+                        } catch { Start-Sleep -Seconds 2 }
                         [System.IO.File]::WriteAllText($cfgPath, $cfg, (New-Object System.Text.UTF8Encoding($false)))
-                        Restart-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
+                        Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
                         Write-WatchdogLog "HEAL" "[AUTO-REPAIR] AdGuard Home reconfigurado y reiniciado con la nueva IP activa ($activeIp)."
                     }
                 }
@@ -332,10 +362,17 @@ while ($true) {
         # --------------------------------------------------------------------------
         try {
             $allowedProcNames = @("AdGuardHome", "dnscache", "dnsched", "wslhost", "wslrelay")
-            $udp53 = Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue
+            $udp53 = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue)
             foreach ($ep in $udp53) {
                 $proc = Get-Process -Id $ep.OwningProcess -ErrorAction SilentlyContinue
                 if ($proc -and ($proc.Name -notin $allowedProcNames)) {
+                    $hostedSvcs = @(Get-CimInstance Win32_Service -Filter "ProcessId=$($ep.OwningProcess)" -ErrorAction SilentlyContinue)
+                    $hostsDnsCache = @($hostedSvcs | Where-Object { $_.Name -eq 'Dnscache' }).Count -gt 0
+                    $hostsSharedAccess = @($hostedSvcs | Where-Object { $_.Name -eq 'SharedAccess' }).Count -gt 0
+                    if ($hostsDnsCache) {
+                        continue
+                    }
+
                     $procPath = $proc.Path
                     Write-WatchdogLog "WARN" "Puerto 53 UDP ocupado por proceso no autorizado: $($proc.Name) (PID: $($proc.Id), Ruta: $procPath)."
 
@@ -343,25 +380,21 @@ while ($true) {
                     $regPath = "HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters"
                     Set-ItemProperty -Path $regPath -Name "IcsDnsEnabled" -Value 0 -Type DWord -ErrorAction SilentlyContinue
 
-                    # Check if process is SharedAccess svchost
-                    $saSvc = Get-Service -Name "SharedAccess" -ErrorAction SilentlyContinue
-                    $isSharedAccess = ($saSvc -and $saSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running)
-
                     # Try graceful stop of SharedAccess
                     Stop-Service SharedAccess -Force -ErrorAction SilentlyContinue
                     Start-Sleep -Seconds 2
 
                     # Verify if still holding port
-                    $stillHolding = Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue |
-                        Where-Object { $_.OwningProcess -eq $ep.OwningProcess }
+                    $stillHolding = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue |
+                        Where-Object { $_.OwningProcess -eq $ep.OwningProcess })
 
-                    if ($stillHolding) {
-                        # Only terminate if confirmed to be associated with SharedAccess / ipnathlp
-                        if ($isSharedAccess -or ($proc.Name -eq "svchost") -or ($procPath -like "*ipnathlp*")) {
+                    if ($stillHolding.Count -gt 0) {
+                        # Only terminate if confirmed to host SharedAccess / ipnathlp (never arbitrary svchost)
+                        if ($hostsSharedAccess -or ($procPath -like "*ipnathlp*")) {
                             Stop-Process -Id $ep.OwningProcess -Force -ErrorAction SilentlyContinue
                             Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Secuestrador ICS terminado forzosamente (PID: $($ep.OwningProcess))."
                         } else {
-                            Write-WatchdogLog "WARN" "El proceso $($proc.Name) (PID: $($proc.Id)) retiene el puerto 53 pero no coincide con ICS conocido. Omitiendo terminacion forzada para proteger el sistema."
+                            Write-WatchdogLog "WARN" "El proceso $($proc.Name) (PID: $($proc.Id)) retiene el puerto 53 pero no aloja SharedAccess. Omitiendo terminacion forzada para proteger el sistema."
                             continue
                         }
                     }
@@ -379,14 +412,14 @@ while ($true) {
         # 3. CENTINELA AI (ai_dns_guard.js) HEALTH CHECK
         # --------------------------------------------------------------------------
         try {
-            $aiProc = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*ai_dns_guard.js*" }
+            $aiProc = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*ai_dns_guard.js*" })
 
-            if (-not $aiProc -and -not $aghDnsHealthy) {
+            if ($aiProc.Count -eq 0 -and -not $aghDnsHealthy) {
                 if ($cycle % 10 -eq 0) {
                     Write-WatchdogLog "INFO" "Centinela AI no se relanza: AdGuard DNS no esta sano."
                 }
-            } elseif (-not $aiProc) {
+            } elseif ($aiProc.Count -eq 0) {
                 # ------------------------------------------------------------------
                 # Guardas anti-bucle (Fase 2):
                 #  - sin credenciales validas el centinela sale con codigo 1 y el
@@ -397,14 +430,23 @@ while ($true) {
                 if ($null -eq $script:launchBackoff) { $script:launchBackoff = @{} }
 
                 $envFile = Join-Path $AdGuardDir "config\.env"
+                if (-not (Test-Path $envFile)) { $envFile = Join-Path $AdGuardDir ".env" }
                 $hasAghPass = $false
                 $hasGeminiKey = $false
                 $aiMode = "aggregate"
                 if (Test-Path $envFile) {
                     try {
                         $envText = Get-Content -Path $envFile -Raw -ErrorAction Stop
-                        $hasAghPass = [bool]($envText -match "ADGUARD_PASSWORD\s*=\s*\S")
-                        $hasGeminiKey = [bool]($envText -match "GEMINI_API_KEY\s*=\s*\S")
+                        $aghMatch = [regex]::Match($envText, "(?m)^\s*ADGUARD_PASSWORD\s*=\s*(.+?)\s*$")
+                        if ($aghMatch.Success) {
+                            $aghVal = $aghMatch.Groups[1].Value.Trim().Trim('"').Trim("'")
+                            $hasAghPass = ($aghVal.Length -gt 0) -and ($aghVal -notmatch '^(?i)(cambia_esto|your_.*|change_.*|placeholder|changeme|tu_contrasena|__.*__)$')
+                        }
+                        $gemMatch = [regex]::Match($envText, "(?m)^\s*GEMINI_API_KEY\s*=\s*(.+?)\s*$")
+                        if ($gemMatch.Success) {
+                            $gemVal = $gemMatch.Groups[1].Value.Trim().Trim('"').Trim("'")
+                            $hasGeminiKey = ($gemVal.Length -gt 0) -and ($gemVal -notmatch '^(?i)(cambia_esto|your_.*|change_.*|placeholder|changeme|tu_contrasena|__.*__)$')
+                        }
                         $modeMatch = [regex]::Match($envText, "(?m)^\s*AI_MODE\s*=\s*(\w+)")
                         if ($modeMatch.Success) { $aiMode = $modeMatch.Groups[1].Value.ToLowerInvariant() }
                     } catch {
@@ -412,25 +454,26 @@ while ($true) {
                     }
                 }
 
-                $needsKey = ($aiMode -ne "off")
-                $aiLauncher = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                # En off/local/aggregate el centinela funciona sin GEMINI_API_KEY (usa heuristica local)
+                $needsKey = ($aiMode -eq "full")
+                $aiLauncher = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
                     Where-Object {
                         $_.CommandLine -and (
                             $_.CommandLine -like "*start_ai_guard*" -or
                             $_.CommandLine -like "*ocultar_guardia*" -or
                             $_.CommandLine -like "*ai_dns_guard.js*"
                         )
-                    }
+                    })
 
                 $last = $script:launchBackoff["ai"]
                 $cooling = ($last -and ((Get-Date) - $last).TotalSeconds -lt 300)
 
                 if (-not $hasAghPass -or ($needsKey -and -not $hasGeminiKey)) {
                     if (-not $cooling) {
-                        Write-WatchdogLog "WARN" "Centinela AI sin credenciales (ADGUARD_PASSWORD/GEMINI_API_KEY) o AI_MODE invalido. No se relanza."
+                        Write-WatchdogLog "WARN" "Centinela AI sin credenciales validas (ADGUARD_PASSWORD / GEMINI_API_KEY en modo full). No se relanza."
                         $script:launchBackoff["ai"] = Get-Date
                     }
-                } elseif ($aiLauncher) {
+                } elseif ($aiLauncher.Count -gt 0) {
                     if (-not $cooling) {
                         Write-WatchdogLog "INFO" "Lanzador del centinela AI ya en curso; se espera a que arranque."
                         $script:launchBackoff["ai"] = Get-Date
@@ -459,9 +502,9 @@ while ($true) {
                     }
 
                     Start-Sleep -Seconds 3
-                    $newAi = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-                        Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*ai_dns_guard.js*" }
-                    if ($newAi) {
+                    $newAi = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*ai_dns_guard.js*" })
+                    if ($newAi.Count -gt 0) {
                         Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Centinela AI relanzado con exito (PID: $($newAi[0].ProcessId))."
                         $script:launchBackoff.Remove("ai")
                     } else {
@@ -483,28 +526,28 @@ while ($true) {
         # 3.5. DECOY DNS TRAFFIC (decoy_dns.js) HEALTH CHECK
         # --------------------------------------------------------------------------
         try {
-            $decoyProc = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*decoy_dns.js*" }
+            $decoyProc = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*decoy_dns.js*" })
 
-            if (-not $decoyProc -and -not ($bridgeHealthy -and $aghDnsHealthy)) {
+            if ($decoyProc.Count -eq 0 -and -not ($bridgeHealthy -and $aghDnsHealthy)) {
                 if ($cycle % 10 -eq 0) {
                     Write-WatchdogLog "INFO" "Decoy no se relanza: pipeline no sano (bridge=$bridgeHealthy dns=$aghDnsHealthy)."
                 }
-            } elseif (-not $decoyProc) {
+            } elseif ($decoyProc.Count -eq 0) {
                 if ($null -eq $script:launchBackoff) { $script:launchBackoff = @{} }
 
-                $decoyLauncher = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                $decoyLauncher = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
                     Where-Object {
                         $_.CommandLine -and (
                             $_.CommandLine -like "*start_decoy*" -or
                             $_.CommandLine -like "*ocultar_decoy*" -or
                             $_.CommandLine -like "*decoy_dns.js*"
                         )
-                    }
+                    })
                 $lastDecoy = $script:launchBackoff["decoy"]
                 $coolingDecoy = ($lastDecoy -and ((Get-Date) - $lastDecoy).TotalSeconds -lt 300)
 
-                if ($decoyLauncher) {
+                if ($decoyLauncher.Count -gt 0) {
                     if (-not $coolingDecoy) {
                         Write-WatchdogLog "INFO" "Lanzador del generador decoy ya en curso; se espera a que arranque."
                         $script:launchBackoff["decoy"] = Get-Date
@@ -533,9 +576,9 @@ while ($true) {
                     }
 
                     Start-Sleep -Seconds 3
-                    $newDecoy = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-                        Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*decoy_dns.js*" }
-                    if ($newDecoy) {
+                    $newDecoy = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*decoy_dns.js*" })
+                    if ($newDecoy.Count -gt 0) {
                         Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Generador Decoy DNS relanzado con exito (PID: $($newDecoy[0].ProcessId))."
                         $script:launchBackoff.Remove("decoy")
                     } else {

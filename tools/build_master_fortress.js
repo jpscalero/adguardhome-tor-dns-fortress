@@ -1,26 +1,15 @@
 const fs = require('fs');
 const path = require('path');
+const { parseTopLevelSections } = require('./generate_config');
 
-const ADGUARD_DIR = process.env.FORTRESS_DIR || 'C:\\AdGuardHome';
-let originalFile = process.env.CONFIG_SOURCE || process.argv[2] || path.join(ADGUARD_DIR, 'AdGuardHome.yaml.bak');
-const outputFile = process.env.CONFIG_TARGET || process.argv[3] || path.join(ADGUARD_DIR, 'AdGuardHome_fortress.yaml');
+function buildMasterFortressConfig(originalText, adguardDir = 'C:\\AdGuardHome', localIp = '__YOUR_LOCAL_IP__') {
+  const { sections, order } = parseTopLevelSections(originalText);
+  const certPath = path.join(adguardDir, 'cert.pem').replace(/\\/g, '\\\\');
+  const keyPath = path.join(adguardDir, 'key.pem').replace(/\\/g, '\\\\');
+  const usersSection = sections.get('users') || `users:\n  - name: __YOUR_USERNAME__\n    password: __YOUR_BCRYPT_HASH__`;
 
-if (!fs.existsSync(originalFile)) {
-  const fallback = path.join(ADGUARD_DIR, 'AdGuardHome.yaml');
-  if (fs.existsSync(fallback)) {
-    originalFile = fallback;
-  } else {
-    console.error(`❌ Error: Source file not found at ${originalFile}`);
-    console.error('Please specify a valid source config file via FORTRESS_DIR, CONFIG_SOURCE, or CLI argument.');
-    process.exit(1);
-  }
-}
-
-const original = fs.readFileSync(originalFile, 'utf8');
-const lines = original.split(/\r?\n/);
-
-// Lines 1-21: http, users, auth, etc.
-const head = `http:
+  const head = `schema_version: 35
+http:
   pprof:
     port: 6060
     enabled: false
@@ -31,20 +20,19 @@ const head = `http:
       - GET /dns-query/{ClientID}
       - POST /dns-query/{ClientID}
     insecure_enabled: false
-  address: 0.0.0.0:80
+  address: 127.0.0.1:3000
   session_ttl: 24h
-users:
-  - name: __YOUR_USERNAME__
-    password: __YOUR_BCRYPT_HASH__
+${usersSection}
 auth_attempts: 3
 block_auth_min: 30
-http_proxy: ""
+http_proxy: socks5://127.0.0.1:9050
 language: es
 theme: dark`;
 
 const newDns = `dns:
   bind_hosts:
-    - 0.0.0.0
+    - 127.0.0.1
+    - ::1
   port: 53
   anonymize_client_ip: true
   ratelimit: 40
@@ -52,37 +40,19 @@ const newDns = `dns:
   ratelimit_subnet_len_ipv6: 56
   ratelimit_whitelist:
     - 127.0.0.1
-    - __YOUR_LOCAL_IP__
-    # Add additional trusted LAN IPs below:
-    # - 192.168.x.x
+    - ::1
   refuse_any: true
+  # >>> FORTRESS-UPSTREAM >>>
   upstream_dns:
-    - https://base.dns.mullvad.net/dns-query
-    - tls://base.dns.mullvad.net
-    - quic://dns.quad9.net
-    - tls://dns.quad9.net
-    - https://dns.quad9.net/dns-query
-    - quic://dns.adguard-dns.com
-    - https://freedns.controld.com/p2
-    - tls://p2.freedns.controld.com
-    - https://security.cloudflare-dns.com/dns-query
-    - tls://security.cloudflare-dns.com
-    - sdns://AQIAAAAAAAAAETk0LjE0MC4xNC4xNDo1NDQzINErR_JS3PLCu_iZEIbq95zkSV2LFsigxDIuUso_OQhzIjIuZG5zY3J5cHQuZGVmYXVsdC5uczEuYWRndWFyZC5jb20
+    - 127.0.0.1:5336
+    - '[/onion/]127.0.0.1:5350'
   upstream_dns_file: ""
   bootstrap_dns:
-    - https://9.9.9.9/dns-query
-    - https://1.1.1.2/dns-query
-    - tls://9.9.9.9
-    - tls://1.1.1.2
-    - 9.9.9.9
-    - 149.112.112.112
-    - 1.1.1.2
-  fallback_dns:
-    - 9.9.9.9
-    - 1.1.1.2
-    - 149.112.112.112
-  upstream_mode: load_balance
+    - 127.0.0.1:5336
+  fallback_dns: []
+  upstream_mode: parallel
   fastest_timeout: 1s
+  # <<< FORTRESS-UPSTREAM <<<
   allowed_clients: []
   disallowed_clients: []
   blocked_hosts:
@@ -144,20 +114,19 @@ const newDns = `dns:
     - fd00::/8
     - fe80::/10
     - ::1/128
-  use_private_ptr_resolvers: true
-  local_ptr_upstreams:
-    - __YOUR_GATEWAY_IP__
+  use_private_ptr_resolvers: false
+  local_ptr_upstreams: []
   use_dns64: false
   dns64_prefixes: []
   serve_http3: false
-  use_http3_upstreams: true
+  use_http3_upstreams: false
   serve_plain_dns: true
   hostsfile_enabled: true
   pending_requests:
     enabled: true`;
 
 const newTls = `tls:
-  enabled: true
+  enabled: false
   server_name: "adguard.home"
   force_https: false
   port_https: 443
@@ -167,8 +136,8 @@ const newTls = `tls:
   dnscrypt_config_file: ""
   certificate_chain: ""
   private_key: ""
-  certificate_path: "C:\\\\AdGuardHome\\\\cert.pem"
-  private_key_path: "C:\\\\AdGuardHome\\\\key.pem"
+  certificate_path: "${certPath}"
+  private_key_path: "${keyPath}"
   strict_sni_check: false`;
 
 const newQuerylog = `querylog:
@@ -462,32 +431,62 @@ const newUserRules = `user_rules:
   - '||nimbus.bitdefender.net^'
   - '||catch-nimbus.bitdefender.net^$important'`;
 
-// Tail detection: dynamically find top-level key after user_rules/filters (dhcp:, clients:, etc.)
-let tailIndex = -1;
-for (let i = 21; i < lines.length; i++) {
-  const line = lines[i];
-  if (/^[a-z_]+:/.test(line) && (line.startsWith('dhcp:') || line.startsWith('clients:'))) {
-    tailIndex = i;
-    break;
+  const handledKeys = new Set([
+    'schema_version', 'http', 'users', 'auth_attempts', 'block_auth_min',
+    'http_proxy', 'language', 'theme', 'dns', 'tls', 'querylog', 'statistics',
+    'filters', 'whitelist_filters', 'user_rules'
+  ]);
+
+  let tail = order
+    .filter((k) => !handledKeys.has(k))
+    .map((k) => sections.get(k))
+    .join('\n\n');
+
+  if (tail) {
+    tail = tail.replaceAll('192.168.0.125', localIp);
+    tail = tail.replace(/blocked_response_ttl:\s*60\b/, 'blocked_response_ttl: 1800');
   }
-}
-let tail = tailIndex !== -1 ? lines.slice(tailIndex).join('\n') : (lines.length > 361 ? lines.slice(361).join('\n') : '');
 
-// Update rewrites in tail if custom IP is provided
-const localIp = process.env.LOCAL_IP || '__YOUR_LOCAL_IP__';
-tail = tail.replaceAll('192.168.0.125', localIp);
-// Update blocked_response_ttl: 60 to 1800
-tail = tail.replace(/blocked_response_ttl: 60/, 'blocked_response_ttl: 1800');
-
-const fullFortress = [head, newDns, newTls, newQuerylog, newFilters, whitelist, newUserRules, tail].join('\n');
-
-// Basic structural YAML validation
-const requiredKeys = ['http:', 'dns:', 'tls:', 'querylog:', 'filters:', 'user_rules:'];
-const missingKeys = requiredKeys.filter(k => !fullFortress.includes(k));
-if (missingKeys.length > 0) {
-  console.error(`❌ YAML Validation Error: Resulting config is missing essential sections: ${missingKeys.join(', ')}`);
-  process.exit(1);
+  const parts = [head, newDns, newTls, newQuerylog, newFilters, whitelist, newUserRules];
+  if (tail) parts.push(tail);
+  return parts.join('\n\n') + '\n';
 }
 
-fs.writeFileSync(outputFile, fullFortress, 'utf8');
-console.log(`Successfully written fortress configuration to ${outputFile}`);
+if (require.main === module) {
+  const ADGUARD_DIR = process.env.FORTRESS_DIR || 'C:\\AdGuardHome';
+  let originalFile = process.env.CONFIG_SOURCE || process.argv[2] || path.join(ADGUARD_DIR, 'AdGuardHome.yaml.bak');
+  const outputFile = process.env.CONFIG_TARGET || process.argv[3] || path.join(ADGUARD_DIR, 'AdGuardHome_fortress.yaml');
+
+  if (!fs.existsSync(originalFile)) {
+    const fallback = path.join(ADGUARD_DIR, 'AdGuardHome.yaml');
+    if (fs.existsSync(fallback)) {
+      originalFile = fallback;
+    } else {
+      console.error(`❌ Error: Source file not found at ${originalFile}`);
+      console.error('Please specify a valid source config file via FORTRESS_DIR, CONFIG_SOURCE, or CLI argument.');
+      process.exit(1);
+    }
+  }
+  if (path.resolve(originalFile) === path.resolve(outputFile)) {
+    console.error('❌ Error: CONFIG_SOURCE and CONFIG_TARGET must be different files.');
+    process.exit(1);
+  }
+
+  const original = fs.readFileSync(originalFile, 'utf8');
+  const localIp = process.env.LOCAL_IP || '__YOUR_LOCAL_IP__';
+  const fullFortress = buildMasterFortressConfig(original, ADGUARD_DIR, localIp);
+
+  const requiredKeys = ['http:', 'dns:', 'tls:', 'querylog:', 'filters:', 'user_rules:'];
+  const missingKeys = requiredKeys.filter((k) => !fullFortress.includes(k));
+  if (missingKeys.length > 0) {
+    console.error(`❌ YAML Validation Error: Resulting config is missing essential sections: ${missingKeys.join(', ')}`);
+    process.exit(1);
+  }
+
+  fs.writeFileSync(outputFile, fullFortress, 'utf8');
+  console.log(`Successfully written fortress configuration to ${outputFile}`);
+}
+
+module.exports = {
+  buildMasterFortressConfig
+};

@@ -13,9 +13,9 @@
       - Conexiones directas de AdGuard a Internet.
 
     Repara de forma controlada: arranca servicios, reaplica 127.0.0.1,
-    reactiva reglas, reinicia AdGuard tras dos fallos y, si el puente 5336
-    esta configurado pero roto, cambia el upstream al DNSPort 5350 si este
-    responde.
+    reactiva reglas, reinicia el puente 5336 o AdGuard tras fallos confirmados.
+    Por defecto conserva el upstream 5336 (DNSSEC + HTTPS/TXT/SRV) y solo
+    reescribe a 5350 si se solicita explicitamente con -AllowUpstreamFallback.
 
     Estado: data\analyzer-state.json
     Eventos: data\analyzer-events.jsonl
@@ -27,6 +27,10 @@
 .PARAMETER NoRepair
     Solo analiza; no modifica servicios, DNS, firewall ni configuracion.
 
+.PARAMETER AllowUpstreamFallback
+    Si el puente 5336 falla durante 3 ciclos seguidos y 5350 responde, permite
+    sustituir 127.0.0.1:5336 por 127.0.0.1:5350 en AdGuardHome.yaml.
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\fortress-analyzer.ps1 -Once
 #>
@@ -36,7 +40,8 @@ param(
     [string]$AdGuardDir = '',
     [int]$IntervalSeconds = 60,
     [switch]$Once,
-    [switch]$NoRepair
+    [switch]$NoRepair,
+    [switch]$AllowUpstreamFallback
 )
 
 $ErrorActionPreference = 'Continue'
@@ -159,25 +164,71 @@ function Set-SystemDnsLoopback {
     return $changed
 }
 
+function Test-AnalyzerCooldown {
+    param([string]$IsoTimestamp, [int]$Seconds = 300)
+    if (-not $IsoTimestamp) { return $true }
+    try {
+        $parsed = [DateTime]::Parse($IsoTimestamp).ToUniversalTime()
+        return (([DateTime]::UtcNow - $parsed).TotalSeconds -ge $Seconds)
+    } catch {
+        return $true
+    }
+}
+
+function Get-AdGuardDirectConnections {
+    $leaks = New-Object System.Collections.Generic.List[string]
+    try {
+        $aghProcs = @(Get-Process -Name 'AdGuardHome' -ErrorAction SilentlyContinue)
+        if ($aghProcs.Count -eq 0) { return @() }
+        $pids = @($aghProcs | ForEach-Object { $_.Id })
+        $conns = @(Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | Where-Object {
+            ($_.OwningProcess -in $pids) -and
+            ($_.RemotePort -in @(53, 443, 853)) -and
+            ($_.RemoteAddress -notmatch '^(127\.|::1$|0\.0\.0\.0$|::)')
+        })
+        foreach ($c in $conns) {
+            [void]$leaks.Add(('{0}:{1}' -f $c.RemoteAddress, $c.RemotePort))
+        }
+    } catch { }
+    return @($leaks.ToArray())
+}
+
 function Repair-UpstreamToTorDns {
     param([string]$Reason)
     if (-not (Test-Path $configPath)) { return $false }
+    $aghExe = Join-Path $AdGuardDir 'AdGuardHome.exe'
     $content = Get-Content -Path $configPath -Raw -ErrorAction SilentlyContinue
     if ($content -notmatch '127\.0\.0\.1:5336') { return $false }
+    $newContent = $content -replace '127\.0\.0\.1:5336', '127.0.0.1:5350'
+
+    if (Test-Path $aghExe) {
+        $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ('agh-analyzer-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
+        $candidatePath = Join-Path $tempDir 'AdGuardHome.yaml'
+        try {
+            [System.IO.File]::WriteAllText($candidatePath, $newContent, (New-Object System.Text.UTF8Encoding($false)))
+            $check = & $aghExe --check-config -c $candidatePath -w $tempDir 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                Write-AnalyzerLog 'ERROR' ('El YAML candidato con 5350 no valida; no se aplica. ' + (($check | Out-String).Trim()))
+                return $false
+            }
+        } finally {
+            Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     $backup = $configPath + '.bak-analyzer-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
     Copy-Item $configPath $backup -Force -ErrorAction SilentlyContinue
-    $newContent = $content -replace '127\.0\.0\.1:5336', '127.0.0.1:5350'
+    Stop-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
+    try {
+        $svcWait = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+        if ($svcWait) { $svcWait.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) }
+    } catch { Start-Sleep -Seconds 2 }
     [System.IO.File]::WriteAllText($configPath, $newContent, (New-Object System.Text.UTF8Encoding($false)))
-    $check = & (Join-Path $AdGuardDir 'AdGuardHome.exe') --check-config -c $configPath 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        Copy-Item $backup $configPath -Force -ErrorAction SilentlyContinue
-        Write-AnalyzerLog 'ERROR' ('El YAML con 5350 no valida; restaurado. ' + (($check | Out-String).Trim()))
-        return $false
-    }
-    Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
+    Start-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 5
     Write-AnalyzerLog 'HEAL' ('Upstream 5336 sustituido por 5350: ' + $Reason)
-    Add-AnalyzerEvent -Code 'UPSTREAM_REPAIR' -Level 'WARN' -Message 'Puente 5336 roto; AdGuard pasa a Tor DNSPort 5350.' -Data @{ backup = $backup }
+    Add-AnalyzerEvent -Code 'UPSTREAM_REPAIR' -Level 'WARN' -Message 'Puente 5336 roto de forma persistente; AdGuard pasa a Tor DNSPort 5350.' -Data @{ backup = $backup }
     return $true
 }
 
@@ -193,14 +244,25 @@ function Invoke-AnalyzerCycle {
     $aghStatus = Get-FortressServiceStatus -Name 'AdGuardHome'
     $torStatus = Get-FortressServiceStatus -Name 'tor'
     $gdStatus = Get-FortressServiceStatus -Name 'GoodbyeDPI'
-    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 8000
-    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 8000 -Tcp
+    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
+    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
     $torPort = Test-FortressTcpPort -Server '127.0.0.1' -Port 9050 -TimeoutMs 1500
-    $torDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5350 -TimeoutMs 7000
+    # Cuando el puente 5336 es el upstream principal, 5350 solo se usa para .onion
+    # (AutomapHostsOnResolve local, instantaneo y sin depender de circuitos de salida).
+    $torProbeDomain = if ($bridgeRequired) { '2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion' } else { 'example.com' }
+    $torDns = Test-FortressDnsQuery -Name $torProbeDomain -Server '127.0.0.1' -Port 5350 -TimeoutMs 10000
     $bridgePort = Test-FortressTcpPort -Server '127.0.0.1' -Port 5336 -TimeoutMs 1500
     $bridgeDns = $null
-    if ($bridgePort) { $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5336 -TimeoutMs 7000 }
+    if ($bridgePort) { $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5336 -TimeoutMs 12000 }
     $bridgeHealthy = [bool]($bridgePort -and $bridgeDns -and $bridgeDns.Success)
+    $directLeaks = @(Get-AdGuardDirectConnections)
+
+    $previousState = $null
+    try { if (Test-Path $statePath) { $previousState = Get-Content $statePath -Raw | ConvertFrom-Json } } catch { }
+    $lastAdGuardRestartAt = if ($previousState -and $previousState.lastAdGuardRestartAt) { [string]$previousState.lastAdGuardRestartAt } else { $null }
+    $lastBridgeRestartAt = if ($previousState -and $previousState.lastBridgeRestartAt) { [string]$previousState.lastBridgeRestartAt } else { $null }
+    $prevAghFailures = if ($previousState -and $previousState.adguardFailures) { [int]$previousState.adguardFailures } else { 0 }
+    $prevBridgeFailures = if ($previousState -and $previousState.bridgeFailures) { [int]$previousState.bridgeFailures } else { 0 }
 
     $issues = New-Object System.Collections.Generic.List[string]
     $warnings = New-Object System.Collections.Generic.List[string]
@@ -212,6 +274,7 @@ function Invoke-AnalyzerCycle {
     if (-not $torDns.Success) { [void]$issues.Add('Tor DNSPort 5350 no resuelve') }
     if ($bridgeRequired -and -not $bridgeHealthy) { [void]$issues.Add('Puente 5336 configurado pero no resuelve') }
     if ($badDns.Count -gt 0) { [void]$issues.Add('Adaptadores sin 127.0.0.1: ' + ($badDns -join ', ')) }
+    if ($directLeaks.Count -gt 0) { [void]$issues.Add('Conexiones directas de AdGuardHome fuera de loopback: ' + ($directLeaks -join ', ')) }
     if ($disabledFw.Count -gt 0) { [void]$warnings.Add('Reglas anti-fuga desactivadas: ' + ($disabledFw -join ', ')) }
     if ($gdStatus -ne 'Running') { [void]$warnings.Add('GoodbyeDPI no esta Running') }
 
@@ -235,9 +298,9 @@ function Invoke-AnalyzerCycle {
         $used = $d.Used; $free = $d.Free
         if (($used + $free) -gt 0) { $disk = [math]::Round(($free / ($used + $free)) * 100, 1) }
     } catch { }
-    if ($cpu -ne $null -and $cpu -ge 95) { [void]$warnings.Add('CPU alta: ' + $cpu + '%') }
-    if ($ram -ne $null -and $ram -ge 95) { [void]$warnings.Add('RAM alta: ' + $ram + '%') }
-    if ($disk -ne $null -and $disk -le 5) { [void]$warnings.Add('Disco C bajo: ' + $disk + '% libre') }
+    if ($null -ne $cpu -and $cpu -ge 95) { [void]$warnings.Add('CPU alta: ' + $cpu + '%') }
+    if ($null -ne $ram -and $ram -ge 95) { [void]$warnings.Add('RAM alta: ' + $ram + '%') }
+    if ($null -ne $disk -and $disk -le 5) { [void]$warnings.Add('Disco C bajo: ' + $disk + '% libre') }
 
     $ipv6Disabled = $true
     try {
@@ -252,6 +315,7 @@ function Invoke-AnalyzerCycle {
     }
 
     $repairs = New-Object System.Collections.Generic.List[string]
+    $bridgeFailures = if ($bridgeRequired -and -not $bridgeHealthy) { $prevBridgeFailures + 1 } else { 0 }
     if ($Repair) {
         if ($badDns.Count -gt 0) {
             $n = Set-SystemDnsLoopback -Adapters $adapters
@@ -266,28 +330,56 @@ function Invoke-AnalyzerCycle {
         if ($disabledFw.Count -gt 0) {
             foreach ($name in $disabledFw) { try { Enable-NetFirewallRule -Name $name -ErrorAction Stop; [void]$repairs.Add('Regla reactivada: ' + $name) } catch { } }
         }
-        if (-not $dnsUdp.Success -or -not $dnsTcp.Success) {
-            $previous = $null
-            try { if (Test-Path $statePath) { $previous = Get-Content $statePath -Raw | ConvertFrom-Json } } catch { }
-            $fails = if ($previous -and $previous.adguardFailures) { [int]$previous.adguardFailures + 1 } else { 1 }
-            if ($fails -ge 2) {
+        if ($bridgeRequired -and -not $bridgeHealthy) {
+            if (Test-AnalyzerCooldown -IsoTimestamp $lastBridgeRestartAt -Seconds 180) {
+                $lastBridgeRestartAt = $now.ToString('o')
+                $bridgeProcs = Get-FortressProcessList -Pattern '*doh-tor-bridge.js*'
+                foreach ($bp in $bridgeProcs) {
+                    try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
+                }
+                Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                Start-Sleep -Seconds 1
+                Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                Start-Sleep -Seconds 4
+                $bridgePort = Test-FortressTcpPort -Server '127.0.0.1' -Port 5336 -TimeoutMs 2000
+                if ($bridgePort) {
+                    $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5336 -TimeoutMs 12000
+                }
+                $bridgeHealthy = [bool]($bridgePort -and $bridgeDns -and $bridgeDns.Success)
+                if ($bridgeHealthy) {
+                    $bridgeFailures = 0
+                    [void]$repairs.Add('Puente DoH/Tor 5336 reiniciado y recuperado')
+                    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
+                    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
+                }
+            }
+            if ($AllowUpstreamFallback -and -not $bridgeHealthy -and $bridgeFailures -ge 3) {
+                $torExitDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5350 -TimeoutMs 10000
+                if ($torExitDns.Success -and (Repair-UpstreamToTorDns -Reason ('Puente 5336 sin respuesta tras ' + $bridgeFailures + ' ciclos y 5350 operativo.'))) {
+                    $bridgeFailures = 0
+                    [void]$repairs.Add('Upstream cambiado a 127.0.0.1:5350')
+                    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
+                    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
+                }
+            }
+        }
+        $upstreamHealthy = ($bridgeRequired -and $bridgeHealthy) -or ((-not $bridgeRequired) -and $torDns.Success)
+        if ((-not $dnsUdp.Success -or -not $dnsTcp.Success) -and $upstreamHealthy) {
+            $fails = $prevAghFailures + 1
+            if ($fails -ge 2 -and (Test-AnalyzerCooldown -IsoTimestamp $lastAdGuardRestartAt -Seconds 300)) {
                 try {
+                    $lastAdGuardRestartAt = $now.ToString('o')
                     Restart-Service -Name 'AdGuardHome' -Force -ErrorAction Stop
-                    [void]$repairs.Add('AdGuardHome reiniciado tras ' + $fails + ' fallos')
+                    [void]$repairs.Add('AdGuardHome reiniciado tras ' + $fails + ' fallos (cooldown 5m)')
                     Start-Sleep -Seconds 5
-                    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 8000
-                    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 8000 -Tcp
+                    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
+                    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
                 } catch { }
             }
         }
-        if ($bridgeRequired -and -not $bridgeHealthy -and $torDns.Success) {
-            if (Repair-UpstreamToTorDns -Reason 'El puente 5336 no responde y 5350 si.') {
-                [void]$repairs.Add('Upstream cambiado a 127.0.0.1:5350')
-                $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 8000
-                $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 8000 -Tcp
-            }
+        if ($repairs.Count -gt 0) {
+            Clear-DnsClientCache -ErrorAction SilentlyContinue
         }
-        Clear-DnsClientCache -ErrorAction SilentlyContinue
     }
 
     if ($repairs.Count -gt 0) {
@@ -296,8 +388,6 @@ function Invoke-AnalyzerCycle {
     $healthy = ($issues.Count -eq 0)
     $status = if ($healthy) { 'healthy' } else { 'degraded' }
 
-    $previousState = $null
-    try { if (Test-Path $statePath) { $previousState = Get-Content $statePath -Raw | ConvertFrom-Json } } catch { }
     $alertKey = (($issues + $warnings) -join '|')
     $shouldAlert = $false
     if (-not $previousState) { $shouldAlert = $true }
@@ -307,8 +397,11 @@ function Invoke-AnalyzerCycle {
         try { if (((Get-Date).ToUniversalTime() - [DateTime]::Parse($previousState.lastAlertAt).ToUniversalTime()).TotalMinutes -ge 30) { $shouldAlert = $true } } catch { }
     }
 
+    $upstreamHealthyNow = ($bridgeRequired -and $bridgeHealthy) -or ((-not $bridgeRequired) -and $torDns.Success)
+    $aghFailuresNow = if ($dnsUdp.Success -and $dnsTcp.Success) { 0 } elseif (-not $upstreamHealthyNow) { 0 } else { $prevAghFailures + 1 }
+
     $state = [ordered]@{
-        version = '2.0.6'
+        version = '2.0.7'
         lastRun = $now.ToString('o')
         status = $status
         healthy = $healthy
@@ -320,18 +413,27 @@ function Invoke-AnalyzerCycle {
         dns = [ordered]@{ udp = $dnsUdp; tcp = $dnsTcp; torDns = $torDns; bridge = $bridgeDns }
         upstreams = @($upstreams)
         bridgeRequired = $bridgeRequired
+        bridgeFailures = $bridgeFailures
+        adguardFailures = $aghFailuresNow
+        lastAdGuardRestartAt = $lastAdGuardRestartAt
+        lastBridgeRestartAt = $lastBridgeRestartAt
+        directConnections = @($directLeaks)
         badDnsAdapters = @($badDns)
         disabledFirewallRules = @($disabledFw)
         heartbeatAgeSeconds = $heartbeatAge
         metrics = [ordered]@{ cpuPercent = $cpu; ramPercent = $ram; diskFreePercent = $disk; ipv6Disabled = $ipv6Disabled }
         lastAlertAt = $(if ($shouldAlert) { $now.ToString('o') } else { $previousState.lastAlertAt })
     }
-    if (Test-Path $statePath) { $state['adguardFailures'] = $(if ($dnsUdp.Success -and $dnsTcp.Success) { 0 } elseif ($previousState -and $previousState.adguardFailures) { [int]$previousState.adguardFailures + 1 } else { 1 }) }
-    else { $state['adguardFailures'] = $(if ($dnsUdp.Success -and $dnsTcp.Success) { 0 } else { 1 }) }
     try {
-        $tmp = $statePath + '.tmp'
-        [System.IO.File]::WriteAllText($tmp, ($state | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
-        Move-Item $tmp $statePath -Force
+        $jsonState = ($state | ConvertTo-Json -Depth 10)
+        $tmp = $statePath + '.' + $PID + '.tmp'
+        [System.IO.File]::WriteAllText($tmp, $jsonState, (New-Object System.Text.UTF8Encoding($false)))
+        try {
+            Move-Item $tmp $statePath -Force -ErrorAction Stop
+        } catch {
+            Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+            [System.IO.File]::WriteAllText($statePath, $jsonState, (New-Object System.Text.UTF8Encoding($false)))
+        }
     } catch { }
 
     if ($shouldAlert) {

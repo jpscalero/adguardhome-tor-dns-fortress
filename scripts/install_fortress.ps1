@@ -60,7 +60,7 @@ if ($DryRun) {
     Write-Host "  1. Neutralizar SharedAccess (IcsDnsEnabled=0, triggers, arranque deshabilitado)"
     Write-Host "  2. Copiar config/AdGuardHome.template.yaml si no existe"
     Write-Host "  3. Desplegar config/torrc.template en las rutas de Tor detectadas"
-    Write-Host "  4. Copiar watchdog, failsafe, analizador, correo, centinela, decoy, suite y lanzadores"
+    Write-Host "  4. Copiar watchdog, failsafe, analizador, centinela, decoy, suite y lanzadores"
     Write-Host "  5. Apuntar los adaptadores activos a 127.0.0.1"
     Write-Host "  6. Crear reglas de firewall: 53/UDP, 53/TCP, 853/TCP, 5353/UDP"
     Write-Host "  7. Registrar tareas: watchdog (boot), failsafe (2 min), analizador (1 min) y puente DoH/Tor"
@@ -100,12 +100,17 @@ try {
     & sc.exe config SharedAccess start= disabled 2>&1 | Out-Null
     Stop-Service SharedAccess -Force -ErrorAction SilentlyContinue
 
-    # Stop any running SharedAccess svchost instances holding port 53
-    $endpoints = Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue
+    # Stop any running SharedAccess svchost instances holding port 53 (never Dnscache)
+    $endpoints = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue)
     foreach ($ep in $endpoints) {
         $p = Get-Process -Id $ep.OwningProcess -ErrorAction SilentlyContinue
         if ($p -and $p.ProcessName -eq "svchost") {
-            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            $svcs = @(Get-CimInstance Win32_Service -Filter "ProcessId=$($ep.OwningProcess)" -ErrorAction SilentlyContinue)
+            $isDnsCache = @($svcs | Where-Object { $_.Name -eq 'Dnscache' }).Count -gt 0
+            $isIcs = @($svcs | Where-Object { $_.Name -eq 'SharedAccess' }).Count -gt 0
+            if ($isIcs -and (-not $isDnsCache)) {
+                Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            }
         }
     }
     Write-Host "  -> Puerto 53 liberado y desencadenadores neutralizados con éxito." -ForegroundColor Green
@@ -157,6 +162,7 @@ if (Test-Path $torTemplate) {
 # 3. Copy scripts, launchers and diagnostic suite to AdGuardHome directory
 Write-Host "[3/6] Desplegando scripts de Centinela AI, Decoy, Watchdog y Lanzadores..." -ForegroundColor Yellow
 $scriptsToCopy = @(
+    "console-utf8.ps1",
     "watchdog.ps1",
     "failsafe-dns.ps1",
     "harden-env-acl.ps1",
@@ -250,6 +256,18 @@ foreach ($r in $fwRules) {
         Write-Host "  -> Regla de bloqueo saliente '$($r.Display)' configurada." -ForegroundColor Green
     }
 }
+$aghExePath = Join-Path $TargetDir "AdGuardHome.exe"
+if (Test-Path $aghExePath) {
+    foreach ($proto in @("TCP", "UDP")) {
+        $ruleName = "AdGuard_Block_AdGuard_Direct_HTTPS_$proto"
+        if (-not (Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue)) {
+            New-NetFirewallRule -Name $ruleName -DisplayName "AdGuard - Block AdGuardHome Direct 443 ($proto)" `
+                -Direction Outbound -Action Block -Program $aghExePath -Protocol $proto -RemotePort 443 `
+                -RemoteAddress @("1.0.0.0-126.255.255.255", "128.0.0.0-255.255.255.255") -Enabled True | Out-Null
+            Write-Host "  -> Regla anti-fuga 443/$proto para AdGuardHome.exe configurada." -ForegroundColor Green
+        }
+    }
+}
 
 # 5. Register Watchdog Scheduled Task
 Write-Host "[5/6] Registrando tarea programada de autorrecuperación (Watchdog)..." -ForegroundColor Yellow
@@ -269,8 +287,14 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Force | Out-Null
 Write-Host "  -> Tarea programada '$taskName' registrada y activa." -ForegroundColor Green
 
-# 5.5. Register Failsafe Scheduled Task (cada 2 minutos)
+# 5.5. Register Failsafe Scheduled Task (cada 2 minutos) y retirar tareas heredadas duplicadas
 Write-Host "[5.5/6] Registrando failsafe de red (cada 2 minutos)..." -ForegroundColor Yellow
+foreach ($legacyTask in @("AdGuardHome_DNS_Failsafe", "AdGuardHome_DNS_Decoy")) {
+    if (Get-ScheduledTask -TaskName $legacyTask -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $legacyTask -Confirm:$false -ErrorAction SilentlyContinue
+        Write-Host "  -> Tarea heredada '$legacyTask' retirada para evitar conflictos." -ForegroundColor Cyan
+    }
+}
 $failsafeScript = Join-Path $TargetDir "failsafe-dns.ps1"
 if (Test-Path $failsafeScript) {
     $failsafeTaskName = "AdGuardHome_Fortress_Failsafe"
@@ -314,6 +338,12 @@ if (Test-Path $bridgeScript) {
     if ($nodeExe -and (Test-Path $nodeExe)) {
         $bridgeTaskName = "AdGuardHome_Fortress_DoHBridge"
         $bridgeLog = Join-Path $TargetDir "doh-bridge.log"
+        # Detener instancia previa para que Start-ScheduledTask no sea ignorado por MultipleInstances IgnoreNew
+        Stop-ScheduledTask -TaskName $bridgeTaskName -ErrorAction SilentlyContinue
+        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*doh-tor-bridge.js*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Milliseconds 400
         $bridgeAction = New-ScheduledTaskAction -Execute $nodeExe -Argument ('"{0}" --log-file "{1}"' -f $bridgeScript, $bridgeLog) -WorkingDirectory $TargetDir
         $bridgeTriggers = @(
             (New-ScheduledTaskTrigger -AtStartup),
@@ -430,6 +460,32 @@ if (-not $SkipProtection) {
     if (Test-Path $protectScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $protectScript -TargetDir $TargetDir
         Write-Host "  -> ACL, recuperacion de servicios, guardian y manifiesto aplicados." -ForegroundColor Green
+    }
+} else {
+    $existingManifest = Join-Path $TargetDir "fortress.manifest.json"
+    $integrityScript = Join-Path $TargetDir "integrity-check.ps1"
+    if ((Test-Path $existingManifest) -and (Test-Path $integrityScript)) {
+        Write-Host "[5.9/6] Actualizando manifiesto de integridad existente (-SkipProtection)..." -ForegroundColor Yellow
+        & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrityScript -Create -TargetDir $TargetDir
+    }
+}
+
+# 5.95. Reciclar procesos en segundo plano antiguos para aplicar el codigo recien desplegado
+if (-not $SkipDiagnostics) {
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object {
+            ($_.Name -eq "powershell.exe" -and $_.CommandLine -like "*watchdog.ps1*") -or
+            ($_.Name -eq "node.exe" -and ($_.CommandLine -like "*ai_dns_guard.js*" -or $_.CommandLine -like "*decoy_dns.js*"))
+        } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Stop-ScheduledTask -TaskName "AdGuardHome_Fortress_Watchdog" -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
+    Start-ScheduledTask -TaskName "AdGuardHome_Fortress_Watchdog" -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 16; $i++) {
+        $aiReady = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*ai_dns_guard.js*" }).Count -gt 0
+        $decoyReady = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*decoy_dns.js*" }).Count -gt 0
+        if ($aiReady -and $decoyReady) { break }
+        Start-Sleep -Seconds 1
     }
 }
 

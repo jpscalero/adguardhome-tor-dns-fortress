@@ -44,13 +44,9 @@ const timeoutMs = Number(opts.timeout || 12000);
 const useTcp = Boolean(opts.tcp);
 const dnssec = Boolean(opts.dnssec);
 
-if (!name || !Number.isInteger(port) || port < 1 || port > 65535) {
-    console.error('Parametros invalidos.');
-    process.exit(1);
-}
-
-function buildQuery() {
-    const labels = name.split('.');
+function buildQuery(qname = name, useDnssec = dnssec) {
+    const cleanName = String(qname || '').trim().replace(/\.$/, '');
+    const labels = cleanName.split('.');
     const parts = [];
     const id = Math.floor(Math.random() * 65535) + 1;
     const header = Buffer.alloc(12);
@@ -59,7 +55,7 @@ function buildQuery() {
     header.writeUInt16BE(1, 4);
     header.writeUInt16BE(0, 6);
     header.writeUInt16BE(0, 8);
-    header.writeUInt16BE(dnssec ? 1 : 0, 10); // ARCOUNT: OPT si DO
+    header.writeUInt16BE(useDnssec ? 1 : 0, 10); // ARCOUNT: OPT si DO
     parts.push(header);
     for (const label of labels) {
         const bytes = Buffer.from(label, 'ascii');
@@ -71,7 +67,7 @@ function buildQuery() {
     qtype.writeUInt16BE(1, 0); // A
     qtype.writeUInt16BE(1, 2); // IN
     parts.push(qtype);
-    if (dnssec) {
+    if (useDnssec) {
         const opt = Buffer.alloc(11);
         opt.writeUInt8(0, 0); // nombre raiz
         opt.writeUInt16BE(41, 1); // OPT
@@ -167,11 +163,15 @@ function tcpQuery(id, packet) {
     });
 }
 
-(async () => {
+async function runCli() {
+    if (!name || !Number.isInteger(port) || port < 1 || port > 65535) {
+        console.error('Parametros invalidos.');
+        process.exit(1);
+    }
     const start = Date.now();
     let query;
     try {
-        query = buildQuery();
+        query = buildQuery(name, dnssec);
         const response = useTcp ? await tcpQuery(query.id, query.packet) : await udpQuery(query.id, query.packet);
         const parsed = parseResponse(response);
         const result = {
@@ -204,4 +204,14 @@ function tcpQuery(id, packet) {
         }));
         process.exit(1);
     }
-})();
+}
+
+if (require.main === module) {
+    runCli();
+}
+
+module.exports = {
+    parseArgs,
+    buildQuery,
+    parseResponse
+};

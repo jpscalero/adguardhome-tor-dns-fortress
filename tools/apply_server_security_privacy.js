@@ -16,15 +16,8 @@ yaml = yaml.replace(/session_ttl: 30d/, 'session_ttl: 24h');
 yaml = yaml.replace(/auth_attempts: 5/, 'auth_attempts: 3');
 yaml = yaml.replace(/block_auth_min: 15/, 'block_auth_min: 30');
 
-// 2. Upstream DNS Hardening (Use Mullvad Base with malware/ad filter)
-yaml = yaml.replace(
-  'https://dns.mullvad.net/dns-query',
-  'https://base.dns.mullvad.net/dns-query'
-);
-yaml = yaml.replace(
-  'tls://dns.mullvad.net',
-  'tls://base.dns.mullvad.net'
-);
+// 2. Preserve Fortress loopback Tor upstreams and fail-closed fallback_dns
+yaml = yaml.replace(/fallback_dns:\s*\r?\n(?:\s*-\s*.+\r?\n)+/, 'fallback_dns: []\n');
 
 // 3. DNS Reconnaissance & Probing Blocked Hosts
 const newBlockedHosts = [
@@ -93,8 +86,10 @@ const extraFilters = `  - enabled: true
     id: 1788278012
 `;
 
-// Insert extra filters right after filters:
-yaml = yaml.replace(/^filters:\r?\n/m, `filters:\n${extraFilters}`);
+// Insert extra filters right after filters: (idempotent)
+if (!yaml.includes('id: 1788278010')) {
+  yaml = yaml.replace(/^filters:\r?\n/m, `filters:\n${extraFilters}`);
+}
 
 // 7. Advanced Privacy & Anti-Telemetry User Rules
 const extraUserRules = `  # Anti-Telemetry Hardware & Software
@@ -116,7 +111,9 @@ const extraUserRules = `  # Anti-Telemetry Hardware & Software
   - '||edge.activity.windows.com^'
 `;
 
-yaml = yaml.replace(/^user_rules:\r?\n/m, `user_rules:\n${extraUserRules}`);
+if (!yaml.includes('||telemetry.nvidia.com^')) {
+  yaml = yaml.replace(/^user_rules:\r?\n/m, `user_rules:\n${extraUserRules}`);
+}
 
 fs.writeFileSync(CONFIG_PATH, yaml, 'utf8');
 console.log('AdGuardHome.yaml successfully enhanced with advanced security and privacy policies.');

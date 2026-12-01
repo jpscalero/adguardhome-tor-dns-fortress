@@ -36,7 +36,9 @@ function parseArgs(argv) {
 }
 
 const opts = parseArgs(process.argv.slice(2));
-const BASE_DIR = process.env.FORTRESS_DIR || path.join(__dirname, '..');
+const IS_DEPLOYED = fs.existsSync(path.join(__dirname, 'AdGuardHome.exe')) ||
+    fs.existsSync(path.join(__dirname, 'AdGuardHome.yaml'));
+const BASE_DIR = process.env.FORTRESS_DIR || (IS_DEPLOYED ? __dirname : path.resolve(__dirname, '..'));
 const AGH_HOST = String(opts.host || process.env.DECOY_HOST || '127.0.0.1');
 const AGH_PORT = Number(opts.port || process.env.DECOY_PORT || 53);
 const DNS_TIMEOUT_MS = Number(opts.timeout || process.env.DECOY_TIMEOUT || 8000);
@@ -86,6 +88,7 @@ let nextRunAt = null;
 let stopping = false;
 let sleepTimer = null;
 let sleepResolve = null;
+let keepAliveTimer = null;
 let currentResolver = null;
 const startedAt = new Date().toISOString();
 
@@ -128,12 +131,19 @@ function writeStatus() {
         nextRunAt,
         once: ONCE
     };
+    const serialized = JSON.stringify(payload, null, 2);
+    const tmp = STATUS_PATH + '.' + process.pid + '.tmp';
     try {
         ensureDir(STATUS_PATH);
-        const tmp = STATUS_PATH + '.tmp';
-        fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), 'utf8');
-        fs.renameSync(tmp, STATUS_PATH);
+        fs.writeFileSync(tmp, serialized, 'utf8');
+        try {
+            fs.renameSync(tmp, STATUS_PATH);
+        } catch (renameErr) {
+            try { fs.unlinkSync(tmp); } catch (unlinkErr) { /* ignorar */ }
+            fs.writeFileSync(STATUS_PATH, serialized, 'utf8');
+        }
     } catch (err) {
+        try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (unlinkErr) { /* ignorar */ }
         // El estado es diagnostico; no debe tumbar el generador.
     }
 }
@@ -181,7 +191,12 @@ function testPort(port, timeoutMs) {
 
 function resolveWithTimeout(domain, timeoutMs) {
     return new Promise((resolve) => {
-        const resolver = new dns.Resolver();
+        let resolver;
+        try {
+            resolver = new dns.Resolver({ timeout: Math.min(timeoutMs, 5000), tries: 1 });
+        } catch (err) {
+            resolver = new dns.Resolver();
+        }
         currentResolver = resolver;
         const resolverServer = AGH_PORT === 53 ? AGH_HOST : (AGH_HOST + ':' + AGH_PORT);
         resolver.setServers([resolverServer]);
@@ -306,6 +321,10 @@ function shutdown(signal) {
     stopping = true;
     state = 'stopped';
     nextRunAt = null;
+    if (keepAliveTimer) {
+        clearInterval(keepAliveTimer);
+        keepAliveTimer = null;
+    }
     writeStatus();
     log(`Deteniendo por ${signal}.`);
     try {
@@ -340,5 +359,6 @@ process.on('unhandledRejection', (err) => {
         writeStatus();
         process.exit(result.ok ? 0 : 2);
     }
+    keepAliveTimer = setInterval(() => {}, 60000);
     await mainLoop();
 })();

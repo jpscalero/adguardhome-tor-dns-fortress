@@ -59,8 +59,8 @@ if ($DryRun) {
     Write-Host 'DRY-RUN: no se aplicara ningun cambio.' -ForegroundColor Cyan
 }
 
-# 1. Tareas programadas
-foreach ($task in @('AdGuardHome_Fortress_Watchdog', 'AdGuardHome_Fortress_Failsafe', 'AdGuardHome_Fortress_Analyzer', 'AdGuardHome_Fortress_Guard', 'AdGuardHome_Fortress_DoHBridge', 'AdGuardHome_Unbound')) {
+# 1. Tareas programadas (incluidas heredadas)
+foreach ($task in @('AdGuardHome_Fortress_Watchdog', 'AdGuardHome_Fortress_Failsafe', 'AdGuardHome_Fortress_Analyzer', 'AdGuardHome_Fortress_Guard', 'AdGuardHome_Fortress_DoHBridge', 'AdGuardHome_Unbound', 'AdGuardHome_DNS_Failsafe', 'AdGuardHome_DNS_Decoy')) {
     $existing = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
     if (-not $existing) { continue }
     Step ("Eliminando tarea programada {0}" -f $task)
@@ -86,6 +86,8 @@ $rules = @(
     'AdGuard_Block_Outbound_DNS_TCP',
     'AdGuard_Block_Outbound_DOT_853',
     'AdGuard_Block_Outbound_MDNS',
+    'AdGuard_Block_AdGuard_Direct_HTTPS_TCP',
+    'AdGuard_Block_AdGuard_Direct_HTTPS_UDP',
     'AdGuard_Block_Inbound_Panel_3000',
     'AdGuard_Block_Inbound_SOCKS_9050',
     'AdGuard_Block_Inbound_TorControl_9051',
@@ -182,7 +184,14 @@ if ($RestorationSharedAccess) {
 
 # 8. Datos
 if ($RemoveData) {
-    foreach ($rel in @('logs', 'data', 'config\.env-acl-backup', 'edition-hardening.report.json', 'network-hardening.state.json')) {
+    foreach ($rel in @(
+        'logs', 'data', 'config\baseline', 'config\.env-acl-backup',
+        'edition-hardening.report.json', 'network-hardening.state.json',
+        'fortress.manifest.json', 'watchdog.heartbeat',
+        'watchdog.log', 'watchdog.old.log', 'doh-bridge.log', 'doh-bridge.log.old',
+        'failsafe.log', 'failsafe.log.old', 'analyzer.log', 'analyzer.log.old.log',
+        'guard.log', 'guard.log.old'
+    )) {
         $path = Join-Path $TargetDir $rel
         if (Test-Path $path) {
             Step ("Borrando {0}" -f $path)

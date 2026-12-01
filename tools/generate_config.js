@@ -1,55 +1,108 @@
 const fs = require('fs');
 const path = require('path');
 
-const ADGUARD_DIR = process.env.FORTRESS_DIR || 'C:\\AdGuardHome';
-const originalFile = process.env.CONFIG_SOURCE || process.argv[2] || path.join(ADGUARD_DIR, 'AdGuardHome.yaml');
-const targetFile = process.env.CONFIG_TARGET || process.argv[3] || path.join(ADGUARD_DIR, 'AdGuardHome_new.yaml');
+function parseTopLevelSections(yamlText) {
+  const lines = String(yamlText || '').split(/\r?\n/);
+  const sections = new Map();
+  const order = [];
+  let pendingComments = [];
+  let currentKey = null;
+  let currentLines = [];
 
-if (!fs.existsSync(originalFile)) {
-  console.error(`❌ Error: Original configuration file not found at ${originalFile}`);
-  console.error(`Please provide a valid file via FORTRESS_DIR, CONFIG_SOURCE, or CLI argument.`);
-  process.exit(1);
+  function flushCurrent() {
+    if (!currentKey) return;
+    while (currentLines.length > 0 && currentLines[currentLines.length - 1].trim() === '') {
+      currentLines.pop();
+    }
+    sections.set(currentKey, currentLines.join('\n'));
+    if (!order.includes(currentKey)) order.push(currentKey);
+  }
+
+  for (const line of lines) {
+    const keyMatch = line.match(/^([A-Za-z0-9_]+):(?:\s.*)?$/);
+    if (keyMatch) {
+      flushCurrent();
+      currentKey = keyMatch[1];
+      currentLines = [...pendingComments, line];
+      pendingComments = [];
+      continue;
+    }
+    if (/^#/.test(line)) {
+      pendingComments.push(line);
+      continue;
+    }
+    if (line.trim() === '' && pendingComments.length > 0) {
+      pendingComments.push(line);
+      continue;
+    }
+    if (pendingComments.length > 0) {
+      if (currentKey) currentLines.push(...pendingComments);
+      pendingComments = [];
+    }
+    if (currentKey) {
+      currentLines.push(line);
+    }
+  }
+  flushCurrent();
+  return { sections, order };
 }
 
-const original = fs.readFileSync(originalFile, 'utf8');
-const lines = original.split(/\r?\n/);
+function buildGeneratedConfig(originalText) {
+  const { sections, order } = parseTopLevelSections(originalText);
 
-// Lines 1-21: http, users, auth, etc.
-const head = lines.slice(0, 21).join('\n');
+  const defaultHead = [
+    'schema_version: 35',
+    'http:',
+    '  pprof:',
+    '    port: 6060',
+    '    enabled: false',
+    '  doh:',
+    '    routes:',
+    '      - GET /dns-query',
+    '      - POST /dns-query',
+    '      - GET /dns-query/{ClientID}',
+    '      - POST /dns-query/{ClientID}',
+    '    insecure_enabled: false',
+    '  address: 127.0.0.1:3000',
+    '  session_ttl: 24h',
+    'users:',
+    '  - name: admin',
+    '    password: __ADMIN_BCRYPT_PASSWORD_HASH__',
+    'auth_attempts: 3',
+    'block_auth_min: 30',
+    'http_proxy: socks5://127.0.0.1:9050',
+    'language: es',
+    'theme: dark'
+  ].join('\n');
+
+  const headKeys = ['log', 'schema_version', 'http', 'users', 'auth_attempts', 'block_auth_min', 'http_proxy', 'language', 'theme'];
+  const extractedHead = headKeys.filter((k) => sections.has(k)).map((k) => sections.get(k));
+  const head = extractedHead.length >= 3 ? extractedHead.join('\n\n') : defaultHead;
 
 const newDns = `dns:
   bind_hosts:
-    - 0.0.0.0
+    - 127.0.0.1
+    - ::1
   port: 53
   anonymize_client_ip: true
-  ratelimit: 0
+  ratelimit: 40
   ratelimit_subnet_len_ipv4: 24
   ratelimit_subnet_len_ipv6: 56
-  ratelimit_whitelist: []
+  ratelimit_whitelist:
+    - 127.0.0.1
+    - ::1
   refuse_any: true
+  # >>> FORTRESS-UPSTREAM >>>
   upstream_dns:
-    - https://dns.mullvad.net/dns-query
-    - tls://dns.mullvad.net
-    - tls://dns.quad9.net
-    - https://dns.quad9.net/dns-query
-    - quic://dns.adguard-dns.com
-    - https://freedns.controld.com/p2
-    - tls://p2.freedns.controld.com
-    - https://security.cloudflare-dns.com/dns-query
-    - tls://security.cloudflare-dns.com
-    - sdns://AQIAAAAAAAAAETk0LjE0MC4xNC4xNDo1NDQzINErR_JS3PLCu_iZEIbq95zkSV2LFsigxDIuUso_OQhzIjIuZG5zY3J5cHQuZGVmYXVsdC5uczEuYWRndWFyZC5jb20
+    - 127.0.0.1:5336
+    - '[/onion/]127.0.0.1:5350'
   upstream_dns_file: ""
   bootstrap_dns:
-    - 9.9.9.9
-    - 1.1.1.1
-    - 149.112.112.112
-    - 1.0.0.1
-  fallback_dns:
-    - 9.9.9.9
-    - 1.1.1.2
-    - 149.112.112.112
-  upstream_mode: load_balance
+    - 127.0.0.1:5336
+  fallback_dns: []
+  upstream_mode: parallel
   fastest_timeout: 1s
+  # <<< FORTRESS-UPSTREAM <<<
   allowed_clients: []
   disallowed_clients: []
   blocked_hosts:
@@ -91,20 +144,63 @@ const newDns = `dns:
     - fd00::/8
     - fe80::/10
     - ::1/128
-  use_private_ptr_resolvers: true
-  local_ptr_upstreams:
-    - 192.168.0.1
+  use_private_ptr_resolvers: false
+  local_ptr_upstreams: []
   use_dns64: false
   dns64_prefixes: []
   serve_http3: false
-  use_http3_upstreams: true
+  use_http3_upstreams: false
   serve_plain_dns: true
   hostsfile_enabled: true
   pending_requests:
     enabled: true`;
 
-// tls, querylog, statistics are lines 96 to 123 (index 95 to 123 in 0-indexed)
-const middle = lines.slice(95, 123).join('\n');
+  const defaultTls = [
+    'tls:',
+    '  enabled: false',
+    '  server_name: "adguard.home"',
+    '  force_https: false',
+    '  port_https: 443',
+    '  port_dns_over_tls: 853',
+    '  port_dns_over_quic: 853',
+    '  port_dnscrypt: 0',
+    '  dnscrypt_config_file: ""',
+    '  certificate_chain: ""',
+    '  private_key: ""',
+    '  certificate_path: ""',
+    '  private_key_path: ""',
+    '  strict_sni_check: false'
+  ].join('\n');
+
+  const defaultQuerylog = [
+    'querylog:',
+    '  dir_path: ""',
+    '  ignored:',
+    '    - arpa',
+    '    - local',
+    '    - home',
+    '    - lan',
+    '  interval: 1h',
+    '  size_memory: 500',
+    '  enabled: true',
+    '  ignored_enabled: true',
+    '  file_enabled: false'
+  ].join('\n');
+
+  const defaultStatistics = [
+    'statistics:',
+    '  dir_path: ""',
+    '  ignored: []',
+    '  interval: 7d',
+    '  enabled: true',
+    '  ignored_enabled: false'
+  ].join('\n');
+
+  const middle = [
+    sections.get('tls') || defaultTls,
+    sections.get('querylog') || defaultQuerylog,
+    sections.get('statistics') || defaultStatistics
+  ].join('\n\n');
 
 const newFilters = `filters:
   - enabled: true
@@ -278,17 +374,41 @@ const newUserRules = `user_rules:
   - '||nimbus.bitdefender.net^'
   - '||catch-nimbus.bitdefender.net^$important'`;
 
-// Dynamic tail detection (sections after filters/user_rules like dhcp:, clients:, etc.)
-let tailIndex = -1;
-for (let i = 21; i < lines.length; i++) {
-  const line = lines[i];
-  if (/^[a-z_]+:/.test(line) && (line.startsWith('dhcp:') || line.startsWith('clients:') || line.startsWith('tls:'))) {
-    tailIndex = i;
-    break;
-  }
-}
-const tail = tailIndex !== -1 ? lines.slice(tailIndex).join('\n') : (lines.length > 361 ? lines.slice(361).join('\n') : '');
+  const handledKeys = new Set([
+    'log', 'schema_version', 'http', 'users', 'auth_attempts', 'block_auth_min',
+    'http_proxy', 'language', 'theme', 'dns', 'tls', 'querylog', 'statistics',
+    'filters', 'whitelist_filters', 'user_rules'
+  ]);
+  const extraSections = order
+    .filter((k) => !handledKeys.has(k))
+    .map((k) => sections.get(k));
 
-const fullNewConfig = [head, newDns, middle, newFilters, whitelist, newUserRules, tail].join('\n');
-fs.writeFileSync(targetFile, fullNewConfig, 'utf8');
-console.log(`Successfully written ${targetFile}`);
+  const parts = [head, newDns, middle, newFilters, whitelist, newUserRules, ...extraSections];
+  return parts.filter(Boolean).join('\n\n') + '\n';
+}
+
+if (require.main === module) {
+  const ADGUARD_DIR = process.env.FORTRESS_DIR || 'C:\\AdGuardHome';
+  const originalFile = process.env.CONFIG_SOURCE || process.argv[2] || path.join(ADGUARD_DIR, 'AdGuardHome.yaml');
+  const targetFile = process.env.CONFIG_TARGET || process.argv[3] || path.join(ADGUARD_DIR, 'AdGuardHome_new.yaml');
+
+  if (!fs.existsSync(originalFile)) {
+    console.error(`❌ Error: Original configuration file not found at ${originalFile}`);
+    console.error('Please provide a valid file via FORTRESS_DIR, CONFIG_SOURCE, or CLI argument.');
+    process.exit(1);
+  }
+  if (path.resolve(originalFile) === path.resolve(targetFile)) {
+    console.error('❌ Error: CONFIG_SOURCE and CONFIG_TARGET must be different files.');
+    process.exit(1);
+  }
+
+  const original = fs.readFileSync(originalFile, 'utf8');
+  const fullNewConfig = buildGeneratedConfig(original);
+  fs.writeFileSync(targetFile, fullNewConfig, 'utf8');
+  console.log(`Successfully written ${targetFile}`);
+}
+
+module.exports = {
+  parseTopLevelSections,
+  buildGeneratedConfig
+};

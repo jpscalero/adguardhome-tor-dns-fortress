@@ -37,20 +37,17 @@ yaml = yaml.replace(/tls:[\s\S]*?querylog:/, newTls + '\nquerylog:');
 yaml = yaml.replace(/interval: 6h/, 'interval: 1h');
 yaml = yaml.replace(/size_memory: 2000/, 'size_memory: 500');
 
-// 3. Update bootstrap_dns to use 9.9.9.9 and 1.1.1.2 (safe against DoH port 443 blocks)
+// 3. Enforce loopback bootstrap_dns and empty fallback_dns (fail-closed over Tor bridge)
 const newBootstrap = [
   'bootstrap_dns:',
-  '    - https://9.9.9.9/dns-query',
-  '    - https://1.1.1.2/dns-query',
-  '    - tls://9.9.9.9',
-  '    - tls://1.1.1.2',
-  '    - 9.9.9.9',
-  '    - 149.112.112.112',
-  '    - 1.1.1.2'
+  '    - 127.0.0.1:5336',
+  '',
+  '  # Sin resolutores de respaldo directos (fail-closed).',
+  '  fallback_dns: []'
 ].join('\n');
-yaml = yaml.replace(/bootstrap_dns:[\s\S]*?fallback_dns:/, newBootstrap + '\n  fallback_dns:');
+yaml = yaml.replace(/bootstrap_dns:[\s\S]*?fallback_dns:\s*\[[^\]]*\]/, newBootstrap);
 
-// 4. Block High-Risk Malicious TLDs in user_rules
+// 4. Block High-Risk Malicious TLDs in user_rules (idempotent)
 const highRiskTldRules = `  # Bloqueo de TLDs de Alto Riesgo (Phishing, Malware, Spoofing)
   - '||*.zip^$deny'
   - '||*.mov^$deny'
@@ -65,7 +62,9 @@ const highRiskTldRules = `  # Bloqueo de TLDs de Alto Riesgo (Phishing, Malware,
   - '||*.stream^$deny'
   - '||*.mom^$deny'
 `;
-yaml = yaml.replace(/^user_rules:\r?\n/m, `user_rules:\n${highRiskTldRules}`);
+if (!yaml.includes("||*.zip^$deny")) {
+  yaml = yaml.replace(/^user_rules:\r?\n/m, `user_rules:\n${highRiskTldRules}`);
+}
 
 fs.writeFileSync(CONFIG_PATH, yaml, 'utf8');
 console.log(`AdGuardHome.yaml at ${CONFIG_PATH} updated with Local TLS, Amnesic Querylog, and High-Risk TLD blocks.`);

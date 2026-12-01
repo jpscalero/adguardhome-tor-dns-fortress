@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Versión actual: 2.0.6** — analizador en tiempo real y cierre. Suite final 23/23.
+> **Versión actual: 2.0.7** — puente DoH/HTTP2 blindado, autocuración sin vaciado de caché y cierre de fugas. Suite final 23/23.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()

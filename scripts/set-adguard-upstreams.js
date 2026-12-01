@@ -14,7 +14,9 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const BASE_DIR = process.env.FORTRESS_DIR || path.join(__dirname, '..');
+const IS_DEPLOYED = fs.existsSync(path.join(__dirname, 'AdGuardHome.exe')) ||
+    fs.existsSync(path.join(__dirname, 'AdGuardHome.yaml'));
+const BASE_DIR = process.env.FORTRESS_DIR || (IS_DEPLOYED ? __dirname : path.resolve(__dirname, '..'));
 const ENV_PATHS = [
     process.env.ENV_FILE,
     path.join(BASE_DIR, 'config', '.env'),
@@ -52,9 +54,17 @@ const DESIRED_UPSTREAMS = [
     '[/onion/]127.0.0.1:5350'
 ];
 const DESIRED_BOOTSTRAP = ['127.0.0.1:5336'];
+const httpAgent = new http.Agent({ keepAlive: false });
 
 function request(method, endpoint, body) {
     return new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (err, val) => {
+            if (settled) return;
+            settled = true;
+            if (err) reject(err);
+            else resolve(val);
+        };
         const auth = Buffer.from(user + ':' + pass).toString('base64');
         const data = body ? JSON.stringify(body) : null;
         const headers = { Authorization: 'Basic ' + auth };
@@ -68,21 +78,36 @@ function request(method, endpoint, body) {
             path: endpoint,
             method,
             headers,
+            agent: httpAgent,
             timeout: 10000
         }, (res) => {
             let text = '';
             res.on('data', (chunk) => { text += chunk; });
+            res.on('aborted', () => {
+                req.destroy();
+                finish(new Error('Respuesta HTTP abortada por AdGuard Home.'));
+            });
+            res.on('error', (err) => {
+                req.destroy();
+                finish(err);
+            });
             res.on('end', () => {
                 if (res.statusCode >= 200 && res.statusCode < 300) {
-                    try { resolve(text ? JSON.parse(text) : {}); }
-                    catch (err) { resolve(text); }
+                    try { finish(null, text ? JSON.parse(text) : {}); }
+                    catch (err) { finish(null, text); }
                 } else {
-                    reject(new Error('HTTP ' + res.statusCode + ': ' + text.slice(0, 300)));
+                    finish(new Error('HTTP ' + res.statusCode + ': ' + text.slice(0, 300)));
                 }
             });
         });
-        req.on('error', reject);
-        req.on('timeout', () => req.destroy(new Error('Timeout API AdGuard.')));
+        req.on('error', (err) => {
+            req.destroy();
+            finish(err);
+        });
+        req.on('timeout', () => {
+            req.destroy();
+            finish(new Error('Timeout API AdGuard.'));
+        });
         if (data) req.write(data);
         req.end();
     });
@@ -100,8 +125,8 @@ function sanitize(cfg) {
 }
 
 (async () => {
-    if (!pass) {
-        console.error('Falta ADGUARD_PASSWORD en config/.env o en el entorno.');
+    if (!pass || /^(cambia_esto|your_.*|change_.*|placeholder|changeme|tu_contrasena|__.*__)$/i.test(String(pass).trim())) {
+        console.error('Falta ADGUARD_PASSWORD valida en config/.env o en el entorno.');
         process.exit(2);
     }
     try {

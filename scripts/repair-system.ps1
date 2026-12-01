@@ -49,13 +49,20 @@ foreach ($sub in @('data', 'logs', 'node', 'scripts', 'launchers')) {
 }
 Grant-Acl -Path (Join-Path $dir 'config') -Directory
 foreach ($f in @('AdGuardHome.yaml', 'AdGuardHome.exe', 'AdGuardHome.log', 'watchdog.log',
-                 'doh-bridge.log', 'failsafe.log', 'watchdog.ps1', 'fortress-health.ps1',
-                 'fortress-doctor.ps1', 'doh-tor-bridge.js', 'decoy_dns.js', 'dns-probe.js',
+                 'doh-bridge.log', 'failsafe.log', 'analyzer.log', 'guard.log',
+                 'console-utf8.ps1', 'watchdog.ps1', 'fortress-health.ps1',
+                 'fortress-analyzer.ps1', 'fortress-doctor.ps1', 'test_fortress.ps1',
+                 'integrity-check.ps1', 'protect-fortress.ps1', 'watchdog-guard.ps1',
+                 'windows-edition.ps1', 'apply-dns-profile.ps1', 'harden-network-protocols.ps1',
+                 'doh-tor-bridge.js', 'decoy_dns.js', 'dns-probe.js',
                  'ai_dns_guard.js', 'set-adguard-upstreams.js', 'failsafe-dns.ps1',
                  'fortress.manifest.json', 'edition-hardening.report.json',
                  'network-hardening.state.json', 'watchdog.heartbeat')) {
     Grant-Acl -Path (Join-Path $dir $f) -UsersRead
 }
+Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Extension -in @('.ps1', '.js', '.cmd', '.vbs') } |
+    ForEach-Object { Grant-Acl -Path $_.FullName -UsersRead }
 Grant-Acl -Path (Join-Path $dir 'config\.env')
 
 # 2) Firewall: bloquear 443 directo de AdGuard (TCP y UDP).
@@ -131,8 +138,15 @@ if (Test-Path $networkScript) {
     } catch { L ('Hardening red ERROR: ' + $_.Exception.Message) }
 } else { L 'No existe harden-network-protocols.ps1' }
 
-# 5) Parar watchdog/guardian, registrar tareas S4U, reiniciar AdGuard y arrancar limpio.
+# 5) Parar watchdog/guardian, retirar tareas heredadas duplicadas, registrar tareas S4U, reiniciar AdGuard y arrancar limpio.
 try {
+    foreach ($legacy in @('AdGuardHome_DNS_Failsafe', 'AdGuardHome_DNS_Decoy')) {
+        if (Get-ScheduledTask -TaskName $legacy -ErrorAction SilentlyContinue) {
+            Stop-ScheduledTask -TaskName $legacy -ErrorAction SilentlyContinue
+            Unregister-ScheduledTask -TaskName $legacy -Confirm:$false -ErrorAction SilentlyContinue
+            L ('Tarea heredada retirada: ' + $legacy)
+        }
+    }
     Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_Watchdog' -ErrorAction SilentlyContinue
     Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_Guard' -ErrorAction SilentlyContinue
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |

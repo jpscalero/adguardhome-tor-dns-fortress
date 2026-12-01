@@ -5,9 +5,15 @@ rem Igual que start_ai_guard.cmd: rutas absolutas y node portable.
 rem ============================================================================
 setlocal
 
-set "FORTRESS_DIR=%~dp0.."
-if not exist "%FORTRESS_DIR%\scripts\decoy_dns.js" set "FORTRESS_DIR=%~dp0"
-if not exist "%FORTRESS_DIR%\decoy_dns.js" set "FORTRESS_DIR=C:\AdGuardHome"
+for %%I in ("%~dp0.") do set "SCRIPT_DIR=%%~fI"
+for %%I in ("%~dp0..") do set "PARENT_DIR=%%~fI"
+
+set "FORTRESS_DIR=C:\AdGuardHome"
+if exist "%SCRIPT_DIR%\decoy_dns.js" (
+  set "FORTRESS_DIR=%SCRIPT_DIR%"
+) else if exist "%PARENT_DIR%\scripts\decoy_dns.js" (
+  set "FORTRESS_DIR=%PARENT_DIR%"
+)
 
 set "NODE_EXE=%FORTRESS_DIR%\node\node.exe"
 if not exist "%NODE_EXE%" set "NODE_EXE=node"
