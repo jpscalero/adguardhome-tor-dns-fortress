@@ -85,6 +85,10 @@ foreach ($pattern in @('ai_dns_guard.js', 'decoy_dns.js', 'doh-tor-bridge.js')) 
 $rules = @(
     'AdGuard_Block_Outbound_DNS_UDP',
     'AdGuard_Block_Outbound_DNS_TCP',
+    'AdGuard_Allow_Unbound_DNS_UDP',
+    'AdGuard_Allow_Unbound_DNS_TCP',
+    'AdGuard_Block_AdGuard_Direct_DNS_UDP',
+    'AdGuard_Block_AdGuard_Direct_DNS_TCP',
     'AdGuard_Block_Outbound_DOT_853',
     'AdGuard_Block_Outbound_DOQ_853',
     'AdGuard_Block_Outbound_DOH_IPs_TCP',

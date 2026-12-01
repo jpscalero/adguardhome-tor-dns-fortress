@@ -61,11 +61,14 @@ AutomapHostsSuffixes .onion,.exit
 VirtualAddrNetworkIPv4 10.192.0.0/10
 
 # ─── Performance & Circuit Stability ────────────────────────────────────────
-# NumEntryGuards: Maintain 3 stable entry guards to balance path diversity and guard pinning defense.
-NumEntryGuards 3
+# NumEntryGuards: 1 sigue la especificacion oficial de Tor (Proposal 236):
+# usar multiples guards incrementa la probabilidad de elegir un guard malicioso.
+NumEntryGuards 1
 
-# CircuitBuildTimeout: Timeout in seconds before abandoning an unresponsive circuit attempt.
-CircuitBuildTimeout 10
+# CircuitBuildTimeout solo aplica si LearnCircuitBuildTimeout es 0; por defecto
+# Tor aprende de forma adaptativa el umbral optimo para evitar descartar nodos.
+# LearnCircuitBuildTimeout 0
+# CircuitBuildTimeout 10
 
 # KeepalivePeriod: Send keepalive probes every 60s to prevent NAT state timeouts on firewalls.
 KeepalivePeriod 60
@@ -73,9 +76,9 @@ KeepalivePeriod 60
 # NewCircuitPeriod: Check every 30s whether a new circuit should be spawned.
 NewCircuitPeriod 30
 
-# MaxCircuitDirtiness: Re-use circuits for a maximum of 1800s (30 minutes).
-# (Using lower values like 180s creates unnecessary relay churn and high DNS latency spikes).
-MaxCircuitDirtiness 1800
+# MaxCircuitDirtiness: Rota circuitos como maximo cada 600s (10 minutos),
+# reduciendo la ventana de correlacion temporal entre sesiones DNS y de red.
+MaxCircuitDirtiness 600
 
 # ─── Traffic Analysis Resistance ────────────────────────────────────────────
 # ConnectionPadding: Defends against traffic analysis by adding packet padding between relays.

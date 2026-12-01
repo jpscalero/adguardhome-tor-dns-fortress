@@ -28,6 +28,9 @@ param(
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 
+$healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path $healthHelper) { . $healthHelper }
+
 $ErrorActionPreference = 'SilentlyContinue'
 
 if (-not $TargetDir) {
@@ -119,6 +122,14 @@ if ($unboundNeeded) {
 # 3. Reglas anti-fuga (solo si AdGuardHome esta Running; si esta caido el failsafe gestiona la emergencia).
 $aghSvcState = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
 if ($aghSvcState -and $aghSvcState.Status -eq 'Running') {
+    $activeProfileGuard = if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) {
+        Get-FortressDnsProfile -AdGuardDir $TargetDir
+    } else {
+        'tor'
+    }
+    if (Get-Command Sync-FortressProfileFirewall -ErrorAction SilentlyContinue) {
+        Sync-FortressProfileFirewall -ProfileName $activeProfileGuard -TargetDir $TargetDir
+    }
     $dohPublicIps = @('1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '149.112.112.112', '94.140.14.14', '94.140.14.15', '208.67.222.222', '208.67.220.220')
     $rules = @(
         'AdGuard_Block_Outbound_DNS_UDP',
@@ -130,6 +141,9 @@ if ($aghSvcState -and $aghSvcState.Status -eq 'Running') {
         'AdGuard_Block_Outbound_MDNS'
     )
     foreach ($name in $rules) {
+        if ($activeProfileGuard -eq 'privacy' -and $name -in @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')) {
+            continue
+        }
         $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
         if ((-not $rule) -or ($rule.Enabled -ne 'True')) {
             if ($rule) { Enable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue }

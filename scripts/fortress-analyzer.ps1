@@ -137,15 +137,28 @@ function Get-SystemDnsState {
 }
 
 function Get-FirewallState {
-    $names = @(
-        'AdGuard_Block_Outbound_DNS_UDP',
-        'AdGuard_Block_Outbound_DNS_TCP',
+    $activeProfile = if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) {
+        Get-FortressDnsProfile -AdGuardDir $AdGuardDir
+    } else {
+        'tor'
+    }
+    $names = New-Object System.Collections.Generic.List[string]
+    if ($activeProfile -eq 'privacy') {
+        [void]$names.Add('AdGuard_Block_AdGuard_Direct_DNS_UDP')
+        [void]$names.Add('AdGuard_Block_AdGuard_Direct_DNS_TCP')
+    } else {
+        [void]$names.Add('AdGuard_Block_Outbound_DNS_UDP')
+        [void]$names.Add('AdGuard_Block_Outbound_DNS_TCP')
+    }
+    foreach ($r in @(
         'AdGuard_Block_Outbound_DOT_853',
         'AdGuard_Block_Outbound_DOQ_853',
         'AdGuard_Block_Outbound_DOH_IPs_TCP',
         'AdGuard_Block_Outbound_DOH_IPs_UDP',
         'AdGuard_Block_Outbound_MDNS'
-    )
+    )) {
+        [void]$names.Add($r)
+    }
     $disabled = New-Object System.Collections.Generic.List[string]
     foreach ($name in $names) {
         $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue

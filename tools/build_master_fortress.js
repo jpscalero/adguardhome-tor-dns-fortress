@@ -95,7 +95,7 @@ const newDns = `dns:
     enabled: false
     use_custom: false
   max_goroutines: 300
-  handle_ddr: true
+  handle_ddr: false
   ipset: []
   ipset_file: ""
   bootstrap_prefer_ipv6: false
@@ -121,7 +121,7 @@ const newDns = `dns:
   serve_http3: false
   use_http3_upstreams: false
   serve_plain_dns: true
-  hostsfile_enabled: true
+  hostsfile_enabled: false
   pending_requests:
     enabled: true`;
 
@@ -162,7 +162,7 @@ const newQuerylog = `querylog:
 statistics:
   dir_path: ""
   ignored: []
-  interval: 7d
+  interval: 24h
   enabled: true
   ignored_enabled: false`;
 

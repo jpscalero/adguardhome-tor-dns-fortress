@@ -144,8 +144,9 @@ if (!Number.isInteger(CIRCUIT_ROTATION_MS) || CIRCUIT_ROTATION_MS < 0) {
     failStartup('--circuit-rotation-ms invalido (entero >= 0).');
 }
 
-const rawUpstreams = opts.upstream
-    ? String(opts.upstream).split(',').map((s) => s.trim()).filter(Boolean)
+const rawUpstreamOpt = opts.upstream || process.env.DOH_UPSTREAMS || process.env.DOH_BRIDGE_UPSTREAMS;
+const rawUpstreams = rawUpstreamOpt
+    ? String(rawUpstreamOpt).split(',').map((s) => s.trim()).filter(Boolean)
     : DEFAULT_UPSTREAMS.map((u) => u.url);
 
 const upstreams = [];

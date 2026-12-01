@@ -167,6 +167,7 @@ $scriptsToCopy = @(
     "failsafe-dns.ps1",
     "harden-env-acl.ps1",
     "protect-env-secrets.ps1",
+    "audit-filter-lists.ps1",
     "harden-browser-doh.ps1",
     "harden-browser-privacy.ps1",
     "harden-network-protocols.ps1",

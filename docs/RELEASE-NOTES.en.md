@@ -7,7 +7,15 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base `2.1.x` plus milestone **2.2.0 — Cryptographic hardening, DoH/Tor privacy and supply chain**: fingerprint-free DoH bridge (no `User-Agent`) with RFC 8467 EDNS0 Padding and `IsolateSOCKSAuth` rotation, cookie-authenticated `ControlPort 9051`, outbound blocking for DoQ (`853/UDP`) and public DoH IPs (`443`), DPAPI `.env` encryption, Tor-routed Gemini calls, Authenticode binary verification, and SHA-pinned Actions + SLSA Provenance + CodeQL. The suite grows from 27 to **28 checks** and the default profile remains `tor` (`127.0.0.1:5336`).
+Base `2.2.0` plus cumulative patch **`2.2.1`** resolving all identified security and consistency bugs (Unbound `privacy` firewall handling, Brave policies, `hostsfile_enabled: false`, HMAC cache & TTL quarantine in AI Sentinel, filter list auditor, CSPRNG decoy jitter, PATH-safe launchers, non-root hardened Docker, `.gitattributes`, and transparent docs on `Quad9 + Cloudflare` and `privacy` `53/UDP`) alongside the new [Roadmap through `v5.0.0`](ROADMAP-5.0.0.en.md).
+
+## 2.2.1 — Comprehensive bug fixes & 5.0.0 Roadmap
+
+- **Working `privacy` / Unbound profile**: automatic per-profile firewall coordination across Windows scripts (`setup-unbound.ps1`, `apply-dns-profile.ps1`, `failsafe-dns.ps1`, `watchdog-guard.ps1`, `fortress-analyzer.ps1`) and `--unbound-uid` support on Linux (`nftables-fortress.sh`).
+- **AdGuard / Unbound / Tor / Brave hardening**: `hostsfile_enabled: false`, `handle_ddr: false`, `statistics.interval: 24h`, Unbound `private-address:` anti-rebinding + `deny-any: yes`, Tor `NumEntryGuards 1` + `MaxCircuitDirtiness 600`, and **Brave** enterprise DoH/WebRTC policies.
+- **AI Sentinel & Decoy**: HMAC-only `checked_domains.json` with 24 h TTL (zero plaintext domain history), expiring quarantine (`ai_quarantine.json`, `--list-blocked`, `--unblock`), `scripts/audit-filter-lists.ps1`, and `crypto.randomInt` decoy timing.
+- **Launchers & Docker**: removed unsafe bare `PATH` fallback from `.cmd`/`.vbs` launchers; Docker runs as `USER tor` with `cap_drop: ALL`, `read_only`, `no-new-privileges` and pinned `adguard/adguardhome:v0.107.80`.
+- **Docs & Roadmap**: pure-Spanish `SECURITY.md`, `.gitattributes`, cleaned GitHub Wiki without `ipnathlp.dll.disabled`, and new [ROADMAP-5.0.0.en.md](ROADMAP-5.0.0.en.md) replacing legacy roadmap files.
 
 ## 2.2.0 — Cryptographic hardening, DoH/Tor privacy and supply chain
 

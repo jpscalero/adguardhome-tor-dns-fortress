@@ -10,6 +10,7 @@
     Este script escribe politicas de empresa (solo lectura para el usuario):
       - Chrome:  HKLM\SOFTWARE\Policies\Google\Chrome\DnsOverHttpsMode = "off"
       - Edge:    HKLM\SOFTWARE\Policies\Microsoft\Edge\DnsOverHttpsMode = "off"
+      - Brave:   HKLM\SOFTWARE\Policies\BraveSoftware\Brave\DnsOverHttpsMode = "off"
       - Firefox: <instalacion>\distribution\policies.json con DNSOverHTTPS off
 
     Requiere administrador. Es reversible con -Undo.
@@ -45,7 +46,8 @@ function Write-JsonNoBom {
 
 $policies = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Google\Chrome'; Name = 'DnsOverHttpsMode'; Value = 'off'; Label = 'Chrome' },
-    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'DnsOverHttpsMode'; Value = 'off'; Label = 'Edge' }
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'DnsOverHttpsMode'; Value = 'off'; Label = 'Edge' },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\BraveSoftware\Brave'; Name = 'DnsOverHttpsMode'; Value = 'off'; Label = 'Brave' }
 )
 
 foreach ($p in $policies) {
@@ -155,5 +157,5 @@ foreach ($root in $ffRoots) {
 
 Write-Output ''
 Write-Output 'Comprobacion manual recomendada:'
-Write-Output '  - Chrome/Edge: chrome://policy  debe listar DnsOverHttpsMode = off'
+Write-Output '  - Chrome/Edge/Brave: chrome://policy o brave://policy debe listar DnsOverHttpsMode = off'
 Write-Output '  - Firefox: about:policies debe mostrar DNSOverHTTPS deshabilitado'

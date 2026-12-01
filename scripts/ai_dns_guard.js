@@ -23,6 +23,7 @@ const IS_DEPLOYED = fs.existsSync(path.join(__dirname, 'AdGuardHome.exe')) ||
 const BASE_DIR = process.env.FORTRESS_DIR || (IS_DEPLOYED ? __dirname : path.resolve(__dirname, '..'));
 const ENV_PATH = process.env.ENV_FILE || path.join(BASE_DIR, 'config', '.env');
 const CACHE_PATH = process.env.CACHE_FILE || path.join(BASE_DIR, 'data', 'checked_domains.json');
+const QUARANTINE_PATH = process.env.AI_QUARANTINE_FILE || path.join(BASE_DIR, 'data', 'ai_quarantine.json');
 const LOG_PATH = process.env.AI_GUARD_LOG || path.join(BASE_DIR, 'logs', 'ai_guard.log');
 
 // ─── Load .env (before deriving connection & scan parameters) ───────────────
@@ -255,26 +256,89 @@ function askLocalModel(domain, details, resolve) {
   req.end();
 }
 
-// ─── Domain Cache ───────────────────────────────────────────────────────────
-let checkedDomains = new Set();
-if (fs.existsSync(CACHE_PATH)) {
+const CACHE_TTL_MS = Math.max(1, parseInt(env.AI_CACHE_TTL_HOURS || process.env.AI_CACHE_TTL_HOURS || '24', 10)) * 3600 * 1000;
+const BLOCK_TTL_HOURS = parseInt(env.AI_BLOCK_TTL_HOURS || process.env.AI_BLOCK_TTL_HOURS || '168', 10);
+const BLOCK_TTL_MS = Number.isFinite(BLOCK_TTL_HOURS) && BLOCK_TTL_HOURS > 0 ? BLOCK_TTL_HOURS * 3600 * 1000 : 0;
+const MAX_BLOCK_RULES = Math.max(10, parseInt(env.AI_MAX_BLOCK_RULES || process.env.AI_MAX_BLOCK_RULES || '500', 10));
+
+// ─── Domain Cache (solo HMAC con sal y TTL, nunca dominios en claro) ────────
+let checkedDomains = new Map();
+
+function hashCacheKey(rawKey, salt = HASH_SALT) {
+  const s = String(rawKey || '');
+  if (s.startsWith('hmac:')) return s;
+  return 'hmac:' + crypto.createHmac('sha256', salt).update(s).digest('hex').slice(0, 24);
+}
+
+function hasChecked(rawKey, cacheMap = checkedDomains, nowMs = Date.now(), ttlMs = CACHE_TTL_MS, salt = HASH_SALT) {
+  const hk = hashCacheKey(rawKey, salt);
+  const ts = cacheMap.get(hk);
+  if (typeof ts !== 'number') return false;
+  if (ttlMs > 0 && (nowMs - ts) >= ttlMs) {
+    cacheMap.delete(hk);
+    return false;
+  }
+  return true;
+}
+
+function markChecked(rawKey, cacheMap = checkedDomains, nowMs = Date.now(), salt = HASH_SALT) {
+  const hk = hashCacheKey(rawKey, salt);
+  cacheMap.set(hk, nowMs);
+  return hk;
+}
+
+function loadCache() {
+  if (!fs.existsSync(CACHE_PATH)) return;
   try {
     const raw = fs.readFileSync(CACHE_PATH, 'utf8');
-    const arr = JSON.parse(raw);
-    checkedDomains = new Set(arr);
+    const parsed = JSON.parse(raw);
+    const now = Date.now();
+    let migrated = false;
+    if (Array.isArray(parsed)) {
+      migrated = true;
+      for (const item of parsed) {
+        if (typeof item === 'string' && item) {
+          checkedDomains.set(hashCacheKey(item), now);
+        }
+      }
+    } else if (parsed && typeof parsed === 'object' && parsed.entries && typeof parsed.entries === 'object') {
+      for (const [k, ts] of Object.entries(parsed.entries)) {
+        if (typeof ts === 'number' && (CACHE_TTL_MS <= 0 || (now - ts) < CACHE_TTL_MS)) {
+          checkedDomains.set(hashCacheKey(k), ts);
+        }
+      }
+    }
+    if (migrated && require.main === module) {
+      saveCache();
+    }
   } catch (e) {
-    checkedDomains = new Set();
+    checkedDomains = new Map();
   }
 }
 
 function saveCache() {
   try {
     ensureDir(CACHE_PATH);
-    const list = Array.from(checkedDomains);
-    const trimmed = list.slice(-10000); // Keep last 10k entries
-    fs.writeFileSync(CACHE_PATH, JSON.stringify(trimmed), 'utf8');
+    const now = Date.now();
+    const fresh = [];
+    for (const [k, ts] of checkedDomains.entries()) {
+      if (typeof ts === 'number' && (CACHE_TTL_MS <= 0 || (now - ts) < CACHE_TTL_MS)) {
+        fresh.push([k, ts]);
+      } else {
+        checkedDomains.delete(k);
+      }
+    }
+    const trimmed = fresh.slice(-10000);
+    const payload = {
+      version: 2,
+      updatedAt: new Date(now).toISOString(),
+      entries: Object.fromEntries(trimmed)
+    };
+    fs.writeFileSync(CACHE_PATH, JSON.stringify(payload), 'utf8');
   } catch (e) { /* silent */ }
 }
+
+loadCache();
 
 // ─── Domain Timestamp History for C2 Beacon Detection ───────────────────────
 const domainQueryTimes = new Map();
@@ -721,20 +785,145 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
   });
 }
 
-// ─── Block Domain in AdGuard Home ───────────────────────────────────────────
-async function blockDomain(domain) {
+// ─── Block Domain & Quarantine TTL in AdGuard Home ──────────────────────────
+function loadQuarantine() {
+  try {
+    if (!fs.existsSync(QUARANTINE_PATH)) return {};
+    const parsed = JSON.parse(fs.readFileSync(QUARANTINE_PATH, 'utf8'));
+    if (parsed && typeof parsed.blocked === 'object' && parsed.blocked !== null) {
+      return { ...parsed.blocked };
+    }
+  } catch (e) { /* silent */ }
+  return {};
+}
+
+function saveQuarantine(blockedObj) {
+  try {
+    ensureDir(QUARANTINE_PATH);
+    const payload = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      blocked: blockedObj || {}
+    };
+    fs.writeFileSync(QUARANTINE_PATH, JSON.stringify(payload, null, 2), 'utf8');
+  } catch (e) { /* silent */ }
+}
+
+function pruneExpiredQuarantine(quarantineObj, currentRules = [], nowMs = Date.now(), maxRules = MAX_BLOCK_RULES) {
+  const nextQuarantine = { ...(quarantineObj || {}) };
+  const prunedDomains = [];
+  const activeEntries = [];
+
+  for (const [domain, meta] of Object.entries(nextQuarantine)) {
+    const expiresAt = meta && typeof meta.expiresAt === 'number' ? meta.expiresAt : null;
+    if (expiresAt !== null && nowMs >= expiresAt) {
+      delete nextQuarantine[domain];
+      prunedDomains.push(domain);
+    } else {
+      const addedAtMs = meta && meta.addedAt ? new Date(meta.addedAt).getTime() : 0;
+      activeEntries.push([domain, Number.isNaN(addedAtMs) ? 0 : addedAtMs]);
+    }
+  }
+
+  if (maxRules > 0 && activeEntries.length > maxRules) {
+    activeEntries.sort((a, b) => a[1] - b[1]);
+    const excess = activeEntries.length - maxRules;
+    for (let i = 0; i < excess; i++) {
+      const oldestDomain = activeEntries[i][0];
+      delete nextQuarantine[oldestDomain];
+      prunedDomains.push(oldestDomain);
+    }
+  }
+
+  const removeRuleSet = new Set(prunedDomains.map((d) => `||${d}^`));
+  const nextRules = [];
+  let changedRules = false;
+  for (const rule of (currentRules || [])) {
+    if (removeRuleSet.has(rule)) {
+      changedRules = true;
+      continue;
+    }
+    nextRules.push(rule);
+  }
+
+  return {
+    quarantine: nextQuarantine,
+    rules: nextRules,
+    changedRules,
+    changedQuarantine: prunedDomains.length > 0,
+    prunedDomains
+  };
+}
+
+async function syncQuarantineExpiry() {
+  const quarantine = loadQuarantine();
+  if (Object.keys(quarantine).length === 0) return;
+  const now = Date.now();
+  const hasAnyExpiredOrExcess =
+    Object.keys(quarantine).length > MAX_BLOCK_RULES ||
+    Object.values(quarantine).some((m) => m && typeof m.expiresAt === 'number' && now >= m.expiresAt);
+  if (!hasAnyExpiredOrExcess) return;
+
+  const status = await aghRequest('/control/filtering/status');
+  const res = pruneExpiredQuarantine(quarantine, status.user_rules || [], now, MAX_BLOCK_RULES);
+  if (res.changedQuarantine) saveQuarantine(res.quarantine);
+  if (res.changedRules) {
+    await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules: res.rules }));
+    log(`🧹 Cuarentena expirada/acotada liberada para ${res.prunedDomains.length} dominio(s): ${res.prunedDomains.join(', ')}`);
+  }
+}
+
+async function blockDomain(domain, reason = 'AI verdict') {
   try {
     const status = await aghRequest('/control/filtering/status');
-    const rules = status.user_rules || [];
+    const now = Date.now();
+    const res = pruneExpiredQuarantine(loadQuarantine(), status.user_rules || [], now, Math.max(1, MAX_BLOCK_RULES - 1));
+    const rules = res.rules;
+    const quarantine = res.quarantine;
     const blockRule = `||${domain}^`;
+    let rulesDirty = res.changedRules;
+
     if (!rules.includes(blockRule)) {
       rules.push(blockRule);
+      rulesDirty = true;
+      log(`🚨 DOMINIO MALICIOSO DETECTADO Y BLOQUEADO (${BLOCK_TTL_HOURS > 0 ? BLOCK_TTL_HOURS + 'h' : 'permanente'}): ${domain}`);
+    }
+    quarantine[domain] = {
+      addedAt: new Date(now).toISOString(),
+      expiresAt: BLOCK_TTL_MS > 0 ? (now + BLOCK_TTL_MS) : null,
+      reason: String(reason || 'AI verdict').slice(0, 120)
+    };
+    saveQuarantine(quarantine);
+    if (rulesDirty) {
       await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules }));
-      log(`🚨 DOMINIO MALICIOSO DETECTADO Y BLOQUEADO AUTOMÁTICAMENTE: ${domain}`);
     }
   } catch (e) {
     log(`Error al aplicar bloqueo de ${domain}: ${e.message}`);
   }
+}
+
+async function unblockDomainCli(domain) {
+  const target = String(domain || '').toLowerCase().trim();
+  if (!target) {
+    console.error('Uso: node ai_dns_guard.js --unblock <dominio>');
+    return 2;
+  }
+  const quarantine = loadQuarantine();
+  const existed = Boolean(quarantine[target]);
+  delete quarantine[target];
+  saveQuarantine(quarantine);
+  if (!isPlaceholderSecret(AGH_PASS)) {
+    try {
+      const status = await aghRequest('/control/filtering/status');
+      const rules = (status.user_rules || []).filter((r) => r !== `||${target}^`);
+      await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules }));
+    } catch (e) {
+      console.error('Aviso actualizando AdGuard Home: ' + e.message);
+      return 1;
+    }
+  }
+  console.log(`Desbloqueado ${target} (estaba en cuarentena=${existed}).`);
+  return 0;
 }
 
 // ─── C2 Beaconing Detection Heuristic ───────────────────────────────────────
@@ -813,14 +1002,14 @@ async function scanRecentQueries() {
       }
 
       // Only flag for entropy analysis if not already checked
-      if (!checkedDomains.has(qname)) {
+      if (!hasChecked(qname, checkedDomains, now)) {
         candidates.add(qname);
       }
     }
 
     // ── Phase 1: Analyze New Domains (Entropy / DGA on Apex Domain) ──
     for (const domain of candidates) {
-      checkedDomains.add(domain);
+      markChecked(domain, checkedDomains, now);
 
       // Extract the registrable apex label instead of random container subdomains
       const apexLabel = extractApexLabel(domain);
@@ -833,7 +1022,7 @@ async function scanRecentQueries() {
         const verdict = await askGemini(domain, `Apex Label: "${apexLabel}", Entropy: ${entropy.toFixed(2)}`);
         log(`   🤖 Veredicto IA: ${verdict} para ${domain}`);
         if (verdict === 'MALICIOUS') {
-          await blockDomain(domain);
+          await blockDomain(domain, `DGA entropy=${entropy.toFixed(2)}`);
         }
         await new Promise(r => setTimeout(r, AI_RATE_DELAY_MS));
       }
@@ -841,21 +1030,22 @@ async function scanRecentQueries() {
 
     // ── Phase 2: Analyze C2 Beaconing Heuristics ──
     for (const [domain, times] of domainQueryTimes.entries()) {
-      if (checkedDomains.has(`beacon:${domain}`)) continue;
+      if (hasChecked(`beacon:${domain}`, checkedDomains, now)) continue;
       const beacon = detectBeaconing(times);
       if (beacon) {
-        checkedDomains.add(`beacon:${domain}`);
+        markChecked(`beacon:${domain}`, checkedDomains, now);
         log(`⚠️ ALERTA DE BEACONING PERIÓDICO DETECTADO (~${beacon.avg.toFixed(1)}s, stddev: ${beacon.stddev.toFixed(2)}s): ${domain}`);
         const verdict = await askGemini(domain, `Periodic query interval: ~${beacon.avg.toFixed(1)}s, jitter stddev: ${beacon.stddev.toFixed(2)}s`);
         log(`   🤖 Veredicto IA para Beaconing: ${verdict} en ${domain}`);
         if (verdict === 'MALICIOUS') {
-          await blockDomain(domain);
+          await blockDomain(domain, `C2 beacon avg=${beacon.avg.toFixed(1)}s`);
         }
         await new Promise(r => setTimeout(r, AI_RATE_DELAY_MS));
       }
     }
 
-    // Maintenance: prune old entries and persist cache
+    // Maintenance: expire old quarantines, prune old entries and persist cache
+    await syncQuarantineExpiry();
     pruneDomainQueryTimes();
     saveCache();
   } catch (e) {
@@ -874,7 +1064,27 @@ async function scanRecentQueries() {
 }
 
 // ─── Startup ────────────────────────────────────────────────────────────────
-function main() {
+async function main() {
+  const argv = process.argv.slice(2);
+  if (argv.includes('--list-blocked')) {
+    const q = loadQuarantine();
+    const keys = Object.keys(q);
+    if (keys.length === 0) {
+      console.log('Cuarentena IA vacia.');
+    } else {
+      for (const d of keys) {
+        const meta = q[d] || {};
+        console.log(`${d} | expiresAt=${meta.expiresAt ? new Date(meta.expiresAt).toISOString() : 'never'} | reason=${meta.reason || ''}`);
+      }
+    }
+    process.exit(0);
+  }
+  const unblockIdx = argv.indexOf('--unblock');
+  if (unblockIdx !== -1) {
+    const code = await unblockDomainCli(argv[unblockIdx + 1]);
+    process.exit(code);
+  }
+
   if (!assertCredentials()) {
     process.exit(1);
   }
@@ -923,6 +1133,10 @@ module.exports = {
   AI_USE_TOR,
   resolveEnvSecret,
   buildTorSocksFrames,
+  hashCacheKey,
+  hasChecked,
+  markChecked,
+  pruneExpiredQuarantine,
   calculateEntropy,
   extractApexLabel,
   detectBeaconing,

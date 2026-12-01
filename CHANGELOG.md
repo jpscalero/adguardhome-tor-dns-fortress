@@ -6,6 +6,25 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-01
+
+### Corregido
+
+- **Firewall compatible con perfil `privacy` / Unbound (`scripts/fortress-health.ps1`, `scripts/apply-dns-profile.ps1`, `scripts/setup-unbound.ps1`, `scripts/failsafe-dns.ps1`, `scripts/watchdog-guard.ps1`, `scripts/fortress-analyzer.ps1`, `scripts/uninstall_fortress.ps1`, `scripts/test_fortress.ps1`, `scripts/linux/nftables-fortress.sh`)**: corrige el bloqueo de salida `53/UDP+TCP` sobre `unbound.exe` al activar o verificar el perfil recursivo `privacy`, ajustando reglas por perfil (`AdGuard_Allow_Unbound_DNS_*`, `AdGuard_Block_AdGuard_Direct_DNS_*` y `--unbound-uid` en `nftables`).
+- **Políticas anti-DoH y privacidad para Brave (`scripts/harden-browser-doh.ps1`, `scripts/harden-browser-privacy.ps1`, `scripts/test_fortress.ps1`)**: extiende `DnsOverHttpsMode=off`, `BlockThirdPartyCookies=1` y `WebRtcIPHandlingPolicy` a Brave (`HKLM:\SOFTWARE\Policies\BraveSoftware\Brave`).
+- **Endurecimiento de plantillas AdGuard Home y Unbound (`config/AdGuardHome.template.yaml`, `config/unbound.conf.template`, `tools/generate_config.js`, `tools/build_master_fortress.js`, `tools/validate_fortress_config.py`)**: desactiva `hostsfile_enabled` y `handle_ddr`, reduce `statistics.interval` a `24h`, y añade defensa anti-rebinding (`private-address:`), `deny-any: yes`, `harden-large-queries: yes` y `harden-short-bufsize: yes` en Unbound.
+- **Tor `torrc` según especificación (`config/torrc.template`, `docker/torrc`)**: `NumEntryGuards 1` (Proposal 236), `MaxCircuitDirtiness 600` (10 min acorde con `IsolateSOCKSAuth`) y retirada del `CircuitBuildTimeout 10` ignorado por `LearnCircuitBuildTimeout`.
+- **Centinela AI sin historial en claro y con cuarentena TTL (`scripts/ai_dns_guard.js`)**: `data/checked_domains.json` almacena únicamente hashes `hmac:` con sal y TTL 24 h (migrando ficheros heredados), y `blockDomain()` gestiona cuarentena acotada con caducidad (`data/ai_quarantine.json`, `AI_BLOCK_TTL_HOURS=168`, `AI_MAX_BLOCK_RULES=500`, `--list-blocked`, `--unblock`).
+- **Auditor de listas externas (`scripts/audit-filter-lists.ps1`)**: inspecciona cachés de filtros en `data/filters` para detectar inyecciones `$dnsrewrite` o excepciones `@@` inesperadas.
+- **Señuelo CSPRNG (`scripts/decoy_dns.js`)**: sustituye `Math.random()` por `crypto.randomInt` con distribución triangular acotada en el jitter.
+- **Lanzadores sin riesgo de `PATH` hijack (`launchers/*.cmd`, `launchers/*.vbs`)**: elimina el fallback inseguro a `node` en `PATH` y busca solo rutas absolutas de confianza (fail-closed).
+- **Endurecimiento Docker (`docker/Dockerfile.tor`, `docker/docker-compose.yml`, `docker/AdGuardHome.yaml`, `docker/README.en.md`)**: añade `USER tor`, `cap_drop: ALL`, `no-new-privileges:true`, `read_only: true`, etiqueta fija `adguard/adguardhome:v0.107.80` e imagen `fortress-tor:2.2.1`.
+- **Consistencia documental y finales de línea (`.gitattributes`, `SECURITY.md`, `docs/LIMITS*.md`, `docs/ARCHITECTURE*.md`, `README*.md`)**: `.gitattributes` para LF/CRLF deterministas, `SECURITY.md` íntegramente en español, documentación honesta de `privacy` (tráfico raíz `53/UDP` hacia ISP) y `Quad9 + Cloudflare` (configurable por `DOH_UPSTREAMS`), y sincronización de la Wiki de GitHub eliminando la mutación `ServiceDll`.
+
+### Cambiado
+
+- **Nuevo Roadmap unificado hacia la `5.0.0` (`docs/ROADMAP-5.0.0.md`, `docs/ROADMAP-5.0.0.en.md`)**: sustituye y elimina los antiguos `docs/ROADMAP*.md` y `docs/ROADMAP-3.0.0*.md`, consolidando todos los hitos y criterios de salida (`2.3.0` → `2.4.0` → `3.0.0` → `3.5.0` → `4.0.0` → `5.0.0`).
+
 ## [2.2.0] - 2026-12-01
 
 ### Añadido

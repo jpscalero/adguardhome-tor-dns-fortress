@@ -349,6 +349,138 @@ function Test-FortressBridgeRequired {
     return (@(Get-FortressDnsUpstreams -AdGuardDir $AdGuardDir | Where-Object { $_ -match '5336' }).Count -gt 0)
 }
 
+function Get-FortressDnsProfile {
+    param([string]$AdGuardDir = $script:FortressDirDefault)
+    $envPath = Join-Path $AdGuardDir 'config\.env'
+    if (Test-Path $envPath) {
+        try {
+            $envText = [System.IO.File]::ReadAllText($envPath)
+            $p = Get-FortressEnvValue -Text $envText -Key 'DNS_PROFILE'
+            if ($p) {
+                $norm = $p.Trim().ToLowerInvariant()
+                if ($norm -in @('tor', 'speed', 'censorship', 'privacy')) {
+                    return $norm
+                }
+            }
+        } catch { }
+    }
+    $ups = @(Get-FortressDnsUpstreams -AdGuardDir $AdGuardDir)
+    if (@($ups | Where-Object { $_ -match '127\.0\.0\.1:5335|\[::1\]:5335' }).Count -gt 0) {
+        return 'privacy'
+    }
+    return 'tor'
+}
+
+function Resolve-FortressUnboundExe {
+    param(
+        [string]$TargetDir = $script:FortressDirDefault,
+        [string]$PreferredDir = ''
+    )
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($PreferredDir) { [void]$candidates.Add((Join-Path $PreferredDir 'unbound.exe')) }
+    [void]$candidates.Add((Join-Path $TargetDir 'unbound\unbound.exe'))
+    if ($env:ProgramFiles) { [void]$candidates.Add((Join-Path $env:ProgramFiles 'Unbound\unbound.exe')) }
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path $c)) { return $c }
+    }
+    try {
+        $svc = Get-CimInstance Win32_Service -Filter "Name='unbound'" -ErrorAction SilentlyContinue
+        if ($svc -and $svc.PathName) {
+            $rawPath = $svc.PathName.Trim()
+            if ($rawPath -match '^"([^"]+)"') { $rawPath = $matches[1] }
+            else { $rawPath = ($rawPath -split '\s+')[0] }
+            if ($rawPath -and (Test-Path $rawPath)) { return $rawPath }
+        }
+    } catch { }
+    $cmd = Get-Command 'unbound.exe' -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source -and (Test-Path $cmd.Source)) { return $cmd.Source }
+    return ''
+}
+
+function Ensure-FortressProgramFirewallRule {
+    param(
+        [string]$Name,
+        [string]$DisplayName,
+        [string]$Action,
+        [string]$Protocol,
+        [int]$Port,
+        [string]$ProgramPath
+    )
+    if (-not $ProgramPath -or (-not (Test-Path $ProgramPath))) { return }
+    $existing = Get-NetFirewallRule -Name $Name -ErrorAction SilentlyContinue
+    if ($existing) {
+        $appFilter = Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $existing -ErrorAction SilentlyContinue
+        if ($appFilter -and $appFilter.Program -ieq $ProgramPath) {
+            if ($existing.Enabled -ne 'True') {
+                Enable-NetFirewallRule -Name $Name -ErrorAction SilentlyContinue | Out-Null
+            }
+            return
+        }
+        Remove-NetFirewallRule -Name $Name -ErrorAction SilentlyContinue
+    }
+    New-NetFirewallRule -Name $Name -DisplayName $DisplayName -Direction Outbound -Action $Action -Protocol $Protocol -RemotePort $Port -Program $ProgramPath -Enabled True -ErrorAction SilentlyContinue | Out-Null
+}
+
+function Sync-FortressProfileFirewall {
+    param(
+        [string]$ProfileName = '',
+        [string]$TargetDir = $script:FortressDirDefault,
+        [string]$UnboundExePath = ''
+    )
+    if (-not $ProfileName) {
+        $ProfileName = Get-FortressDnsProfile -AdGuardDir $TargetDir
+    }
+    $normProfile = $ProfileName.Trim().ToLowerInvariant()
+    $globalRules = @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')
+    $allowUnboundRules = @('AdGuard_Allow_Unbound_DNS_UDP', 'AdGuard_Allow_Unbound_DNS_TCP')
+    $aghDirectRules = @('AdGuard_Block_AdGuard_Direct_DNS_UDP', 'AdGuard_Block_AdGuard_Direct_DNS_TCP')
+
+    if ($normProfile -eq 'privacy') {
+        $ubExe = if ($UnboundExePath) { $UnboundExePath } else { Resolve-FortressUnboundExe -TargetDir $TargetDir }
+        if ($ubExe) {
+            Ensure-FortressProgramFirewallRule -Name 'AdGuard_Allow_Unbound_DNS_UDP' -DisplayName 'AdGuard - Allow Unbound Recursive DNS UDP 53' -Action 'Allow' -Protocol 'UDP' -Port 53 -ProgramPath $ubExe
+            Ensure-FortressProgramFirewallRule -Name 'AdGuard_Allow_Unbound_DNS_TCP' -DisplayName 'AdGuard - Allow Unbound Recursive DNS TCP 53' -Action 'Allow' -Protocol 'TCP' -Port 53 -ProgramPath $ubExe
+        }
+        $aghExe = Join-Path $TargetDir 'AdGuardHome.exe'
+        if (Test-Path $aghExe) {
+            Ensure-FortressProgramFirewallRule -Name 'AdGuard_Block_AdGuard_Direct_DNS_UDP' -DisplayName 'AdGuard - Block AdGuardHome Direct DNS UDP 53' -Action 'Block' -Protocol 'UDP' -Port 53 -ProgramPath $aghExe
+            Ensure-FortressProgramFirewallRule -Name 'AdGuard_Block_AdGuard_Direct_DNS_TCP' -DisplayName 'AdGuard - Block AdGuardHome Direct DNS TCP 53' -Action 'Block' -Protocol 'TCP' -Port 53 -ProgramPath $aghExe
+        }
+        # En Windows Firewall cualquier regla Block global anula las reglas Allow; se desactivan
+        # mientras privacy usa Unbound y se reactivan automaticamente al volver a tor/speed/censorship.
+        foreach ($gName in $globalRules) {
+            $r = Get-NetFirewallRule -Name $gName -ErrorAction SilentlyContinue
+            if ($r -and $r.Enabled -eq 'True') {
+                Disable-NetFirewallRule -Name $gName -ErrorAction SilentlyContinue | Out-Null
+            }
+        }
+        return
+    }
+
+    foreach ($uName in $allowUnboundRules) {
+        $r = Get-NetFirewallRule -Name $uName -ErrorAction SilentlyContinue
+        if ($r -and $r.Enabled -eq 'True') {
+            Disable-NetFirewallRule -Name $uName -ErrorAction SilentlyContinue | Out-Null
+        }
+    }
+    foreach ($dName in $aghDirectRules) {
+        $r = Get-NetFirewallRule -Name $dName -ErrorAction SilentlyContinue
+        if ($r -and $r.Enabled -eq 'True') {
+            Disable-NetFirewallRule -Name $dName -ErrorAction SilentlyContinue | Out-Null
+        }
+    }
+    foreach ($gName in $globalRules) {
+        $r = Get-NetFirewallRule -Name $gName -ErrorAction SilentlyContinue
+        if ($r) {
+            if ($r.Enabled -ne 'True') { Enable-NetFirewallRule -Name $gName -ErrorAction SilentlyContinue | Out-Null }
+        } elseif ($gName -eq 'AdGuard_Block_Outbound_DNS_UDP') {
+            New-NetFirewallRule -Name $gName -DisplayName 'AdGuard - Block Outbound Plaintext DNS UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -Enabled True -ErrorAction SilentlyContinue | Out-Null
+        } else {
+            New-NetFirewallRule -Name $gName -DisplayName 'AdGuard - Block Outbound Plaintext DNS TCP' -Direction Outbound -Action Block -Protocol TCP -RemotePort 53 -Enabled True -ErrorAction SilentlyContinue | Out-Null
+        }
+    }
+}
+
 function Get-FortressProcessList {
     param([string]$Pattern)
     try {

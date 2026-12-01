@@ -2,9 +2,10 @@
 # Resolutor recursivo propio (Unbound) — perfil privacy de Fortaleza DNS
 # ==============================================================================
 # Sustituye a Quad9/Cloudflare/AdGuard DNS: la consulta sale del equipo hacia la
-# raíz y recorre la delegación completa. Ningun resolutor de terceros ve el
-# patron de consultas. A cambio: mas latencia en cache fria y dependencia de
-# que el puerto 53 saliente funcione (Tor y GoodbyeDPI siguen intactos).
+# raiz y recorre la delegacion completa. Ningun resolutor de terceros ve el
+# patron de consultas. A cambio: mas latencia en cache fria y trafico UDP/53
+# en claro hacia los servidores raiz (el ISP ve las consultas mitigadas por
+# qname-minimisation). Tor y GoodbyeDPI siguen intactos.
 #
 # Los marcadores __UNBOUND_DIR__ y __UNBOUND_ROOT_KEY__ los rellena
 # scripts/setup-unbound.ps1 al desplegar.
@@ -30,18 +31,40 @@ server:
     identity: "unbound"
     version: ""
 
-    # Endurecimiento del protocolo.
+    # Endurecimiento del protocolo y defensa contra DNS Rebinding.
     harden-glue: yes
     harden-dnssec-stripped: yes
     harden-below-nxdomain: yes
     harden-referral-path: yes
     harden-algo-downgrade: yes
+    harden-large-queries: yes
+    harden-short-bufsize: yes
     use-caps-for-id: yes
     qname-minimisation: yes
     aggressive-nsec: yes
+    deny-any: yes
     rrset-roundrobin: yes
     minimal-responses: yes
     unwanted-reply-threshold: 10000000
+
+    # Anti-DNS Rebinding: bloquea respuestas externas que apunten a redes privadas.
+    private-address: 0.0.0.0/8
+    private-address: 10.0.0.0/8
+    private-address: 100.64.0.0/10
+    private-address: 127.0.0.0/8
+    private-address: 169.254.0.0/16
+    private-address: 172.16.0.0/12
+    private-address: 192.0.2.0/24
+    private-address: 192.168.0.0/16
+    private-address: 198.18.0.0/15
+    private-address: 198.51.100.0/24
+    private-address: 203.0.113.0/24
+    private-address: 224.0.0.0/4
+    private-address: 240.0.0.0/4
+    private-address: ::1/128
+    private-address: fc00::/7
+    private-address: fe80::/10
+    private-address: ::ffff:0:0/96
 
     # Validacion DNSSEC local con seguimiento RFC 5011 de la clave raiz.
     auto-trust-anchor-file: "__UNBOUND_ROOT_KEY__"

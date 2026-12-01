@@ -7,7 +7,15 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base `2.1.x` más el hito **2.2.0 — Blindaje criptográfico, privacidad DoH/Tor y cadena de suministro**: puente DoH sin huella (`User-Agent` eliminado) con *EDNS0 Padding* (RFC 8467) y rotación `IsolateSOCKSAuth`, `ControlPort 9051` autenticado con cookie, bloqueo anti-bypass de DoQ (`853/UDP`) e IPs DoH públicas (`443`), cifrado DPAPI en `.env`, IA por Tor, integridad Authenticode en binarios y GitHub Actions fijadas por SHA + SLSA Provenance + CodeQL. La suite pasa de 27 a **28 comprobaciones** y el perfil por defecto sigue siendo `tor` (`127.0.0.1:5336`).
+Base `2.2.0` más el parche acumulativo **`2.2.1`** con todas las correcciones de seguridad y coherencia identificadas (perfil `privacy`/Unbound en firewall, Brave, `hostsfile_enabled: false`, caché HMAC + cuarentena TTL en Centinela AI, auditor de filtros, `decoy_dns.js` con CSPRNG, lanzadores sin secuestro de `PATH`, Docker sin root, `.gitattributes` y transparencia sobre `Quad9 + Cloudflare` y `53/UDP` en `privacy`) y el nuevo [Roadmap completo hacia `v5.0.0`](ROADMAP-5.0.0.md).
+
+## 2.2.1 — Corrección integral de bugs detectados y Roadmap 5.0.0
+
+- **Perfil `privacy` operativo sin conflicto de firewall**: ajuste automático por perfil en Windows (`setup-unbound.ps1`, `apply-dns-profile.ps1`, `failsafe-dns.ps1`, `watchdog-guard.ps1`, `fortress-analyzer.ps1`) y soporte `--unbound-uid` en Linux (`nftables-fortress.sh`).
+- **Blindaje AdGuard / Unbound / Tor / Brave**: `hostsfile_enabled: false`, `handle_ddr: false`, `statistics.interval: 24h`, reglas `private-address:` anti-rebinding + `deny-any: yes` en Unbound, `NumEntryGuards 1` + `MaxCircuitDirtiness 600` en Tor, y políticas anti-DoH/WebRTC para **Brave** junto a Chrome/Edge/Firefox.
+- **Centinela AI y Señuelo**: `data/checked_domains.json` guarda hashes HMAC con TTL 24 h (sin dominios en claro), cuarentena temporal (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), nuevo `scripts/audit-filter-lists.ps1` y `decoy_dns.js` con `crypto.randomInt`.
+- **Lanzadores y Docker**: eliminada la búsqueda ciega en `PATH` de los lanzadores `.cmd`/`.vbs`; contenedores con `USER tor`, `cap_drop: ALL`, `read_only`, `no-new-privileges` y `adguard/adguardhome:v0.107.80`.
+- **Documentación y Roadmap**: `SECURITY.md` unificado en español, `.gitattributes`, Wiki de GitHub saneada sin `ipnathlp.dll.disabled`, y nuevo [ROADMAP-5.0.0.md](ROADMAP-5.0.0.md) en sustitución de los roadmaps antiguos.
 
 ## 2.2.0 — Blindaje criptográfico, privacidad DoH/Tor y cadena de suministro
 

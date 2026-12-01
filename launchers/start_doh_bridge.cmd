@@ -16,7 +16,13 @@ if exist "%SCRIPT_DIR%\doh-tor-bridge.js" (
 )
 
 set "NODE_EXE=%FORTRESS_DIR%\node\node.exe"
-if not exist "%NODE_EXE%" set "NODE_EXE=node"
+if not exist "%NODE_EXE%" if exist "%ProgramFiles%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles%\nodejs\node.exe"
+if not exist "%NODE_EXE%" if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles(x86)%\nodejs\node.exe"
+if not exist "%NODE_EXE%" if exist "%LocalAppData%\Programs\node\node.exe" set "NODE_EXE=%LocalAppData%\Programs\node\node.exe"
+if not exist "%NODE_EXE%" (
+  echo [ERROR] No se encontro node.exe en rutas confiables ^(%FORTRESS_DIR%\node ni Program Files^).
+  exit /b 2
+)
 
 set "BRIDGE_JS=%FORTRESS_DIR%\doh-tor-bridge.js"
 if not exist "%BRIDGE_JS%" set "BRIDGE_JS=%FORTRESS_DIR%\scripts\doh-tor-bridge.js"

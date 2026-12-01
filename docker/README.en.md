@@ -41,17 +41,17 @@ the container interface (`eth0`) and nobody would answer: the panel and DNS woul
 be mute. And if the host mapping were `0.0.0.0:53`, you would be serving DNS to
 the whole network by accident.
 
-That is why this profile uses `docker/AdGuardHome.yaml` (with `0.0.0.0` +
-`tor:9050`) and **not** `config/AdGuardHome.template.yaml`, which is the Windows
-one and listens on loopback.
+That is why this profile uses `docker/AdGuardHome.yaml` sharing the network
+namespace (`network_mode: "service:tor"`) with `doh-bridge` (`127.0.0.1:5336` ->
+`127.0.0.1:9050`), ensuring zero DNS leaks outside Tor and `fallback_dns: []`.
 
 ## Differences from the Windows installation
 
 | Component | Windows | Docker/Linux |
 |---|---|---|
-| AdGuard Home + DoH over Tor | Yes | Yes |
+| AdGuard Home + DoH over Tor | Yes (`doh-tor-bridge.js`) | Yes (`doh-bridge` sidecar) |
 | DNSSEC | Yes | Yes |
-| `.onion` via DNSPort | `127.0.0.1:5350` | `tor:5350` |
+| `.onion` via DNSPort | `127.0.0.1:5350` | `127.0.0.1:5350` (shared network with `tor`) |
 | Self-healing watchdog | Yes | No (`restart: unless-stopped`) |
 | Network failsafe | Yes | No (healthchecks + `restart`) |
 | AI Sentinel / decoy | Yes | Not implemented |
@@ -59,9 +59,10 @@ one and listens on loopback.
 
 ## Notes
 
-- The proxy is configured with `http_proxy: socks5://tor:9050`; the name `tor` is
-  resolved by Docker's internal network. `127.0.0.1:9050` would **not** work
-  here: inside this container it would be AdGuard itself.
+- All three containers (`tor`, `doh-bridge` and `adguardhome`) share the same
+  network namespace (`network_mode: "service:tor"`), so the DoH/HTTP2 bridge
+  listens exclusively on `127.0.0.1:5336` and forwards all DNS traffic through
+  `127.0.0.1:9050`.
 - `AdGuardHome.yaml` is mounted read-write because AdGuard saves configuration
   changes on the fly (filters, rules). It is versioned in the repo, so you can
   review the diff with `git diff docker/AdGuardHome.yaml`.

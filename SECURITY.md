@@ -1,52 +1,46 @@
-# Security Policy
+# Política de Seguridad
 
 [English](SECURITY.en.md) · [Español](SECURITY.md)
 
-## Supported Versions
+## Versiones soportadas
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 2.x     | :white_check_mark: |
-| 1.0.x   | Critical fixes only |
-| < 1.0   | :x:                |
+| Versión | Soporte |
+|---|---|
+| 2.2.x | Sí (`Latest`) |
+| 2.0.x – 2.1.x | Solo correcciones críticas |
+| 1.x | No |
 
-## Reporting a Vulnerability
+## Cómo reportar una vulnerabilidad
 
-The AdGuard Home DNS Fortress project takes the security of its privacy and anti-censorship pipeline very seriously.
+El proyecto **AdGuard Home DNS Fortress** se toma muy en serio la seguridad de su cadena de privacidad y evasión de censura.
 
-If you discover a security vulnerability, DNS leak, bypass mechanism, or credential exposure issue:
-1. **DO NOT** open a public issue on GitHub.
-2. Report the vulnerability privately via [GitHub Security Advisories](https://github.com/jpscalero/adguardhome-tor-dns-fortress/security/advisories/new) or by contacting the repository maintainer.
-3. Provide detailed steps to reproduce the issue, including PowerShell/Node.js version, Windows build, and relevant log excerpts (with credentials and IPs redacted).
+Si descubres una vulnerabilidad, fuga de DNS, mecanismo de bypass o exposición de credenciales:
 
-### Security Architecture Principles
-- **No Unencrypted DNS Leaks**: All outbound upstream traffic must be tunneled through Tor SOCKS5 or encrypted protocols (DoH, DoT, DoQ).
-- **Non-Destructive Windows Integration**: We do not disable core Windows services or mutate protected system DLL mappings.
-- **Zero Secrets in Repository**: No credentials, private keys, or personal tokens are committed to source control.
+1. **NO** abras un *issue* público en GitHub.
+2. Envía el reporte de forma privada mediante [GitHub Security Advisories](https://github.com/jpscalero/adguardhome-tor-dns-fortress/security/advisories/new) o contactando con el mantenedor del repositorio.
+3. Incluye pasos reproducibles, versión de PowerShell/Node.js, compilación de Windows y extractos de logs relevantes (**sin credenciales ni IPs reales**).
+
+## Principios de arquitectura de seguridad
+
+- **Cero fugas DNS en claro**: en los perfiles `tor`/`speed`/`censorship` todo el tráfico DNS saliente pasa por Tor SOCKS5 (`127.0.0.1:9050`) hacia DoH cifrado (`fallback_dns: []`, fail-closed). El perfil `privacy` usa Unbound recursivo en loopback con `qname-minimisation` y DNSSEC local (ver límites de transporte en [docs/LIMITS.md](docs/LIMITS.md)).
+- **Integración no destructiva con Windows**: no se desactivan servicios esenciales del sistema ni se renombran ni alteran DLL protegidas (`ServiceDll` intacto).
+- **Cero secretos en el repositorio**: no se guardan contraseñas, claves privadas ni tokens en Git; en local `config/.env` se protege con ACL restringidas y Windows DPAPI.
 
 ## Alcance
 
 Se consideran vulnerabilidades de este proyecto:
 
 - ejecución de código no deseada a través de los scripts o lanzadores;
-- exposición de credenciales (`ADGUARD_PASSWORD`, `GEMINI_API_KEY`, sal de hash);
+- exposición de credenciales (`ADGUARD_PASSWORD`, `GEMINI_API_KEY`, `TOR_CONTROL_PASSWORD`, tokens o sal de hash);
 - fugas de DNS que la documentación afirme evitar;
 - elevación de privilegios desde las tareas programadas o los servicios;
 - denegación de servicio local provocada por el watchdog o el failsafe.
 
-**Fuera de alcance**: vulnerabilidades de AdGuard Home, Tor o GoodbyeDPI (repórtalas
-a sus proyectos), y decisiones de configuración documentadas en `docs/LIMITS.md`.
-
-## Versiones soportadas
-
-| Versión | Soporte |
-|---|---|
-| 2.x | Sí |
-| 1.0.x | Solo correcciones críticas |
+**Fuera de alcance**: vulnerabilidades propias de AdGuard Home, Tor, Unbound o GoodbyeDPI (repórtalas a sus proyectos oficiales), y los compromisos de diseño documentados en [docs/LIMITS.md](docs/LIMITS.md).
 
 ## Compromisos
 
-- Acuse de recibo en 72 horas.
-- No se abre un issue público hasta que exista corrección o mitigación.
-- Se acredita al informante salvo que pida lo contrario.
+- Acuse de recibo en menos de 72 horas.
+- No se abre ningún *issue* público hasta que exista corrección o mitigación.
+- Se acredita al informante salvo que pida anonimato.
 - Este proyecto se mantiene sin ánimo de lucro y sin garantías (ver `LICENSE`).

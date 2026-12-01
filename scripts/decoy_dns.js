@@ -16,6 +16,7 @@
  */
 'use strict';
 
+const crypto = require('crypto');
 const dns = require('dns');
 const fs = require('fs');
 const net = require('net');
@@ -229,8 +230,20 @@ function resolveWithTimeout(domain, timeoutMs) {
 }
 
 function pickRandomDomain() {
-    const pool = Math.random() < 0.70 ? ACADEMIC_DOMAINS : POPULAR_DOMAINS;
-    return pool[Math.floor(Math.random() * pool.length)];
+    const useAcademic = crypto.randomInt(0, 100) < 70;
+    const pool = useAcademic ? ACADEMIC_DOMAINS : POPULAR_DOMAINS;
+    return pool[crypto.randomInt(0, pool.length)];
+}
+
+function pickRealisticDelayMs(minMs = MIN_DELAY_MS, maxMs = MAX_DELAY_MS) {
+    const low = Math.max(1000, Math.floor(Number(minMs) || MIN_DELAY_MS));
+    const high = Math.max(low, Math.floor(Number(maxMs) || MAX_DELAY_MS));
+    if (high <= low) return low;
+    const span = high - low + 1;
+    // Media de 2 muestras CSPRNG -> distribucion triangular centrada, menos uniforme que Math.random()
+    const a = crypto.randomInt(0, span);
+    const b = crypto.randomInt(0, span);
+    return low + Math.floor((a + b) / 2);
 }
 
 async function ensureReady() {
@@ -308,7 +321,7 @@ async function mainLoop() {
             delayMs = Math.min(5000 * Math.pow(2, consecutiveFailures - 1), 60000);
         } else {
             state = 'online';
-            delayMs = Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS + 1)) + MIN_DELAY_MS;
+            delayMs = pickRealisticDelayMs(MIN_DELAY_MS, MAX_DELAY_MS);
         }
         nextRunAt = new Date(Date.now() + delayMs).toISOString();
         writeStatus();
@@ -350,8 +363,8 @@ process.on('unhandledRejection', (err) => {
     log(`Unhandled Rejection: ${err && err.stack ? err.stack : err}`);
 });
 
-(async () => {
-    log(`Decoy DNS v3.0 iniciando (${AGH_HOST}:${AGH_PORT}, timeout ${DNS_TIMEOUT_MS}ms).`);
+async function main() {
+    log(`Decoy DNS v3.1 iniciando (${AGH_HOST}:${AGH_PORT}, timeout ${DNS_TIMEOUT_MS}ms).`);
     if (ONCE) {
         const domain = String(opts.domain || 'example.com');
         const result = await runOnce(domain);
@@ -361,4 +374,14 @@ process.on('unhandledRejection', (err) => {
     }
     keepAliveTimer = setInterval(() => {}, 60000);
     await mainLoop();
-})();
+}
+
+if (require.main === module) {
+    main();
+}
+
+module.exports = {
+    parseArgs,
+    pickRandomDomain,
+    pickRealisticDelayMs
+};

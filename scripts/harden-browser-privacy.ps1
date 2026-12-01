@@ -11,7 +11,7 @@
       - Firefox: privacy.resistFingerprinting (fingerprint uniforme, zona horaria
         UTC, idioma en-US), aislamiento de cookies por sitio, borrado al cerrar,
         WebRTC desactivado y DoH propio desactivado.
-      - Chrome/Edge: bloqueo de cookies de terceros, WebRTC sin UDP directo,
+      - Chrome/Edge/Brave: bloqueo de cookies de terceros, WebRTC sin UDP directo,
         DoH desactivado (si no lo hizo ya harden-browser-doh.ps1) y limpieza de
         datos al cerrar.
 
@@ -111,7 +111,10 @@ $policyValues = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Google\Chrome'; Name = 'DnsOverHttpsMode'; Value = 'off' },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'BlockThirdPartyCookies'; Value = 1 },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'WebRtcIPHandlingPolicy'; Value = 'disable_non_proxied_udp' },
-    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'DnsOverHttpsMode'; Value = 'off' }
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'DnsOverHttpsMode'; Value = 'off' },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\BraveSoftware\Brave'; Name = 'BlockThirdPartyCookies'; Value = 1 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\BraveSoftware\Brave'; Name = 'WebRtcIPHandlingPolicy'; Value = 'disable_non_proxied_udp' },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\BraveSoftware\Brave'; Name = 'DnsOverHttpsMode'; Value = 'off' }
 )
 
 if ($DryRun) {
@@ -134,7 +137,7 @@ foreach ($p in $policyValues) {
 if ($Undo) {
     Write-Host 'Politicas de navegador revertidas.' -ForegroundColor Green
 } else {
-    Write-Host 'Politicas de Chrome/Edge aplicadas.' -ForegroundColor Green
+    Write-Host 'Politicas de Chrome/Edge/Brave aplicadas.' -ForegroundColor Green
 }
 
 Write-Host ''

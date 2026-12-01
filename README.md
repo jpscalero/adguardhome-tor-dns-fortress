@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md)
 
-> **Versión actual: 2.2.0** — blindaje criptográfico (EDNS0 Padding RFC 8467, `IsolateSOCKSAuth`, `CookieAuthentication`, DPAPI en `.env`, IA vía Tor, anti-bypass DoQ/DoH, Authenticode y SLSA/CodeQL). Suite final 28/28.
+> **Versión actual: 2.2.1** — parches integrales de privacidad/firewall (`privacy`, Brave, `hostsfile_enabled: false`, caché HMAC y cuarentena AI, lanzadores sin `PATH` hijack, Docker endurecido) y nuevo [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.md). Suite final 28/28.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
@@ -63,7 +63,7 @@ flowchart TD
     end
 
     subgraph Internet ["🌍 Red Externa (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 DoH por el puente Tor<br/>• 9.9.9.9 / 149.112.112.112<br/>• DNSSEC validado por Quad9"]
+        Resolvers["🔒 Quad9 primario + Cloudflare respaldo vía Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare fallback)<br/>• EDNS0 Padding + DNSSEC validado"]
         OnionNet["🧅 Red Tor (.onion Hidden Services)"]
     end
 
@@ -82,7 +82,7 @@ flowchart TD
 | :--- | :--- |
 | **🧅 Túnel Tor SOCKS5 Integral** | AdGuard Home no habla con Internet: usa el DNSPort de Tor `127.0.0.1:5350` (recomendado) o el puente local `127.0.0.1:5336` como upstream. Tu ISP no ve los dominios ni el resolutor. |
 | **📈 Analizador en tiempo real** | `fortress-analyzer.ps1` revisa cada minuto servicios, DNS UDP/TCP, Tor, adaptadores, reglas anti-fuga, CPU/RAM/disco y fugas directas. Repara servicios, DNS, firewall y upstream; tras dos fallos reinicia AdGuard. Estado en `data/analyzer-state.json` y eventos en `data/analyzer-events.jsonl`. |
-| **🌍 Quad9 DoH con DNSSEC** | El puente usa `9.9.9.9`/`149.112.112.112`, valida el certificado TLS y reenvía el bit DO. Quad9 valida DNSSEC; `.onion` sigue en el DNSPort de Tor. |
+| **🌍 DoH Quad9 + Cloudflare vía Tor** | El puente usa Quad9 primario (`9.9.9.9`/`149.112.112.112`) con respaldo Cloudflare (`1.1.1.1`/`1.0.0.1`), valida el certificado TLS, añade *EDNS0 Padding* RFC 8467 y reenvía el bit DO (configurable con `DOH_UPSTREAMS`). |
 | **⚡ Caché Optimista de Alta Velocidad** | 32 MB de RAM para más de 100.000 dominios. Respuestas instantáneas en 0 ms para dominios recurrentes, refrescando en segundo plano sin latencia de usuario. |
 | **🛡️ Evasión de DPI (GoodbyeDPI)** | Segmentación a nivel de kernel de paquetes TCP y ofuscación de SNI para eludir firewalls gubernamentales, inspección profunda del ISP y censura. |
 | **🛠️ Solución Nativa Puerto 53 Windows 11** | Incluye el script de arbitraje que neutraliza el secuestro de `0.0.0.0:53 UDP` por el servicio `SharedAccess` (ICS / Hyper-V Default Switch). |
@@ -506,6 +506,5 @@ python tools/validate_fortress_config.py
 | [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) | Modelo de amenazas |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Fallos típicos y solución |
 | [docs/ANALYZER.md](docs/ANALYZER.md) | Analizador en tiempo real y reparaciones |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Qué falta y en qué orden |
-| [docs/ROADMAP-3.0.0.md](docs/ROADMAP-3.0.0.md) | Plan por versiones: 2.0.x → 3.0.0, con criterios de salida |
+| [docs/ROADMAP-5.0.0.md](docs/ROADMAP-5.0.0.md) | Roadmap completo de la arquitectura (`2.2.1 → 5.0.0`) con criterios de salida |
 | [docs/LINUX.md](docs/LINUX.md) | Perfil Linux/Docker |

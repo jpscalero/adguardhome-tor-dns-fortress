@@ -142,6 +142,23 @@ def validate_fortress() -> None:
         querylog.get("enabled") is True,
         "querylog.enabled debe ser true (el centinela AI lo necesita)",
     )
+    check(
+        querylog.get("file_enabled") is False,
+        "querylog.file_enabled debe ser false (cero logs DNS en disco)",
+    )
+    check(
+        dns.get("hostsfile_enabled") is False,
+        "dns.hostsfile_enabled debe ser false (evita secuestro mediante hosts de Windows)",
+    )
+    check(
+        dns.get("handle_ddr") is False,
+        "dns.handle_ddr debe ser false (no anunciar DDR sin TLS local)",
+    )
+    stats = cfg.get("statistics", {}) or {}
+    check(
+        str(stats.get("interval", "")) in ("1h", "24h", "1d"),
+        f"statistics.interval debe ser <= 24h (actual: {stats.get('interval')!r})",
+    )
 
     print("  OK   garantias de AdGuardHome.template.yaml")
 
@@ -153,6 +170,11 @@ def validate_torrc() -> None:
 
     text = TORRC.read_text(encoding="utf-8-sig")
     lowered = text.lower()
+    active_lines = [
+        ln.strip().lower()
+        for ln in text.splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
 
     for directive, why in [
         ("socksport", "sin SocksPort no hay proxy para DoH"),
@@ -162,6 +184,21 @@ def validate_torrc() -> None:
         ("safelogging", "SafeLogging evita volcar dominios en el log de Tor"),
     ]:
         check(directive in lowered, f"torrc: falta {directive.upper()} ({why})")
+
+    check(
+        any(ln.startswith("numentryguards 1") for ln in active_lines),
+        "torrc: NumEntryGuards debe ser 1 (Proposal 236)",
+    )
+    check(
+        any(ln.startswith("maxcircuitdirtiness 600") for ln in active_lines),
+        "torrc: MaxCircuitDirtiness debe ser 600s (rotacion cada 10 min)",
+    )
+    has_static_cbt = any(ln.startswith("circuitbuildtimeout ") for ln in active_lines)
+    has_disabled_learn = any(ln == "learncircuitbuildtimeout 0" for ln in active_lines)
+    check(
+        (not has_static_cbt) or has_disabled_learn,
+        "torrc: CircuitBuildTimeout estatico es ignorado si LearnCircuitBuildTimeout no es 0",
+    )
 
     print("  OK   garantias de torrc.template")
 
@@ -178,6 +215,10 @@ def validate_unbound() -> None:
         ("auto-trust-anchor-file", "sin ancla de confianza no hay DNSSEC"),
         ("qname-minimisation: yes", "falta qname minimisation"),
         ("hide-version: yes", "Unbound no debe revelar su version"),
+        ("private-address: 192.168.0.0/16", "falta proteccion anti-rebinding private-address"),
+        ("deny-any: yes", "falta deny-any: yes"),
+        ("harden-large-queries: yes", "falta harden-large-queries: yes"),
+        ("harden-short-bufsize: yes", "falta harden-short-bufsize: yes"),
     ]:
         check(needle in text, f"unbound.conf: falta '{needle}' ({why})")
     check("port: 53\n" not in text, "Unbound no debe ocupar el puerto 53: AdGuard es el unico resolutor local")

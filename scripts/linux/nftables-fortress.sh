@@ -16,15 +16,17 @@
 # el equipo se conecte a otra red.
 #
 # Uso:
-#   ./nftables-fortress.sh --dry-run [--tor-uid N]  # imprime el ruleset sin tocar nada
-#   ./nftables-fortress.sh --check   [--tor-uid N]  # valida sintaxis con nft --check -f
-#   sudo ./nftables-fortress.sh --apply [--tor-uid N]  # carga table inet fortress
-#   sudo ./nftables-fortress.sh --remove               # elimina la tabla
-#   sudo ./nftables-fortress.sh --status               # muestra si la tabla esta cargada
+#   ./nftables-fortress.sh --dry-run [--tor-uid N] [--unbound-uid M]  # imprime el ruleset sin tocar nada
+#   ./nftables-fortress.sh --check   [--tor-uid N] [--unbound-uid M]  # valida sintaxis con nft --check -f
+#   sudo ./nftables-fortress.sh --apply [--tor-uid N] [--unbound-uid M]  # carga table inet fortress
+#   sudo ./nftables-fortress.sh --remove                              # elimina la tabla
+#   sudo ./nftables-fortress.sh --status                              # muestra si la tabla esta cargada
 #
 # Variables opcionales:
-#   FORTRESS_TOR_USER  Usuario del sistema que ejecuta Tor (por defecto: debian-tor)
-#   FORTRESS_TOR_UID   UID numerico explicito de Tor (equivale a --tor-uid N)
+#   FORTRESS_TOR_USER      Usuario del sistema que ejecuta Tor (por defecto: debian-tor)
+#   FORTRESS_TOR_UID       UID numerico explicito de Tor (equivale a --tor-uid N)
+#   FORTRESS_UNBOUND_USER  Usuario opcional de Unbound si se usa perfil privacy
+#   FORTRESS_UNBOUND_UID   UID numerico opcional de Unbound (equivale a --unbound-uid M)
 #
 # Persistencia (no se editan archivos del sistema automaticamente):
 #   Anade manualmente esta linea en /etc/nftables.conf:
@@ -39,6 +41,8 @@ TABLE="fortress"
 NFT_FILE="/etc/nftables.d/fortress.nft"
 TOR_USER="${FORTRESS_TOR_USER:-debian-tor}"
 TOR_UID="${FORTRESS_TOR_UID:-}"
+UNBOUND_USER="${FORTRESS_UNBOUND_USER:-}"
+UNBOUND_UID="${FORTRESS_UNBOUND_UID:-}"
 DNS_PORTS="53"
 DOT_PORTS="853"
 MDNS_PORTS="5353"
@@ -76,8 +80,37 @@ resolve_tor_uid() {
     exit 1
 }
 
+resolve_unbound_uid() {
+    if [ -n "$UNBOUND_UID" ]; then
+        if ! [[ "$UNBOUND_UID" =~ ^[0-9]+$ ]]; then
+            echo "ERROR: --unbound-uid debe ser un entero positivo (recibido: '${UNBOUND_UID}')." >&2
+            exit 2
+        fi
+        printf '%s\n' "$UNBOUND_UID"
+        return 0
+    fi
+    if [ -n "$UNBOUND_USER" ]; then
+        local resolved=""
+        if resolved="$(id -u "$UNBOUND_USER" 2>/dev/null)"; then
+            printf '%s\n' "$resolved"
+            return 0
+        fi
+        echo "ERROR: el usuario Unbound '${UNBOUND_USER}' no existe en este sistema." >&2
+        exit 1
+    fi
+    printf ''
+}
+
 build_ruleset() {
     local uid="$1"
+    local ub_uid="${2:-}"
+    local unbound_rule=""
+    if [ -n "$ub_uid" ]; then
+        unbound_rule="
+        # Perfil privacy: solo Unbound (UID ${ub_uid}) puede resolver raiz por 53.
+        meta skuid ${ub_uid} udp dport ${DNS_PORTS} accept
+        meta skuid ${ub_uid} tcp dport ${DNS_PORTS} accept"
+    fi
     cat <<EOF
 # Generado por nftables-fortress.sh - no editar a mano.
 # Tabla aislada: si se elimina, el cortafuegos vuelve a su estado anterior.
@@ -93,7 +126,7 @@ table inet ${TABLE} {
 
         # El propio Tor (UID ${uid}) necesita alcanzar relays y directorios.
         meta skuid ${uid} tcp dport { 80, 443, 9001, 9030 } accept
-        meta skuid ${uid} udp dport 443 accept
+        meta skuid ${uid} udp dport 443 accept${unbound_rule}
 
         # Anti-fuga: DNS/DoT/DoQ/mDNS en claro solo se permiten hacia loopback.
         udp dport { ${DNS_PORTS}, ${DOT_PORTS}, ${MDNS_PORTS} } drop
@@ -107,15 +140,16 @@ EOF
 }
 
 check_rules() {
-    local uid tmp
+    local uid ub_uid tmp
     uid="$(resolve_tor_uid 0)"
+    ub_uid="$(resolve_unbound_uid)"
     if ! command -v nft >/dev/null 2>&1; then
         echo "ERROR: nft no esta instalado (apt install nftables); no se puede ejecutar --check." >&2
         exit 2
     fi
     tmp="$(mktemp)"
     trap 'rm -f "$tmp"' RETURN
-    build_ruleset "$uid" >"$tmp"
+    build_ruleset "$uid" "$ub_uid" >"$tmp"
     if nft --check -f "$tmp"; then
         echo "OK: ruleset validado con nft --check (UID Tor=${uid})."
     else
@@ -134,11 +168,12 @@ apply_rules() {
         exit 1
     fi
 
-    local uid tmp
+    local uid ub_uid tmp
     uid="$(resolve_tor_uid 0)"
+    ub_uid="$(resolve_unbound_uid)"
     tmp="$(mktemp)"
     trap 'rm -f "$tmp"' RETURN
-    build_ruleset "$uid" >"$tmp"
+    build_ruleset "$uid" "$ub_uid" >"$tmp"
 
     # Validacion atomica antes de cargar: nft --check comprueba sintaxis.
     if ! nft --check -f "$tmp"; then
@@ -221,6 +256,30 @@ while [ $# -gt 0 ]; do
             TOR_USER="${1#*=}"
             shift
             ;;
+        --unbound-uid)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: --unbound-uid requiere un valor numerico." >&2
+                exit 2
+            fi
+            UNBOUND_UID="$2"
+            shift 2
+            ;;
+        --unbound-uid=*)
+            UNBOUND_UID="${1#*=}"
+            shift
+            ;;
+        --unbound-user)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: --unbound-user requiere un nombre de usuario." >&2
+                exit 2
+            fi
+            UNBOUND_USER="$2"
+            shift 2
+            ;;
+        --unbound-user=*)
+            UNBOUND_USER="${1#*=}"
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -236,8 +295,9 @@ done
 case "$ACTION" in
     --dry-run)
         uid="$(resolve_tor_uid 1)"
+        ub_uid="$(resolve_unbound_uid)"
         echo "# DRY-RUN: no se modifica el sistema (UID Tor=${uid})."
-        build_ruleset "$uid"
+        build_ruleset "$uid" "$ub_uid"
         ;;
     --check)
         check_rules

@@ -50,6 +50,9 @@ param(
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 
+$healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path $healthHelper) { . $healthHelper }
+
 $ErrorActionPreference = 'Stop'
 $taskName = 'AdGuardHome_Unbound'
 
@@ -299,33 +302,52 @@ if (-not $serviceReady) {
 }
 
 # ---------------------------------------------------------------------------
-# 4. Verificacion real
+# 4. Verificacion real (habilita temporalmente salida 53/UDP para unbound.exe
+#    si el firewall estaba sellado bajo el perfil tor, y restaura al finalizar)
 # ---------------------------------------------------------------------------
 Write-Step 'Comprobando que el resolutor responde y valida DNSSEC...'
-$up = $false
-for ($i = 1; $i -le 10; $i++) {
-    if (Test-UnboundPort) { $up = $true; break }
-    Start-Sleep -Milliseconds 700
-}
-
-if (-not $up) {
-    Write-Error 'Unbound no escucha en 127.0.0.1:5335. Revisa el Visor de eventos o ejecuta unbound.exe -d -c unbound.conf.'
-    exit 5
-}
-
-$resolution = Test-UnboundResolution -Name 'example.com'
-if (-not $resolution) {
-    Write-Error 'Unbound escucha pero no resolvio example.com (revisa salida 53/UDP y el ancla de confianza).'
-    exit 5
-}
-Write-Host '  Resolucion recursiva correcta (example.com).' -ForegroundColor Green
-
-$bogus = Test-UnboundResolution -Name 'dnssec-failed.org'
-$dnssecOk = -not $bogus
-if ($dnssecOk) {
-    Write-Host '  DNSSEC: dnssec-failed.org rechazado correctamente.' -ForegroundColor Green
+$priorProfile = if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) {
+    Get-FortressDnsProfile -AdGuardDir $TargetDir
 } else {
-    Write-Warning 'DNSSEC: dnssec-failed.org resolvio; revisa el ancla de confianza antes de usar el perfil privacy.'
+    'tor'
+}
+$probeTempFirewall = ($priorProfile -ne 'privacy')
+$resolution = $false
+$dnssecOk = $false
+try {
+    if ($probeTempFirewall -and (Get-Command Sync-FortressProfileFirewall -ErrorAction SilentlyContinue)) {
+        Sync-FortressProfileFirewall -ProfileName 'privacy' -TargetDir $TargetDir -UnboundExePath $exe
+    }
+
+    $up = $false
+    for ($i = 1; $i -le 10; $i++) {
+        if (Test-UnboundPort) { $up = $true; break }
+        Start-Sleep -Milliseconds 700
+    }
+
+    if (-not $up) {
+        Write-Error 'Unbound no escucha en 127.0.0.1:5335. Revisa el Visor de eventos o ejecuta unbound.exe -d -c unbound.conf.'
+        exit 5
+    }
+
+    $resolution = Test-UnboundResolution -Name 'example.com'
+    if (-not $resolution) {
+        Write-Error 'Unbound escucha pero no resolvio example.com (revisa salida 53/UDP y el ancla de confianza).'
+        exit 5
+    }
+    Write-Host '  Resolucion recursiva correcta (example.com).' -ForegroundColor Green
+
+    $bogus = Test-UnboundResolution -Name 'dnssec-failed.org'
+    $dnssecOk = -not $bogus
+    if ($dnssecOk) {
+        Write-Host '  DNSSEC: dnssec-failed.org rechazado correctamente.' -ForegroundColor Green
+    } else {
+        Write-Warning 'DNSSEC: dnssec-failed.org resolvio; revisa el ancla de confianza antes de usar el perfil privacy.'
+    }
+} finally {
+    if ($probeTempFirewall -and (Get-Command Sync-FortressProfileFirewall -ErrorAction SilentlyContinue)) {
+        Sync-FortressProfileFirewall -ProfileName $priorProfile -TargetDir $TargetDir -UnboundExePath $exe
+    }
 }
 
 Write-Host ''

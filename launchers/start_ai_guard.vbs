@@ -32,7 +32,13 @@ If Not fso.FileExists(nodeExe) Then
     nodeExe = "C:\AdGuardHome\node\node.exe"
 End If
 If Not fso.FileExists(nodeExe) Then
-    nodeExe = "node.exe"
+    nodeExe = fso.BuildPath(WshShell.ExpandEnvironmentStrings("%ProgramFiles%"), "nodejs\node.exe")
+End If
+If Not fso.FileExists(nodeExe) Then
+    nodeExe = fso.BuildPath(WshShell.ExpandEnvironmentStrings("%ProgramFiles(x86)%"), "nodejs\node.exe")
+End If
+If Not fso.FileExists(nodeExe) Then
+    WScript.Quit 2
 End If
 
 WshShell.Run """" & nodeExe & """ """ & target & """", 0, False

@@ -72,10 +72,10 @@ dns:
   # AdGuard Home no puede enviar DNS por SOCKS5: dnsproxy no acepta
   # socks5:// en un upstream y http_proxy solo cubre su cliente HTTP.
   # La cadena es: AdGuard -> 127.0.0.1:5336 (puente DoH/Tor) ->
-  # 127.0.0.1:9050 (SOCKS5) -> Quad9 DoH (9.9.9.9 / 149.112.112.112).
+  # 127.0.0.1:9050 (SOCKS5) -> Quad9 DoH primario + Cloudflare DoH respaldo.
   #
   # El puente valida el certificado TLS, reenvia el bit DO y no resuelve
-  # nombres fuera de Tor. Quad9 valida DNSSEC; .onion se queda en el
+  # nombres fuera de Tor. Quad9/Cloudflare validan DNSSEC; .onion se queda en el
   # DNSPort de Tor (127.0.0.1:5350). Si el puente cae, el DNS falla
   # cerrado: no hay fallback directo.
   #
@@ -151,10 +151,10 @@ dns:
     use_custom: false
 
   max_goroutines: 300
-  handle_ddr: true
+  handle_ddr: false
   upstream_timeout: 5s
   serve_plain_dns: true
-  hostsfile_enabled: true
+  hostsfile_enabled: false
   pending_requests:
     enabled: true
   blocked_response_ttl: 1800
@@ -199,7 +199,8 @@ querylog:
 statistics:
   dir_path: ""
   ignored: []
-  interval: 7d
+  # Retencion corta (24h) coherente con la minimizacion forense
+  interval: 24h
   enabled: true
   ignored_enabled: false
 

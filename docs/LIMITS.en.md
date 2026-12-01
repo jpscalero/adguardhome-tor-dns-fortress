@@ -19,21 +19,27 @@ email provider knows who you are.
   third-party cookies. Even so, **a logged-in session identifies you**: use a
   profile without accounts for browsing and a different one for email.
 
-## 2. The DoH resolver sees your queries
+## 2. The DoH resolver sees your queries (and `privacy` exposes them to the ISP)
 
-The default `tor` profile sends DNS to **Quad9** over DoH through the local
+The default `tor` profile sends DNS to **Quad9 (`9.9.9.9`/`149.112.112.112`)**
+with **Cloudflare (`1.1.1.1`/`1.0.0.1`)** as fallback over DoH through the local
 bridge and Tor (using 128-byte RFC 8467 EDNS0 Padding, no unique `User-Agent`,
-and `IsolateSOCKSAuth` credential rotation). Quad9 does not see your real IP or
-easily link long sessions, though it still sees queried domains on that
-circuit. The bridge does not resolve names outside Tor and uses no direct
-fallback: if it falls, DNS fails closed.
+and `IsolateSOCKSAuth` credential rotation; restrictable to Quad9-only via
+`DOH_UPSTREAMS` or `--upstream`). Neither resolver sees your real IP or easily
+links long sessions, though they still see queried domains on that circuit. The
+bridge does not resolve names outside Tor and uses no direct fallback: if it
+falls, DNS fails closed.
 
-- Mitigation: `privacy` profile with **own recursive Unbound**
-  (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), which resolves
-  from the root with local DNSSEC and delegates to nobody. Also `.onion` through
-  `DNSPort` (no third parties).
-- Cost of the recursive profile: more latency on a cold cache and dependence on
-  outbound port 53 working. The `tor` profile remains available.
+- Mitigation against DoH providers: `privacy` profile with **own recursive
+  Unbound** (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`),
+  which resolves from the root with local DNSSEC and delegates to nobody. Also
+  `.onion` through `DNSPort` (no third parties).
+- **Real trade-off of `privacy` mode**: Unbound queries root, TLD and
+  authoritative servers directly over **plaintext `53/UDP` (outside Tor)**, so
+  **your ISP and local network observers can see queried domain names**
+  (partially mitigated by `qname-minimisation`). Choose **`tor`** to hide DNS
+  from your ISP, or **`privacy`** to avoid consolidated DoH providers. Switching
+  profiles is reversible.
 
 ## 3. The AI sentinel sends domains to Google (`full` mode)
 
@@ -58,9 +64,9 @@ biggest trade-off in the design, which is why `AI_MODE` exists:
 
 `enable_dnssec: true` makes AdGuard Home mark answers without valid validation as
 failed, but **the validation is done by the resolver above**. In the `tor` profile
-Quad9 validates; the bridge only forwards the DO bit and the answers untouched.
-If the upstream does not validate (or validates badly), you will not notice.
-Check included: `dnssec-failed.org` must be rejected.
+Quad9/Cloudflare validate; the bridge only forwards the DO bit and answers
+untouched. In the `privacy` profile, Unbound validates DNSSEC locally from the
+root. Check included: `dnssec-failed.org` must be rejected.
 
 ## 5. Leaks the fortress does not control
 

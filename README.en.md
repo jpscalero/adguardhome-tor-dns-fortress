@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.0** — cryptographic hardening (RFC 8467 EDNS0 Padding, `IsolateSOCKSAuth`, `CookieAuthentication`, DPAPI `.env` encryption, Tor-routed AI, DoQ/DoH anti-bypass, Authenticode & SLSA/CodeQL). Final suite 28/28.
+> **Current version: 2.2.1** — comprehensive privacy/firewall bug fixes (`privacy`, Brave, `hostsfile_enabled: false`, HMAC cache & AI quarantine, hijack-proof launchers, hardened Docker) and new [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.en.md). Final suite 28/28.
 
 [English](README.en.md) · [Español](README.md)
 
@@ -63,7 +63,7 @@ flowchart TD
     end
 
     subgraph Internet ["🌍 External Network (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 DoH through the Tor bridge<br/>• 9.9.9.9 / 149.112.112.112<br/>• DNSSEC validated by Quad9"]
+        Resolvers["🔒 Quad9 primary + Cloudflare fallback via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare fallback)<br/>• EDNS0 Padding + DNSSEC validated"]
         OnionNet["🧅 Tor Network (.onion Hidden Services)"]
     end
 
@@ -82,7 +82,7 @@ flowchart TD
 | :--- | :--- |
 | **🧅 Full Tor SOCKS5 tunnel** | AdGuard Home never talks to the Internet: it uses Tor's DNSPort `127.0.0.1:5350` (recommended) or the local bridge `127.0.0.1:5336` as upstream. Your ISP sees neither the domains nor the resolver. |
 | **📈 Real-time analyzer** | `fortress-analyzer.ps1` checks services, UDP/TCP DNS, Tor, adapters, anti-leak rules, CPU/RAM/disk and direct leaks every minute. It repairs services, DNS, firewall and upstream; after two failures it restarts AdGuard. State in `data/analyzer-state.json`, events in `data/analyzer-events.jsonl`. |
-| **🌍 Quad9 DoH with DNSSEC** | The bridge uses `9.9.9.9`/`149.112.112.112`, validates the TLS certificate and forwards the DO bit. Quad9 validates DNSSEC; `.onion` stays on Tor's DNSPort. |
+| **🌍 Quad9 + Cloudflare DoH via Tor** | The bridge uses Quad9 primary (`9.9.9.9`/`149.112.112.112`) with Cloudflare fallback (`1.1.1.1`/`1.0.0.1`), validates TLS, adds RFC 8467 EDNS0 Padding and forwards the DO bit (`DOH_UPSTREAMS` configurable). |
 | **⚡ High-speed optimistic cache** | 32 MB of RAM for more than 100,000 domains. Instant 0 ms answers for recurring domains, refreshed in the background with no user-facing latency. |
 | **🛡️ DPI evasion (GoodbyeDPI)** | Kernel-level segmentation of TCP packets and SNI obfuscation to bypass government firewalls, ISP deep packet inspection and censorship. |
 | **🛠️ Native Windows 11 port 53 fix** | Includes the arbitration script that neutralizes the hijacking of `0.0.0.0:53 UDP` by the `SharedAccess` service (ICS / Hyper-V Default Switch). |
@@ -508,6 +508,5 @@ python tools/validate_fortress_config.py
 | [docs/THREAT-MODEL.en.md](docs/THREAT-MODEL.en.md) | Threat model |
 | [docs/TROUBLESHOOTING.en.md](docs/TROUBLESHOOTING.en.md) | Typical failures and fixes |
 | [docs/ANALYZER.en.md](docs/ANALYZER.en.md) | Real-time analyzer and repairs |
-| [docs/ROADMAP.en.md](docs/ROADMAP.en.md) | What is missing and in what order |
-| [docs/ROADMAP-3.0.0.en.md](docs/ROADMAP-3.0.0.en.md) | Plan by version: 2.0.x → 3.0.0, with exit criteria |
+| [docs/ROADMAP-5.0.0.en.md](docs/ROADMAP-5.0.0.en.md) | Full architecture roadmap (`2.2.1 → 5.0.0`) with exit criteria |
 | [docs/LINUX.en.md](docs/LINUX.en.md) | Linux/Docker profile |

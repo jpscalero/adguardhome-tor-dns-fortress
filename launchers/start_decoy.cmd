@@ -16,7 +16,13 @@ if exist "%SCRIPT_DIR%\decoy_dns.js" (
 )
 
 set "NODE_EXE=%FORTRESS_DIR%\node\node.exe"
-if not exist "%NODE_EXE%" set "NODE_EXE=node"
+if not exist "%NODE_EXE%" if exist "%ProgramFiles%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles%\nodejs\node.exe"
+if not exist "%NODE_EXE%" if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles(x86)%\nodejs\node.exe"
+if not exist "%NODE_EXE%" if exist "%LocalAppData%\Programs\node\node.exe" set "NODE_EXE=%LocalAppData%\Programs\node\node.exe"
+if not exist "%NODE_EXE%" (
+  echo [ERROR] No se encontro node.exe en rutas confiables ^(%FORTRESS_DIR%\node ni Program Files^).
+  exit /b 2
+)
 
 set "DECOY_JS=%FORTRESS_DIR%\decoy_dns.js"
 if not exist "%DECOY_JS%" set "DECOY_JS=%FORTRESS_DIR%\scripts\decoy_dns.js"

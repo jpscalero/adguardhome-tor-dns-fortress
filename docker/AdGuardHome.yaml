@@ -87,6 +87,8 @@ dns:
   cache_ttl_min: 300
   cache_ttl_max: 86400
   aaaa_disabled: true
+  handle_ddr: false
+  hostsfile_enabled: false
 
   private_networks: []
   allowed_clients: []

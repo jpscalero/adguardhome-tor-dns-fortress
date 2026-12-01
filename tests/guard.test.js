@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const guard = require('../scripts/ai_dns_guard.js');
+const decoy = require('../scripts/decoy_dns.js');
 const bridge = require('../scripts/doh-tor-bridge.js');
 const probe = require('../scripts/dns-probe.js');
 const { validateMermaidBlock, scanMarkdownFiles } = require('../tools/check-mermaid.js');
@@ -197,6 +198,8 @@ test('tools: generate_config y build_master_fortress generan YAML sin secciones 
     assert.ok(out.includes('127.0.0.1:5336'), 'debe incluir el puente local 5336');
     assert.ok(out.includes('[/onion/]127.0.0.1:5350'), 'debe incluir el resolutor .onion 5350');
     assert.ok(out.includes('fallback_dns: []'), 'debe mantener fallback_dns vacio (fail-closed)');
+    assert.ok(out.includes('hostsfile_enabled: false'), 'debe desactivar hostsfile_enabled');
+    assert.ok(out.includes('handle_ddr: false'), 'debe desactivar handle_ddr');
   }
 });
 
@@ -295,4 +298,40 @@ test('tools/check-mermaid: acepta todos los diagramas del repo y rechaza aristas
 
   const badIssues = validateMermaidBlock('flowchart TD\n  AGH -->|Consultas [//onion//]| OnionDNS\n');
   assert.ok(badIssues.length > 0);
+});
+
+test('ai_dns_guard: cache HMAC oculta dominios en claro y respeta caducidad TTL', () => {
+  const cache = new Map();
+  const hk = guard.markChecked('secreto.ejemplo.com', cache, 1000, 'sal-test');
+  assert.match(hk, /^hmac:[0-9a-f]{24}$/);
+  assert.ok(!hk.includes('secreto'));
+  assert.strictEqual(guard.hasChecked('secreto.ejemplo.com', cache, 1500, 1000, 'sal-test'), true);
+  assert.strictEqual(guard.hasChecked('secreto.ejemplo.com', cache, 2500, 1000, 'sal-test'), false);
+});
+
+test('ai_dns_guard: pruneExpiredQuarantine expira bloqueos IA sin tocar reglas manuales', () => {
+  const q = {
+    'viejo.malicioso.example': { addedAt: '2026-01-01T00:00:00Z', expiresAt: 1000, reason: 'DGA' },
+    'reciente.malicioso.example': { addedAt: '2026-01-02T00:00:00Z', expiresAt: 9999999999999, reason: 'C2' }
+  };
+  const rules = [
+    '||use-application-dns.net^$dnsrewrite=NXDOMAIN',
+    '||viejo.malicioso.example^',
+    '||reciente.malicioso.example^'
+  ];
+  const res = guard.pruneExpiredQuarantine(q, rules, 5000, 500);
+  assert.strictEqual(res.changedRules, true);
+  assert.deepStrictEqual(res.prunedDomains, ['viejo.malicioso.example']);
+  assert.ok(!res.rules.includes('||viejo.malicioso.example^'));
+  assert.ok(res.rules.includes('||reciente.malicioso.example^'));
+  assert.ok(res.rules.includes('||use-application-dns.net^$dnsrewrite=NXDOMAIN'));
+});
+
+test('decoy_dns: CSPRNG pickRandomDomain y pickRealisticDelayMs respetan rango acotado', () => {
+  for (let i = 0; i < 20; i++) {
+    const dom = decoy.pickRandomDomain();
+    assert.ok(typeof dom === 'string' && dom.includes('.'));
+    const d = decoy.pickRealisticDelayMs(20000, 55000);
+    assert.ok(d >= 20000 && d <= 55000, `delay fuera de rango: ${d}`);
+  }
 });

@@ -115,10 +115,24 @@ function Test-AdGuard53 {
 }
 
 function Get-FortressRulesState {
+    $activeProfile = if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) {
+        Get-FortressDnsProfile -AdGuardDir $AdGuardDir
+    } else {
+        'tor'
+    }
     $states = @()
     foreach ($name in $FortressRules) {
+        if ($activeProfile -eq 'privacy' -and $name -in @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')) {
+            continue
+        }
         $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
         if ($rule) { $states += [bool]($rule.Enabled -eq 'True') }
+    }
+    if ($activeProfile -eq 'privacy') {
+        foreach ($pName in @('AdGuard_Allow_Unbound_DNS_UDP', 'AdGuard_Allow_Unbound_DNS_TCP', 'AdGuard_Block_AdGuard_Direct_DNS_UDP', 'AdGuard_Block_AdGuard_Direct_DNS_TCP')) {
+            $rule = Get-NetFirewallRule -Name $pName -ErrorAction SilentlyContinue
+            if ($rule) { $states += [bool]($rule.Enabled -eq 'True') }
+        }
     }
     if ($states.Count -eq 0) { return 'absent' }
     if ($states -contains $false) { return 'partial' }
@@ -127,15 +141,41 @@ function Get-FortressRulesState {
 
 function Set-FortressRules {
     param([bool]$Enabled)
-    foreach ($name in $FortressRules) {
-        $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
-        if (-not $rule) { continue }
-        if ($DryRun) {
-            Write-FailsafeLog ("DRY-RUN: regla {0} -> {1}" -f $name, $(if ($Enabled) { 'ON' } else { 'OFF' }))
-            continue
+    $activeProfile = if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) {
+        Get-FortressDnsProfile -AdGuardDir $AdGuardDir
+    } else {
+        'tor'
+    }
+    if ($DryRun) {
+        Write-FailsafeLog ("DRY-RUN: reglas firewall ({0}) -> {1}" -f $activeProfile, $(if ($Enabled) { 'ON' } else { 'OFF' }))
+        return
+    }
+    if ($Enabled) {
+        if (Get-Command Sync-FortressProfileFirewall -ErrorAction SilentlyContinue) {
+            Sync-FortressProfileFirewall -ProfileName $activeProfile -TargetDir $AdGuardDir
         }
-        if ($Enabled) { Enable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue }
-        else { Disable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue }
+        foreach ($name in $FortressRules) {
+            if ($activeProfile -eq 'privacy' -and $name -in @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')) {
+                continue
+            }
+            $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            if ($rule -and $rule.Enabled -ne 'True') {
+                Enable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            }
+        }
+    } else {
+        $allDisable = @($FortressRules) + @(
+            'AdGuard_Allow_Unbound_DNS_UDP',
+            'AdGuard_Allow_Unbound_DNS_TCP',
+            'AdGuard_Block_AdGuard_Direct_DNS_UDP',
+            'AdGuard_Block_AdGuard_Direct_DNS_TCP'
+        )
+        foreach ($name in $allDisable) {
+            $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            if ($rule -and $rule.Enabled -eq 'True') {
+                Disable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            }
+        }
     }
 }
 

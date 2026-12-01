@@ -39,7 +39,7 @@ flowchart TD
     end
 
     subgraph Internet ["🌍 External Network (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 DoH through the Tor bridge<br/>• 9.9.9.9 / 149.112.112.112<br/>• DNSSEC validated by Quad9"]
+        Resolvers["🔒 Quad9 primary + Cloudflare fallback via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare fallback)<br/>• EDNS0 Padding + DNSSEC validated"]
         OnionNet["🧅 Tor Network (.onion Hidden Services)"]
     end
 
@@ -81,15 +81,15 @@ direct DNS connections:
 Application -> 127.0.0.1:53 (AdGuard Home)
             -> 127.0.0.1:5336 (doh-tor-bridge.js)
             -> 127.0.0.1:9050 (Tor SOCKS5)
-            -> 9.9.9.9:443 (Quad9 DoH)
+            -> 9.9.9.9:443 (Quad9 DoH primary) / 1.1.1.1:443 (fallback)
 ```
 
 * `http_proxy` only covers AdGuard's HTTP client (lists, updates); `dnsproxy`
   does not support `socks5://` in upstreams. The bridge is what talks to Tor;
   AdGuard only uses loopback.
-* The bridge validates the TLS certificate (`dns.quad9.net`), forwards the DO bit
-  and resolves no names outside Tor. Quad9 validates DNSSEC; `.onion` stays on
-  `127.0.0.1:5350`.
+* The bridge validates the TLS certificate (`dns.quad9.net` / `cloudflare-dns.com`),
+  forwards the DO bit, applies RFC 8467 EDNS0 Padding and resolves no names
+  outside Tor. `.onion` stays on `127.0.0.1:5350`.
 * No direct fallback: if the bridge falls, DNS fails closed. The watchdog and the
   `AdGuardHome_Fortress_DoHBridge` task relaunch it.
 

@@ -21,7 +21,13 @@ if "%AGH_HOST%"=="" set "AGH_HOST=127.0.0.1"
 if "%AGH_PORT%"=="" set "AGH_PORT=3000"
 
 set "NODE_EXE=%FORTRESS_DIR%\node\node.exe"
-if not exist "%NODE_EXE%" set "NODE_EXE=node"
+if not exist "%NODE_EXE%" if exist "%ProgramFiles%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles%\nodejs\node.exe"
+if not exist "%NODE_EXE%" if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles(x86)%\nodejs\node.exe"
+if not exist "%NODE_EXE%" if exist "%LocalAppData%\Programs\node\node.exe" set "NODE_EXE=%LocalAppData%\Programs\node\node.exe"
+if not exist "%NODE_EXE%" (
+  echo [ERROR] No se encontro node.exe en rutas confiables ^(%FORTRESS_DIR%\node ni Program Files^).
+  exit /b 2
+)
 
 set "GUARD_JS=%FORTRESS_DIR%\ai_dns_guard.js"
 if not exist "%GUARD_JS%" set "GUARD_JS=%FORTRESS_DIR%\scripts\ai_dns_guard.js"

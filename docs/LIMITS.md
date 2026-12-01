@@ -19,21 +19,27 @@ quién eres.
   cookies de terceros. Aun así, **una sesión iniciada te identifica**: usa un
   perfil sin cuentas para navegar y otro distinto para el correo.
 
-## 2. El resolutor DoH ve tus consultas
+## 2. El resolutor DoH ve tus consultas (y `privacy` las expone al ISP)
 
-El perfil por defecto `tor` envía el DNS a **Quad9** por DoH a través del
-puente local y de Tor (con *EDNS0 Padding* RFC 8467 en bloques de 128 bytes,
-sin cabecera `User-Agent` única y rotación `IsolateSOCKSAuth`). Quad9 no ve tu
-IP real ni correlaciona fácilmente circuitos largos, pero sí el dominio
-consultado en esa sesión. El puente no resuelve nombres fuera de Tor ni usa
-fallback directo: si cae, el DNS falla cerrado.
+El perfil por defecto `tor` envía el DNS a **Quad9 (`9.9.9.9`/`149.112.112.112`)**
+con respaldo **Cloudflare (`1.1.1.1`/`1.0.0.1`)** por DoH a través del puente local
+y de Tor (con *EDNS0 Padding* RFC 8467 en bloques de 128 bytes, sin cabecera
+`User-Agent` única y rotación `IsolateSOCKSAuth`; configurable solo a Quad9 vía
+`DOH_UPSTREAMS` o `--upstream`). Quad9/Cloudflare no ven tu IP real ni vinculan
+fácilmente sesiones largas, pero sí observan los dominios consultados en ese
+circuito. El puente no resuelve nombres fuera de Tor ni usa fallback directo: si
+cae, el DNS falla cerrado.
 
-- Mitigación: perfil `privacy` con **Unbound recursivo propio**
-  (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), que resuelve
-  desde la raíz con DNSSEC local y no delega en nadie. También `.onion` por
-  `DNSPort` (sin terceros).
-- Coste del perfil recursivo: más latencia en caché fría y dependencia de que
-  el puerto 53 saliente funcione. El perfil `tor` sigue disponible.
+- Mitigación frente a terceros DoH: perfil `privacy` con **Unbound recursivo
+  propio** (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), que
+  resuelve desde la raíz con DNSSEC local y no delega en ningún proveedor DoH.
+  También `.onion` por `DNSPort` (sin terceros).
+- **Compromiso real del perfil `privacy`**: Unbound realiza las consultas hacia
+  la raíz, TLD y autoritativos directamente por **`53/UDP` en claro (sin Tor)**,
+  por lo que **tu ISP y la red intermedia pueden observar los nombres consultados**
+  (atenuado parcialmente por `qname-minimisation`). Si tu prioridad es ocultar
+  las consultas a tu ISP, usa el perfil **`tor`**; si tu prioridad es evitar
+  resolutores DoH concentrados, usa **`privacy`**. El cambio es reversible.
 
 ## 3. El centinela AI envía dominios a Google (modo `full`)
 
@@ -59,9 +65,10 @@ compromiso más grande del diseño y por eso existe `AI_MODE`:
 
 `enable_dnssec: true` hace que AdGuard Home marque como fallidas las respuestas
 sin validación válida, pero **la validación la hace el resolutor de arriba**. En
-el perfil `tor` valida Quad9; el puente solo reenvía el bit DO y las respuestas
-sin tocarlas. Si el upstream no valida (o valida mal), tú no lo notas.
-Comprobación incluida: `dnssec-failed.org` debe ser rechazado.
+el perfil `tor` validan Quad9/Cloudflare; el puente solo reenvía el bit DO y las
+respuestas sin tocarlas. En el perfil `privacy`, Unbound valida DNSSEC
+localmente desde la raíz. Comprobación incluida: `dnssec-failed.org` debe ser
+rechazado.
 
 ## 5. Fugas que la fortaleza no controla
 

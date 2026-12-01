@@ -226,16 +226,26 @@ Assert-Check "Permisos de config\.env restringidos (sin Usuarios/AppContainer)" 
     return $true
 }
 
-# 12. Reglas anti-fuga ampliadas (853/TCP y 5353/UDP)
-Assert-Check "Reglas anti-fuga DoT 853 y mDNS 5353 activas" {
+# 12. Reglas anti-fuga ampliadas (853/TCP+UDP, IPs DoH y 5353/UDP; adaptadas al perfil activo)
+Assert-Check "Reglas anti-fuga DoT/DoQ/mDNS y puerto 53 activas" {
+    $dir12 = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+    $profile12 = if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) { Get-FortressDnsProfile -AdGuardDir $dir12 } else { 'tor' }
     $names = @('AdGuard_Block_Outbound_DOT_853', 'AdGuard_Block_Outbound_MDNS')
+    if ($profile12 -eq 'privacy') {
+        $names += @('AdGuard_Block_AdGuard_Direct_DNS_UDP', 'AdGuard_Block_AdGuard_Direct_DNS_TCP')
+    } else {
+        $names += @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')
+    }
     $missing = @()
     foreach ($n in $names) {
         $r = Get-NetFirewallRule -Name $n -ErrorAction SilentlyContinue
         if (-not $r -or $r.Enabled -ne 'True') { $missing += $n }
     }
-    if ($missing.Count -eq 0) { return $true }
-    Write-Host " (faltan o desactivadas: $($missing -join ', ') -> install_fortress.ps1) " -NoNewline -ForegroundColor Yellow
+    if ($missing.Count -eq 0) {
+        Write-Host ("(perfil {0}) " -f $profile12) -NoNewline -ForegroundColor Gray
+        return $true
+    }
+    Write-Host " (faltan o desactivadas: $($missing -join ', ') -> install_fortress.ps1 / apply-dns-profile.ps1) " -NoNewline -ForegroundColor Yellow
     return "WARN"
 }
 
@@ -279,11 +289,18 @@ Assert-Check "Tarea programada del failsafe activa" {
 }
 
 # 15. DoH propio del navegador desactivado
-Assert-Check "DoH del navegador desactivado por politica (Chrome/Edge)" {
+Assert-Check "DoH del navegador desactivado por politica (Chrome/Edge/Brave)" {
     $chrome = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Policies\Google\Chrome' -Name 'DnsOverHttpsMode' -ErrorAction SilentlyContinue
     $edge = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'DnsOverHttpsMode' -ErrorAction SilentlyContinue
-    if (($chrome -eq 'off') -and ($edge -eq 'off')) { return $true }
-    Write-Host " (chrome=$chrome edge=$edge -> scripts\harden-browser-doh.ps1) " -NoNewline -ForegroundColor Yellow
+    $brave = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Policies\BraveSoftware\Brave' -Name 'DnsOverHttpsMode' -ErrorAction SilentlyContinue
+    $braveInstalled = [bool](
+        (Test-Path (Join-Path $env:ProgramFiles 'BraveSoftware\Brave-Browser\Application\brave.exe')) -or
+        (Test-Path (Join-Path ${env:ProgramFiles(x86)} 'BraveSoftware\Brave-Browser\Application\brave.exe')) -or
+        ($env:LOCALAPPDATA -and (Test-Path (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\Application\brave.exe')))
+    )
+    $braveOk = (-not $braveInstalled) -or ($brave -eq 'off')
+    if (($chrome -eq 'off') -and ($edge -eq 'off') -and $braveOk) { return $true }
+    Write-Host " (chrome=$chrome edge=$edge brave=$brave -> scripts\harden-browser-doh.ps1) " -NoNewline -ForegroundColor Yellow
     return "WARN"
 }
 

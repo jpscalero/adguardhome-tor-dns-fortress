@@ -48,6 +48,9 @@ param(
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 
+$healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path $healthHelper) { . $healthHelper }
+
 $ErrorActionPreference = 'Stop'
 
 if (-not $TargetDir) {
@@ -315,6 +318,9 @@ try {
     }
 
     Set-DnsProfileEnv -Value $Profile
+    if (Get-Command Sync-FortressProfileFirewall -ErrorAction SilentlyContinue) {
+        Sync-FortressProfileFirewall -ProfileName $Profile -TargetDir $TargetDir
+    }
     Write-Host ("  Perfil DNS aplicado: {0}" -f $Profile) -ForegroundColor Green
 
     if ($Restart -and $wasRunning) {
