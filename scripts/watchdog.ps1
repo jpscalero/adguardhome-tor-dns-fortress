@@ -73,8 +73,13 @@ function Test-PortOpen {
 }
 
 function Invoke-TorNewNym {
-    $ctrlPass = $env:TOR_CONTROL_PASSWORD
-    if (-not $ctrlPass) { return }
+    $authCmd = ''
+    if (Get-Command Get-FortressTorAuthCommand -ErrorAction SilentlyContinue) {
+        $authCmd = Get-FortressTorAuthCommand -AdGuardDir $AdGuardDir
+    } elseif ($env:TOR_CONTROL_PASSWORD) {
+        $authCmd = 'AUTHENTICATE "' + $env:TOR_CONTROL_PASSWORD + '"'
+    }
+    if (-not $authCmd) { return }
     try {
         $client = New-Object System.Net.Sockets.TcpClient
         $async = $client.BeginConnect("127.0.0.1", 9051, $null, $null)
@@ -88,7 +93,7 @@ function Invoke-TorNewNym {
         $reader = New-Object System.IO.StreamReader($stream)
         $writer = New-Object System.IO.StreamWriter($stream)
         $writer.AutoFlush = $true
-        $writer.WriteLine("AUTHENTICATE `"$ctrlPass`"")
+        $writer.WriteLine($authCmd)
         $resp = $reader.ReadLine()
         if ($resp -match "^250") {
             $writer.WriteLine("SIGNAL NEWNYM")

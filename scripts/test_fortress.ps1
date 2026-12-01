@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# 🛡️ Fortress Verification & Health Diagnostics Suite (27-Point Audit)
+# 🛡️ Fortress Verification & Health Diagnostics Suite (28-Point Audit)
 # Project: adguardhome-tor-dns-fortress
 # Author: jpscalero
 # ==============================================================================
@@ -681,6 +681,34 @@ Assert-Check "Rotacion de upstreams verificada sin deriva" {
         return "WARN"
     }
     Write-Host ("({0}) " -f $st27.active) -NoNewline -ForegroundColor Gray
+    return $true
+}
+
+# 28. Endurecimiento v2.2 (ControlPort autenticado, anti-bypass DoQ/DoH y privacidad IA)
+Assert-Check "Endurecimiento v2.2 (ControlPort con auth, DoQ 853/UDP, IPs DoH)" {
+    $torrcs28 = @('C:\Tor\torrc', (Join-Path $env:ProgramFiles 'Tor\torrc'), (Join-Path $env:APPDATA 'tor\torrc'))
+    $unauthControl = @()
+    foreach ($rc28 in $torrcs28) {
+        if (-not $rc28 -or -not (Test-Path $rc28)) { continue }
+        $txt28 = [System.IO.File]::ReadAllText($rc28)
+        if (($txt28 -match '(?m)^\s*ControlPort\s+') -and ($txt28 -notmatch '(?m)^\s*(CookieAuthentication\s+1|HashedControlPassword\s+)')) {
+            $unauthControl += $rc28
+        }
+    }
+    if ($unauthControl.Count -gt 0) {
+        Write-Host " (ControlPort sin autenticacion -> scripts\tor-bridges.ps1 -EnsureControl -Restart) " -NoNewline -ForegroundColor Yellow
+        return "WARN"
+    }
+    $missingFw28 = @()
+    foreach ($r28 in @('AdGuard_Block_Outbound_DOQ_853', 'AdGuard_Block_Outbound_DOH_IPs_TCP', 'AdGuard_Block_Outbound_DOH_IPs_UDP')) {
+        $ruleObj = Get-NetFirewallRule -Name $r28 -ErrorAction SilentlyContinue
+        if (-not $ruleObj -or $ruleObj.Enabled -ne 'True') { $missingFw28 += $r28 }
+    }
+    if ($missingFw28.Count -gt 0) {
+        Write-Host (" (faltan reglas v2.2: {0}) " -f ($missingFw28 -join ', ')) -NoNewline -ForegroundColor Yellow
+        return "WARN"
+    }
+    Write-Host "(ControlPort OK + DoQ/DoH bloqueados) " -NoNewline -ForegroundColor Gray
     return $true
 }
 

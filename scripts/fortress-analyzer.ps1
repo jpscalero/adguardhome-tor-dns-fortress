@@ -141,6 +141,9 @@ function Get-FirewallState {
         'AdGuard_Block_Outbound_DNS_UDP',
         'AdGuard_Block_Outbound_DNS_TCP',
         'AdGuard_Block_Outbound_DOT_853',
+        'AdGuard_Block_Outbound_DOQ_853',
+        'AdGuard_Block_Outbound_DOH_IPs_TCP',
+        'AdGuard_Block_Outbound_DOH_IPs_UDP',
         'AdGuard_Block_Outbound_MDNS'
     )
     $disabled = New-Object System.Collections.Generic.List[string]

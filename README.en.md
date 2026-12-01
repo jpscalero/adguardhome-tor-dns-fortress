@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.1.0** — network and Tor hardening (assisted bridges, verified rotation, opt-in alerts and nftables). Final suite 27/27.
+> **Current version: 2.2.0** — cryptographic hardening (RFC 8467 EDNS0 Padding, `IsolateSOCKSAuth`, `CookieAuthentication`, DPAPI `.env` encryption, Tor-routed AI, DoQ/DoH anti-bypass, Authenticode & SLSA/CodeQL). Final suite 28/28.
 
 [English](README.en.md) · [Español](README.md)
 
@@ -269,6 +269,20 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 Alerts are recorded in `data/analyzer-events.jsonl` and `analyzer.log`;
 optionally (opt-in) you can enable external alerts through `ntfy` or Telegram.
 Details and limits in [docs/ANALYZER.en.md](docs/ANALYZER.en.md).
+
+## 🛡️ What is new in 2.2.0 — Cryptographic hardening & supply chain
+
+- **Fingerprint-free DoH bridge + EDNS0 Padding (`scripts/doh-tor-bridge.js`)**: removes the static `User-Agent` header, pads DNS packets to 128-byte blocks (RFC 8467), and rotates SOCKS5 `IsolateSOCKSAuth` credentials every 10 minutes.
+- **Authenticated Tor `ControlPort 9051` (`CookieAuthentication 1`)**: prevents unprivileged local access to Tor control while `watchdog.ps1` and `tor-bridges.ps1` authenticate via cookie/password automatically.
+- **Anti-bypass blocking for DoQ (`853/UDP`) and public DoH IPs (`443`)**: enforced across Windows Firewall and `nftables` (and cleanly toggled by `failsafe-dns.ps1` during emergency fallback).
+- **DPAPI encryption for `.env` secrets (`scripts/protect-env-secrets.ps1`)** and Tor-tunneled Gemini AI queries (`AI_USE_TOR=1`, fail-closed).
+- **Authenticode binary verification + hardened CI/Release**: binary signature checks in the SHA-256 manifest, immutable SHA-pinned GitHub Actions, **CodeQL** JS scanning, and **SLSA Provenance** release attestations.
+
+```powershell
+# Inspect status or encrypt config\.env secrets with Windows DPAPI (Administrator)
+powershell -ExecutionPolicy Bypass -File scripts\protect-env-secrets.ps1 -StatusOnly
+powershell -ExecutionPolicy Bypass -File scripts\protect-env-secrets.ps1
+```
 
 ## 🛡️ What is new in 2.1.0 — Network and Tor hardening
 

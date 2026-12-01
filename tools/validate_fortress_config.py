@@ -157,6 +157,7 @@ def validate_torrc() -> None:
     for directive, why in [
         ("socksport", "sin SocksPort no hay proxy para DoH"),
         ("dnsport", "sin DNSPort no se resuelven .onion"),
+        ("cookieauthentication", "ControlPort debe exigir CookieAuthentication 1"),
         ("isolatesocksauth", "sin aislamiento de circuitos las apps comparten circuito"),
         ("safelogging", "SafeLogging evita volcar dominios en el log de Tor"),
     ]:

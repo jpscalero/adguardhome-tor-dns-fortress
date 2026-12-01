@@ -7,10 +7,29 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base 2.0.x más el hito **2.1.0 — Endurecimiento de red y Tor**: puentes Tor
-asistidos, rotación verificada de upstreams, alertas externas opt-in sin datos
-de consultas y reglas `nftables` para Linux. La suite pasa de 23 a **27
-comprobaciones** y el perfil por defecto sigue siendo `tor` (`127.0.0.1:5336`).
+Base `2.1.x` más el hito **2.2.0 — Blindaje criptográfico, privacidad DoH/Tor y cadena de suministro**: puente DoH sin huella (`User-Agent` eliminado) con *EDNS0 Padding* (RFC 8467) y rotación `IsolateSOCKSAuth`, `ControlPort 9051` autenticado con cookie, bloqueo anti-bypass de DoQ (`853/UDP`) e IPs DoH públicas (`443`), cifrado DPAPI en `.env`, IA por Tor, integridad Authenticode en binarios y GitHub Actions fijadas por SHA + SLSA Provenance + CodeQL. La suite pasa de 27 a **28 comprobaciones** y el perfil por defecto sigue siendo `tor` (`127.0.0.1:5336`).
+
+## 2.2.0 — Blindaje criptográfico, privacidad DoH/Tor y cadena de suministro
+
+- **Puente DoH/Tor (`scripts/doh-tor-bridge.js`)**: sin cabecera `User-Agent`,
+  *EDNS0 Padding* en bloques de 128 bytes (`--padding-block`, RFC 8467) y
+  rotación periódica RFC 1929 (`IsolateSOCKSAuth`, `--circuit-rotation-ms`).
+- **`ControlPort 9051` protegido (`config/torrc.template`, `tor-bridges.ps1`,
+  `watchdog.ps1`)**: `CookieAuthentication 1` por defecto con soporte
+  automático de cookie/contraseña mediante `Get-FortressTorAuthCommand`.
+- **Bloqueo anti-bypass DoQ / IPs DoH (`install_fortress.ps1`,
+  `failsafe-dns.ps1`, `watchdog-guard.ps1`, `fortress-analyzer.ps1`,
+  `uninstall_fortress.ps1`, `nftables-fortress.sh`)**: cierra `853/UDP` y
+  `443` TCP/UDP directo hacia resolutores DoH públicos conocidos.
+- **Secretos `.env` con DPAPI (`scripts/protect-env-secrets.ps1`) y Gemini vía
+  Tor (`scripts/ai_dns_guard.js`)**: protección en reposo con `DPAPI:<base64>`
+  (`LocalMachine`) y `AI_USE_TOR=1` *fail-closed* para llamadas a Gemini API.
+- **Integridad Authenticode (`scripts/integrity-check.ps1`) y supply chain CI**:
+  manifiesto SHA-256 ampliado a binarios críticos con comprobación
+  Authenticode, GitHub Actions fijadas por SHA inmutable, análisis **CodeQL**,
+  atestación **SLSA Provenance** en releases y validador Mermaid en CI.
+- **Suite de 28 comprobaciones**: añade check 28 (`ControlPort` autenticado y
+  reglas `DOQ_853` / `DOH_IPs`).
 
 ## 2.1.0 — Endurecimiento de red y Tor
 

@@ -418,6 +418,117 @@ function Get-FortressPipeline {
 # y jamas se escriben en logs.
 # -----------------------------------------------------------------------------
 
+$script:FortressDpapiEntropy = [System.Text.Encoding]::ASCII.GetBytes('AdGuardHome-Fortress-DPAPI-v1')
+
+function Protect-FortressDpapiValue {
+    param([string]$PlainText)
+    if ($null -eq $PlainText -or $PlainText -eq '') { return '' }
+    if ($PlainText.StartsWith('DPAPI:')) { return $PlainText }
+    Add-Type -AssemblyName System.Security -ErrorAction SilentlyContinue
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($PlainText)
+    $cipher = [System.Security.Cryptography.ProtectedData]::Protect(
+        $bytes,
+        $script:FortressDpapiEntropy,
+        [System.Security.Cryptography.DataProtectionScope]::LocalMachine
+    )
+    return ('DPAPI:' + [Convert]::ToBase64String($cipher))
+}
+
+function Unprotect-FortressDpapiValue {
+    param([string]$Value)
+    if ([string]::IsNullOrEmpty($Value)) { return '' }
+    if (-not $Value.StartsWith('DPAPI:')) { return $Value }
+    try {
+        Add-Type -AssemblyName System.Security -ErrorAction SilentlyContinue
+        $b64 = $Value.Substring(6).Trim()
+        $cipher = [Convert]::FromBase64String($b64)
+        $plainBytes = [System.Security.Cryptography.ProtectedData]::Unprotect(
+            $cipher,
+            $script:FortressDpapiEntropy,
+            [System.Security.Cryptography.DataProtectionScope]::LocalMachine
+        )
+        return [System.Text.Encoding]::UTF8.GetString($plainBytes)
+    } catch {
+        return ''
+    }
+}
+
+function Get-FortressTorAuthCommand {
+    param(
+        [string]$AdGuardDir = $script:FortressDirDefault,
+        [string]$TorrcPath = ''
+    )
+    if ($env:TOR_CONTROL_PASSWORD) {
+        $pass = Unprotect-FortressDpapiValue -Value $env:TOR_CONTROL_PASSWORD
+        if ($pass) { return ('AUTHENTICATE "' + $pass + '"') }
+    }
+    $envPath = Join-Path $AdGuardDir 'config\.env'
+    if (Test-Path $envPath) {
+        try {
+            $envText = [System.IO.File]::ReadAllText($envPath)
+            $filePass = Get-FortressEnvValue -Text $envText -Key 'TOR_CONTROL_PASSWORD'
+            if ($filePass) { return ('AUTHENTICATE "' + $filePass + '"') }
+        } catch { }
+    }
+
+    $rcCandidates = New-Object System.Collections.Generic.List[string]
+    foreach ($candidateRc in @($TorrcPath, 'C:\Tor\torrc', (Join-Path $AdGuardDir 'tor\torrc'), (Join-Path $env:ProgramFiles 'Tor\torrc'), (Join-Path $env:APPDATA 'tor\torrc'))) {
+        if ($candidateRc -and (-not $rcCandidates.Contains($candidateRc))) {
+            [void]$rcCandidates.Add($candidateRc)
+        }
+    }
+
+    $cookieCandidates = New-Object System.Collections.Generic.List[string]
+    foreach ($rc in $rcCandidates) {
+        if (-not (Test-Path $rc)) { continue }
+        try {
+            $rcText = [System.IO.File]::ReadAllText($rc)
+            $cookieMatch = [regex]::Match($rcText, '(?m)^\s*CookieAuthFile\s+([^\r\n#]+)')
+            if ($cookieMatch.Success) {
+                $cookieFile = $cookieMatch.Groups[1].Value.Trim().Trim('"').Trim("'")
+                if ($cookieFile -and (-not $cookieCandidates.Contains($cookieFile))) {
+                    [void]$cookieCandidates.Add($cookieFile)
+                }
+            }
+            $dataMatch = [regex]::Match($rcText, '(?m)^\s*DataDirectory\s+([^\r\n#]+)')
+            if ($dataMatch.Success) {
+                $dataDir = $dataMatch.Groups[1].Value.Trim().Trim('"').Trim("'")
+                if ($dataDir) {
+                    $cPath = Join-Path $dataDir 'control_auth_cookie'
+                    if (-not $cookieCandidates.Contains($cPath)) { [void]$cookieCandidates.Add($cPath) }
+                }
+            }
+        } catch { }
+    }
+
+    foreach ($fallbackCookie in @(
+        (Join-Path $AdGuardDir 'tor\data\control_auth_cookie'),
+        'C:\Tor\data\control_auth_cookie',
+        (Join-Path $env:ProgramData 'tor\control_auth_cookie'),
+        (Join-Path $env:APPDATA 'tor\control_auth_cookie'),
+        (Join-Path $env:LOCALAPPDATA 'tor\control_auth_cookie'),
+        (Join-Path $env:WINDIR 'ServiceProfiles\LocalService\AppData\Roaming\tor\control_auth_cookie'),
+        (Join-Path $env:WINDIR 'System32\config\systemprofile\AppData\Roaming\tor\control_auth_cookie')
+    )) {
+        if ($fallbackCookie -and (-not $cookieCandidates.Contains($fallbackCookie))) {
+            [void]$cookieCandidates.Add($fallbackCookie)
+        }
+    }
+
+    foreach ($cookiePath in $cookieCandidates) {
+        if (-not (Test-Path $cookiePath)) { continue }
+        try {
+            $bytes = [System.IO.File]::ReadAllBytes($cookiePath)
+            if ($bytes -and $bytes.Length -ge 32) {
+                $hex = ([System.BitConverter]::ToString($bytes) -replace '-', '')
+                return ('AUTHENTICATE ' + $hex)
+            }
+        } catch { }
+    }
+
+    return 'AUTHENTICATE'
+}
+
 function Get-FortressEnvValue {
     param(
         [string]$Text,
@@ -426,7 +537,11 @@ function Get-FortressEnvValue {
     if (-not $Text) { return '' }
     $match = [regex]::Match($Text, '(?m)^[ \t]*' + [regex]::Escape($Key) + '[ \t]*=[ \t]*([^\r\n]*)$')
     if (-not $match.Success) { return '' }
-    return $match.Groups[1].Value.Trim().Trim('"').Trim("'")
+    $rawVal = $match.Groups[1].Value.Trim().Trim('"').Trim("'")
+    if ($rawVal.StartsWith('DPAPI:')) {
+        return (Unprotect-FortressDpapiValue -Value $rawVal)
+    }
+    return $rawVal
 }
 
 function Get-FortressAlertConfig {

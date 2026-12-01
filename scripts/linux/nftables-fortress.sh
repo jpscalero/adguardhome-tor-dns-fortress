@@ -7,6 +7,8 @@
 #   AdGuard_Block_Outbound_DNS_UDP   udp/53   salvo loopback
 #   AdGuard_Block_Outbound_DNS_TCP   tcp/53   salvo loopback
 #   AdGuard_Block_Outbound_DOT_853   tcp/853  salvo loopback
+#   AdGuard_Block_Outbound_DOQ_853   udp/853  salvo loopback
+#   AdGuard_Block_Outbound_DOH_IPs   tcp+udp/443 hacia IPs DoH publicas conocidas
 #   AdGuard_Block_Outbound_MDNS      udp/5353 salvo loopback
 #
 # Ademas permite el trafico propio de Tor hacia relays (80/443/9001/9030) solo
@@ -40,6 +42,7 @@ TOR_UID="${FORTRESS_TOR_UID:-}"
 DNS_PORTS="53"
 DOT_PORTS="853"
 MDNS_PORTS="5353"
+DOH_IPS="1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4, 9.9.9.9, 149.112.112.112, 94.140.14.14, 94.140.14.15, 208.67.222.222, 208.67.220.220"
 ACTION=""
 
 usage() {
@@ -92,9 +95,12 @@ table inet ${TABLE} {
         meta skuid ${uid} tcp dport { 80, 443, 9001, 9030 } accept
         meta skuid ${uid} udp dport 443 accept
 
-        # Anti-fuga: DNS/DoT/mDNS en claro solo se permiten hacia loopback.
-        udp dport { ${DNS_PORTS}, ${MDNS_PORTS} } drop
+        # Anti-fuga: DNS/DoT/DoQ/mDNS en claro solo se permiten hacia loopback.
+        udp dport { ${DNS_PORTS}, ${DOT_PORTS}, ${MDNS_PORTS} } drop
         tcp dport { ${DNS_PORTS}, ${DOT_PORTS} } drop
+        # Anti-fuga DoH directo: bloquea TCP/UDP 443 hacia resolutores publicos conocidos.
+        ip daddr { ${DOH_IPS} } tcp dport 443 drop
+        ip daddr { ${DOH_IPS} } udp dport 443 drop
     }
 }
 EOF

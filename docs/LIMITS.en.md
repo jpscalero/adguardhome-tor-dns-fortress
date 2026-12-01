@@ -22,9 +22,11 @@ email provider knows who you are.
 ## 2. The DoH resolver sees your queries
 
 The default `tor` profile sends DNS to **Quad9** over DoH through the local
-bridge and Tor. Quad9 does not see your real IP, but it does see the queried
-domain and can correlate patterns across sessions. The bridge does not resolve
-names outside Tor and uses no direct fallback: if it falls, DNS fails closed.
+bridge and Tor (using 128-byte RFC 8467 EDNS0 Padding, no unique `User-Agent`,
+and `IsolateSOCKSAuth` credential rotation). Quad9 does not see your real IP or
+easily link long sessions, though it still sees queried domains on that
+circuit. The bridge does not resolve names outside Tor and uses no direct
+fallback: if it falls, DNS fails closed.
 
 - Mitigation: `privacy` profile with **own recursive Unbound**
   (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), which resolves
@@ -47,7 +49,10 @@ biggest trade-off in the design, which is why `AI_MODE` exists:
 | `full` | Full domain | Debugging or maximum detection |
 
 - Practical consequence: in `aggregate` the model cannot see the domain, so the
-  hit rate drops. Local rules compensate.
+  hit rate drops. Local rules compensate. With `AI_USE_TOR=1` (enabled by
+  default), Gemini API requests travel through Tor SOCKS5 (`9050`) fail-closed
+  so Google does not see your real IP, and secrets in `config/.env` can be
+  encrypted at rest using `scripts/protect-env-secrets.ps1` (Windows DPAPI).
 
 ## 4. DNSSEC depends on the upstream
 
@@ -63,7 +68,10 @@ Check included: `dnssec-failed.org` must be rejected.
   and bypass AdGuard. Mitigation in `scripts/harden-browser-doh.ps1`.
 - **Applications with embedded DNS**: some clients (games, commercial VPNs,
   certain security software) resolve on their own. The firewall rules block
-  53/UDP, 53/TCP, 853 and mDNS, but not DoH over 443.
+  `53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353`, and direct
+  TCP/UDP `443` access to well-known public DoH resolver IPs (`1.1.1.1`,
+  `8.8.8.8`, `9.9.9.9`, `94.140.14.14`, etc.), though arbitrary custom DoH
+  endpoints on `443` remain out of scope.
 - **IPv6**: with `aaaa_disabled: true` AAAA leaks are avoided, at the cost of
   breaking IPv6-only services. If the IPv6 stack is enabled, IPv6 DNS is set to
   `::1` on non-loopback interfaces with an IP; with `DisabledComponents=255` only

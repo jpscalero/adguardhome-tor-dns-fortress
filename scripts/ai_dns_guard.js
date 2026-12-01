@@ -8,11 +8,14 @@
 // Includes anti-false-positive cloud filters, .onion exclusion, and memory pruning.
 // ==============================================================================
 
+const { execFileSync } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
 const http = require('http');
 const https = require('https');
-const fs = require('fs');
+const net = require('net');
 const path = require('path');
-const crypto = require('crypto');
+const tls = require('tls');
 
 // Portable paths — detect flat deployment (C:\AdGuardHome) vs repository (scripts/)
 const IS_DEPLOYED = fs.existsSync(path.join(__dirname, 'AdGuardHome.exe')) ||
@@ -84,6 +87,31 @@ function log(msg) {
   } catch (e) { /* silent */ }
 }
 
+function resolveEnvSecret(rawVal) {
+  if (!rawVal || typeof rawVal !== 'string') return '';
+  if (!rawVal.startsWith('DPAPI:')) return rawVal;
+  if (process.platform !== 'win32') return '';
+  const payload = rawVal.slice(6).trim();
+  if (!payload) return '';
+  try {
+    const psScript = [
+      'Add-Type -AssemblyName System.Security;',
+      '$b=[Convert]::FromBase64String($env:FORTRESS_DPAPI_B64);',
+      "$e=[Text.Encoding]::ASCII.GetBytes('AdGuardHome-Fortress-DPAPI-v1');",
+      '[Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect($b,$e,[Security.Cryptography.DataProtectionScope]::LocalMachine))'
+    ].join(' ');
+    return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+      env: { ...process.env, FORTRESS_DPAPI_B64: payload },
+      encoding: 'utf8',
+      timeout: 5000,
+      windowsHide: true
+    }).replace(/[\r\n]+$/, '');
+  } catch (e) {
+    log('⚠️ AVISO: No se pudo descifrar un secreto DPAPI en .env (ejecuta como el usuario/maquina que lo cifro).');
+    return '';
+  }
+}
+
 function isPlaceholderSecret(val) {
   if (!val) return true;
   const trimmed = String(val).trim();
@@ -92,8 +120,8 @@ function isPlaceholderSecret(val) {
 }
 
 const AGH_USER = env.ADGUARD_USERNAME || process.env.ADGUARD_USERNAME || 'admin';
-const AGH_PASS = env.ADGUARD_PASSWORD || process.env.ADGUARD_PASSWORD;
-const RAW_GEMINI_KEY = env.GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+const AGH_PASS = resolveEnvSecret(env.ADGUARD_PASSWORD || process.env.ADGUARD_PASSWORD || '');
+const RAW_GEMINI_KEY = resolveEnvSecret(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || '');
 const GEMINI_KEY = isPlaceholderSecret(RAW_GEMINI_KEY) ? '' : RAW_GEMINI_KEY;
 const GEMINI_MODEL = env.GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK_GEMINI_MODEL = GEMINI_MODEL === 'gemini-3.5-flash-lite'
@@ -109,6 +137,10 @@ let lastGeminiErrorAt = 0;
 // full      : se envia el dominio completo (maxima deteccion, cero privacidad).
 const AI_MODE_RAW = (env.AI_MODE || process.env.AI_MODE || 'aggregate').toLowerCase();
 const AI_MODE = ['off', 'local', 'aggregate', 'full'].includes(AI_MODE_RAW) ? AI_MODE_RAW : 'aggregate';
+const AI_USE_TOR_RAW = String(env.AI_USE_TOR || process.env.AI_USE_TOR || '1').trim().toLowerCase();
+const AI_USE_TOR = !['0', 'false', 'no', 'off'].includes(AI_USE_TOR_RAW);
+const AI_TOR_SOCKS_HOST = env.AI_TOR_SOCKS_HOST || process.env.AI_TOR_SOCKS_HOST || '127.0.0.1';
+const AI_TOR_SOCKS_PORT = parseInt(env.AI_TOR_SOCKS_PORT || process.env.AI_TOR_SOCKS_PORT || '9050', 10);
 const AI_LOCAL_URL = env.AI_LOCAL_URL || process.env.AI_LOCAL_URL || 'http://127.0.0.1:11434';
 const AI_LOCAL_MODEL = env.AI_LOCAL_MODEL || process.env.AI_LOCAL_MODEL || 'llama3.2';
 const AI_SALT_PATH = path.join(BASE_DIR, 'data', 'ai_salt.txt');
@@ -116,7 +148,8 @@ const AI_SALT_PATH = path.join(BASE_DIR, 'data', 'ai_salt.txt');
 // Sal estable por instalacion: sin ella, el hash del dominio seria reversible
 // por diccionario (los dominios son un espacio pequeno).
 function ensureHashSalt() {
-  if (process.env.AI_HASH_SALT) return process.env.AI_HASH_SALT;
+  const envSalt = resolveEnvSecret(env.AI_HASH_SALT || process.env.AI_HASH_SALT || '');
+  if (envSalt) return envSalt;
   try {
     if (fs.existsSync(AI_SALT_PATH)) {
       const existing = fs.readFileSync(AI_SALT_PATH, 'utf8').trim();
@@ -325,6 +358,159 @@ function isKnownBenign(domain) {
 const httpAgent = new http.Agent({ keepAlive: false, maxSockets: 4 });
 const httpsAgent = new https.Agent({ keepAlive: false, maxSockets: 4 });
 
+function buildTorSocksFrames(destHost, destPort, username, password) {
+  const useAuth = Boolean(username && password);
+  const greeting = useAuth
+    ? Buffer.from([0x05, 0x02, 0x02, 0x00])
+    : Buffer.from([0x05, 0x01, 0x00]);
+  let auth = null;
+  if (useAuth) {
+    const uBuf = Buffer.from(String(username), 'utf8').subarray(0, 255);
+    const pBuf = Buffer.from(String(password), 'utf8').subarray(0, 255);
+    auth = Buffer.concat([Buffer.from([0x01, uBuf.length]), uBuf, Buffer.from([pBuf.length]), pBuf]);
+  }
+  const hostBuf = Buffer.from(String(destHost), 'utf8');
+  if (hostBuf.length === 0 || hostBuf.length > 255) {
+    throw new Error('Destino SOCKS5 invalido.');
+  }
+  const portBuf = Buffer.alloc(2);
+  portBuf.writeUInt16BE(Number(destPort), 0);
+  const connect = Buffer.concat([
+    Buffer.from([0x05, 0x01, 0x00, 0x03, hostBuf.length]),
+    hostBuf,
+    portBuf
+  ]);
+  return { greeting, auth, connect };
+}
+
+function connectTlsViaTor(destHost, destPort, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const bucket = Math.floor(Date.now() / 600000);
+    const sockPass = crypto.createHmac('sha256', HASH_SALT).update('gemini:' + bucket).digest('hex').slice(0, 20);
+    let frames;
+    try {
+      frames = buildTorSocksFrames(destHost, destPort, 'ai-guard', sockPass);
+    } catch (err) {
+      reject(err);
+      return;
+    }
+
+    const socket = net.connect({ host: AI_TOR_SOCKS_HOST, port: AI_TOR_SOCKS_PORT });
+    let secure = null;
+    let buffer = Buffer.alloc(0);
+    let stage = 'greeting';
+    let settled = false;
+
+    const timer = setTimeout(() => fail(new Error('Timeout conectando a Tor SOCKS5 para Gemini.')), timeoutMs);
+
+    function detachSocks() {
+      socket.removeListener('data', onData);
+      socket.removeListener('error', onError);
+      socket.removeListener('close', onClose);
+    }
+    function fail(err) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      detachSocks();
+      if (secure && !secure.destroyed) secure.destroy();
+      if (!socket.destroyed) socket.destroy();
+      reject(err);
+    }
+    function onError(err) {
+      fail(err);
+    }
+    function onClose() {
+      fail(new Error('Socket Tor SOCKS5 cerrado durante el handshake.'));
+    }
+    function startTlsUpgrade() {
+      detachSocks();
+      if (buffer.length > 0) socket.unshift(buffer);
+      secure = tls.connect({
+        socket,
+        servername: destHost,
+        rejectUnauthorized: true,
+        ALPNProtocols: ['http/1.1']
+      });
+      const onSecure = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        secure.removeListener('error', onTlsErr);
+        if (!secure.authorized) {
+          secure.destroy();
+          reject(new Error('Certificado TLS invalido para ' + destHost));
+          return;
+        }
+        resolve(secure);
+      };
+      const onTlsErr = (err) => fail(err);
+      secure.once('secureConnect', onSecure);
+      secure.once('error', onTlsErr);
+    }
+    function onData(chunk) {
+      buffer = Buffer.concat([buffer, chunk]);
+      try {
+        if (stage === 'greeting') {
+          if (buffer.length < 2) return;
+          if (buffer[0] !== 0x05) throw new Error('Version SOCKS5 invalida.');
+          const method = buffer[1];
+          buffer = buffer.subarray(2);
+          if (method === 0x02 && frames.auth) {
+            stage = 'auth';
+            socket.write(frames.auth);
+            if (buffer.length < 2) return;
+          } else if (method === 0x00) {
+            stage = 'connect';
+            socket.write(frames.connect);
+            if (buffer.length < 4) return;
+          } else {
+            throw new Error('Tor rechazo autenticacion SOCKS5.');
+          }
+        }
+        if (stage === 'auth') {
+          if (buffer.length < 2) return;
+          if (buffer[0] !== 0x01 || buffer[1] !== 0x00) {
+            throw new Error('Autenticacion SOCKS5 rechazada.');
+          }
+          buffer = buffer.subarray(2);
+          stage = 'connect';
+          socket.write(frames.connect);
+        }
+        if (stage === 'connect') {
+          if (buffer.length < 4) return;
+          if (buffer[0] !== 0x05) throw new Error('Respuesta SOCKS5 invalida.');
+          if (buffer[1] !== 0x00) throw new Error('SOCKS5 CONNECT rechazado (codigo ' + buffer[1] + ').');
+          const atyp = buffer[3];
+          let addrLen = 0;
+          if (atyp === 0x01) addrLen = 4;
+          else if (atyp === 0x04) addrLen = 16;
+          else if (atyp === 0x03) {
+            if (buffer.length < 5) return;
+            addrLen = 1 + buffer[4];
+          } else {
+            throw new Error('SOCKS5 ATYP desconocido.');
+          }
+          const total = 4 + addrLen + 2;
+          if (buffer.length < total) return;
+          buffer = buffer.subarray(total);
+          startTlsUpgrade();
+        }
+      } catch (err) {
+        fail(err);
+      }
+    }
+
+    socket.on('connect', () => {
+      socket.setNoDelay(true);
+      socket.write(frames.greeting);
+    });
+    socket.on('data', onData);
+    socket.on('error', onError);
+    socket.on('close', onClose);
+  });
+}
+
 // ─── AdGuard Home API Client ────────────────────────────────────────────────
 function aghRequest(endpoint, method = 'GET', body = null) {
   return new Promise((resolve, reject) => {
@@ -424,8 +610,9 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
       contents: [{ parts: [{ text: prompt }] }]
     });
 
-    function queryModel(modelName, allowModelFallback) {
-      const req = https.request({
+    async function queryModel(modelName, allowModelFallback) {
+      let tlsSocket = null;
+      const reqOptions = {
         hostname: 'generativelanguage.googleapis.com',
         path: `/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
         method: 'POST',
@@ -434,9 +621,29 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
           'Content-Length': Buffer.byteLength(payload),
           'x-goog-api-key': GEMINI_KEY
         },
-        agent: httpsAgent,
         timeout: 15000
-      }, (res) => {
+      };
+
+      if (AI_USE_TOR) {
+        try {
+          tlsSocket = await connectTlsViaTor('generativelanguage.googleapis.com', 443, 15000);
+          reqOptions.createConnection = () => tlsSocket;
+          reqOptions.agent = false;
+        } catch (torErr) {
+          // Fail-closed de privacidad: nunca consultar a Google sin Tor si AI_USE_TOR=1.
+          const now = Date.now();
+          if (now - lastGeminiErrorAt > 300000) {
+            log(`Aviso Tor Gemini (${torErr.message}); aplicando heuristica local sin fuga directa.`);
+            lastGeminiErrorAt = now;
+          }
+          safeResolve(heuristicVerdict(apexLabel, apexEntropy));
+          return;
+        }
+      } else {
+        reqOptions.agent = httpsAgent;
+      }
+
+      const req = https.request(reqOptions, (res) => {
         let data = '';
         res.on('data', chunk => data += chunk);
         res.on('aborted', () => {
@@ -487,6 +694,7 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
 
       req.on('error', (err) => {
         req.destroy();
+        if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
         const now = Date.now();
         if (now - lastGeminiErrorAt > 300000) {
           log(`Aviso de red Gemini (${err.code || err.message}); aplicando heuristica local.`);
@@ -496,6 +704,7 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
       });
       req.on('timeout', () => {
         req.destroy();
+        if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
         const now = Date.now();
         if (now - lastGeminiErrorAt > 300000) {
           log('Timeout consultando Gemini API (15s); aplicando heuristica local.');
@@ -674,6 +883,7 @@ function main() {
   log('   📁 Base: ' + BASE_DIR);
   log('   🔗 AdGuard Home: http://' + AGH_HOST + ':' + AGH_PORT);
   log('   🤖 Modelo Gemini: ' + GEMINI_MODEL);
+  log('   🧅 Ruta Gemini API: ' + (AI_USE_TOR ? ('Tor SOCKS5 ' + AI_TOR_SOCKS_HOST + ':' + AI_TOR_SOCKS_PORT + ' (fail-closed)') : 'HTTPS directo (AI_USE_TOR=0)'));
   log('   ⏱️  Intervalo de escaneo: ' + (SCAN_INTERVAL_MS / 1000) + 's');
   if (AI_MODE === 'aggregate') {
     log('   🔒 Privacidad: solo se envia un hash con sal del dominio (nunca el nombre).');
@@ -710,6 +920,9 @@ if (require.main === module) {
 
 module.exports = {
   AI_MODE,
+  AI_USE_TOR,
+  resolveEnvSecret,
+  buildTorSocksFrames,
   calculateEntropy,
   extractApexLabel,
   detectBeaconing,

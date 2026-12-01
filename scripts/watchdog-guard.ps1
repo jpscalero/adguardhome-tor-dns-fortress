@@ -116,27 +116,40 @@ if ($unboundNeeded) {
     Ensure-Service -Name 'unbound'
 }
 
-# 3. Reglas anti-fuga.
-$rules = @(
-    'AdGuard_Block_Outbound_DNS_UDP',
-    'AdGuard_Block_Outbound_DNS_TCP',
-    'AdGuard_Block_Outbound_DOT_853',
-    'AdGuard_Block_Outbound_MDNS'
-)
-foreach ($name in $rules) {
-    $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
-    if ((-not $rule) -or ($rule.Enabled -ne 'True')) {
-        if ($rule) { Enable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue }
-        elseif ($name -eq 'AdGuard_Block_Outbound_DNS_UDP') {
-            New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound Plaintext DNS UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -Enabled True | Out-Null
-        } elseif ($name -eq 'AdGuard_Block_Outbound_DNS_TCP') {
-            New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound Plaintext DNS TCP' -Direction Outbound -Action Block -Protocol TCP -RemotePort 53 -Enabled True | Out-Null
-        } elseif ($name -eq 'AdGuard_Block_Outbound_DOT_853') {
-            New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound DNS-over-TLS 853' -Direction Outbound -Action Block -Protocol TCP -RemotePort 853 -Enabled True | Out-Null
-        } elseif ($name -eq 'AdGuard_Block_Outbound_MDNS') {
-            New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound mDNS 5353' -Direction Outbound -Action Block -Protocol UDP -RemotePort 5353 -Enabled True | Out-Null
+# 3. Reglas anti-fuga (solo si AdGuardHome esta Running; si esta caido el failsafe gestiona la emergencia).
+$aghSvcState = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+if ($aghSvcState -and $aghSvcState.Status -eq 'Running') {
+    $dohPublicIps = @('1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '149.112.112.112', '94.140.14.14', '94.140.14.15', '208.67.222.222', '208.67.220.220')
+    $rules = @(
+        'AdGuard_Block_Outbound_DNS_UDP',
+        'AdGuard_Block_Outbound_DNS_TCP',
+        'AdGuard_Block_Outbound_DOT_853',
+        'AdGuard_Block_Outbound_DOQ_853',
+        'AdGuard_Block_Outbound_DOH_IPs_TCP',
+        'AdGuard_Block_Outbound_DOH_IPs_UDP',
+        'AdGuard_Block_Outbound_MDNS'
+    )
+    foreach ($name in $rules) {
+        $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+        if ((-not $rule) -or ($rule.Enabled -ne 'True')) {
+            if ($rule) { Enable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue }
+            elseif ($name -eq 'AdGuard_Block_Outbound_DNS_UDP') {
+                New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound Plaintext DNS UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -Enabled True | Out-Null
+            } elseif ($name -eq 'AdGuard_Block_Outbound_DNS_TCP') {
+                New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound Plaintext DNS TCP' -Direction Outbound -Action Block -Protocol TCP -RemotePort 53 -Enabled True | Out-Null
+            } elseif ($name -eq 'AdGuard_Block_Outbound_DOT_853') {
+                New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound DNS-over-TLS 853' -Direction Outbound -Action Block -Protocol TCP -RemotePort 853 -Enabled True | Out-Null
+            } elseif ($name -eq 'AdGuard_Block_Outbound_DOQ_853') {
+                New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound DNS-over-QUIC 853 UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 853 -Enabled True | Out-Null
+            } elseif ($name -eq 'AdGuard_Block_Outbound_DOH_IPs_TCP') {
+                New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound Direct DoH IPs 443 TCP' -Direction Outbound -Action Block -Protocol TCP -RemotePort 443 -RemoteAddress $dohPublicIps -Enabled True | Out-Null
+            } elseif ($name -eq 'AdGuard_Block_Outbound_DOH_IPs_UDP') {
+                New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound Direct DoH IPs 443 UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 443 -RemoteAddress $dohPublicIps -Enabled True | Out-Null
+            } elseif ($name -eq 'AdGuard_Block_Outbound_MDNS') {
+                New-NetFirewallRule -Name $name -DisplayName 'AdGuard - Block Outbound mDNS 5353' -Direction Outbound -Action Block -Protocol UDP -RemotePort 5353 -Enabled True | Out-Null
+            }
+            $script:actions += ('rule_' + $name + '_restored')
         }
-        $script:actions += ('rule_' + $name + '_restored')
     }
 }
 

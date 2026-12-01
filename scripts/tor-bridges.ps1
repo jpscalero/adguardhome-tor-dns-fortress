@@ -196,12 +196,13 @@ function Get-TorBootstrap {
         $writer = New-Object System.IO.StreamWriter($stream)
         $writer.AutoFlush = $true
 
-        $ctrlPass = $env:TOR_CONTROL_PASSWORD
-        if ($ctrlPass) {
-            $writer.WriteLine('AUTHENTICATE "' + $ctrlPass + '"')
-        } else {
-            $writer.WriteLine('AUTHENTICATE')
+        $authLine = 'AUTHENTICATE'
+        if (Get-Command Get-FortressTorAuthCommand -ErrorAction SilentlyContinue) {
+            $authLine = Get-FortressTorAuthCommand -AdGuardDir $TargetDir -TorrcPath $tor.Rc
+        } elseif ($env:TOR_CONTROL_PASSWORD) {
+            $authLine = 'AUTHENTICATE "' + $env:TOR_CONTROL_PASSWORD + '"'
         }
+        $writer.WriteLine($authLine)
         $auth = $reader.ReadLine()
         if ($auth -notmatch '^250') { throw ('Autenticacion rechazada: ' + $auth) }
 
@@ -341,25 +342,30 @@ if ($EnsureControl) {
         exit 4
     }
     $originalRc = [System.IO.File]::ReadAllText($tor.Rc)
-    if ($originalRc -match '(?m)^\s*ControlPort\s+') {
-        Write-Ok ('ControlPort ya esta configurado en ' + $tor.Rc)
+    $hasControl = ($originalRc -match '(?m)^\s*ControlPort\s+')
+    $hasAuth = ($originalRc -match '(?m)^\s*(CookieAuthentication\s+1|HashedControlPassword\s+)')
+    if ($hasControl -and $hasAuth) {
+        Write-Ok ('ControlPort y CookieAuthentication ya estan configurados en ' + $tor.Rc)
         exit 0
     }
-    $updatedRc = $originalRc.TrimEnd() + "`r`nControlPort 127.0.0.1:9051`r`n"
+    $additions = New-Object System.Collections.Generic.List[string]
+    if (-not $hasControl) { [void]$additions.Add('ControlPort 127.0.0.1:9051') }
+    if (-not $hasAuth) { [void]$additions.Add('CookieAuthentication 1') }
+    $updatedRc = $originalRc.TrimEnd() + "`r`n" + ($additions -join "`r`n") + "`r`n"
     $configCheck = Test-TorrcCandidate -Exe $tor.Exe -Content $updatedRc
     if (-not $configCheck.Ok) {
         Write-Host $configCheck.Text -ForegroundColor Red
-        Write-Error 'tor.exe --verify-config rechazo anadir ControlPort 127.0.0.1:9051.'
+        Write-Error ('tor.exe --verify-config rechazo anadir: ' + ($additions -join ', '))
         exit 4
     }
     if ($DryRun) {
-        Write-Host 'DRY-RUN: se anadiria ControlPort 127.0.0.1:9051 al torrc.' -ForegroundColor Cyan
+        Write-Host ('DRY-RUN: se anadiria al torrc: ' + ($additions -join ', ')) -ForegroundColor Cyan
         exit 0
     }
     $backup = $tor.Rc + '.bak-bridges-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
     Copy-Item -Path $tor.Rc -Destination $backup -Force
     [System.IO.File]::WriteAllText($tor.Rc, $updatedRc, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Ok ('ControlPort 127.0.0.1:9051 anadido; copia en ' + $backup)
+    Write-Ok (($additions -join ' + ') + ' anadido(s); copia en ' + $backup)
     if ($Restart) {
         if (Restart-TorServiceSafe) {
             Write-Ok 'Servicio Tor reiniciado y en ejecucion.'

@@ -22,6 +22,7 @@
  */
 'use strict';
 
+const crypto = require('crypto');
 const dgram = require('dgram');
 const fs = require('fs');
 const http2 = require('http2');
@@ -74,6 +75,8 @@ if (opts.help) {
         '  --timeout       12000       Timeout total por consulta (ms)',
         '  --max-inflight  32          Consultas simultaneas maximas',
         '  --queue-limit   256         Consultas en cola antes de responder SERVFAIL',
+        '  --padding-block 128         Bloque EDNS0 Padding RFC 8467 en bytes (0 desactiva)',
+        '  --circuit-rotation-ms 600000  Rotacion IsolateSOCKSAuth en ms (0 desactiva)',
         '  --status-file   data/doh-bridge-status.json',
         '  --log-file      (vacio)     Archivo de log opcional (sin nombres de dominio)'
     ].join('\n'));
@@ -95,7 +98,10 @@ const SOCKS_PORT = Number(opts.socksPort || 9050);
 const TIMEOUT_MS = Number(opts.timeout || 12000);
 const MAX_INFLIGHT = Number(opts.maxInflight || 32);
 const QUEUE_LIMIT = Number(opts.queueLimit || 256);
+const PADDING_BLOCK = opts.paddingBlock !== undefined ? Number(opts.paddingBlock) : 128;
+const CIRCUIT_ROTATION_MS = opts.circuitRotationMs !== undefined ? Number(opts.circuitRotationMs) : 600000;
 const SESSION_IDLE_MS = 55000;
+const ISOLATION_SEED = crypto.randomBytes(16);
 const LOG_FILE = String(opts.logFile || '');
 const STATUS_FILE = String(opts.statusFile || path.join(BASE_DIR, 'data', 'doh-bridge-status.json'));
 
@@ -131,6 +137,12 @@ if (!Number.isInteger(SOCKS_PORT) || SOCKS_PORT < 1 || SOCKS_PORT > 65535) failS
 if (!Number.isInteger(TIMEOUT_MS) || TIMEOUT_MS < 2000) failStartup('--timeout invalido (minimo 2000 ms).');
 if (!Number.isInteger(MAX_INFLIGHT) || MAX_INFLIGHT < 1) failStartup('--max-inflight invalido.');
 if (!Number.isInteger(QUEUE_LIMIT) || QUEUE_LIMIT < 1) failStartup('--queue-limit invalido.');
+if (!Number.isInteger(PADDING_BLOCK) || PADDING_BLOCK < 0 || PADDING_BLOCK > 512) {
+    failStartup('--padding-block invalido (entero 0..512).');
+}
+if (!Number.isInteger(CIRCUIT_ROTATION_MS) || CIRCUIT_ROTATION_MS < 0) {
+    failStartup('--circuit-rotation-ms invalido (entero >= 0).');
+}
 
 const rawUpstreams = opts.upstream
     ? String(opts.upstream).split(',').map((s) => s.trim()).filter(Boolean)
@@ -255,10 +267,28 @@ function encodeSocksHost(host) {
     return Buffer.concat([Buffer.from([0x03, name.length]), name]);
 }
 
-function socksConnect(destHost, destPort, timeoutMs, onSocket) {
+function buildSocksIsolationAuth(destHost, nowMs = Date.now(), rotationMs = CIRCUIT_ROTATION_MS, seed = ISOLATION_SEED) {
+    if (!rotationMs || rotationMs <= 0) return null;
+    const bucket = Math.floor(nowMs / rotationMs);
+    const username = ('fg-' + String(destHost || 'default')).slice(0, 64);
+    const password = crypto.createHmac('sha256', seed)
+        .update(String(destHost || 'default') + ':' + bucket)
+        .digest('hex')
+        .slice(0, 24);
+    return { username, password, bucket };
+}
+
+function socksConnect(destHost, destPort, timeoutMs, onSocket, socksAuth, socksEndpoint) {
     return new Promise((resolve, reject) => {
-        const socket = net.connect({ host: SOCKS_HOST, port: SOCKS_PORT });
+        const proxyHost = (socksEndpoint && socksEndpoint.host) || SOCKS_HOST;
+        const proxyPort = (socksEndpoint && socksEndpoint.port) || SOCKS_PORT;
+        const socket = net.connect({ host: proxyHost, port: proxyPort });
         if (typeof onSocket === 'function') onSocket(socket);
+        const useUserPass = Boolean(
+            socksAuth &&
+            typeof socksAuth.username === 'string' && socksAuth.username.length > 0 &&
+            typeof socksAuth.password === 'string' && socksAuth.password.length > 0
+        );
         let buffer = Buffer.alloc(0);
         let stage = 'greeting';
         let settled = false;
@@ -283,19 +313,47 @@ function socksConnect(destHost, destPort, timeoutMs, onSocket) {
         function onClose() {
             fail(new Error('Socket SOCKS5 cerrado durante el handshake.'));
         }
+        function sendConnectRequest() {
+            const hostBuf = encodeSocksHost(destHost);
+            const portBuf = Buffer.alloc(2);
+            portBuf.writeUInt16BE(destPort, 0);
+            socket.write(Buffer.concat([Buffer.from([0x05, 0x01, 0x00]), hostBuf, portBuf]));
+        }
         function onData(chunk) {
             buffer = Buffer.concat([buffer, chunk]);
             try {
                 if (stage === 'greeting') {
                     if (buffer.length < 2) return;
                     if (buffer[0] !== 0x05) throw new Error('Version SOCKS5 invalida.');
-                    if (buffer[1] !== 0x00) throw new Error('Tor no acepto el metodo sin autenticacion.');
+                    const chosenMethod = buffer[1];
+                    buffer = buffer.subarray(2);
+                    if (chosenMethod === 0x02 && useUserPass) {
+                        const uBuf = Buffer.from(socksAuth.username, 'utf8').subarray(0, 255);
+                        const pBuf = Buffer.from(socksAuth.password, 'utf8').subarray(0, 255);
+                        stage = 'auth';
+                        socket.write(Buffer.concat([
+                            Buffer.from([0x01, uBuf.length]),
+                            uBuf,
+                            Buffer.from([pBuf.length]),
+                            pBuf
+                        ]));
+                        if (buffer.length < 2) return;
+                    } else if (chosenMethod === 0x00) {
+                        stage = 'connect';
+                        sendConnectRequest();
+                        if (buffer.length < 4) return;
+                    } else {
+                        throw new Error('Tor rechazo los metodos SOCKS5 ofrecidos (codigo ' + chosenMethod + ').');
+                    }
+                }
+                if (stage === 'auth') {
+                    if (buffer.length < 2) return;
+                    if (buffer[0] !== 0x01 || buffer[1] !== 0x00) {
+                        throw new Error('Autenticacion SOCKS5 IsolateSOCKSAuth rechazada.');
+                    }
                     buffer = buffer.subarray(2);
                     stage = 'connect';
-                    const hostBuf = encodeSocksHost(destHost);
-                    const portBuf = Buffer.alloc(2);
-                    portBuf.writeUInt16BE(destPort, 0);
-                    socket.write(Buffer.concat([Buffer.from([0x05, 0x01, 0x00]), hostBuf, portBuf]));
+                    sendConnectRequest();
                 }
                 if (stage === 'connect') {
                     if (buffer.length < 4) return;
@@ -324,7 +382,11 @@ function socksConnect(destHost, destPort, timeoutMs, onSocket) {
 
         socket.on('connect', () => {
             socket.setNoDelay(true);
-            socket.write(Buffer.from([0x05, 0x01, 0x00]));
+            if (useUserPass) {
+                socket.write(Buffer.from([0x05, 0x02, 0x02, 0x00]));
+            } else {
+                socket.write(Buffer.from([0x05, 0x01, 0x00]));
+            }
         });
         socket.on('data', onData);
         socket.on('error', onError);
@@ -443,16 +505,28 @@ function withCallerTimeout(promise, timeoutMs, message) {
 }
 
 async function getOrCreateSession(upstream, timeoutMs) {
+    const auth = buildSocksIsolationAuth(upstream.host);
     const existing = sessionPool.get(upstream.raw);
-    if (existing && existing.session && !existing.session.closed && !existing.session.destroyed &&
-        existing.secure && !existing.secure.destroyed) {
-        touchIdleTimer(upstream, existing);
-        return { entry: existing, reused: true };
-    }
-    if (existing && existing.connectingPromise) {
-        const readyEntry = await withCallerTimeout(existing.connectingPromise, timeoutMs, 'Timeout esperando sesion HTTP/2.');
-        touchIdleTimer(upstream, readyEntry);
-        return { entry: readyEntry, reused: true };
+    const bucketChanged = Boolean(
+        existing &&
+        auth &&
+        existing.authBucket !== null &&
+        existing.authBucket !== undefined &&
+        existing.authBucket !== auth.bucket
+    );
+    if (bucketChanged) {
+        evictUpstreamSession(upstream, existing, false);
+    } else {
+        if (existing && existing.session && !existing.session.closed && !existing.session.destroyed &&
+            existing.secure && !existing.secure.destroyed) {
+            touchIdleTimer(upstream, existing);
+            return { entry: existing, reused: true };
+        }
+        if (existing && existing.connectingPromise) {
+            const readyEntry = await withCallerTimeout(existing.connectingPromise, timeoutMs, 'Timeout esperando sesion HTTP/2.');
+            touchIdleTimer(upstream, readyEntry);
+            return { entry: readyEntry, reused: true };
+        }
     }
 
     const entry = {
@@ -460,7 +534,8 @@ async function getOrCreateSession(upstream, timeoutMs) {
         secure: null,
         socket: null,
         connectingPromise: null,
-        idleTimer: null
+        idleTimer: null,
+        authBucket: auth ? auth.bucket : null
     };
 
     entry.connectingPromise = (async () => {
@@ -470,7 +545,7 @@ async function getOrCreateSession(upstream, timeoutMs) {
         let socket = null;
         let secure = null;
         try {
-            socket = await socksConnect(upstream.host, upstream.port, rem(), (s) => { entry.socket = s; });
+            socket = await socksConnect(upstream.host, upstream.port, rem(), (s) => { entry.socket = s; }, auth);
             secure = await tlsConnect(socket, upstream, rem());
             const session = http2.connect('https://' + upstream.sni, {
                 createConnection: () => secure,
@@ -564,8 +639,7 @@ function h2PostOnSession(entry, upstream, query, timeoutMs) {
                 ':authority': upstream.sni,
                 'content-type': 'application/dns-message',
                 'accept': 'application/dns-message',
-                'content-length': query.length,
-                'user-agent': 'AdGuardHome-Fortress-DoH-Tor/2.1'
+                'content-length': query.length
             });
         } catch (err) {
             fail(err, true);
@@ -633,13 +707,94 @@ function normalizeDnsResponseId(query, response) {
     return copy;
 }
 
+function padDnsQuery(query, blockSize = PADDING_BLOCK) {
+    if (!Buffer.isBuffer(query) || query.length < 12 || !blockSize || blockSize <= 0 || query.length > 1408) {
+        return query;
+    }
+    const flags = query.readUInt16BE(2);
+    const qdCount = query.readUInt16BE(4);
+    const anCount = query.readUInt16BE(6);
+    const nsCount = query.readUInt16BE(8);
+    const arCount = query.readUInt16BE(10);
+
+    // Solo consultas estandar (QR=0, OPCODE=0, sin respuestas/autoridad previas)
+    if ((flags & 0x8000) !== 0 || (flags & 0x7800) !== 0 || qdCount < 1 || anCount !== 0 || nsCount !== 0) {
+        return query;
+    }
+
+    let offset = 12;
+    for (let i = 0; i < qdCount; i++) {
+        while (true) {
+            if (offset >= query.length) return query;
+            const len = query[offset];
+            if (len === 0) {
+                offset += 1;
+                break;
+            }
+            if ((len & 0xc0) !== 0) return query;
+            if (offset + 1 + len >= query.length) return query;
+            offset += 1 + len;
+        }
+        if (offset + 4 > query.length) return query;
+        offset += 4;
+    }
+
+    if (arCount === 0 && offset === query.length) {
+        const baseLen = query.length + 11 + 4;
+        const rem = baseLen % blockSize;
+        const padLen = rem === 0 ? 0 : (blockSize - rem);
+        if (baseLen + padLen > 1408) return query;
+        const out = Buffer.allocUnsafe(baseLen + padLen);
+        query.copy(out, 0);
+        out.writeUInt16BE(1, 10);
+        // OPT RR: NAME=0x00, TYPE=41, CLASS=1232, TTL=0, RDLENGTH=(4+padLen)
+        out[query.length] = 0x00;
+        out.writeUInt16BE(41, query.length + 1);
+        out.writeUInt16BE(1232, query.length + 3);
+        out.writeUInt32BE(0, query.length + 5);
+        out.writeUInt16BE(4 + padLen, query.length + 9);
+        out.writeUInt16BE(12, query.length + 11);
+        out.writeUInt16BE(padLen, query.length + 13);
+        out.fill(0, query.length + 15);
+        return out;
+    }
+
+    if (arCount === 1 && offset + 11 <= query.length && query[offset] === 0x00 && query.readUInt16BE(offset + 1) === 41) {
+        const rdLen = query.readUInt16BE(offset + 9);
+        if (offset + 11 + rdLen !== query.length) return query;
+        let pos = offset + 11;
+        while (pos < query.length) {
+            if (pos + 4 > query.length) return query;
+            const optCode = query.readUInt16BE(pos);
+            const optLen = query.readUInt16BE(pos + 2);
+            if (pos + 4 + optLen > query.length) return query;
+            if (optCode === 12) return query;
+            pos += 4 + optLen;
+        }
+        const baseLen = query.length + 4;
+        const rem = baseLen % blockSize;
+        const padLen = rem === 0 ? 0 : (blockSize - rem);
+        if (baseLen + padLen > 1408) return query;
+        const out = Buffer.allocUnsafe(baseLen + padLen);
+        query.copy(out, 0);
+        out.writeUInt16BE(rdLen + 4 + padLen, offset + 9);
+        out.writeUInt16BE(12, query.length);
+        out.writeUInt16BE(padLen, query.length + 2);
+        out.fill(0, query.length + 4);
+        return out;
+    }
+
+    return query;
+}
+
 async function forward(query) {
     if (query.length < 12) throw new Error('Consulta DNS demasiado corta.');
     if (query.length > 65535) throw new Error('Consulta DNS demasiado grande.');
+    const wireQuery = padDnsQuery(query, PADDING_BLOCK);
     let lastError = null;
     for (const upstream of upstreams) {
         try {
-            const response = await queryUpstream(upstream, query);
+            const response = await queryUpstream(upstream, wireQuery);
             status.lastUpstream = upstream.raw;
             return normalizeDnsResponseId(query, response);
         } catch (err) {
@@ -830,8 +985,11 @@ module.exports = {
     resolveBaseDir,
     isLoopback,
     encodeSocksHost,
+    buildSocksIsolationAuth,
+    socksConnect,
     makeServfail,
     normalizeDnsResponseId,
+    padDnsQuery,
     withCallerTimeout,
     getOrCreateSession,
     sessionPool,

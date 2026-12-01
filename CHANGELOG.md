@@ -6,6 +6,46 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-01
+
+### Añadido
+
+- **Privacidad avanzada del puente DoH/Tor (`scripts/doh-tor-bridge.js`)**:
+  eliminada la cabecera identificativa `User-Agent`, añadido *EDNS0 Padding*
+  (RFC 8467 en bloques fijos de 128 bytes via `--padding-block`) para mitigar
+  análisis de tamaño de paquete TLS/HTTP2, y rotación periódica de credenciales
+  SOCKS5 RFC 1929 (`IsolateSOCKSAuth`, `--circuit-rotation-ms`, 10 min por defecto).
+- **Autenticación obligatoria en `ControlPort 9051` (`config/torrc.template`,
+  `scripts/fortress-health.ps1`, `scripts/tor-bridges.ps1`,
+  `scripts/watchdog.ps1`)**: `CookieAuthentication 1` por defecto y helper
+  compartido `Get-FortressTorAuthCommand` (contraseña o cookie hexadecimal) con
+  migración idempotente vía `-EnsureControl`.
+- **Bloqueo anti-bypass DoQ e IPs DoH públicas (`scripts/install_fortress.ps1`,
+  `scripts/failsafe-dns.ps1`, `scripts/watchdog-guard.ps1`,
+  `scripts/fortress-analyzer.ps1`, `scripts/uninstall_fortress.ps1`,
+  `scripts/linux/nftables-fortress.sh`)**: añade bloqueo saliente de
+  DNS-over-QUIC (`853/UDP`) y puerto `443` TCP/UDP directo hacia resolutores DoH
+  públicos conocidos tanto en Firewall de Windows como en `nftables`.
+- **Cifrado DPAPI de secretos en `config/.env` (`scripts/protect-env-secrets.ps1`,
+  `scripts/fortress-health.ps1`, `scripts/ai_dns_guard.js`)**: cifra en reposo
+  claves sensibles (`ADGUARD_PASSWORD`, `GEMINI_API_KEY`, tokens de alertas y
+  `TOR_CONTROL_PASSWORD`) con `DPAPI:<base64>` (`LocalMachine`), descifrables al
+  vuelo por PowerShell y Node.js.
+- **Llamadas del Centinela AI a Gemini por Tor (`scripts/ai_dns_guard.js`)**:
+  `AI_USE_TOR=1` por defecto enruta `generativelanguage.googleapis.com:443` sobre
+  SOCKS5 `127.0.0.1:9050` en modo *fail-closed* (sin fuga directa a clearnet).
+- **Verificación Authenticode en binarios (`scripts/integrity-check.ps1`)**:
+  el manifiesto SHA-256 vigila ahora `AdGuardHome.exe`, `node.exe`,
+  `unbound.exe`, `goodbyedpi.exe`, `WinDivert64.sys` y `tor.exe` junto a su
+  estado y huella de firma Authenticode.
+- **Seguridad de cadena de suministro en GitHub (`.github/workflows/*.yml`,
+  `tools/check-mermaid.js`)**: todas las GitHub Actions fijadas por commit SHA
+  inmutable, atestación criptográfica SLSA Provenance en releases
+  (`actions/attest-build-provenance`), análisis estático **CodeQL** para
+  JavaScript y validador automático de diagramas Mermaid en CI.
+- **Suite ampliada a 28 comprobaciones (`scripts/test_fortress.ps1`)**: añade
+  el check 28 (`ControlPort` autenticado + reglas `DOQ_853` / `DOH_IPs`).
+
 ## [2.1.0] - 2026-12-01
 
 ### Añadido

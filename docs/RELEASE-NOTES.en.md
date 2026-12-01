@@ -7,10 +7,28 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base 2.0.x plus milestone **2.1.0 — Network and Tor hardening**: assisted Tor
-bridges, verified upstream rotation, opt-in external alerts without query data
-and Linux `nftables` anti-leak rules. The suite grows from 23 to **27 checks**
-and the default profile remains `tor` (`127.0.0.1:5336`).
+Base `2.1.x` plus milestone **2.2.0 — Cryptographic hardening, DoH/Tor privacy and supply chain**: fingerprint-free DoH bridge (no `User-Agent`) with RFC 8467 EDNS0 Padding and `IsolateSOCKSAuth` rotation, cookie-authenticated `ControlPort 9051`, outbound blocking for DoQ (`853/UDP`) and public DoH IPs (`443`), DPAPI `.env` encryption, Tor-routed Gemini calls, Authenticode binary verification, and SHA-pinned Actions + SLSA Provenance + CodeQL. The suite grows from 27 to **28 checks** and the default profile remains `tor` (`127.0.0.1:5336`).
+
+## 2.2.0 — Cryptographic hardening, DoH/Tor privacy and supply chain
+
+- **DoH/Tor bridge (`scripts/doh-tor-bridge.js`)**: removes static `User-Agent`,
+  adds 128-byte RFC 8467 EDNS0 Padding (`--padding-block`), and rotates RFC 1929
+  credentials (`IsolateSOCKSAuth`, `--circuit-rotation-ms`).
+- **Protected `ControlPort 9051` (`config/torrc.template`, `tor-bridges.ps1`,
+  `watchdog.ps1`)**: `CookieAuthentication 1` enabled by default with automatic
+  cookie/password authentication via `Get-FortressTorAuthCommand`.
+- **Anti-bypass DoQ / DoH IP blocking (`install_fortress.ps1`,
+  `failsafe-dns.ps1`, `watchdog-guard.ps1`, `fortress-analyzer.ps1`,
+  `uninstall_fortress.ps1`, `nftables-fortress.sh`)**: blocks `853/UDP` and
+  direct TCP/UDP `443` traffic to known public DoH resolver IPs.
+- **DPAPI `.env` secrets (`scripts/protect-env-secrets.ps1`) & Tor-routed AI
+  (`scripts/ai_dns_guard.js`)**: at-rest protection via `DPAPI:<base64>`
+  (`LocalMachine`) and fail-closed `AI_USE_TOR=1` tunneling for Gemini API calls.
+- **Authenticode integrity (`scripts/integrity-check.ps1`) & CI supply chain**:
+  SHA-256 + Authenticode checks on critical binaries, SHA-pinned GitHub
+  Actions, **CodeQL** JS analysis, **SLSA Provenance** release attestations and
+  Mermaid validation in CI.
+- **28-check suite**: adds check 28 (`ControlPort` auth and `DOQ_853` / `DOH_IPs` rules).
 
 ## 2.1.0 — Network and Tor hardening
 

@@ -22,9 +22,11 @@ quién eres.
 ## 2. El resolutor DoH ve tus consultas
 
 El perfil por defecto `tor` envía el DNS a **Quad9** por DoH a través del
-puente local y de Tor. Quad9 no ve tu IP real, pero sí el dominio consultado y
-puede correlacionar patrones entre sesiones. El puente no resuelve nombres
-fuera de Tor ni usa fallback directo: si cae, el DNS falla cerrado.
+puente local y de Tor (con *EDNS0 Padding* RFC 8467 en bloques de 128 bytes,
+sin cabecera `User-Agent` única y rotación `IsolateSOCKSAuth`). Quad9 no ve tu
+IP real ni correlaciona fácilmente circuitos largos, pero sí el dominio
+consultado en esa sesión. El puente no resuelve nombres fuera de Tor ni usa
+fallback directo: si cae, el DNS falla cerrado.
 
 - Mitigación: perfil `privacy` con **Unbound recursivo propio**
   (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), que resuelve
@@ -47,7 +49,11 @@ compromiso más grande del diseño y por eso existe `AI_MODE`:
 | `full` | Dominio completo | Depuración o máxima detección |
 
 - Consecuencia práctica: en `aggregate` el modelo no puede ver el dominio, así
-  que la tasa de acierto baja. Se compensa con reglas locales.
+  que la tasa de acierto baja. Se compensa con reglas locales. Con `AI_USE_TOR=1`
+  (activo por defecto), las peticiones a Gemini salen por Tor SOCKS5 (`9050`)
+  en modo *fail-closed* para no exponer tu IP real a Google, y los secretos en
+  `config/.env` pueden cifrarse en reposo con `scripts/protect-env-secrets.ps1`
+  (Windows DPAPI).
 
 ## 4. DNSSEC depende del upstream
 
@@ -63,7 +69,10 @@ Comprobación incluida: `dnssec-failed.org` debe ser rechazado.
   DoH y saltarse AdGuard. Mitigación en `scripts/harden-browser-doh.ps1`.
 - **Aplicaciones con DNS embebido**: algunos clientes (juegos, VPN comerciales,
   cierto software de seguridad) resuelven por su cuenta. Las reglas de firewall
-  bloquean 53/UDP, 53/TCP, 853 y mDNS, pero no el DoH por 443.
+  bloquean `53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` y el
+  puerto `443` TCP/UDP directo hacia resolutores DoH públicos conocidos
+  (`1.1.1.1`, `8.8.8.8`, `9.9.9.9`, `94.140.14.14`, etc.), aunque no cubren
+  servicios DoH desconocidos detrás de un proxy o dominio arbitrario en `443`.
 - **IPv6**: con `aaaa_disabled: true` se evitan filtraciones por AAAA, a costa de
   romper servicios IPv6-only. Si la pila IPv6 está habilitada, el DNS IPv6 se
   fija en `::1` en las interfaces no-loopback con IP; con

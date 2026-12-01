@@ -42,9 +42,40 @@ function Get-CriticalFiles {
     foreach ($pattern in $patterns) {
         $files += @(Get-ChildItem -Path $TargetDir -Filter $pattern -File -ErrorAction SilentlyContinue)
     }
-    $exe = Join-Path $TargetDir 'AdGuardHome.exe'
-    if (Test-Path $exe) { $files += Get-Item $exe }
+    $binaryRelPaths = @(
+        'AdGuardHome.exe',
+        'node\node.exe',
+        'unbound\unbound.exe',
+        'goodbyedpi\goodbyedpi.exe',
+        'goodbyedpi\x86_64\WinDivert64.sys',
+        'tor\tor.exe'
+    )
+    foreach ($relBin in $binaryRelPaths) {
+        $binPath = Join-Path $TargetDir $relBin
+        if (Test-Path $binPath) { $files += Get-Item $binPath }
+    }
     return $files | Sort-Object FullName -Unique
+}
+
+function Get-AuthenticodeMetadata {
+    param([string]$FilePath)
+    $ext = [System.IO.Path]::GetExtension($FilePath)
+    if (-not $ext -or ($ext.ToLowerInvariant() -notin @('.exe', '.dll', '.sys'))) {
+        return $null
+    }
+    try {
+        $sig = Get-AuthenticodeSignature -FilePath $FilePath -ErrorAction SilentlyContinue
+        if (-not $sig) {
+            return [ordered]@{ status = 'Unknown'; thumbprint = '' }
+        }
+        $tp = if ($sig.SignerCertificate) { [string]$sig.SignerCertificate.Thumbprint } else { '' }
+        return [ordered]@{
+            status = [string]$sig.Status
+            thumbprint = $tp
+        }
+    } catch {
+        return [ordered]@{ status = 'Unknown'; thumbprint = '' }
+    }
 }
 
 function New-Manifest {
@@ -53,15 +84,23 @@ function New-Manifest {
     foreach ($file in Get-CriticalFiles) {
         $relative = $file.FullName.Substring($TargetDir.Length).TrimStart('\')
         $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
-        $entries += [ordered]@{ path = $relative; sha256 = $hash }
-        $destination = Join-Path $BackupDir $relative
-        $parent = Split-Path -Parent $destination
-        if ($parent -and -not (Test-Path $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-        Copy-Item -Path $file.FullName -Destination $destination -Force
+        $entry = [ordered]@{ path = $relative; sha256 = $hash }
+        $sigMeta = Get-AuthenticodeMetadata -FilePath $file.FullName
+        if ($sigMeta) {
+            $entry['authenticode'] = $sigMeta.status
+            $entry['signer_thumbprint'] = $sigMeta.thumbprint
+        }
+        $entries += $entry
+        if ($file.Length -le 64MB) {
+            $destination = Join-Path $BackupDir $relative
+            $parent = Split-Path -Parent $destination
+            if ($parent -and -not (Test-Path $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+            Copy-Item -Path $file.FullName -Destination $destination -Force
+        }
     }
     $manifest = [ordered]@{
         created_at = (Get-Date).ToUniversalTime().ToString('o')
-        version = '2.0.7'
+        version = '2.2.0'
         files = $entries
     }
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $ManifestPath -Encoding UTF8
@@ -85,6 +124,17 @@ function Test-Manifest {
         $hash = (Get-FileHash -Path $path -Algorithm SHA256).Hash
         if ($hash -ne $entry.sha256) {
             $bad += ('CAMBIO  ' + $entry.path)
+            continue
+        }
+        $curSig = Get-AuthenticodeMetadata -FilePath $path
+        if ($curSig) {
+            $expectedStatus = if ($entry.PSObject.Properties['authenticode']) { [string]$entry.authenticode } else { '' }
+            $expectedThumb = if ($entry.PSObject.Properties['signer_thumbprint']) { [string]$entry.signer_thumbprint } else { '' }
+            if ($curSig.status -eq 'HashMismatch') {
+                $bad += ('FIRMA   ' + $entry.path)
+            } elseif ($expectedStatus -eq 'Valid' -and ($curSig.status -ne 'Valid' -or ($expectedThumb -and $curSig.thumbprint -ne $expectedThumb))) {
+                $bad += ('FIRMA   ' + $entry.path)
+            }
         }
     }
     if ($bad.Count -gt 0) {

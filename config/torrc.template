@@ -15,10 +15,12 @@ SocksPort 127.0.0.1:9050 IsolateDestAddr IsolateDestPort IsolateSOCKSAuth
 DNSPort 127.0.0.1:5350
 
 # ControlPort: Loopback control interface for watchdog automated circuit rotation (SIGNAL NEWNYM).
-# To enable authenticated rotation, generate a password hash by running:
+# CookieAuthentication 1: exige cookie de autenticacion en disco para evitar que
+# procesos locales sin privilegios consulten o manipulen circuitos por 127.0.0.1:9051.
+# Tambien puedes anadir HashedControlPassword generando el hash con:
 #   tor.exe --hash-password "YourSecurePassword"
-# and uncomment HashedControlPassword below:
 ControlPort 127.0.0.1:9051
+CookieAuthentication 1
 # HashedControlPassword 16:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 
 # Restrict SOCKS access strictly to local machine loopback interface.

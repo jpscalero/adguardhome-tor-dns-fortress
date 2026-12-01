@@ -7,6 +7,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-01
+
+### Added
+
+- **Hardened DoH/Tor bridge privacy (`scripts/doh-tor-bridge.js`)**: removed the
+  unique `User-Agent` fingerprint, added RFC 8467 EDNS0 Padding in 128-byte
+  blocks (`--padding-block`) to obscure query lengths inside TLS/HTTP2, and added
+  periodic RFC 1929 SOCKS5 credential rotation (`IsolateSOCKSAuth`,
+  `--circuit-rotation-ms`, default 10 min).
+- **Mandatory authentication on Tor `ControlPort 9051` (`config/torrc.template`,
+  `scripts/fortress-health.ps1`, `scripts/tor-bridges.ps1`,
+  `scripts/watchdog.ps1`)**: `CookieAuthentication 1` enabled by default plus
+  shared `Get-FortressTorAuthCommand` helper (password or hex cookie) and
+  idempotent migration via `-EnsureControl`.
+- **Anti-bypass blocking for DoQ and public DoH IPs (`scripts/install_fortress.ps1`,
+  `scripts/failsafe-dns.ps1`, `scripts/watchdog-guard.ps1`,
+  `scripts/fortress-analyzer.ps1`, `scripts/uninstall_fortress.ps1`,
+  `scripts/linux/nftables-fortress.sh`)**: blocks outbound DNS-over-QUIC
+  (`853/UDP`) and direct TCP/UDP `443` traffic to known public DoH resolver IPs
+  across both Windows Firewall and `nftables`.
+- **DPAPI encryption for `config/.env` secrets (`scripts/protect-env-secrets.ps1`,
+  `scripts/fortress-health.ps1`, `scripts/ai_dns_guard.js`)**: protects
+  `ADGUARD_PASSWORD`, `GEMINI_API_KEY`, alert tokens and `TOR_CONTROL_PASSWORD`
+  at rest using `DPAPI:<base64>` (`LocalMachine`), transparently unwrapped by
+  PowerShell and Node.js.
+- **Tor-routed Gemini calls in AI Sentinel (`scripts/ai_dns_guard.js`)**:
+  `AI_USE_TOR=1` enabled by default tunnels `generativelanguage.googleapis.com:443`
+  through Tor SOCKS5 (`127.0.0.1:9050`) fail-closed (zero clearnet fallback).
+- **Authenticode signature verification (`scripts/integrity-check.ps1`)**: the
+  SHA-256 integrity manifest now covers `AdGuardHome.exe`, `node.exe`,
+  `unbound.exe`, `goodbyedpi.exe`, `WinDivert64.sys` and `tor.exe` along with
+  Authenticode status and signer thumbprints.
+- **GitHub supply-chain security (`.github/workflows/*.yml`,
+  `tools/check-mermaid.js`)**: pinned every GitHub Action to immutable commit
+  SHAs, added SLSA build provenance attestations to releases
+  (`actions/attest-build-provenance`), enabled **CodeQL** JavaScript scanning,
+  and added automated Mermaid syntax validation in CI.
+- **28-check suite (`scripts/test_fortress.ps1`)**: adds check 28 verifying
+  `ControlPort` authentication and `DOQ_853` / `DOH_IPs` anti-bypass rules.
+
 ## [2.1.0] - 2026-12-01
 
 ### Added

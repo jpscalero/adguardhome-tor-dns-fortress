@@ -62,7 +62,7 @@ if ($DryRun) {
     Write-Host "  3. Desplegar config/torrc.template en las rutas de Tor detectadas"
     Write-Host "  4. Copiar watchdog, failsafe, analizador, centinela, decoy, suite y lanzadores"
     Write-Host "  5. Apuntar los adaptadores activos a 127.0.0.1"
-    Write-Host "  6. Crear reglas de firewall: 53/UDP, 53/TCP, 853/TCP, 5353/UDP"
+    Write-Host "  6. Crear reglas de firewall: 53/UDP, 53/TCP, 853/TCP+UDP, 5353/UDP e IPs DoH"
     Write-Host "  7. Registrar tareas: watchdog (boot), failsafe (2 min), analizador (1 min) y puente DoH/Tor"
     Write-Host "  8. Restringir la ACL de config\.env"
     Write-Host "  9. Desactivar el DoH propio de Chrome/Edge/Firefox y uniformar el fingerprint"
@@ -166,6 +166,7 @@ $scriptsToCopy = @(
     "watchdog.ps1",
     "failsafe-dns.ps1",
     "harden-env-acl.ps1",
+    "protect-env-secrets.ps1",
     "harden-browser-doh.ps1",
     "harden-browser-privacy.ps1",
     "harden-network-protocols.ps1",
@@ -260,12 +261,23 @@ $fwRules = @(
     @{ Name = "AdGuard_Block_Outbound_DNS_UDP"; Display = "AdGuard - Block Outbound Plaintext DNS UDP"; Protocol = "UDP"; Port = 53 },
     @{ Name = "AdGuard_Block_Outbound_DNS_TCP"; Display = "AdGuard - Block Outbound Plaintext DNS TCP"; Protocol = "TCP"; Port = 53 },
     @{ Name = "AdGuard_Block_Outbound_DOT_853"; Display = "AdGuard - Block Outbound DNS-over-TLS 853"; Protocol = "TCP"; Port = 853 },
+    @{ Name = "AdGuard_Block_Outbound_DOQ_853"; Display = "AdGuard - Block Outbound DNS-over-QUIC 853 UDP"; Protocol = "UDP"; Port = 853 },
     @{ Name = "AdGuard_Block_Outbound_MDNS"; Display = "AdGuard - Block Outbound mDNS 5353"; Protocol = "UDP"; Port = 5353 }
 )
 foreach ($r in $fwRules) {
     if (-not (Get-NetFirewallRule -Name $r.Name -ErrorAction SilentlyContinue)) {
         New-NetFirewallRule -Name $r.Name -DisplayName $r.Display -Direction Outbound -Action Block -Protocol $r.Protocol -RemotePort $r.Port -Enabled True | Out-Null
         Write-Host "  -> Regla de bloqueo saliente '$($r.Display)' configurada." -ForegroundColor Green
+    }
+}
+$dohPublicIps = @('1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '149.112.112.112', '94.140.14.14', '94.140.14.15', '208.67.222.222', '208.67.220.220')
+foreach ($proto in @("TCP", "UDP")) {
+    $dohRuleName = "AdGuard_Block_Outbound_DOH_IPs_$proto"
+    if (-not (Get-NetFirewallRule -Name $dohRuleName -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -Name $dohRuleName -DisplayName "AdGuard - Block Outbound Direct DoH IPs 443 ($proto)" `
+            -Direction Outbound -Action Block -Protocol $proto -RemotePort 443 `
+            -RemoteAddress $dohPublicIps -Enabled True | Out-Null
+        Write-Host "  -> Regla anti-bypass DoH directo 443/$proto configurada." -ForegroundColor Green
     }
 }
 $aghExePath = Join-Path $TargetDir "AdGuardHome.exe"

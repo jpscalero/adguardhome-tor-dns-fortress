@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md)
 
-> **Versión actual: 2.1.0** — endurecimiento de red y Tor (puentes asistidos, rotación verificada, alertas opt-in y nftables). Suite final 27/27.
+> **Versión actual: 2.2.0** — blindaje criptográfico (EDNS0 Padding RFC 8467, `IsolateSOCKSAuth`, `CookieAuthentication`, DPAPI en `.env`, IA vía Tor, anti-bypass DoQ/DoH, Authenticode y SLSA/CodeQL). Suite final 28/28.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
@@ -269,6 +269,20 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 Las alertas se registran en `data/analyzer-events.jsonl` y en `analyzer.log`;
 de forma opcional (opt-in) puedes activar avisos externos por `ntfy` o Telegram.
 Detalles y límites en [docs/ANALYZER.md](docs/ANALYZER.md).
+
+## 🛡️ Novedades de la 2.2.0 — Blindaje criptográfico y cadena de suministro
+
+- **Puente DoH/Tor sin huella + *EDNS0 Padding* (`scripts/doh-tor-bridge.js`)**: elimina el `User-Agent` único, rellena paquetes DNS en bloques de 128 bytes (RFC 8467) y rota circuitos SOCKS5 cada 10 minutos con `IsolateSOCKSAuth`.
+- **ControlPort `9051` autenticado (`CookieAuthentication 1`)**: bloquea consultas no privilegiadas locales hacia Tor mientras `watchdog.ps1` y `tor-bridges.ps1` autentican automáticamente por cookie/contraseña.
+- **Anti-bypass DoQ (`853/UDP`) e IPs DoH públicas (`443`)**: reglas coordinadas en Windows Firewall y `nftables` (y desactivables temporalmente por `failsafe-dns.ps1` en emergencia).
+- **Secretos `.env` cifrados con Windows DPAPI (`scripts/protect-env-secrets.ps1`)** y consultas de `ai_dns_guard.js` a Gemini enrutadas por Tor SOCKS5 (`AI_USE_TOR=1`, *fail-closed*).
+- **Integridad Authenticode + CI/Release blindado**: validación de firma en binarios críticos, Actions fijadas por SHA inmutable, **CodeQL** JS y firma **SLSA Provenance** en releases.
+
+```powershell
+# Ver estado o cifrar secretos de config\.env con Windows DPAPI (como Administrador)
+powershell -ExecutionPolicy Bypass -File scripts\protect-env-secrets.ps1 -StatusOnly
+powershell -ExecutionPolicy Bypass -File scripts\protect-env-secrets.ps1
+```
 
 ## 🛡️ Novedades de la 2.1.0 — Endurecimiento de red y Tor
 

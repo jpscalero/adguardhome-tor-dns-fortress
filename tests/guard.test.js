@@ -2,6 +2,7 @@
 // Se ejecutan con: node --test tests/
 
 const fs = require('node:fs');
+const net = require('node:net');
 const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert');
@@ -9,6 +10,7 @@ const assert = require('node:assert');
 const guard = require('../scripts/ai_dns_guard.js');
 const bridge = require('../scripts/doh-tor-bridge.js');
 const probe = require('../scripts/dns-probe.js');
+const { validateMermaidBlock, scanMarkdownFiles } = require('../tools/check-mermaid.js');
 const { buildGeneratedConfig } = require('../tools/generate_config.js');
 const { buildMasterFortressConfig } = require('../tools/build_master_fortress.js');
 
@@ -196,4 +198,101 @@ test('tools: generate_config y build_master_fortress generan YAML sin secciones 
     assert.ok(out.includes('[/onion/]127.0.0.1:5350'), 'debe incluir el resolutor .onion 5350');
     assert.ok(out.includes('fallback_dns: []'), 'debe mantener fallback_dns vacio (fail-closed)');
   }
+});
+
+test('doh-tor-bridge: padDnsQuery aplica RFC 8467 en bloques de 128B y es idempotente', () => {
+  const plain = probe.buildQuery('example.com', false).packet;
+  const paddedPlain = bridge.padDnsQuery(plain, 128);
+  assert.strictEqual(paddedPlain.length % 128, 0);
+  assert.strictEqual(paddedPlain.readUInt16BE(0), plain.readUInt16BE(0));
+  assert.strictEqual(paddedPlain.readUInt16BE(10), 1);
+
+  const withDo = probe.buildQuery('example.com', true).packet;
+  const paddedDo = bridge.padDnsQuery(withDo, 128);
+  assert.strictEqual(paddedDo.length % 128, 0);
+  assert.strictEqual(paddedDo.readUInt16BE(10), 1);
+  // Conserva flags DO (byte 0x80 en TTL de OPT RR)
+  const doOptOffset = paddedDo.indexOf(Buffer.from([0x00, 0x00, 0x29]));
+  assert.ok(doOptOffset >= 12);
+  assert.strictEqual((paddedDo[doOptOffset + 7] & 0x80), 0x80);
+
+  // Idempotente si ya contiene padding
+  assert.deepStrictEqual(bridge.padDnsQuery(paddedDo, 128), paddedDo);
+  // Desactivado con blockSize=0
+  assert.strictEqual(bridge.padDnsQuery(plain, 0), plain);
+});
+
+test('doh-tor-bridge: buildSocksIsolationAuth rota por ventana y socksConnect soporta RFC 1929 y fallback 0x00', async () => {
+  const seed = Buffer.from('0123456789abcdef0123456789abcdef', 'hex');
+  const a1 = bridge.buildSocksIsolationAuth('9.9.9.9', 1000, 600000, seed);
+  const a2 = bridge.buildSocksIsolationAuth('9.9.9.9', 1000 + 600000, 600000, seed);
+  const b1 = bridge.buildSocksIsolationAuth('1.1.1.1', 1000, 600000, seed);
+  assert.ok(a1 && a1.username.startsWith('fg-9.9.9.9'));
+  assert.notStrictEqual(a1.bucket, a2.bucket);
+  assert.notStrictEqual(a1.password, a2.password);
+  assert.notStrictEqual(a1.password, b1.password);
+  assert.strictEqual(bridge.buildSocksIsolationAuth('9.9.9.9', 1000, 0, seed), null);
+
+  async function runMockSocks(acceptAuthMethod) {
+    let seenMethodList = [];
+    let seenAuthCreds = null;
+    const srv = net.createServer((sock) => {
+      let step = 'greeting';
+      sock.on('data', (chunk) => {
+        if (step === 'greeting') {
+          seenMethodList = Array.from(chunk.subarray(2, 2 + chunk[1]));
+          sock.write(Buffer.from([0x05, acceptAuthMethod]));
+          step = acceptAuthMethod === 0x02 ? 'auth' : 'connect';
+        } else if (step === 'auth') {
+          const uLen = chunk[1];
+          const u = chunk.subarray(2, 2 + uLen).toString('utf8');
+          const pLen = chunk[2 + uLen];
+          const p = chunk.subarray(3 + uLen, 3 + uLen + pLen).toString('utf8');
+          seenAuthCreds = { u, p };
+          sock.write(Buffer.from([0x01, 0x00]));
+          step = 'connect';
+        } else if (step === 'connect') {
+          sock.write(Buffer.from([0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0x01, 0xbb]));
+        }
+      });
+    });
+    await new Promise((res) => srv.listen(0, '127.0.0.1', res));
+    const port = srv.address().port;
+    try {
+      const sock = await bridge.socksConnect('9.9.9.9', 443, 3000, null, a1, { host: '127.0.0.1', port });
+      sock.destroy();
+    } finally {
+      await new Promise((res) => srv.close(res));
+    }
+    return { seenMethodList, seenAuthCreds };
+  }
+
+  const rAuth = await runMockSocks(0x02);
+  assert.deepStrictEqual(rAuth.seenMethodList, [0x02, 0x00]);
+  assert.deepStrictEqual(rAuth.seenAuthCreds, { u: a1.username, p: a1.password });
+
+  const rFallback = await runMockSocks(0x00);
+  assert.deepStrictEqual(rFallback.seenMethodList, [0x02, 0x00]);
+  assert.strictEqual(rFallback.seenAuthCreds, null);
+});
+
+test('ai_dns_guard: AI_USE_TOR activo por defecto, tramas SOCKS5 correctas y resolveEnvSecret seguro', () => {
+  assert.strictEqual(guard.AI_USE_TOR, true);
+  assert.strictEqual(guard.resolveEnvSecret('plain-secret'), 'plain-secret');
+  assert.strictEqual(guard.resolveEnvSecret(''), '');
+
+  const frames = guard.buildTorSocksFrames('generativelanguage.googleapis.com', 443, 'ai-guard', 'tok123');
+  assert.deepStrictEqual(Array.from(frames.greeting), [0x05, 0x02, 0x02, 0x00]);
+  assert.strictEqual(frames.auth[0], 0x01);
+  assert.strictEqual(frames.connect[3], 0x03); // ATYP domain
+  assert.strictEqual(frames.connect.readUInt16BE(frames.connect.length - 2), 443);
+});
+
+test('tools/check-mermaid: acepta todos los diagramas del repo y rechaza aristas con [//...]', () => {
+  const report = scanMarkdownFiles(path.resolve(__dirname, '..'));
+  assert.ok(report.blockCount >= 4);
+  assert.deepStrictEqual(report.failures, []);
+
+  const badIssues = validateMermaidBlock('flowchart TD\n  AGH -->|Consultas [//onion//]| OnionDNS\n');
+  assert.ok(badIssues.length > 0);
 });
