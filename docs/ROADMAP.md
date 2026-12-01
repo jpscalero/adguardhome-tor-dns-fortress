@@ -1,5 +1,7 @@
 # Roadmap
 
+[English](ROADMAP.en.md) · [Español](ROADMAP.md)
+
 > Plan por versiones con criterios de salida: [ROADMAP-3.0.0.md](ROADMAP-3.0.0.md).
 
 Lo hecho está en el `CHANGELOG.md`. Aquí solo lo que **falta**, por orden de
@@ -13,15 +15,17 @@ impacto real y con su motivo.
 - [x] **Selector de perfil** (`tor` / `privacy` / `speed` / `censorship`):
       `scripts/apply-dns-profile.ps1` reescribe el bloque de upstreams con
       respaldo, validación y rollback.
-- [ ] **Rotación programada de upstreams** con verificación de que el nuevo
-      responde antes de cambiar.
+- [x] **Rotación programada de upstreams** con verificación de que el nuevo
+      responde antes de cambiar (`scripts/rotate-upstream.ps1`, DNSSEC + rollback,
+      opt-in con `UPSTREAM_ROTATION=1`).
 
 ## Fase 6 — Observabilidad sin telemetría
 
 - [ ] Panel local estático (HTML + JSON) con latencia, hits, estado de Tor y
       últimas alertas del centinela.
 - [ ] Exportador de métricas para Prometheus (solo local, sin salida).
-- [ ] Alertas por `ntfy`/Telegram cuando el pipeline cae o Tor rota circuito.
+- [x] Alertas por `ntfy`/Telegram cuando el pipeline cae o Tor rota circuito
+      (`scripts/fortress-alerts.ps1`, opt-in, sin datos de consultas).
 
 ## Fase 7 — Cobertura de tests
 

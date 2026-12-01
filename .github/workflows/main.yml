@@ -50,6 +50,37 @@ jobs:
           if ($failed) { throw 'Faltan BOM en scripts PowerShell.' }
           Write-Host 'BOM correcto en scripts/*.ps1.'
 
+      - name: Detectar colisiones de parametros [switch] (AST)
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/check-ps-param-collisions.ps1
+
+      - name: Cobertura de despliegue en install_fortress.ps1
+        shell: pwsh
+        run: |
+          $installer = Get-Content -Path scripts/install_fortress.ps1 -Raw
+          $m = [regex]::Match($installer, '(?s)\$scriptsToCopy\s*=\s*@\((.*?)\)')
+          if (-not $m.Success) { throw 'No se encontro $scriptsToCopy en scripts/install_fortress.ps1.' }
+          $copied = @([regex]::Matches($m.Groups[1].Value, '"([^"]+\.ps1)"') | ForEach-Object { $_.Groups[1].Value })
+          $exclusions = @(
+            'bootstrap-node-portable.ps1',
+            'instalar-servicios.ps1',
+            'install_fortress.ps1',
+            'preparar-config-inicial.ps1',
+            'test-dhcp-mode.ps1',
+            'uninstall_fortress.ps1'
+          )
+          $missing = @()
+          Get-ChildItem -Path scripts -Filter *.ps1 -File | ForEach-Object {
+            if (($_.Name -notin $copied) -and ($_.Name -notin $exclusions)) {
+              $missing += $_.Name
+            }
+          }
+          if ($missing.Count -gt 0) {
+            throw ('Scripts sin cobertura en $scriptsToCopy ni en exclusiones: ' + ($missing -join ', '))
+          }
+          Write-Host ('Cobertura de despliegue correcta (' + $copied.Count + ' copiados, ' + $exclusions.Count + ' excluidos justificados).')
+
       - name: PSScriptAnalyzer (errores bloquean, avisos informan)
         shell: pwsh
         run: |
@@ -142,3 +173,45 @@ jobs:
         uses: DavidAnson/markdownlint-cli2-action@v16
         with:
           globs: '**/*.md'
+
+      - name: Sintaxis y lint de scripts Linux (bash -n / shellcheck)
+        run: |
+          set -euo pipefail
+          for f in scripts/linux/*.sh; do
+            echo "bash -n $f"
+            bash -n "$f"
+            if command -v shellcheck >/dev/null 2>&1; then
+              echo "shellcheck $f"
+              shellcheck "$f"
+            fi
+          done
+
+      - name: Consistencia de version (package.json / CHANGELOG / README)
+        run: |
+          python3 - <<'PY'
+          import json, re, sys
+          from pathlib import Path
+
+          pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))["version"].strip()
+          ch = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m_ch = re.search(r"^## \[(\d+\.\d+\.\d+)\]", ch, re.M)
+          if not m_ch:
+              sys.exit("ERROR: no se encontro encabezado ## [X.Y.Z] en CHANGELOG.md")
+          ch_ver = m_ch.group(1)
+
+          rm_es = Path("README.md").read_text(encoding="utf-8")
+          m_es = re.search(r"Versi[oó]n actual:\s*(\d+\.\d+\.\d+)", rm_es)
+          if not m_es:
+              sys.exit("ERROR: no se encontro 'Versión actual: X.Y.Z' en README.md")
+          es_ver = m_es.group(1)
+
+          rm_en = Path("README.en.md").read_text(encoding="utf-8")
+          m_en = re.search(r"Current version:\s*(\d+\.\d+\.\d+)", rm_en)
+          if not m_en:
+              sys.exit("ERROR: no se encontro 'Current version: X.Y.Z' en README.en.md")
+          en_ver = m_en.group(1)
+
+          if not (pkg == ch_ver == es_ver == en_ver):
+              sys.exit(f"ERROR de consistencia de version: package.json={pkg}, CHANGELOG.md={ch_ver}, README.md={es_ver}, README.en.md={en_ver}")
+          print(f"OK: version coherente en todos los ficheros ({pkg}).")
+          PY

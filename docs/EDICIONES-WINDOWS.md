@@ -1,5 +1,7 @@
 # Compatibilidad por edición de Windows y por Ethernet
 
+[English](EDICIONES-WINDOWS.en.md) · [Español](EDICIONES-WINDOWS.md)
+
 Este documento explica qué módulos de la fortaleza se activan en **Windows Home,
 Pro, Education y Enterprise**, qué se omite en cada una y si todo funciona cuando
 el equipo se conecta por **cable Ethernet** en lugar de Wi-Fi.

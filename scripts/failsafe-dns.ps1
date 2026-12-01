@@ -55,6 +55,11 @@ param(
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 
+# Helper compartido: Send-FortressAlert para avisar del modo emergencia
+# (opt-in; sin ALERTS_ENABLED=1 en config\.env no sale nada).
+$healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path $healthHelper) { . $healthHelper }
+
 $ErrorActionPreference = 'SilentlyContinue'
 
 if (-not $AdGuardDir) {
@@ -286,6 +291,9 @@ try {
     }
 
     Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no responde; DNS publico y reglas anti-fuga desactivadas'
+    if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+        [void](Send-FortressAlert -Code 'FAILSAFE_EMERGENCY' -Level 'ERROR' -Message 'AdGuard no responde; DNS publico activo y reglas anti-fuga desactivadas.' -AdGuardDir $AdGuardDir)
+    }
     Set-FortressRules $false
     [void](Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @())
     if (-not $DryRun) { Clear-DnsClientCache }

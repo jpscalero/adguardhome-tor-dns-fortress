@@ -1,5 +1,7 @@
 # Perfil Linux
 
+[English](LINUX.en.md) · [Español](LINUX.md)
+
 El repositorio nace para Windows porque los problemas que resuelve (puerto 53
 secuestrado por ICS, DoH del navegador por políticas, tareas SYSTEM) son de
 Windows. En Linux el núcleo DNS+Tor funciona igual, con menos piezas.
@@ -38,18 +40,34 @@ sudo systemctl restart AdGuardHome
 | Watchdog/failsafe | PowerShell | No portados todavía (ver `ROADMAP.md`) |
 | GoodbyeDPI | Sí | No aplica |
 
-Ejemplo mínimo de `nftables` para forzar todo el DNS por AdGuard:
+## Reglas anti-fuga con `nftables` (`scripts/linux/nftables-fortress.sh`)
 
+El script [`scripts/linux/nftables-fortress.sh`](../scripts/linux/nftables-fortress.sh)
+genera y gestiona la tabla aislada `inet fortress`, equivalente a las reglas de
+firewall de Windows (`udp/53`, `tcp/53`, `tcp/853` y `udp/5353` bloqueados fuera
+de loopback) permitiendo salida a relays solo al UID numérico de Tor:
+
+```bash
+# Vista previa sin tocar el sistema (resuelve id -u debian-tor o usa --tor-uid N)
+./scripts/linux/nftables-fortress.sh --dry-run --tor-uid "$(id -u debian-tor)"
+
+# Validación de sintaxis con nft --check -f sin aplicar cambios
+./scripts/linux/nftables-fortress.sh --check
+
+# Aplicar reglas (guarda /etc/nftables.d/fortress.nft y carga table inet fortress)
+sudo ./scripts/linux/nftables-fortress.sh --apply
+
+# Consultar estado o eliminar la tabla
+sudo ./scripts/linux/nftables-fortress.sh --status
+sudo ./scripts/linux/nftables-fortress.sh --remove
 ```
-table inet fortress {
-  chain output {
-    type filter hook output priority 0; policy accept;
-    udp dport 53 ip daddr != 127.0.0.1 drop
-    tcp dport 53 ip daddr != 127.0.0.1 drop
-    tcp dport 853 drop
-  }
-}
-```
+
+Opciones disponibles: `--dry-run`, `--check`, `--apply`, `--remove`, `--status`,
+`--tor-uid N`, `--tor-user USUARIO` (o variables `FORTRESS_TOR_UID` /
+`FORTRESS_TOR_USER`). El script **no** edita `/etc/nftables.conf`
+automáticamente; para hacerlo persistente tras reiniciar añade manualmente
+`include "/etc/nftables.d/fortress.nft"` en `/etc/nftables.conf` y habilita el
+servicio con `sudo systemctl enable --now nftables`.
 
 ## Aviso
 

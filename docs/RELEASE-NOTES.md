@@ -1,15 +1,34 @@
 # Fortaleza DNS — notas de la versión
 
+[English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md)
+
 > Este fichero alimenta el cuerpo de la release (`body_path` en
 > `.github/workflows/release.yml`). Se mantiene **sin número de versión**: el
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base 2.0.4 (verificación 23/23, resolutor recursivo, perfiles DNS y protocolos
-locales endurecidos) más el parche 2.0.6, que retira el correo privado del
-proyecto DNS. **No se elimina nada del analizador**: el perfil por defecto sigue
-siendo `tor`, el puente 5336 es opcional si el YAML usa 5350 y la migración es
-automática.
+Base 2.0.x más el hito **2.1.0 — Endurecimiento de red y Tor**: puentes Tor
+asistidos, rotación verificada de upstreams, alertas externas opt-in sin datos
+de consultas y reglas `nftables` para Linux. La suite pasa de 23 a **27
+comprobaciones** y el perfil por defecto sigue siendo `tor` (`127.0.0.1:5336`).
+
+## 2.1.0 — Endurecimiento de red y Tor
+
+- **Puentes Tor asistidos (`scripts/tor-bridges.ps1`)**: lectura de bootstrap
+  por `ControlPort 9051` (`-EnsureControl`) y persistencia `firstFailureAt`;
+  aplica `snowflake` u `obfs4` validando antes con `tor.exe --verify-config` y
+  con reversión `-Undo`.
+- **Rotación verificada de upstreams (`scripts/rotate-upstream.ps1`)**: opt-in
+  (`UPSTREAM_ROTATION=1`, tarea diaria `AdGuardHome_Fortress_UpstreamRotate` a
+  las 04:00), sondeo DNSSEC (`AD`), invariantes YAML estrictos, `--check-config`
+  y rollback automático ante fallo en el puerto 53.
+- **Alertas externas opt-in (`scripts/fortress-alerts.ps1`)**: `ntfy`
+  (`https://` o loopback) y Telegram (TLS 1.2+), solo equipo/nivel/código/hora
+  UTC, sin datos de consultas y con enfriamiento `ALERT_MIN_INTERVAL`.
+- **Anti-fuga Linux (`scripts/linux/nftables-fortress.sh`)**: tabla `inet
+  fortress` por UID numérico de Tor (`--tor-uid N`), `--dry-run` y `--check`.
+- **Suite de 27 comprobaciones**: añade checks 24–27 (`privacy`, alertas opt-in,
+  puentes/salida Tor y rotación sin deriva).
 
 ## Parche 2.0.6 — el correo sale del servidor DNS
 

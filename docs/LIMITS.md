@@ -1,5 +1,7 @@
 # Qué NO protege esta fortaleza
 
+[English](LIMITS.en.md) · [Español](LIMITS.md)
+
 Documento de honestidad técnica. Si algo de aquí te sorprende, el README te ha
 vendido más de lo que el software puede dar. Cada límite incluye la mitigación
 disponible hoy en el repositorio.

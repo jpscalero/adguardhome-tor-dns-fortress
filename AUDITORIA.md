@@ -1,4 +1,6 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
+
+[English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
 > Fecha: 30/09/2026 · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global

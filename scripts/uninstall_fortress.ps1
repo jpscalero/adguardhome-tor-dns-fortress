@@ -36,6 +36,7 @@
 param(
     [string]$TargetDir = '',
     [switch]$RemoveData,
+    [switch]$RemoveBackups,
     [switch]$RestorationSharedAccess,
     [switch]$DryRun
 )
@@ -60,7 +61,7 @@ if ($DryRun) {
 }
 
 # 1. Tareas programadas (incluidas heredadas)
-foreach ($task in @('AdGuardHome_Fortress_Watchdog', 'AdGuardHome_Fortress_Failsafe', 'AdGuardHome_Fortress_Analyzer', 'AdGuardHome_Fortress_Guard', 'AdGuardHome_Fortress_DoHBridge', 'AdGuardHome_Unbound', 'AdGuardHome_DNS_Failsafe', 'AdGuardHome_DNS_Decoy')) {
+foreach ($task in @('AdGuardHome_Fortress_Watchdog', 'AdGuardHome_Fortress_Failsafe', 'AdGuardHome_Fortress_Analyzer', 'AdGuardHome_Fortress_Guard', 'AdGuardHome_Fortress_DoHBridge', 'AdGuardHome_Fortress_UpstreamRotate', 'AdGuardHome_Unbound', 'AdGuardHome_DNS_Failsafe', 'AdGuardHome_DNS_Decoy')) {
     $existing = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
     if (-not $existing) { continue }
     Step ("Eliminando tarea programada {0}" -f $task)
@@ -182,7 +183,44 @@ if ($RestorationSharedAccess) {
     }
 }
 
-# 8. Datos
+# 8. Ficheros de estado 2.1.0 (solo estado, nunca configuracion)
+foreach ($stateRel in @('data\alert-state.json', 'data\tor-bridges.state.json', 'data\upstream-rotation.state.json')) {
+    $stateFile = Join-Path $TargetDir $stateRel
+    if (Test-Path $stateFile) {
+        Step ("Borrando estado {0}" -f $stateFile)
+        if (-not $DryRun) { Remove-Item $stateFile -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# 8.5. Copias de seguridad de puentes/rotacion (solo si -RemoveData/-RemoveBackups o confirmacion)
+$backupFiles = @()
+$backupFiles += @(Get-ChildItem -Path $TargetDir -Filter 'AdGuardHome.yaml.bak-rotation-*' -File -ErrorAction SilentlyContinue)
+foreach ($torDir in @('C:\Tor', (Join-Path $env:ProgramFiles 'Tor'), (Join-Path $env:APPDATA 'tor'))) {
+    if ($torDir -and (Test-Path $torDir)) {
+        $backupFiles += @(Get-ChildItem -Path $torDir -Filter 'torrc.bak-bridges-*' -File -ErrorAction SilentlyContinue)
+    }
+}
+if ($backupFiles.Count -gt 0) {
+    $deleteBackups = [bool]($RemoveData -or $RemoveBackups)
+    if (-not $deleteBackups -and -not $DryRun) {
+        try {
+            $answer = Read-Host ("Eliminar {0} copia(s) de seguridad (torrc.bak-bridges-* / AdGuardHome.yaml.bak-rotation-*)? [s/N]" -f $backupFiles.Count)
+            $deleteBackups = ($answer -match '^(?i)(s|si|y|yes)$')
+        } catch {
+            $deleteBackups = $false
+        }
+    }
+    if ($deleteBackups) {
+        foreach ($bf in $backupFiles) {
+            Step ("Borrando copia de seguridad {0}" -f $bf.FullName)
+            if (-not $DryRun) { Remove-Item $bf.FullName -Force -ErrorAction SilentlyContinue }
+        }
+    } elseif ($DryRun) {
+        Step ("DRY-RUN: se preguntaria si borrar {0} copia(s) de seguridad (torrc.bak-bridges-* / AdGuardHome.yaml.bak-rotation-*)" -f $backupFiles.Count)
+    }
+}
+
+# 9. Datos
 if ($RemoveData) {
     foreach ($rel in @(
         'logs', 'data', 'config\baseline', 'config\.env-acl-backup',

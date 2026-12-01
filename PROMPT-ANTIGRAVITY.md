@@ -1,5 +1,7 @@
 # Prompt para Antigravity — Remediación integral del repositorio
 
+[English](PROMPT-ANTIGRAVITY.en.md) · [Español](PROMPT-ANTIGRAVITY.md)
+
 Copia y pega el bloque de abajo tal cual en Antigravity (ábrelo en la carpeta raíz del repositorio `adguardhome-tor-dns-fortress`). El prompt es autosuficiente: incluye contexto, tareas priorizadas, criterios de aceptación y plan de verificación.
 
 ---

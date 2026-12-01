@@ -1,6 +1,8 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Versión actual: 2.0.7** — puente DoH/HTTP2 blindado, autocuración sin vaciado de caché y cierre de fugas. Suite final 23/23.
+[English](README.en.md) · [Español](README.md)
+
+> **Versión actual: 2.1.0** — endurecimiento de red y Tor (puentes asistidos, rotación verificada, alertas opt-in y nftables). Suite final 27/27.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
@@ -265,8 +267,46 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 ```
 
 Las alertas se registran en `data/analyzer-events.jsonl` y en `analyzer.log`;
-no se envían por correo ni salen del equipo. Detalles y límites en
-[docs/ANALYZER.md](docs/ANALYZER.md).
+de forma opcional (opt-in) puedes activar avisos externos por `ntfy` o Telegram.
+Detalles y límites en [docs/ANALYZER.md](docs/ANALYZER.md).
+
+## 🛡️ Novedades de la 2.1.0 — Endurecimiento de red y Tor
+
+- **Puentes Tor asistidos (`scripts/tor-bridges.ps1`)**: detecta bloqueo de Tor
+  vía `ControlPort 9051` (migración idempotente con `-EnsureControl`) o fallos
+  persistentes de salida, y aplica `snowflake` u `obfs4` tras validar con
+  `tor.exe --verify-config` y copia `.bak-bridges-*`. Reversible con `-Undo`.
+- **Rotación verificada de upstreams (`scripts/rotate-upstream.ps1`)**: prueba
+  resolución y DNSSEC (bit `AD`) de `127.0.0.1:5336`, `127.0.0.1:5350` y
+  `127.0.0.1:5335` antes de cambiar; exige `UPSTREAM_ROTATION=1` en
+  `config/.env` (tarea diaria `AdGuardHome_Fortress_UpstreamRotate` a las 04:00),
+  valida invariantes YAML + `--check-config` y revierte automáticamente si falla
+  la comprobación posterior por el puerto 53.
+- **Alertas externas opt-in (`scripts/fortress-alerts.ps1`)**: avisa por `ntfy`
+  (`https://` o `http://127.0.0.1`/`localhost`) o Telegram (TLS 1.2+) cuando el
+  pipeline cae o el failsafe entra en emergencia. Solo envía equipo, nivel,
+  código, mensaje fijo y hora UTC (nunca dominios ni consultas), con límite de
+  frecuencia `ALERT_MIN_INTERVAL`.
+- **Anti-fuga Linux con `nftables` (`scripts/linux/nftables-fortress.sh`)**:
+  tabla aislada `inet fortress` con UID numérico de Tor (`--tor-uid N`),
+  `--dry-run`, `--check` (`nft --check -f`), `--apply`, `--remove` y `--status`.
+
+Claves opt-in añadidas a `config/.env` (migradas automáticamente por el
+instalador sin sobrescribir valores existentes): `UPSTREAM_ROTATION`,
+`UPSTREAM_CANDIDATES`, `ALERTS_ENABLED`, `NTFY_URL`, `NTFY_TOKEN`,
+`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` y `ALERT_MIN_INTERVAL`.
+
+```powershell
+# Diagnóstico de puentes Tor y validación del torrc
+powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Check
+powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -VerifyConfig
+
+# Verificación / simulación de rotación de upstreams (opt-in)
+powershell -ExecutionPolicy Bypass -File scripts\rotate-upstream.ps1 -DryRun -Rotate -Force
+
+# Estado de alertas externas opt-in
+powershell -ExecutionPolicy Bypass -File scripts\fortress-alerts.ps1 -Status
+```
 
 ## ⚠️ Riesgos Conocidos y Limitaciones Operativas
 
@@ -303,12 +343,16 @@ adguardhome-tor-dns-fortress/
 │   ├── decoy_dns.js                 # Generador de tráfico señuelo y ofuscación
 │   ├── setup-unbound.ps1            # Instala el resolutor recursivo (hash verificado)
 │   ├── apply-dns-profile.ps1        # Perfiles tor / speed / censorship / privacy
+│   ├── rotate-upstream.ps1          # Rotación verificada de upstreams con DNSSEC y rollback
+│   ├── tor-bridges.ps1              # Puentes obfs4/snowflake con --verify-config y ControlPort
+│   ├── fortress-alerts.ps1          # Alertas externas opt-in por ntfy/Telegram (sin consultas)
 │   ├── doh-tor-bridge.js            # Puente DNS-over-HTTPS sobre SOCKS5/Tor
 │   ├── protect-fortress.ps1         # ACL, servicios, watchdog, firewall, integridad
 │   ├── watchdog-guard.ps1           # Resucita el watchdog y repara reglas/servicios
 │   ├── integrity-check.ps1          # Manifiesto SHA256 y restauración
 │   ├── harden-browser-privacy.ps1   # Fingerprint uniforme y cookies aisladas
-│   └── harden-network-protocols.ps1 # LLMNR/NetBIOS/WPAD/SMBv1 desactivados
+│   ├── harden-network-protocols.ps1 # LLMNR/NetBIOS/WPAD/SMBv1 desactivados
+│   └── linux/nftables-fortress.sh   # Reglas anti-fuga nftables para Linux (--dry-run/--check)
 ├── launchers/
 │   ├── start_watchdog.vbs           # Lanzador silencioso en segundo plano para Watchdog
 │   ├── start_ai_guard.vbs           # Lanzador silencioso para Centinela AI
@@ -392,9 +436,9 @@ viven en el README, en `docs/` y en las releases de GitHub.
 |---|---|---|
 | 1. Profesionalización | CI real (PowerShell, Node, config, secretos, docs), plantillas de issues y PR, `NOTICE`, `docs/LIMITS.md` | ✅ |
 | 2. Correcciones de producción | Failsafe de red, ACL de `config/.env`, Node portable con SHA256, lanzadores `.cmd`/`.vbs` y watchdog sin bucles | ✅ |
-| 3. Privacidad y endurecimiento | `AI_MODE`, aislamiento de circuitos Tor, firewall 853/mDNS, DoH del navegador, suite de 23 pruebas | ✅ |
-| 4. Operación | Desinstalador con rollback, tests sin red, `-DryRun` en el instalador, perfil Docker/Linux | ✅ |
-| 5. Independencia y protección | Unbound recursivo, perfiles DNS, capa anti-manipulación, integridad SHA256 y privacidad del navegador | ✅ |
+| 3. Privacidad y endurecimiento | `AI_MODE`, aislamiento de circuitos Tor, firewall 853/mDNS, DoH del navegador, suite de 27 pruebas | ✅ |
+| 4. Operación | Desinstalador con rollback, tests sin red, `-DryRun` en el instalador, perfil Docker/Linux + `nftables` | ✅ |
+| 5. Independencia y protección | Unbound recursivo, perfiles DNS, rotación verificada, puentes Tor, alertas opt-in, capa anti-manipulación e integridad SHA256 | ✅ |
 
 ## 🔒 Privacidad del centinela: AI_MODE
 

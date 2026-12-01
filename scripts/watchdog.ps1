@@ -95,6 +95,9 @@ function Invoke-TorNewNym {
             $resp2 = $reader.ReadLine()
             if ($resp2 -match "^250") {
                 Write-WatchdogLog "INFO" "[TOR CONTROL] Circuito rotado con exito (SIGNAL NEWNYM)."
+                if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+                    [void](Send-FortressAlert -Code 'TOR_NEWNYM' -Level 'INFO' -Message 'Circuito Tor rotado (SIGNAL NEWNYM).' -AdGuardDir $AdGuardDir)
+                }
             }
         }
         $writer.WriteLine("QUIT")
@@ -153,6 +156,8 @@ $aghDnsHealthy = $false
 $pipelineHealthy = $false
 $torPortOpen = $false
 $lastTorRestart = $null
+$lastTorDownEvent = $null
+$torDownReported = $false
 $lastAghRestart = $null
 $lastBridgeRestart = $null
 $lastDecoyStart = $null
@@ -182,6 +187,14 @@ while ($true) {
                 $torFailCount++
                 Write-WatchdogLog "WARN" "Tor puerto SOCKS5 9050 no responde (Fallo $torFailCount de 2)."
                 if ($torFailCount -ge 2) {
+                    if ((-not $torDownReported) -or (Test-RepairCooldown -Last $lastTorDownEvent -Seconds 300)) {
+                        Add-FortressEvent -Code 'TOR_PORT_DOWN' -Level 'WARN' -Message 'Puerto SOCKS5 9050 sin respuesta.' -AdGuardDir $AdGuardDir
+                        $lastTorDownEvent = Get-Date
+                        $torDownReported = $true
+                    }
+                    if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+                        [void](Send-FortressAlert -Code 'TOR_PORT_DOWN' -Level 'WARN' -Message 'Puerto SOCKS5 9050 sin respuesta; Tor no puede resolver por el puente.' -AdGuardDir $AdGuardDir)
+                    }
                     if (Test-RepairCooldown -Last $lastTorRestart -Seconds 300) {
                         Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando Tor Service por falta de respuesta en puerto 9050..."
                         Add-FortressEvent -Code 'TOR_RESTART' -Level 'WARN' -Message 'Puerto 9050 sin respuesta; reinicio de Tor.' -AdGuardDir $AdGuardDir
@@ -204,10 +217,11 @@ while ($true) {
                     }
                 }
             } else {
-                if ($torFailCount -gt 0) {
+                if ($torFailCount -gt 0 -or $torDownReported) {
                     Write-WatchdogLog "INFO" "Tor SOCKS5 puerto 9050 recuperado exitosamente."
                 }
                 $torFailCount = 0
+                $torDownReported = $false
             }
         } catch {
             Write-WatchdogLog "ERROR" "Error comprobando estado de Tor: $($_.Exception.Message)"
@@ -642,6 +656,9 @@ while ($true) {
                     $bridgeDetail = if ($pipe.BridgeDns) { if ($pipe.BridgeDns.Success) { 'ok' } else { $pipe.BridgeDns.Error } } else { 'sin-prueba' }
                     $aghDetail = if ($pipe.AdGuardDns) { if ($pipe.AdGuardDns.Success) { 'ok' } else { $pipe.AdGuardDns.Error } } else { 'sin-prueba' }
                     Write-WatchdogLog "WARN" "[PIPELINE FAIL] torPort=$($pipe.TorPort) torExit=$torDetail bridgePort=$($pipe.BridgePort) bridgeDns=$bridgeDetail agh=$($pipe.AdGuardService) aghDns=$aghDetail"
+                    if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+                        [void](Send-FortressAlert -Code 'PIPELINE_FAIL' -Level 'WARN' -Message ('Pipeline no sano (tor=' + $pipe.TorPort + ' puente=' + $pipe.BridgePort + ' adguard=' + $pipe.AdGuardService + '); revisa watchdog.log.') -AdGuardDir $AdGuardDir)
+                    }
 
                     if (-not $pipe.TorPort -or ($pipe.TorExit -and -not $pipe.TorExit.Success)) {
                         Write-WatchdogLog "WARN" "Salida Tor no sana; no se reinicia automaticamente en la auditoria (evita bloqueos del watchdog)."

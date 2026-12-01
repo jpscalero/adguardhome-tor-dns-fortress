@@ -171,6 +171,9 @@ $scriptsToCopy = @(
     "harden-network-protocols.ps1",
     "setup-unbound.ps1",
     "apply-dns-profile.ps1",
+    "rotate-upstream.ps1",
+    "tor-bridges.ps1",
+    "fortress-alerts.ps1",
     "protect-fortress.ps1",
     "watchdog-guard.ps1",
     "integrity-check.ps1",
@@ -191,6 +194,15 @@ foreach ($s in $scriptsToCopy) {
     $src = Join-Path $repoRoot "scripts\$s"
     if (Test-Path $src) {
         Copy-Item -Path $src -Destination (Join-Path $TargetDir $s) -Force
+    }
+}
+
+# 3.2. Asegurar ControlPort 9051 en torrc de forma idempotente (para lectura de bootstrap)
+$torBridgesScript = Join-Path $TargetDir "tor-bridges.ps1"
+if (Test-Path $torBridgesScript) {
+    & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $torBridgesScript -TargetDir $TargetDir -EnsureControl
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "  -> No se pudo asegurar ControlPort en torrc; el nucleo Tor sigue operativo."
     }
 }
 
@@ -374,9 +386,47 @@ if (Test-Path $bridgeScript) {
     Write-Warning "  -> No se encontro doh-tor-bridge.js; el perfil tor no funcionara."
 }
 
-# 5.6. Hardening de secretos y DoH del navegador
-Write-Host "[5.6/6] Restringiendo permisos de config\.env y DoH del navegador..." -ForegroundColor Yellow
+# 5.57. Rotacion verificada de upstreams (opt-in: el script sale sin cambios
+# hasta que UPSTREAM_ROTATION=1 este en config\.env).
+Write-Host "[5.57/6] Registrando rotacion verificada de upstreams (opt-in)..." -ForegroundColor Yellow
+$rotateScript = Join-Path $TargetDir "rotate-upstream.ps1"
+if (Test-Path $rotateScript) {
+    $rotateTaskName = "AdGuardHome_Fortress_UpstreamRotate"
+    $rotAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ("-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File `"$rotateScript`" -Rotate -Restart") -WorkingDirectory $TargetDir
+    $rotTrigger = New-ScheduledTaskTrigger -Daily -At 04:00
+    $rotSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
+    Register-ScheduledTask -TaskName $rotateTaskName -Action $rotAction -Trigger $rotTrigger -Settings $rotSettings -User "NT AUTHORITY\SYSTEM" -Force | Out-Null
+    Write-Host "  -> Tarea '$rotateTaskName' registrada (diaria 04:00; inactiva hasta UPSTREAM_ROTATION=1)." -ForegroundColor Green
+} else {
+    Write-Host "  -> AVISO: no se encontro rotate-upstream.ps1; rotacion no registrada." -ForegroundColor Yellow
+}
+
+# 5.6. Migracion idempotente de claves nuevas en config\.env + ACL + DoH del navegador
+Write-Host "[5.6/6] Actualizando claves faltantes en config\.env, permisos y DoH del navegador..." -ForegroundColor Yellow
 $envFilePath = Join-Path $TargetDir "config\.env"
+if (Test-Path $envFilePath) {
+    $defaultNewEnvKeys = @(
+        @{ Key = 'UPSTREAM_ROTATION'; Value = '0' },
+        @{ Key = 'ALERTS_ENABLED'; Value = '0' },
+        @{ Key = 'NTFY_URL'; Value = '' },
+        @{ Key = 'NTFY_TOKEN'; Value = '' },
+        @{ Key = 'TELEGRAM_BOT_TOKEN'; Value = '' },
+        @{ Key = 'TELEGRAM_CHAT_ID'; Value = '' },
+        @{ Key = 'ALERT_MIN_INTERVAL'; Value = '300' }
+    )
+    $envContent = [System.IO.File]::ReadAllText($envFilePath)
+    $addedKeys = New-Object System.Collections.Generic.List[string]
+    foreach ($entry in $defaultNewEnvKeys) {
+        if ($envContent -notmatch ('(?m)^\s*' + [regex]::Escape($entry.Key) + '\s*=')) {
+            $addedKeys.Add($entry.Key + '=' + $entry.Value)
+        }
+    }
+    if ($addedKeys.Count -gt 0) {
+        $mergedEnv = $envContent.TrimEnd() + "`r`n`r`n# Claves 2.1.0 (opt-in, anadidas automaticamente por el instalador)`r`n" + ($addedKeys -join "`r`n") + "`r`n"
+        [System.IO.File]::WriteAllText($envFilePath, $mergedEnv, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host ("  -> Anadidas {0} clave(s) opt-in faltantes a config\.env sin tocar valores existentes." -f $addedKeys.Count) -ForegroundColor Green
+    }
+}
 if ((-not $SkipEnvAcl) -and (Test-Path $envFilePath)) {
     $aclScript = Join-Path $TargetDir "harden-env-acl.ps1"
     if (Test-Path $aclScript) {

@@ -410,3 +410,198 @@ function Get-FortressPipeline {
         CheckedAt = [DateTime]::UtcNow.ToString('o')
     }
 }
+
+# -----------------------------------------------------------------------------
+# Alertas externas opt-in (ntfy / Telegram).
+# Solo salen codigo, nivel, mensaje fijo y marca de tiempo: nunca dominios,
+# consultas ni rutas. La URL y el token viven en config/.env con ACL restringida
+# y jamas se escriben en logs.
+# -----------------------------------------------------------------------------
+
+function Get-FortressEnvValue {
+    param(
+        [string]$Text,
+        [string]$Key
+    )
+    if (-not $Text) { return '' }
+    $match = [regex]::Match($Text, '(?m)^[ \t]*' + [regex]::Escape($Key) + '[ \t]*=[ \t]*([^\r\n]*)$')
+    if (-not $match.Success) { return '' }
+    return $match.Groups[1].Value.Trim().Trim('"').Trim("'")
+}
+
+function Get-FortressAlertConfig {
+    param([string]$AdGuardDir = $script:FortressDirDefault)
+    $config = [ordered]@{
+        Enabled = $false
+        NtfyUrl = ''
+        NtfyToken = ''
+        TelegramToken = ''
+        TelegramChatId = ''
+        MinIntervalSeconds = 300
+        EnvFile = (Join-Path $AdGuardDir 'config\.env')
+    }
+    try {
+        if (-not (Test-Path $config.EnvFile)) { return [pscustomobject]$config }
+        $text = [System.IO.File]::ReadAllText($config.EnvFile)
+        $enabled = Get-FortressEnvValue -Text $text -Key 'ALERTS_ENABLED'
+        $config.Enabled = ($enabled -eq '1' -or $enabled -ieq 'true' -or $enabled -ieq 'yes')
+        $config.NtfyUrl = Get-FortressEnvValue -Text $text -Key 'NTFY_URL'
+        $config.NtfyToken = Get-FortressEnvValue -Text $text -Key 'NTFY_TOKEN'
+        $config.TelegramToken = Get-FortressEnvValue -Text $text -Key 'TELEGRAM_BOT_TOKEN'
+        $config.TelegramChatId = Get-FortressEnvValue -Text $text -Key 'TELEGRAM_CHAT_ID'
+        $interval = Get-FortressEnvValue -Text $text -Key 'ALERT_MIN_INTERVAL'
+        if ($interval -match '^\d+$' -and [int]$interval -ge 30) {
+            $config.MinIntervalSeconds = [int]$interval
+        }
+    } catch { }
+    return [pscustomobject]$config
+}
+
+function Get-FortressAlertStatePath {
+    param([string]$AdGuardDir = $script:FortressDirDefault)
+    $dataDir = Join-Path $AdGuardDir 'data'
+    if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
+    return (Join-Path $dataDir 'alert-state.json')
+}
+
+function Test-FortressNtfyUrl {
+    param([string]$Url)
+    if (-not $Url) { return $false }
+    try {
+        $uri = [Uri]$Url
+        if (-not $uri.IsAbsoluteUri) { return $false }
+        if ($uri.Scheme -ieq 'https') { return $true }
+        if ($uri.Scheme -ieq 'http' -and ($uri.Host -in @('127.0.0.1', 'localhost', '::1', '[::1]'))) {
+            return $true
+        }
+        return $false
+    } catch {
+        return $false
+    }
+}
+
+function Send-FortressAlert {
+    param(
+        [string]$Code,
+        [string]$Level = 'WARN',
+        [string]$Message = '',
+        [string]$AdGuardDir = $script:FortressDirDefault,
+        [switch]$Force
+    )
+    $result = [pscustomobject]@{ Sent = $false; Channels = @(); Skipped = $null; Errors = @() }
+    try {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        } catch { }
+
+        $config = Get-FortressAlertConfig -AdGuardDir $AdGuardDir
+        if (-not $config.Enabled) { $result.Skipped = 'alerts-disabled'; return $result }
+
+        $hasNtfy = [bool]$config.NtfyUrl
+        $hasTelegram = [bool]($config.TelegramToken -and $config.TelegramChatId)
+        if (-not $hasNtfy -and -not $hasTelegram) {
+            $result.Skipped = 'no-channels'
+            return $result
+        }
+
+        $statePath = Get-FortressAlertStatePath -AdGuardDir $AdGuardDir
+        $state = @{}
+        if (Test-Path $statePath) {
+            try {
+                $raw = Get-Content -Path $statePath -Raw -ErrorAction SilentlyContinue
+                if ($raw) {
+                    $obj = $raw | ConvertFrom-Json -ErrorAction Stop
+                    foreach ($prop in $obj.PSObject.Properties) { $state[$prop.Name] = $prop.Value }
+                }
+            } catch { }
+        }
+
+        if (-not $Force) {
+            $last = $state[$Code]
+            if ($last) {
+                try {
+                    $age = ([DateTime]::UtcNow - [DateTime]::Parse($last).ToUniversalTime()).TotalSeconds
+                    if ($age -lt $config.MinIntervalSeconds) {
+                        $result.Skipped = 'rate-limited'
+                        return $result
+                    }
+                } catch { }
+            }
+        }
+
+        $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss')
+        $hostName = $env:COMPUTERNAME
+        $title = 'Fortaleza DNS [{0}] {1}' -f $hostName, $Level
+        $text = '{0} | {1} {2}: {3} | {4} UTC' -f $hostName, $Level, $Code, $Message, $stamp
+        $priority = switch ($Level.ToUpperInvariant()) {
+            'ERROR' { 'urgent' }
+            'CRITICAL' { 'urgent' }
+            'WARN' { 'high' }
+            default { 'default' }
+        }
+
+        if ($hasNtfy) {
+            if (-not (Test-FortressNtfyUrl -Url $config.NtfyUrl)) {
+                $result.Errors += 'ntfy: URL rechazada (usa https:// o http://127.0.0.1/localhost)'
+            } else {
+                try {
+                    $headers = @{ Title = $title; Priority = $priority; Tags = 'shield' }
+                    if ($config.NtfyToken) { $headers['Authorization'] = 'Bearer ' + $config.NtfyToken }
+                    $body = [System.Text.Encoding]::UTF8.GetBytes($text)
+                    $response = Invoke-WebRequest -Uri $config.NtfyUrl -Method Post -Body $body -Headers $headers -TimeoutSec 8 -UseBasicParsing
+                    if ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 300) {
+                        $result.Channels += 'ntfy'
+                    } else {
+                        $result.Errors += ('ntfy HTTP ' + [int]$response.StatusCode)
+                    }
+                } catch {
+                    # El mensaje puede contener la URL: se registra solo el tipo de fallo.
+                    $result.Errors += ('ntfy: ' + $_.Exception.GetType().Name)
+                }
+            }
+        }
+
+        if ($hasTelegram) {
+            try {
+                $tgBase = 'https://api.telegram.org'
+                if ($env:FORTRESS_TELEGRAM_API_BASE) {
+                    $customBase = $env:FORTRESS_TELEGRAM_API_BASE.Trim().TrimEnd('/')
+                    try {
+                        $customUri = [Uri]$customBase
+                        if ($customUri.Scheme -ieq 'http' -and ($customUri.Host -in @('127.0.0.1', 'localhost'))) {
+                            $tgBase = $customBase
+                        }
+                    } catch { }
+                }
+                $api = $tgBase + '/bot' + $config.TelegramToken + '/sendMessage'
+                $form = @{
+                    chat_id = $config.TelegramChatId
+                    text = ($title + [Environment]::NewLine + $text)
+                    disable_web_page_preview = 'true'
+                }
+                $response = Invoke-RestMethod -Uri $api -Method Post -Body $form -TimeoutSec 8
+                if ($response.ok) {
+                    $result.Channels += 'telegram'
+                } else {
+                    $result.Errors += 'telegram: respuesta no ok'
+                }
+            } catch {
+                $result.Errors += ('telegram: ' + $_.Exception.GetType().Name)
+            }
+        }
+
+        if ($result.Channels.Count -gt 0) {
+            $result.Sent = $true
+            try {
+                $state[$Code] = [DateTime]::UtcNow.ToString('o')
+                $state['lastSentAt'] = [DateTime]::UtcNow.ToString('o')
+                $state['lastCode'] = $Code
+                $json = ($state | ConvertTo-Json -Depth 6)
+                [System.IO.File]::WriteAllText($statePath, $json, (New-Object System.Text.UTF8Encoding($false)))
+            } catch { }
+        }
+    } catch {
+        $result.Errors += ('alerta: ' + $_.Exception.GetType().Name)
+    }
+    return $result
+}

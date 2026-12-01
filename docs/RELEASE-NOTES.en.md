@@ -1,0 +1,174 @@
+# Fortress DNS — release notes
+
+[English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md)
+
+> This file feeds the release body (`body_path` in
+> `.github/workflows/release.yml`). It is kept **without a version number**: the
+> workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
+> never inherits the previous number.
+
+Base 2.0.x plus milestone **2.1.0 — Network and Tor hardening**: assisted Tor
+bridges, verified upstream rotation, opt-in external alerts without query data
+and Linux `nftables` anti-leak rules. The suite grows from 23 to **27 checks**
+and the default profile remains `tor` (`127.0.0.1:5336`).
+
+## 2.1.0 — Network and Tor hardening
+
+- **Assisted Tor bridges (`scripts/tor-bridges.ps1`)**: bootstrap inspection via
+  `ControlPort 9051` (`-EnsureControl`) and `firstFailureAt` persistence;
+  applies `snowflake` or `obfs4` only after `tor.exe --verify-config` with
+  `-Undo` rollback.
+- **Verified upstream rotation (`scripts/rotate-upstream.ps1`)**: opt-in
+  (`UPSTREAM_ROTATION=1`, daily task `AdGuardHome_Fortress_UpstreamRotate` at
+  04:00), DNSSEC (`AD`) probing, strict YAML invariants, `--check-config` and
+  automatic rollback on port 53 failure.
+- **Opt-in external alerts (`scripts/fortress-alerts.ps1`)**: `ntfy` (`https://`
+  or loopback) and Telegram (TLS 1.2+), sending only host/level/code/UTC time,
+  no query data and `ALERT_MIN_INTERVAL` rate-limiting.
+- **Linux anti-leak (`scripts/linux/nftables-fortress.sh`)**: isolated `inet
+  fortress` table using Tor's numeric UID (`--tor-uid N`), `--dry-run` and
+  `--check`.
+- **27-check suite**: adds checks 24–27 (`privacy`, opt-in alerts, Tor
+  bridges/exit and drift-free rotation).
+
+## Patch 2.0.6 — email leaves the DNS server
+
+- **Email channel withdrawn:** `alert-email.ps1`, the SMTP configuration and the
+  `.eml` messages are removed. Email is a separate matter; the analyzer records
+  its alerts in `data/analyzer-events.jsonl` and `analyzer.log`.
+- **Analyzer:** `-NoEmail` disappears; the checks, repairs and JSON state stay the
+  same.
+- **Suite:** still 23 checks.
+
+## Patch 2.0.5 — analyzer and private email
+
+- **Real-time analyzer:** `AdGuardHome_Fortress_Analyzer` task every minute; state
+  `data/analyzer-state.json`, events `data/analyzer-events.jsonl` and log
+  `analyzer.log`. It repairs services, DNS, firewall and upstream; restarts
+  AdGuard after two failures and leaves a trace of every repair.
+- **Optional bridge 5336:** only required if the YAML declares it. The current
+  profile uses Tor DNSPort `127.0.0.1:5350`; a broken legacy bridge no longer
+  blocks the watchdog or check 23.
+- **Private email:** SMTP TLS with a DPAPI password and a local `.eml` with a
+  private ACL. `config/alert-email.json` is out of Git; without an SMTP server,
+  sender and recipient there is no external delivery, only the local message. No
+  credential or account is included in the package.
+- **Suite:** still 23 checks; check 23 accepts 5350 or the bridge depending on the
+  configured upstream.
+
+## Patch 2.0.4 — verification and closing
+
+The full suite was back to **23/23** on Windows 11. The watchdog heartbeat and
+ACL, manifest access, the pending NetBIOS item and the tests that could give
+false positives were fixed. All the evidence is in
+[`docs/VERIFICACION-2026-11-28.en.md`](VERIFICACION-2026-11-28.en.md).
+
+- **Final DNS:** `127.0.0.1`. DHCP was tested with the anti-leak rules open and
+  the `192.168.0.1` router rejected the queries; the failsafe keeps `127.0.0.1` so
+  as not to break Internet.
+- **Scripts:** the one-off patches were consolidated into `repair-system.ps1`;
+  `test-dhcp-mode.ps1` remains as a diagnostic with automatic restoration.
+- **Tests:** the suite returns exit 1 on any failure or warning; the checks for
+  external binds, Tor exit, active failsafe, hash and manifest were hardened.
+
+## Highlights
+
+- **Own recursive resolver (Unbound)**: `privacy` profile that resolves from the
+  root with local DNSSEC, without Quad9 or Cloudflare. No third party sees the
+  query pattern. It requires downloading the official Unbound ZIP and verifying
+  its SHA256; the installer does not download binaries blindly.
+- **DoH/Tor bridge**: AdGuard Home talks to `127.0.0.1:5336`; the bridge
+  (`doh-tor-bridge.js`) goes out through `127.0.0.1:9050` to Quad9 DoH. It fixes
+  the leak produced by `http_proxy`, which does not cover dnsproxy's DNS. No
+  direct fallback; if the bridge falls, DNS fails closed.
+- **Switchable DNS profiles**: `tor` (default), `speed`, `censorship` and
+  `privacy`. The `FORTRESS-UPSTREAM` block is rewritten with a backup,
+  `--check-config` validation and automatic rollback. Old YAML files without
+  markers are migrated preserving filters, users and the remaining keys.
+- **Anti-tampering layer**: read-only ACL, automatic service recovery, watchdog
+  repeating every 5 minutes, guard every 10 minutes, inbound rules for
+  panel/SOCKS/control/DNSPort/Unbound and a SHA256 manifest with script
+  restoration.
+- **Browser privacy**: Firefox with a uniform fingerprint (UTC time zone, en-US
+  locale), isolated cookies and WebRTC disabled; Chrome/Edge without third-party
+  cookies or direct WebRTC. Reversible.
+- **Hardened local protocols**: LLMNR, NetBIOS over TCP/IP, WPAD and SMBv1 (server
+  and client) disabled, with reversible state and `-Undo`. It closes name
+  poisoning and NTLM relay on the LAN.
+- **Reliable 2.0.2 release**: `workflow_dispatch` requires an existing tag, checks
+  out exactly that tag, rejects branches, computes the title and verifies that the
+  ZIP contains every versioned file. A CI job repeats that comparison on every
+  push.
+- **23-check suite**: includes the bridge and the absence of direct DNS
+  connections from AdGuard.
+
+## Installation
+
+```powershell
+# From an administrator PowerShell
+powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1 -DryRun
+powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1
+powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
+```
+
+Recursive profile (optional, recommended if privacy is your priority):
+
+```powershell
+# 1. Download the official Unbound ZIP for Windows and compute its hash
+Get-FileHash .\unbound-X.Y.Z.zip -Algorithm SHA256
+
+# 2. Deploy the resolver (loopback only, DNSSEC)
+powershell -ExecutionPolicy Bypass -File scripts\setup-unbound.ps1 `
+    -PackagePath .\unbound-X.Y.Z.zip
+
+# 3. Enable the profile and restart AdGuard
+powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 `
+    -Profile privacy -Restart
+```
+
+To go back to the DoH-over-Tor profile: `apply-dns-profile.ps1 -Profile tor -Restart`.
+
+## Upgrading from 2.0.1 / 2.0.2 / 2.0.3
+
+1. Copy `config/.env` (do not lose it).
+2. Run the installer; it keeps the existing `AdGuardHome.yaml` unless `-Force`.
+3. Add `DNS_PROFILE=tor` to your `.env` (or let the profile write it). The
+   installer migrates the DNS block and registers the bridge automatically.
+4. Run `scripts\protect-fortress.ps1` to apply the ACL, guard and integrity
+   manifest.
+5. Reboot and verify with the 23-point suite.
+6. If you upgrade from 2.0.2 or 2.0.3, run
+   `scripts\harden-network-protocols.ps1` and `scripts\repair-system.ps1`
+   (the installer already copies and applies the hardening).
+7. Reboot to complete NetBIOS/SMBv1; run the suite again and require exit 0 with
+   23/23.
+
+## Package verification
+
+The ZIP is generated with `git archive` and the workflow compares it with
+`git ls-tree -r --name-only <tag>`: if a file is missing or extra, the release
+fails. Verify its integrity:
+
+```powershell
+Get-FileHash .\fortress-<version>.zip -Algorithm SHA256
+Get-Content .\SHA256SUMS
+```
+
+## Packaging history
+
+- **2.0.6** — private email withdrawn from the DNS project; analyzer and suite
+  23/23 with no functional changes.
+- **2.0.5** — real-time analyzer, private SMTP/DPAPI email with a local `.eml`,
+  optional bridge 5336 and check 23 adapted to the 5350 upstream.
+- **2.0.4** — full 23/23 verification, ACL/heartbeat, manifest, NetBIOS and
+  strict tests; consolidated repair. Final DNS `127.0.0.1` approved after
+  confirming that the router rejects DHCP-DNS.
+- **2.0.3** — security patch for local protocols (LLMNR, NetBIOS, WPAD and
+  SMBv1) and the DoH/Tor bridge to close dnsproxy's DNS leak, with suite checks
+  22 and 23.
+- **2.0.2** — manual release validated by tag, computed body, ZIP compared with
+  the versioned tree and 2.0.1 debt closed (except deleting `v2.0.0`, which
+  requires repository permissions).
+- **2.0.1** — the 2.0.0 ZIP came out incomplete (50 of 62 files) because the
+  workflow copied folders from a manual list. It now uses `git archive`.
+- **2.0.0** — first release with failsafe, `AI_MODE` and Docker profile.

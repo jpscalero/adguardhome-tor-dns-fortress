@@ -1,5 +1,7 @@
 # Analizador en tiempo real
 
+[English](ANALYZER.en.md) · [Español](ANALYZER.md)
+
 `fortress-analyzer.ps1` observa la fortaleza DNS cada minuto y repara fallos
 conocidos. No envía correo, no abre conexiones salientes propias y no incluye
 credenciales.

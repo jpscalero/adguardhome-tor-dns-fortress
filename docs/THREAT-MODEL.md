@@ -1,5 +1,7 @@
 # Modelo de amenazas
 
+[English](THREAT-MODEL.en.md) · [Español](THREAT-MODEL.md)
+
 ## Activos a proteger
 
 | Activo | Dónde vive | Impacto si se filtra |

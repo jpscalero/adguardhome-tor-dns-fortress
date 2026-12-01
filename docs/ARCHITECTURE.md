@@ -1,5 +1,7 @@
 # 🏛️ Arquitectura de Seguridad y Privacidad Multicapa
 
+[English](ARCHITECTURE.en.md) · [Español](ARCHITECTURE.md)
+
 ## Diagrama de Flujo de Datos
 
 ```mermaid
@@ -128,3 +130,13 @@ oportunista, no por un atacante con control total del kernel:
 
 Ningún control local detiene a un administrador malicioso con acceso físico;
 lo que hacen es eliminar las vías triviales y dejar rastro en `guard.log`.
+
+
+## Endurecimiento de red y Tor (2.1.0)
+
+| Componente | Script | Función y salvaguardas |
+|---|---|---|
+| Puentes Tor asistidos | `scripts/tor-bridges.ps1` | Lee `ControlPort 9051` (migrable con `-EnsureControl`) o fallos de salida persistentes (`firstFailureAt`); aplica `snowflake`/`obfs4` solo tras `tor.exe --verify-config` y backup `.bak-bridges-*`. |
+| Rotación verificada | `scripts/rotate-upstream.ps1` | Prueba resolución y bit DNSSEC `AD` en `5336`/`5350`/`5335` (restringido a `5335` en `privacy`), valida invariantes YAML + `--check-config` y revierte si falla el puerto `53`. Opt-in (`UPSTREAM_ROTATION=1`). |
+| Alertas externas opt-in | `scripts/fortress-alerts.ps1` | Envía solo equipo, nivel, código, mensaje fijo y hora UTC por `ntfy` (`https://` o loopback) o Telegram (TLS 1.2+), con rate-limit `ALERT_MIN_INTERVAL`. Sin consultas DNS. |
+| Anti-fuga Linux | `scripts/linux/nftables-fortress.sh` | Tabla aislada `inet fortress` con UID numérico de Tor (`--tor-uid N`), `--dry-run` y `--check` (`nft --check -f`), sin editar `/etc/nftables.conf` automáticamente. |

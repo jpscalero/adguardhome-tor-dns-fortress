@@ -1,5 +1,7 @@
 # Roadmap por versiones: 2.0.x → 3.0.0
 
+[English](ROADMAP-3.0.0.en.md) · [Español](ROADMAP-3.0.0.md)
+
 > **Provisional.** Las versiones y su orden pueden cambiar; lo que no cambia son
 > los criterios de salida: una versión se publica cuando su checklist está
 > completo y verificado, no cuando llega una fecha.
@@ -78,18 +80,28 @@ y el mismo checksum que el automático, y solo existe una release publicada.
 - [x] **Endurecimiento de protocolos locales**: LLMNR, NetBIOS sobre TCP/IP,
       WPAD y SMBv1 desactivados con estado reversible y `-Undo`.
       **Adelantado a 2.0.3.**
-- [ ] **Bridges asistidos**: script que detecte bloqueo de Tor (timeout de
-      bootstrap) y ofrezca obfs4/snowflake con `--verify-config` antes de aplicar.
-- [ ] **Rotación de upstream verificada**: antes de cambiar de resolutor, probar
-      respuesta y DNSSEC; si falla, mantener el anterior.
-- [ ] **Alertas externas**: notificación por `ntfy`/Telegram cuando el pipeline
+- [x] **Bridges asistidos**: script que detecte bloqueo de Tor (timeout de
+      bootstrap) y ofrezca obfs4/snowflake con `--verify-config` antes de aplicar
+      (`scripts/tor-bridges.ps1`).
+- [x] **Rotación de upstream verificada**: antes de cambiar de resolutor, probar
+      respuesta y DNSSEC; si falla, mantener el anterior
+      (`scripts/rotate-upstream.ps1`).
+- [x] **Alertas externas**: notificación por `ntfy`/Telegram cuando el pipeline
       cae, Tor rota circuito o el failsafe entra en modo emergencia (opt-in, con
-      URL de webhook en `.env` y sin datos de consultas).
-- [ ] Reglas anti-fuga para el perfil Linux (`nftables`) equivalentes a las de
-      Windows, con `-DryRun`.
+      URL de webhook en `.env` y sin datos de consultas;
+      `scripts/fortress-alerts.ps1`).
+- [x] Reglas anti-fuga para el perfil Linux (`nftables`) equivalentes a las de
+      Windows, con `--dry-run` y `--check`
+      (`scripts/linux/nftables-fortress.sh`).
 
-**Hecho cuando:** con `PROFILE=privacy` no hay ningún resolutor de terceros en la
-ruta, y una caída simulada de Tor produce una alerta en menos de 5 minutos.
+**Hecho cuando (evidencia 2.1.0):** suite ampliada a 27 comprobaciones (check 24
+valida `PROFILE=privacy` sin terceros; checks 25–27 validan alertas opt-in, Tor
+directo/puentes y rotación sin deriva), rotación verificada en copia temporal
+con `--check-config` y rollback, alertas validadas contra listener HTTP local
+para `ntfy` y mock de Telegram con rate-limit (`ALERT_MIN_INTERVAL`), y reglas
+`nftables` validadas con `bash -n` y `--dry-run --tor-uid`. Pendiente fuera de
+este equipo: prueba en vivo de `privacy` (sin Unbound instalado) y envío real a
+Telegram externo.
 
 ## 2.2.0 — Observabilidad sin telemetría (minor)
 

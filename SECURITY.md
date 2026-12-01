@@ -1,5 +1,7 @@
 # Security Policy
 
+[English](SECURITY.en.md) · [Español](SECURITY.md)
+
 ## Supported Versions
 
 | Version | Supported          |

@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# 🛡️ Fortress Verification & Health Diagnostics Suite (23-Point Audit)
+# 🛡️ Fortress Verification & Health Diagnostics Suite (27-Point Audit)
 # Project: adguardhome-tor-dns-fortress
 # Author: jpscalero
 # ==============================================================================
@@ -585,6 +585,102 @@ Assert-Check "Upstream DNS seguro y AdGuard sin conexiones DNS directas" {
         }
     }
     Write-Host ("(puente PID {0}) " -f $bridge[0].ProcessId) -NoNewline -ForegroundColor Gray
+    return $true
+}
+
+# 24. Perfil privacy sin resolutor de terceros en la ruta
+Assert-Check "Perfil privacy sin resolutor de terceros en la ruta" {
+    $dir24 = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+    $envFile24 = Join-Path $dir24 'config\.env'
+    $profile24 = 'tor'
+    if (Test-Path $envFile24) {
+        $m24 = [regex]::Match((Get-Content $envFile24 -Raw), '(?m)^\s*DNS_PROFILE\s*=\s*(\w+)')
+        if ($m24.Success) { $profile24 = $m24.Groups[1].Value.ToLowerInvariant() }
+    }
+    if ($profile24 -ne 'privacy') {
+        Write-Host ("(perfil {0}; solo aplica a privacy) " -f $profile24) -NoNewline -ForegroundColor Gray
+        return $true
+    }
+    if (-not (Get-Command Get-FortressDnsUpstreams -ErrorAction SilentlyContinue)) { return "WARN" }
+    $ups24 = @(Get-FortressDnsUpstreams -AdGuardDir $dir24)
+    $external24 = @($ups24 | Where-Object { $_ -notmatch '^(\[/.*)?(127\.0\.0\.1|\[::1\]|::1):' })
+    if ($external24.Count -gt 0) {
+        Write-Host (" (resolutor externo en privacy: {0}) " -f ($external24 -join ', ')) -NoNewline -ForegroundColor Yellow
+        return $false
+    }
+    $probe24 = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5335 -TimeoutMs 8000
+    if (-not $probe24.Success) {
+        Write-Host " (Unbound 5335 no responde) " -NoNewline -ForegroundColor Yellow
+        return $false
+    }
+    Write-Host "(solo loopback) " -NoNewline -ForegroundColor Gray
+    return $true
+}
+
+# 25. Alertas externas opt-in (ntfy / Telegram)
+Assert-Check "Alertas externas opt-in (ntfy/Telegram) sin datos de consultas" {
+    if (-not (Get-Command Get-FortressAlertConfig -ErrorAction SilentlyContinue)) { return "WARN" }
+    $dir25 = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+    $cfg25 = Get-FortressAlertConfig -AdGuardDir $dir25
+    if (-not $cfg25.Enabled) {
+        Write-Host "(opt-in desactivado; no sale nada) " -NoNewline -ForegroundColor Gray
+        return $true
+    }
+    $channels25 = @()
+    if ($cfg25.NtfyUrl) { $channels25 += 'ntfy' }
+    if ($cfg25.TelegramToken -and $cfg25.TelegramChatId) { $channels25 += 'telegram' }
+    if ($channels25.Count -eq 0) {
+        Write-Host " (ALERTS_ENABLED=1 sin canal configurado) " -NoNewline -ForegroundColor Yellow
+        return $false
+    }
+    Write-Host ("({0}) " -f ($channels25 -join ',')) -NoNewline -ForegroundColor Gray
+    return $true
+}
+
+# 26. Tor con salida directa o puentes configurados
+Assert-Check "Tor con salida directa o puentes obfs4/snowflake" {
+    $bridges26 = $false
+    $torrcs26 = @('C:\Tor\torrc', (Join-Path $env:ProgramFiles 'Tor\torrc'), (Join-Path $env:APPDATA 'tor\torrc'))
+    foreach ($rc26 in $torrcs26) {
+        if ($rc26 -and (Test-Path $rc26)) {
+            $text26 = [System.IO.File]::ReadAllText($rc26)
+            if ($text26 -match '# >>> FORTRESS-BRIDGES >>>' -or $text26 -match '(?m)^\s*UseBridges\s+1') {
+                $bridges26 = $true
+            }
+        }
+    }
+    if ($bridges26) {
+        Write-Host "(puentes configurados) " -NoNewline -ForegroundColor Gray
+        return $true
+    }
+    $exit26 = Test-FortressTorExit -TimeoutMs 12000
+    if ($exit26.Success) {
+        Write-Host "(salida directa OK) " -NoNewline -ForegroundColor Gray
+        return $true
+    }
+    Write-Host " (Tor no sale y no hay puentes -> scripts\tor-bridges.ps1 -Check) " -NoNewline -ForegroundColor Yellow
+    return "WARN"
+}
+
+# 27. Rotacion de upstreams verificada sin deriva
+Assert-Check "Rotacion de upstreams verificada sin deriva" {
+    $dir27 = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+    $state27 = Join-Path $dir27 'data\upstream-rotation.state.json'
+    if (-not (Test-Path $state27)) {
+        Write-Host "(sin rotacion ejecutada; opt-in) " -NoNewline -ForegroundColor Gray
+        return $true
+    }
+    $st27 = $null
+    try { $st27 = Get-Content -Path $state27 -Raw | ConvertFrom-Json } catch { return "WARN" }
+    $active27 = ''
+    if (Get-Command Get-FortressDnsUpstreams -ErrorAction SilentlyContinue) {
+        $active27 = @(Get-FortressDnsUpstreams -AdGuardDir $dir27 | Where-Object { $_ -notmatch '^\[/' }) | Select-Object -First 1
+    }
+    if ($st27.active -and $active27 -and $st27.active -ne $active27) {
+        Write-Host (" (estado {0} != YAML {1}) " -f $st27.active, $active27) -NoNewline -ForegroundColor Yellow
+        return "WARN"
+    }
+    Write-Host ("({0}) " -f $st27.active) -NoNewline -ForegroundColor Gray
     return $true
 }
 

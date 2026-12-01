@@ -1,5 +1,7 @@
 # Instalación fácil (para principiantes)
 
+[English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md)
+
 Esta guía es para alguien que **nunca ha usado GitHub, PowerShell ni Tor**.
 No hace falta saber programar: solo descargar, descomprimir y hacer doble clic.
 
@@ -211,9 +213,11 @@ Es esperado y no afecta a la privacidad del DNS.
    - neutraliza el secuestro del puerto 53;
    - configura el DNS del equipo a `127.0.0.1`;
    - crea las reglas de firewall anti-fuga;
-   - registra el watchdog y el failsafe;
+   - registra el watchdog, el failsafe, el analizador y la rotación verificada (opt-in);
+   - asegura `ControlPort 9051` en Tor para diagnósticos de puentes;
+   - añade las claves opt-in 2.1.0 faltantes en `config\.env` sin tocar tus credenciales;
    - instala y arranca los servicios de AdGuard Home y Tor;
-   - ejecuta la comprobación final.
+   - ejecuta la comprobación final (27 puntos).
 
 7. Al terminar, se abrirá el panel de AdGuard Home en el navegador. Entra con
    el usuario y la contraseña que creaste.
@@ -241,13 +245,13 @@ algún punto salga en amarillo/rojo: espera dos minutos y ejecuta
 4. Al final verás un resumen:
 
    ```text
-   ✅ TODAS LAS PRUEBAS SUPERADAS (23/23): FORTALEZA 100% ACTIVA
+   ✅ TODAS LAS PRUEBAS SUPERADAS (27/27): FORTALEZA 100% ACTIVA
    ```
 
    o
 
    ```text
-   ✅ NÚCLEO CRÍTICO PROTEGIDO (15/17 servicios OK, 2 avisos...)
+   ✅ NÚCLEO CRÍTICO PROTEGIDO (25/27 servicios OK, 2 avisos...)
    ```
 
 La segunda frase no es un error: significa que el DNS y Tor funcionan y que

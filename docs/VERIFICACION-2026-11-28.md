@@ -1,5 +1,7 @@
 # Verificación y corrección de la fortaleza — 2026-11-28
 
+[English](VERIFICACION-2026-11-28.en.md) · [Español](VERIFICACION-2026-11-28.md)
+
 **Versión del paquete: `2.0.4`.**
 
 ## Resultado

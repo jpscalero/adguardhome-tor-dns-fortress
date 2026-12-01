@@ -1,5 +1,7 @@
 # Resolución de problemas
 
+[English](TROUBLESHOOTING.en.md) · [Español](TROUBLESHOOTING.md)
+
 ## Sin Internet después de instalar
 
 1. Comprueba que AdGuard responde:
@@ -196,3 +198,52 @@ powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\integrity-check.ps1 -Cre
 
 Regenera el manifiesto después de cambiar scripts; si no, el test 21 también
 fallará por hash desactualizado.
+
+## Tor bloqueado: puentes (`tor-bridges.ps1`)
+
+Si el bootstrap de Tor se atasca o la salida falla de forma persistente:
+
+```powershell
+# Diagnóstico y validación previa del torrc
+powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Check
+powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -VerifyConfig
+
+# Asegurar ControlPort 9051 si el torrc no lo tiene
+powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -EnsureControl -Restart
+
+# Simular y aplicar snowflake (o obfs4 con -BridgeLine)
+powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Apply snowflake -DryRun
+powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Apply snowflake -Restart
+
+# Revertir puentes
+powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Undo -Restart
+```
+
+## Alertas que no llegan (`fortress-alerts.ps1`)
+
+1. Comprueba el estado actual (sin exponer tokens):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\fortress-alerts.ps1 -Status
+   powershell -ExecutionPolicy Bypass -File scripts\fortress-alerts.ps1 -Test
+   ```
+
+2. Verifica que `ALERTS_ENABLED=1` esté en `config\.env`.
+3. `NTFY_URL` solo acepta `https://` o `http://127.0.0.1` / `http://localhost`
+   (las URLs HTTP externas se rechazan para no filtrar el nombre del equipo en
+   claro).
+4. Si una alerta se omitió con `rate-limited`, está dentro de la ventana
+   `ALERT_MIN_INTERVAL` (por defecto 300 s por código).
+
+## Rotación revertida (`rotate-upstream.ps1`)
+
+Si `rotate-upstream.ps1` revierte el cambio (`rolledBack=true` en
+`data\upstream-rotation.state.json`), se restauró automáticamente el respaldo
+`.bak-rotation-*` porque falló `--check-config`, algún invariante del YAML o la
+sonda DNS posterior en `127.0.0.1:53`. Comprueba los candidatos y simula sin
+escribir:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\rotate-upstream.ps1 -DryRun -Rotate -Force
+Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
+```

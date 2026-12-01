@@ -1,0 +1,141 @@
+# 🏛️ Multi-layer Security and Privacy Architecture
+
+[English](ARCHITECTURE.en.md) · [Español](ARCHITECTURE.md)
+
+## Data Flow Diagram
+
+```mermaid
+flowchart TD
+    subgraph Host ["💻 Local Host (Windows 11)"]
+        Browser["🌐 Browser (Brave / Chrome / Firefox)"]
+        Decoy["🎲 Decoy DNS Noise (decoy_dns.js)"]
+        Apps["📦 System Applications"]
+        
+        Browser -->|DNS request UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Decoy Traffic Jitter| AGH
+        Apps -->|DNS request UDP 0ms| AGH
+
+        subgraph LocalDefense ["🧠 Local Defense Modules"]
+            Centinela["🤖 AI Sentinel (ai_dns_guard.js)<br/>• DGA Entropy Analysis<br/>• C2 Beacon Detection"]
+            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Service Supervision<br/>• Port 53 Arbitration"]
+            Cache["⚡ RAM Optimistic Cache (32MB / 100k+ domains)"]
+        end
+
+        AGH <--> Centinela
+        AGH <--> Cache
+        Watchdog -.->|Monitors and Repairs| AGH
+        Watchdog -.->|Monitors and Repairs| TorProxy
+        Watchdog -.->|Monitors and Repairs| GDPI
+    end
+
+    subgraph EvasionLayer ["🛡️ Anti-Inspection Layer (GoodbyeDPI)"]
+        GDPI["⚡ WinDivert Driver<br/>• TCP Segmentation<br/>• Fake Host Header<br/>• SNI Obfuscation"]
+    end
+
+    subgraph AnonymityLayer ["🧅 Anonymization Layer (Tor)"]
+        DoHBridge["🔌 DoH/Tor Bridge (127.0.0.1:5336)"]
+        TorProxy["🧅 Tor Service (127.0.0.1:9050 SOCKS5)"]
+        OnionDNS["🧅 Tor DNS Resolver (127.0.0.1:5350)"]
+    end
+
+    subgraph Internet ["🌍 External Network (DNS-over-HTTPS)"]
+        Resolvers["🔒 Quad9 DoH through the Tor bridge<br/>• 9.9.9.9 / 149.112.112.112<br/>• DNSSEC validated by Quad9"]
+        OnionNet["🧅 Tor Network (.onion Hidden Services)"]
+    end
+
+    AGH -->|DNS loopback 5336| DoHBridge
+    DoHBridge -->|SOCKS5 9050| TorProxy
+    AGH -->|.onion queries| OnionDNS
+    TorProxy -->|Encrypted 3-Hop Tunnel| Resolvers
+    OnionDNS --> OnionNet
+```
+
+---
+
+## Fundamental Design Principles
+
+### 1. Leak Resistance (Zero-Leak Policy)
+* **EDNS Client Subnet (ECS) Disabled**: neither your public IP nor your ISP's subnet is transmitted in the DNS headers to the destination servers.
+* **Forced AAAA Blocking**: in environments where the provider or the VPN has no full IPv6 tunnel, IPv6 requests are cancelled immediately to avoid bypass of unrouted DNS queries.
+* **Refuse ANY**: `ANY` queries are automatically denied to prevent DNS amplification and infrastructure reconnaissance.
+
+### 2. Multi-Hop Anonymization
+* No upstream DNS resolver knows the user's real IP. All DoH packets are transmitted through the Tor circuit (3 hops: Entry Guard -> Middle Relay -> Exit Relay).
+* Queries to Swiss and Austrian servers run in **competitive parallel** mode (`parallel`), accepting the fastest cryptographically verified (DNSSEC) answer.
+
+### 3. Deep Inspection Evasion (Anti-DPI)
+* **GoodbyeDPI** operates at packet level in the Windows kernel through `WinDivert`. It fragments the initial TLS handshake and injects offset SNI packets to neutralize any state, corporate or ISP firewall that tries to record queries or block websites.
+
+### 4. Sentinel Artificial Intelligence and Decoy Traffic
+* **`ai_dns_guard.js`**: continuously inspects the in-memory query log. It computes Shannon entropy to detect DGA domains (typical of malware) and analyses the standard deviation of time intervals to neutralize periodic C2 trojan beacons.
+* **`decoy_dns.js`**: periodically issues queries to academic, cultural and open-source domains with random jitter to frustrate browsing-profile analysis and temporal traffic correlation.
+
+---
+
+## Own recursive profile (Phase 5)
+
+The default profile (`tor`) uses a local bridge so that AdGuard Home opens no
+direct DNS connections:
+
+```text
+Application -> 127.0.0.1:53 (AdGuard Home)
+            -> 127.0.0.1:5336 (doh-tor-bridge.js)
+            -> 127.0.0.1:9050 (Tor SOCKS5)
+            -> 9.9.9.9:443 (Quad9 DoH)
+```
+
+* `http_proxy` only covers AdGuard's HTTP client (lists, updates); `dnsproxy`
+  does not support `socks5://` in upstreams. The bridge is what talks to Tor;
+  AdGuard only uses loopback.
+* The bridge validates the TLS certificate (`dns.quad9.net`), forwards the DO bit
+  and resolves no names outside Tor. Quad9 validates DNSSEC; `.onion` stays on
+  `127.0.0.1:5350`.
+* No direct fallback: if the bridge falls, DNS fails closed. The watchdog and the
+  `AdGuardHome_Fortress_DoHBridge` task relaunch it.
+
+The `privacy` profile closes the dependence on Quad9:
+
+```text
+Application -> 127.0.0.1:53 (AdGuard Home)
+            -> 127.0.0.1:5335 (recursive Unbound)
+            -> DNS root -> TLD -> authoritative
+```
+
+* **Unbound** listens on loopback only, validates DNSSEC from the root, applies
+  qname minimisation and writes no query log.
+* **No third parties**: no intermediate resolver sees the pattern; only the
+  authoritative servers of each domain, which are already part of normal Internet
+  resolution.
+* **Cost**: more latency on a cold cache (several queries per new name) and
+  dependence on outbound 53/UDP. AdGuard Home's cache still absorbs repeated
+  queries.
+* **Switching**: `scripts/apply-dns-profile.ps1` rewrites only the
+  `FORTRESS-UPSTREAM` block, validates with `AdGuardHome.exe --check-config` and
+  rolls back on failure. `-Profile tor` goes back to the DoH bridge;
+  `-Profile privacy` uses Unbound on 5335.
+
+## Anti-tampering layer
+
+The fortress assumes the machine may be compromised by opportunistic malware,
+not by an attacker with full kernel control:
+
+| Control | Script | Effect |
+|---|---|---|
+| Read-only ACL | `protect-fortress.ps1` | Users cannot write scripts, launchers or configuration |
+| Service recovery | `protect-fortress.ps1` | `sc failure` restarts AdGuardHome, tor, GoodbyeDPI and unbound |
+| Watchdog with repeat | `install_fortress.ps1` | If killed, the Scheduler relaunches it within ≤ 5 min |
+| Guard | `watchdog-guard.ps1` | Every 10 min it repairs heartbeat, services, rules and hashes |
+| Integrity | `integrity-check.ps1` | SHA256 manifest and restorable baseline copy |
+| Inbound firewall | `protect-fortress.ps1` | Panel, SOCKS, control, DNSPort and Unbound closed to the outside |
+
+No local control stops a malicious administrator with physical access; what they
+do is remove the trivial paths and leave a trail in `guard.log`.
+
+## Network and Tor hardening (2.1.0)
+
+| Component | Script | Role and safeguards |
+|---|---|---|
+| Assisted Tor bridges | `scripts/tor-bridges.ps1` | Reads `ControlPort 9051` (migratable via `-EnsureControl`) or persistent exit failures (`firstFailureAt`); applies `snowflake`/`obfs4` only after `tor.exe --verify-config` and `.bak-bridges-*` backup. |
+| Verified rotation | `scripts/rotate-upstream.ps1` | Probes resolution and DNSSEC `AD` bit on `5336`/`5350`/`5335` (restricted to `5335` in `privacy`), enforces YAML invariants + `--check-config` and rolls back if port `53` fails. Opt-in (`UPSTREAM_ROTATION=1`). |
+| Opt-in external alerts | `scripts/fortress-alerts.ps1` | Sends only host, level, code, fixed message and UTC timestamp via `ntfy` (`https://` or loopback) or Telegram (TLS 1.2+), rate-limited by `ALERT_MIN_INTERVAL`. Never sends DNS queries. |
+| Linux anti-leak | `scripts/linux/nftables-fortress.sh` | Isolated `inet fortress` table using Tor's numeric UID (`--tor-uid N`), `--dry-run` and `--check` (`nft --check -f`), without editing `/etc/nftables.conf` automatically. |

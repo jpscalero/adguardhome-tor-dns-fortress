@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Reglas anti-fuga para el perfil Linux (nftables) - Fortaleza DNS
+# ==============================================================================
+# Equivalentes a las reglas de Windows:
+#
+#   AdGuard_Block_Outbound_DNS_UDP   udp/53   salvo loopback
+#   AdGuard_Block_Outbound_DNS_TCP   tcp/53   salvo loopback
+#   AdGuard_Block_Outbound_DOT_853   tcp/853  salvo loopback
+#   AdGuard_Block_Outbound_MDNS      udp/5353 salvo loopback
+#
+# Ademas permite el trafico propio de Tor hacia relays (80/443/9001/9030) solo
+# para el UID numerico de Tor, de modo que el DNS no puede salir en claro aunque
+# el equipo se conecte a otra red.
+#
+# Uso:
+#   ./nftables-fortress.sh --dry-run [--tor-uid N]  # imprime el ruleset sin tocar nada
+#   ./nftables-fortress.sh --check   [--tor-uid N]  # valida sintaxis con nft --check -f
+#   sudo ./nftables-fortress.sh --apply [--tor-uid N]  # carga table inet fortress
+#   sudo ./nftables-fortress.sh --remove               # elimina la tabla
+#   sudo ./nftables-fortress.sh --status               # muestra si la tabla esta cargada
+#
+# Variables opcionales:
+#   FORTRESS_TOR_USER  Usuario del sistema que ejecuta Tor (por defecto: debian-tor)
+#   FORTRESS_TOR_UID   UID numerico explicito de Tor (equivale a --tor-uid N)
+#
+# Persistencia (no se editan archivos del sistema automaticamente):
+#   Anade manualmente esta linea en /etc/nftables.conf:
+#     include "/etc/nftables.d/fortress.nft"
+#   y habilita el servicio:
+#     sudo systemctl enable --now nftables
+# ==============================================================================
+
+set -euo pipefail
+
+TABLE="fortress"
+NFT_FILE="/etc/nftables.d/fortress.nft"
+TOR_USER="${FORTRESS_TOR_USER:-debian-tor}"
+TOR_UID="${FORTRESS_TOR_UID:-}"
+DNS_PORTS="53"
+DOT_PORTS="853"
+MDNS_PORTS="5353"
+ACTION=""
+
+usage() {
+    sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+resolve_tor_uid() {
+    local allow_example="${1:-0}"
+    if [ -n "$TOR_UID" ]; then
+        if ! [[ "$TOR_UID" =~ ^[0-9]+$ ]]; then
+            echo "ERROR: --tor-uid debe ser un entero positivo (recibido: '${TOR_UID}')." >&2
+            exit 2
+        fi
+        printf '%s\n' "$TOR_UID"
+        return 0
+    fi
+
+    local resolved=""
+    if resolved="$(id -u "$TOR_USER" 2>/dev/null)"; then
+        printf '%s\n' "$resolved"
+        return 0
+    fi
+
+    if [ "$allow_example" -eq 1 ]; then
+        echo "# AVISO: usuario '${TOR_USER}' no encontrado en este equipo; pasa --tor-uid <UID> o FORTRESS_TOR_USER=<usuario>." >&2
+        echo "ERROR: no se pudo resolver el UID de '${TOR_USER}'. Usa --tor-uid N (ejemplo: --tor-uid 109) o instala Tor." >&2
+        exit 1
+    fi
+
+    echo "ERROR: el usuario Tor '${TOR_USER}' no existe en este sistema. Instala Tor o indica --tor-uid <UID>." >&2
+    exit 1
+}
+
+build_ruleset() {
+    local uid="$1"
+    cat <<EOF
+# Generado por nftables-fortress.sh - no editar a mano.
+# Tabla aislada: si se elimina, el cortafuegos vuelve a su estado anterior.
+# Persistencia: incluye 'include "${NFT_FILE}"' en /etc/nftables.conf.
+table inet ${TABLE} {
+    chain output {
+        type filter hook output priority 0; policy accept;
+
+        # Loopback: AdGuard (53), Tor SOCKS/DNS (9050/5350) y puente DoH (5336).
+        oifname "lo" accept
+        ip daddr 127.0.0.0/8 accept
+        ip6 daddr ::1 accept
+
+        # El propio Tor (UID ${uid}) necesita alcanzar relays y directorios.
+        meta skuid ${uid} tcp dport { 80, 443, 9001, 9030 } accept
+        meta skuid ${uid} udp dport 443 accept
+
+        # Anti-fuga: DNS/DoT/mDNS en claro solo se permiten hacia loopback.
+        udp dport { ${DNS_PORTS}, ${MDNS_PORTS} } drop
+        tcp dport { ${DNS_PORTS}, ${DOT_PORTS} } drop
+    }
+}
+EOF
+}
+
+check_rules() {
+    local uid tmp
+    uid="$(resolve_tor_uid 0)"
+    if ! command -v nft >/dev/null 2>&1; then
+        echo "ERROR: nft no esta instalado (apt install nftables); no se puede ejecutar --check." >&2
+        exit 2
+    fi
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' RETURN
+    build_ruleset "$uid" >"$tmp"
+    if nft --check -f "$tmp"; then
+        echo "OK: ruleset validado con nft --check (UID Tor=${uid})."
+    else
+        echo "ERROR: nft --check rechazo el ruleset." >&2
+        exit 1
+    fi
+}
+
+apply_rules() {
+    if [ "$(id -u)" -ne 0 ]; then
+        echo "ERROR: --apply necesita root (sudo)." >&2
+        exit 1
+    fi
+    if ! command -v nft >/dev/null 2>&1; then
+        echo "ERROR: nft no esta instalado (apt install nftables)." >&2
+        exit 1
+    fi
+
+    local uid tmp
+    uid="$(resolve_tor_uid 0)"
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' RETURN
+    build_ruleset "$uid" >"$tmp"
+
+    # Validacion atomica antes de cargar: nft --check comprueba sintaxis.
+    if ! nft --check -f "$tmp"; then
+        echo "ERROR: el ruleset no valida; no se aplico nada." >&2
+        exit 1
+    fi
+
+    mkdir -p "$(dirname "$NFT_FILE")"
+    install -m 0644 "$tmp" "$NFT_FILE"
+
+    nft delete table inet "${TABLE}" 2>/dev/null || true
+    nft -f "$NFT_FILE"
+    echo "OK: tabla inet ${TABLE} cargada desde ${NFT_FILE} (UID Tor=${uid})."
+    echo "Persistencia: anade manualmente 'include \"${NFT_FILE}\"' en /etc/nftables.conf"
+    echo "y habilita el servicio con 'sudo systemctl enable --now nftables'."
+}
+
+remove_rules() {
+    if [ "$(id -u)" -ne 0 ]; then
+        echo "ERROR: --remove necesita root (sudo)." >&2
+        exit 1
+    fi
+    if nft list table inet "${TABLE}" >/dev/null 2>&1; then
+        nft delete table inet "${TABLE}"
+        echo "OK: tabla inet ${TABLE} eliminada."
+    else
+        echo "La tabla inet ${TABLE} no estaba cargada."
+    fi
+    if [ -f "$NFT_FILE" ]; then
+        rm -f "$NFT_FILE"
+        echo "Eliminado ${NFT_FILE}."
+    fi
+}
+
+status_rules() {
+    if ! command -v nft >/dev/null 2>&1; then
+        echo "nft no esta instalado."
+        exit 2
+    fi
+    if nft list table inet "${TABLE}" >/dev/null 2>&1; then
+        echo "Tabla inet ${TABLE}: ACTIVA"
+        nft list table inet "${TABLE}"
+    else
+        echo "Tabla inet ${TABLE}: ausente"
+        exit 1
+    fi
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run|--check|--apply|--remove|--status)
+            if [ -n "$ACTION" ]; then
+                echo "ERROR: especifica una sola accion." >&2
+                exit 2
+            fi
+            ACTION="$1"
+            shift
+            ;;
+        --tor-uid)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: --tor-uid requiere un valor numerico." >&2
+                exit 2
+            fi
+            TOR_UID="$2"
+            shift 2
+            ;;
+        --tor-uid=*)
+            TOR_UID="${1#*=}"
+            shift
+            ;;
+        --tor-user)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: --tor-user requiere un nombre de usuario." >&2
+                exit 2
+            fi
+            TOR_USER="$2"
+            shift 2
+            ;;
+        --tor-user=*)
+            TOR_USER="${1#*=}"
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Opcion desconocida: $1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+case "$ACTION" in
+    --dry-run)
+        uid="$(resolve_tor_uid 1)"
+        echo "# DRY-RUN: no se modifica el sistema (UID Tor=${uid})."
+        build_ruleset "$uid"
+        ;;
+    --check)
+        check_rules
+        ;;
+    --apply)
+        apply_rules
+        ;;
+    --remove)
+        remove_rules
+        ;;
+    --status)
+        status_rules
+        ;;
+    "")
+        usage
+        ;;
+esac

@@ -1,5 +1,7 @@
 # DNS en todas las interfaces (IPv4/IPv6)
 
+[English](DNS-ALL-INTERFACES-2026-11-28.en.md) · [Español](DNS-ALL-INTERFACES-2026-11-28.md)
+
 **Fecha:** 2026-11-28
 **Actualización:** 2026-11-30
 **Ámbito:** Windows 11, AdGuard Home + Tor + puente DoH/Tor

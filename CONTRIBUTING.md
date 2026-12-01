@@ -1,5 +1,7 @@
 # Contribuir a AdGuard Home DNS Fortress
 
+[English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.md)
+
 ¡Gracias por tu interés en mejorar este proyecto! Agradecemos contribuciones enfocadas en privacidad, seguridad DNS, estabilidad del watchdog y mitigación de censura.
 
 ## Reglas de Contribución

@@ -1,5 +1,7 @@
 # Perfil Docker (Linux)
 
+[English](README.en.md) · [Español](README.md)
+
 Núcleo de la fortaleza en Linux: **AdGuard Home + puente DoH/HTTP2 + Tor**, con el DNS y el panel
 accesibles **solo desde `127.0.0.1` del host**.
 

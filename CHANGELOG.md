@@ -1,8 +1,52 @@
 # Changelog
 
+[English](CHANGELOG.en.md) · [Español](CHANGELOG.md)
+
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.1.0] - 2026-12-01
+
+### Añadido
+
+- **Documentación bilingüe completa**: espejo en inglés (`*.en.md`) de la
+  documentación con selector `[English](X.en.md) · [Español](X.md)`, manteniendo
+  el español como idioma principal.
+- **Puentes Tor asistidos (`scripts/tor-bridges.ps1`)**: detecta bloqueo de Tor
+  leyendo `status/bootstrap-phase` por `ControlPort 9051` (migración idempotente
+  con `-EnsureControl`) o fallos persistentes de salida (`firstFailureAt`), y
+  aplica `snowflake` u `obfs4` tras `tor.exe --verify-config`, copia
+  `.bak-bridges-*` y reversión con `-Undo`.
+- **Rotación verificada de upstreams (`scripts/rotate-upstream.ps1`)**: prueba
+  resolución y DNSSEC (bit `AD`) en `5336`/`5350`/`5335` (`UPSTREAM_CANDIDATES`
+  en `.env`; en `privacy` restringido a `5335`). Opt-in (`UPSTREAM_ROTATION=1`),
+  tarea diaria `AdGuardHome_Fortress_UpstreamRotate` (04:00, SYSTEM),
+  invariantes YAML estrictos, `--check-config` y rollback automático.
+- **Alertas externas opt-in (`scripts/fortress-alerts.ps1`,
+  `scripts/fortress-health.ps1`)**: avisos por `ntfy` (`https://` o
+  `http://127.0.0.1`/`localhost`) y Telegram (TLS 1.2+) cuando el pipeline cae,
+  Tor rota circuito o el failsafe entra en emergencia. Solo envía equipo, nivel,
+  código, mensaje fijo y hora UTC (nunca consultas), con rate-limit
+  `ALERT_MIN_INTERVAL`.
+- **Reglas anti-fuga Linux (`scripts/linux/nftables-fortress.sh`)**: tabla
+  aislada `inet fortress` por UID numérico de Tor (`id -u` o `--tor-uid N`),
+  `--dry-run`, `--check` (`nft --check -f`), `--apply`, `--remove` y `--status`.
+- **Suite ampliada a 27 comprobaciones (`scripts/test_fortress.ps1`)**: añade
+  checks 24–27 (`privacy` sin terceros, alertas opt-in sin consultas, salida/puentes
+  Tor y rotación sin deriva).
+- **Controles preventivos en CI (`tools/check-ps-param-collisions.ps1`,
+  `.github/workflows/main.yml`)**: detección AST de colisiones de parámetros
+  `[switch]`, cobertura de despliegue en `$scriptsToCopy`, `bash -n`/`shellcheck`
+  en scripts Linux y consistencia de versión (`package.json`/`CHANGELOG`/`README`).
+
+### Corregido
+
+- Integración completa de `2.1.0` sobre los parches de estabilidad de `2.0.7`
+  (puente DoH/HTTP2, centinela IA, decoy, analizador, doctor, generadores YAML
+  y Docker) más corrección de `Get-FortressEnvValue` en claves `.env` vacías,
+  colisión `$check` en `tor-bridges.ps1` y escritura de una sola pasada en
+  `rotate-upstream.ps1`.
 
 ## [2.0.7] - 2026-12-01
 
