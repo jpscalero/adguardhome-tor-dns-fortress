@@ -22,6 +22,19 @@ echo.
 echo Esta ventana hara todo el trabajo. No la cierres.
 echo.
 
+echo [0/5] Comprobando/actualizando AdGuard Home (v1.0.0)...
+%PS% -File "%~dp0scripts\bootstrap-adguard-home.ps1" -TargetDir "%TARGET%"
+if errorlevel 1 goto :error
+echo.
+
+if not exist "%TARGET%\AdGuardHome.exe" (
+  echo [FALTA UN PASO] No existe %TARGET%\AdGuardHome.exe
+  echo Descomprime AdGuard Home en C:\AdGuardHome.
+  echo.
+  pause
+  exit /b 1
+)
+
 if not exist "%TARGET%\AdGuardHome.yaml" (
   echo [FALTA UN PASO] Todavia no existe %TARGET%\AdGuardHome.yaml
   echo.
@@ -29,14 +42,6 @@ if not exist "%TARGET%\AdGuardHome.yaml" (
   echo 2. En el navegador abre http://127.0.0.1:3000 y crea tu usuario.
   echo 3. Cierra la ventana negra de AdGuard Home.
   echo 4. Vuelve a hacer doble clic en INSTALAR.cmd.
-  echo.
-  pause
-  exit /b 1
-)
-
-if not exist "%TARGET%\AdGuardHome.exe" (
-  echo [FALTA UN PASO] No existe %TARGET%\AdGuardHome.exe
-  echo Descomprime AdGuard Home en C:\AdGuardHome.
   echo.
   pause
   exit /b 1
@@ -76,6 +81,7 @@ if errorlevel 1 goto :error
 echo.
 echo [5/5] Comprobacion final. La primera vez puede tardar un poco...
 %PS% -File "%~dp0scripts\failsafe-dns.ps1"
+schtasks /run /tn "AdGuardHome_Fortress_Failsafe" >nul 2>&1
 schtasks /run /tn "AdGuardHome_Fortress_Watchdog" >nul 2>&1
 timeout /t 12 /nobreak >nul
 %PS% -File "%~dp0scripts\test_fortress.ps1"

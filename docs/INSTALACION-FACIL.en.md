@@ -97,6 +97,10 @@ You do not need a GitHub account or to install anything else for this step.
 AdGuard Home is the program that filters DNS. We install it first because its
 wizard creates the panel password; the fortress installer reuses it.
 
+> If you prefer not to download it manually, `INSTALAR.cmd` can also download or
+> update `AdGuardHome.exe` (`v1.0.0`, SHA-256 verified) automatically into
+> `C:\AdGuardHome` and prompt you to run the wizard.
+
 1. Open <https://github.com/AdguardTeam/AdGuardHome/releases/latest>.
 2. In the **Assets** section, download the file
    **`AdGuardHome_windows_amd64.zip`** (the 64-bit one).
@@ -202,6 +206,7 @@ expected and does not affect DNS privacy.
    you type: that is normal, it is how passwords are protected. If `config\.env`
    already existed, it will not ask again.
 6. The installer will do the rest by itself:
+   - downloads or updates AdGuard Home (`v1.0.0`, SHA-256 verified) if missing or outdated;
    - copies your user into the hardened configuration;
    - creates `config\.env` with your credentials;
    - downloads portable Node if it is missing;
@@ -212,7 +217,7 @@ expected and does not affect DNS privacy.
    - ensures `ControlPort 9051` in Tor for bridge diagnostics;
    - appends missing 2.1.0 opt-in keys to `config\.env` without touching your credentials;
    - installs and starts the AdGuard Home and Tor services;
-   - runs the final check (27 points).
+   - runs the final check (28 points).
 
 7. When it finishes, the AdGuard Home panel will open in the browser. Sign in with
    the user and password you created.

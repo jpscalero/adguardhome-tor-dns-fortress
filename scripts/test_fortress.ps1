@@ -276,12 +276,29 @@ Assert-Check "Tarea programada del failsafe activa" {
         return "WARN"
     }
     $bad = @()
+    $pending = @()
     foreach ($t in $active) {
         $info = Get-ScheduledTaskInfo -TaskName $t.TaskName -ErrorAction SilentlyContinue
-        if ($info -and $info.LastTaskResult -ne 0 -and $info.LastTaskResult -ne 267009) { $bad += $t.TaskName }
+        if ($info -and $info.LastTaskResult -eq 267011) {
+            Start-ScheduledTask -TaskName $t.TaskName -ErrorAction SilentlyContinue
+            for ($i14 = 0; $i14 -lt 20; $i14++) {
+                Start-Sleep -Milliseconds 250
+                $info = Get-ScheduledTaskInfo -TaskName $t.TaskName -ErrorAction SilentlyContinue
+                if (-not $info -or ($info.LastTaskResult -ne 267011 -and $info.LastTaskResult -ne 267009)) { break }
+            }
+        }
+        if ($info -and $info.LastTaskResult -eq 267011) {
+            $pending += $t.TaskName
+        } elseif ($info -and $info.LastTaskResult -ne 0 -and $info.LastTaskResult -ne 267009) {
+            $bad += ('{0} (0x{1:X})' -f $t.TaskName, $info.LastTaskResult)
+        }
     }
     if ($bad.Count -gt 0) {
         Write-Host (" (ultimo resultado con error: {0}) " -f ($bad -join ', ')) -NoNewline -ForegroundColor Yellow
+        return "WARN"
+    }
+    if ($pending.Count -gt 0) {
+        Write-Host (" (pendiente de primera ejecucion: {0}) " -f ($pending -join ', ')) -NoNewline -ForegroundColor Yellow
         return "WARN"
     }
     Write-Host ("(activa: {0}) " -f (($active | ForEach-Object { $_.TaskName }) -join ', ')) -NoNewline -ForegroundColor Gray

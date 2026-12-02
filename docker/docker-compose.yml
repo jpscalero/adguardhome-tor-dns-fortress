@@ -19,7 +19,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.tor
-    image: fortress-tor:2.2.1
+    image: fortress-tor:2.2.2
     container_name: fortress-tor
     restart: unless-stopped
     read_only: true
@@ -72,7 +72,7 @@ services:
       retries: 3
 
   adguardhome:
-    image: adguard/adguardhome:v0.107.80
+    image: adguard/adguardhome:v1.0.0
     container_name: fortress-adguard
     restart: unless-stopped
     cap_drop:

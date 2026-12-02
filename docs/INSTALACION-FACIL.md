@@ -100,6 +100,10 @@ AdGuard Home es el programa que filtra el DNS. Lo instalamos primero porque su
 asistente crea la contraseña del panel; el instalador de la fortaleza la
 reutiliza.
 
+> Si prefieres no descargarlo a mano, `INSTALAR.cmd` también puede descargar o
+> actualizar `AdGuardHome.exe` (`v1.0.0`, verificado por SHA-256) automáticamente
+> en `C:\AdGuardHome` y avisarte para que abras el asistente.
+
 1. Abre <https://github.com/AdguardTeam/AdGuardHome/releases/latest>.
 2. En la sección **Assets**, descarga el archivo
    **`AdGuardHome_windows_amd64.zip`** (es el de 64 bits).
@@ -207,6 +211,7 @@ Es esperado y no afecta a la privacidad del DNS.
    escribes no se verá nada en pantalla: es normal, así se protegen las
    contraseñas. Si ya existía `config\.env`, no la volverá a pedir.
 6. El instalador hará el resto solo:
+   - descarga o actualiza AdGuard Home (`v1.0.0`, verificado por SHA-256) si falta o está desactualizado;
    - copia tu usuario a la configuración blindada;
    - crea `config\.env` con tus credenciales;
    - descarga Node portable si falta;
@@ -217,7 +222,7 @@ Es esperado y no afecta a la privacidad del DNS.
    - asegura `ControlPort 9051` en Tor para diagnósticos de puentes;
    - añade las claves opt-in 2.1.0 faltantes en `config\.env` sin tocar tus credenciales;
    - instala y arranca los servicios de AdGuard Home y Tor;
-   - ejecuta la comprobación final (27 puntos).
+   - ejecuta la comprobación final (28 puntos).
 
 7. Al terminar, se abrirá el panel de AdGuard Home en el navegador. Entra con
    el usuario y la contraseña que creaste.

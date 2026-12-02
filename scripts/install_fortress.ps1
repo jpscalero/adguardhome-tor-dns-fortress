@@ -324,9 +324,12 @@ $failsafeScript = Join-Path $TargetDir "failsafe-dns.ps1"
 if (Test-Path $failsafeScript) {
     $failsafeTaskName = "AdGuardHome_Fortress_Failsafe"
     $fsAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File `"$failsafeScript`""
-    $fsTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)
-    $fsSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
-    Register-ScheduledTask -TaskName $failsafeTaskName -Action $fsAction -Trigger $fsTrigger -Settings $fsSettings -User "NT AUTHORITY\SYSTEM" -Force | Out-Null
+    $fsTriggers = @(
+        (New-ScheduledTaskTrigger -AtStartup),
+        (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2) -RepetitionDuration (New-TimeSpan -Days 3650))
+    )
+    $fsSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+    Register-ScheduledTask -TaskName $failsafeTaskName -Action $fsAction -Trigger $fsTriggers -Settings $fsSettings -User "NT AUTHORITY\SYSTEM" -Force | Out-Null
     Write-Host "  -> Tarea programada '$failsafeTaskName' registrada (cada 2 min)." -ForegroundColor Green
 } else {
     Write-Host "  -> AVISO: no se encontro failsafe-dns.ps1; failsafe no registrado." -ForegroundColor Yellow
@@ -543,6 +546,7 @@ if (-not $SkipDiagnostics) {
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Stop-ScheduledTask -TaskName "AdGuardHome_Fortress_Watchdog" -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 500
+    Start-ScheduledTask -TaskName "AdGuardHome_Fortress_Failsafe" -ErrorAction SilentlyContinue
     Start-ScheduledTask -TaskName "AdGuardHome_Fortress_Watchdog" -ErrorAction SilentlyContinue
     for ($i = 0; $i -lt 16; $i++) {
         $aiReady = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*ai_dns_guard.js*" }).Count -gt 0

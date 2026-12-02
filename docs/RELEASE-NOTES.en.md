@@ -7,7 +7,12 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base `2.2.0` plus cumulative patch **`2.2.1`** resolving all identified security and consistency bugs (Unbound `privacy` firewall handling, Brave policies, `hostsfile_enabled: false`, HMAC cache & TTL quarantine in AI Sentinel, filter list auditor, CSPRNG decoy jitter, PATH-safe launchers, non-root hardened Docker, `.gitattributes`, and transparent docs on `Quad9 + Cloudflare` and `privacy` `53/UDP`) alongside the new [Roadmap through `v5.0.0`](ROADMAP-5.0.0.en.md).
+Base `2.2.1` plus patch **`2.2.2`**: automatic SHA-256-verified AdGuard Home `v1.0.0` bootstrap/upgrade for Windows/Docker and `AdGuardHome_Fortress_Failsafe` first-run fix for a clean `28/28` suite.
+
+## 2.2.2 — Verified AdGuard Home v1.0.0 & clean Failsafe check
+
+- **Official AdGuard Home `v1.0.0` bootstrap (`scripts/bootstrap-adguard-home.ps1`, `INSTALAR.cmd`, `docker/docker-compose.yml`)**: automatically installs or upgrades `AdGuardHome.exe` to `v1.0.0` with SHA-256 verification, `--check-config` validation, and rollback without touching `AdGuardHome.yaml` or `.env`, and bumps Docker to `adguard/adguardhome:v1.0.0`.
+- **Failsafe scheduled task check 14 fix**: registers `-AtStartup` + `-RepetitionDuration`, runs `AdGuardHome_Fortress_Failsafe` on install, and handles `267011` (`SCHED_S_TASK_HAS_NOT_RUN`) in `scripts/test_fortress.ps1` so fresh installs pass `28/28`.
 
 ## 2.2.1 — Comprehensive bug fixes & 5.0.0 Roadmap
 

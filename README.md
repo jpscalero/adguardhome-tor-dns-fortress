@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md)
 
-> **Versión actual: 2.2.1** — parches integrales de privacidad/firewall (`privacy`, Brave, `hostsfile_enabled: false`, caché HMAC y cuarentena AI, lanzadores sin `PATH` hijack, Docker endurecido) y nuevo [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.md). Suite final 28/28.
+> **Versión actual: 2.2.2** — AdGuard Home `v1.0.0` verificado por SHA-256 en instalador/Docker y corrección del arranque inicial del Failsafe (`28/28`), sobre la base de `2.2.1` y el [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.md).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()

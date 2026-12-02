@@ -7,6 +7,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] - 2026-12-02
+
+### Added
+
+- **SHA-256-verified AdGuard Home `v1.0.0` bootstrap (`scripts/bootstrap-adguard-home.ps1`, `INSTALAR.cmd`, `.github/workflows/main.yml`, `docs/INSTALACION-FACIL*.md`, `tests/guard.test.js`)**: automatically installs or upgrades `AdGuardHome.exe` to `v1.0.0` after verifying the official release SHA-256 checksum, keeping `AdGuardHome.yaml`, `.env`, and `data/` intact with `--check-config` validation and rollback.
+
+### Changed
+
+- **Docker stack updated to AdGuard Home `v1.0.0` (`docker/docker-compose.yml`)**: bumps pinned `adguard/adguardhome:v0.107.80` to `adguard/adguardhome:v1.0.0` and `fortress-tor:2.2.2`.
+
+### Fixed
+
+- **False `WARNING` on Failsafe scheduled task check 14 (`scripts/install_fortress.ps1`, `INSTALAR.cmd`, `scripts/test_fortress.ps1`)**: adds `-AtStartup` and a 3650-day `-RepetitionDuration` to `AdGuardHome_Fortress_Failsafe`, triggers its initial run during installation, and explicitly handles `267011` (`SCHED_S_TASK_HAS_NOT_RUN`) in check 14 while reporting hex exit codes on real failures.
+
 ## [2.2.1] - 2026-12-01
 
 ### Fixed

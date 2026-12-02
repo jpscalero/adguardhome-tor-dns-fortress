@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.1** — comprehensive privacy/firewall bug fixes (`privacy`, Brave, `hostsfile_enabled: false`, HMAC cache & AI quarantine, hijack-proof launchers, hardened Docker) and new [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.en.md). Final suite 28/28.
+> **Current version: 2.2.2** — SHA-256-verified AdGuard Home `v1.0.0` in installer/Docker and Failsafe first-run scheduling fix (`28/28`), building on `2.2.1` and the [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
 
 [English](README.en.md) · [Español](README.md)
 

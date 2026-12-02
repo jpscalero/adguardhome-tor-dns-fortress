@@ -6,6 +6,20 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] - 2026-12-02
+
+### Añadido
+
+- **Bootstrap de AdGuard Home `v1.0.0` verificado por SHA-256 (`scripts/bootstrap-adguard-home.ps1`, `INSTALAR.cmd`, `.github/workflows/main.yml`, `docs/INSTALACION-FACIL*.md`, `tests/guard.test.js`)**: descarga o actualiza automáticamente `AdGuardHome.exe` a `v1.0.0` validando su hash SHA-256 oficial, realiza respaldo/rollback y comprueba `--check-config` sin tocar `AdGuardHome.yaml`, `.env` ni `data/`.
+
+### Cambiado
+
+- **Docker actualizado a AdGuard Home `v1.0.0` (`docker/docker-compose.yml`)**: actualiza la etiqueta fijada `adguard/adguardhome:v0.107.80` a `adguard/adguardhome:v1.0.0` y la imagen local `fortress-tor:2.2.2`.
+
+### Corregido
+
+- **Falso `AVISO` en el check 14 de `AdGuardHome_Fortress_Failsafe` (`scripts/install_fortress.ps1`, `INSTALAR.cmd`, `scripts/test_fortress.ps1`)**: registra el disparador `-AtStartup` con `-RepetitionDuration` de 3650 días, ejecuta `AdGuardHome_Fortress_Failsafe` tras instalar para validar la primera ejecución como `SYSTEM`, y maneja `267011` (`SCHED_S_TASK_HAS_NOT_RUN`) en el check 14 mostrando el código hexadecimal si hubiera un fallo real.
+
 ## [2.2.1] - 2026-12-01
 
 ### Corregido

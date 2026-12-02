@@ -335,3 +335,23 @@ test('decoy_dns: CSPRNG pickRandomDomain y pickRealisticDelayMs respetan rango a
     assert.ok(d >= 20000 && d <= 55000, `delay fuera de rango: ${d}`);
   }
 });
+
+test('instalador y docker fijan AdGuard Home v1.0.0 con verificacion SHA-256', () => {
+  const root = path.resolve(__dirname, '..');
+  const compose = fs.readFileSync(path.join(root, 'docker', 'docker-compose.yml'), 'utf8');
+  assert.match(compose, /image:\s*adguard\/adguardhome:v1\.0\.0\b/);
+
+  const bootstrap = fs.readFileSync(path.join(root, 'scripts', 'bootstrap-adguard-home.ps1'), 'utf8');
+  assert.match(bootstrap, /\$PinnedVersion\s*=\s*'v1\.0\.0'/);
+  assert.match(bootstrap, /538f3863db11a054087e8b31eb7417a2c4b09a4cb689e29d59a49105dad45521/);
+
+  const installerCmd = fs.readFileSync(path.join(root, 'INSTALAR.cmd'), 'utf8');
+  assert.match(installerCmd, /bootstrap-adguard-home\.ps1/);
+  assert.match(installerCmd, /AdGuardHome_Fortress_Failsafe/);
+
+  const installPs1 = fs.readFileSync(path.join(root, 'scripts', 'install_fortress.ps1'), 'utf8');
+  assert.match(installPs1, /Start-ScheduledTask -TaskName "AdGuardHome_Fortress_Failsafe"/);
+
+  const testPs1 = fs.readFileSync(path.join(root, 'scripts', 'test_fortress.ps1'), 'utf8');
+  assert.match(testPs1, /267011/);
+});

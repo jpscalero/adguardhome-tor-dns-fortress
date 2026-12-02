@@ -63,6 +63,7 @@ jobs:
           if (-not $m.Success) { throw 'No se encontro $scriptsToCopy en scripts/install_fortress.ps1.' }
           $copied = @([regex]::Matches($m.Groups[1].Value, '"([^"]+\.ps1)"') | ForEach-Object { $_.Groups[1].Value })
           $exclusions = @(
+            'bootstrap-adguard-home.ps1',
             'bootstrap-node-portable.ps1',
             'instalar-servicios.ps1',
             'install_fortress.ps1',
