@@ -192,7 +192,11 @@ $scriptsToCopy = @(
     "fortress-doctor.ps1",
     "repair-system.ps1",
     "set-adguard-upstreams.js",
-    "test_fortress.ps1"
+    "test_fortress.ps1",
+    "instalar-todo.ps1",
+    "descargar-componentes.ps1",
+    "asistente-adguard.ps1",
+    "instalar-snort-opcional.ps1"
 )
 foreach ($s in $scriptsToCopy) {
     $src = Join-Path $repoRoot "scripts\$s"
