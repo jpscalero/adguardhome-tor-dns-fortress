@@ -1,6 +1,6 @@
 # Real-time analyzer
 
-[English](ANALYZER.en.md) · [Español](ANALYZER.md)
+[English](ANALYZER.en.md) · [Español](ANALYZER.md) · [Français](ANALYZER.fr.md) · [Deutsch](ANALYZER.de.md) · [Português](ANALYZER.pt.md) · [Italiano](ANALYZER.it.md) · [Polski](ANALYZER.pl.md) · [Русский](ANALYZER.ru.md) · [中文](ANALYZER.zh.md) · [العربية](ANALYZER.ar.md) · [Ελληνικά](ANALYZER.el.md) · [Svenska](ANALYZER.sv.md)
 
 `fortress-analyzer.ps1` watches the DNS fortress every minute and repairs known
 failures. It sends no email, opens no outbound connections of its own and
