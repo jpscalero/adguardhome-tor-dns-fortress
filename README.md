@@ -252,7 +252,9 @@ Salida esperada:
 ==========================================================
 ```
 
-Para comprobar también **Snort IDS** en 1 clic: doble clic en `COMPROBAR_SNORT.cmd` (o `powershell -ExecutionPolicy Bypass -File verify_snort.ps1`).
+Para comprobar también **Snort IDS** en 1 clic: doble clic en `COMPROBAR_SNORT.cmd` (o `powershell -ExecutionPolicy Bypass -File verify_snort.ps1 -TestRecovery`).
+
+Para verificar de forma independiente (sin confiar solo en los scripts propios) que no hay fugas, bloqueos simulados ni caché engañosa —pruebas negativas contra `8.8.8.8`/`853`, DNSSEC roto `dnssec-failed.org`, IP real de salida Tor, `alert.ids` en vivo e integridad SHA-256—, consulta [docs/VERIFICACION-CERO-CONFIANZA.md](docs/VERIFICACION-CERO-CONFIANZA.md).
 
 ---
 
@@ -446,6 +448,7 @@ Toda la documentación técnica exhaustiva está disponible en la **[Wiki Oficia
 * ⚡ **[Benchmarks y Pruebas de Rendimiento](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: Latencia en 0 ms con caché optimista, impacto de memoria (< 180 MB) y scripts de prueba.
 * 🚨 **[Runbook de Operaciones y Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: Procedimientos de mantenimiento, rotación de Tor y playbooks ante incidentes.
 * 🏫 **[Redes Universitarias, VPN y Cortes de Conexión](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Redes-Universitarias-VPN-y-Cortes-de-Red)**: Diagnóstico completo en campus (*eduroam*), portales cautivos, choque VPN + DNS y otros cortes de red.
+* 🔍 **[Comprobación Cero Confianza (Cero Fe)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Verificacion-Cero-Confianza-y-Auditorias)**: 8 pruebas independientes y destructivas para demostrar que toda la protección actúa de verdad.
 
 ---
 

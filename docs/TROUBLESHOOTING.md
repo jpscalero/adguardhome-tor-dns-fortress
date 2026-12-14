@@ -425,3 +425,9 @@ Además de los escenarios universitarios y de VPN, la siguiente tabla cubre el r
 | **Incompatibilidad de `GoodbyeDPI` con EDR, Anticheats o DPI del ISP** | `Resolve-DnsName github.com -Server 127.0.0.1` funciona, pero el navegador falla con `ERR_CONNECTION_RESET` o carga infinita. | Al detener el servicio `GoodbyeDPI` la página carga al instante. | `Stop-Service GoodbyeDPI -Force` (si el corte persiste al reiniciar, ajustar modo en servicio o mantener DNS/Tor sin `WinDivert`). |
 | **Falso bloqueo selectivo (`ERR_ADDRESS_INVALID` / listas HaGeZi / Centinela AI)** | Uno o varios sitios legítimos concretos dejan de abrir dando sensación de caída parcial. | En `http://127.0.0.1:3000` (*Registro de consultas*) el dominio aparece bloqueado (`0.0.0.0` por `blocked_services` o regla de `ai_dns_guard.js`). | Desbloquear el servicio o añadir excepción `@@||dominio^$important`, y ejecutar `Clear-DnsClientCache` + `Ctrl+F5`. |
 | **Entry Guard de Tor caído o estrangulado por el ISP** | Tor está `Running` y `9050` escucha, pero `curl.exe --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/` falla sin parar. | `scripts\tor-bridges.ps1 -Check` reporta fallo persistente de salida o bootstrap estancado. | Rotar circuito o activar puente `snowflake` / `obfs4`: `scripts\tor-bridges.ps1 -Apply snowflake -Restart`. |
+
+---
+
+## Comprobación Cero Confianza (verificar que no hay nada falso)
+
+Si quieres comprobar de forma empírica e independiente (más allá de `test_fortress.ps1` y `verify_snort.ps1`) que el firewall bloquea fugas reales hacia `8.8.8.8`/`853`, que DNSSEC rechaza `dnssec-failed.org`, que Tor cambia tu IP de salida sin usar tu ISP, que `alert.ids` crece en bytes ante tráfico real y que el Watchdog resucita servicios caídos en menos de `40 s`, sigue las 8 pruebas de **[VERIFICACION-CERO-CONFIANZA.md](VERIFICACION-CERO-CONFIANZA.md)**.

@@ -252,7 +252,9 @@ Expected output:
 ==========================================================
 ```
 
-To verify **Snort IDS** in 1 click as well: double-click `COMPROBAR_SNORT.cmd` (or run `powershell -ExecutionPolicy Bypass -File verify_snort.ps1`).
+To verify **Snort IDS** in 1 click as well: double-click `COMPROBAR_SNORT.cmd` (or run `powershell -ExecutionPolicy Bypass -File verify_snort.ps1 -TestRecovery`).
+
+For independent proof (without relying only on internal checks) that there are no DNS leaks, placebo blocks, or stale cache illusions —including negative tests against `8.8.8.8`/`853`, broken DNSSEC (`dnssec-failed.org`), live Tor exit verification, `alert.ids` packet growth, and SHA-256 checks— see [docs/VERIFICACION-CERO-CONFIANZA.en.md](docs/VERIFICACION-CERO-CONFIANZA.en.md).
 
 ---
 
@@ -447,6 +449,7 @@ All the exhaustive technical documentation is available in the **[Official GitHu
 * ⚡ **[Benchmarks and Performance Tests](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: 0 ms latency with the optimistic cache, memory impact (< 180 MB) and test scripts.
 * 🚨 **[Operations Runbook and Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: maintenance procedures, Tor rotation and incident playbooks.
 * 🏫 **[University Networks, VPNs and Internet Outages](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Redes-Universitarias-VPN-y-Cortes-de-Red)**: deep diagnosis on campus Wi-Fi (*eduroam*), captive portals, VPN + DNS collisions and all outage scenarios.
+* 🔍 **[Zero-Trust Verification (Prove Everything Works)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Verificacion-Cero-Confianza-y-Auditorias)**: 8 independent negative and destructive tests proving packet-level enforcement.
 
 ---
 

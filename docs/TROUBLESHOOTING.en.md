@@ -423,3 +423,9 @@ Beyond university and VPN environments, the matrix below covers all other known 
 | **`GoodbyeDPI` incompatible with EDR, anti-cheat or strict ISP DPI** | `Resolve-DnsName github.com -Server 127.0.0.1` succeeds, yet browsers hang (`ERR_CONNECTION_RESET`). | Stopping `GoodbyeDPI` immediately restores page loads. | `Stop-Service GoodbyeDPI -Force` (keeps full DNS-over-Tor protection active). |
 | **Selective false blocks (`ERR_ADDRESS_INVALID` / HaGeZi / AI Sentinel)** | Specific legitimate services or CDNs fail to load while others work. | Check *Query log* at `http://127.0.0.1:3000` for `0.0.0.0` (`blocked_services`) or dynamic quarantine rules from `ai_dns_guard.js`. | Unblock the service or add `@@||domain^$important`, then run `Clear-DnsClientCache` and `Ctrl+F5`. |
 | **Dead Tor Entry Guard or ISP throttling** | `tor` is `Running` on `9050`, yet `curl.exe --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/` fails repeatedly. | `scripts\tor-bridges.ps1 -Check` reports persistent exit failures. | Rotate circuits (`SIGNAL NEWNYM`) or enable `snowflake`/`obfs4`: `scripts\tor-bridges.ps1 -Apply snowflake -Restart`. |
+
+---
+
+## Zero-Trust Verification (proving nothing is faked)
+
+To verify empirically and independently (beyond `test_fortress.ps1` and `verify_snort.ps1`) that the firewall blocks real `8.8.8.8`/`853` leaks, DNSSEC rejects `dnssec-failed.org`, Tor actually tunnels traffic off your ISP, `alert.ids` grows byte-by-byte on real frames, and the Watchdog revives killed services in `< 40 s`, follow the 8 tests in **[VERIFICACION-CERO-CONFIANZA.en.md](VERIFICACION-CERO-CONFIANZA.en.md)**.
