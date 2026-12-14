@@ -1,16 +1,17 @@
-# Roadmap Maestro: Fortaleza DNS 2.2.1 → 5.0.0
+# Roadmap Maestro: Fortaleza DNS 2.2.4 → 5.0.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md)
 
 > **Principio rector:** ninguna versión se publica por fecha ni por cosmética; cada hito avanza solo cuando **todos** sus criterios de salida tienen verificación automatizada en CI y comprobación real en la suite (`scripts/test_fortress.ps1`), sin sacrificar estabilidad ni prometer garantías falsas en [docs/LIMITS.md](LIMITS.md).
 
-## Estado actual (Base `2.2.1` en producción)
+## Estado actual (Base `2.2.4` en producción)
 
 El núcleo actual ya resuelve el plano DNS con garantías verificadas:
 
 - **Cadena DNS blindada (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1 h RAM, `statistics` 24 h) conectado al puente `doh-tor-bridge.js` (`User-Agent` eliminado, *EDNS0 Padding* RFC 8467 en 128 B, rotación RFC 1929 `IsolateSOCKSAuth`, Quad9 primario + Cloudflare respaldo) o a **Unbound recursivo** (`127.0.0.1:5335`, anti-rebinding `private-address:`, `deny-any: yes`, ajuste automático de firewall y soporte Linux `--unbound-uid`).
 - **Control y secretos endurecidos**: `CookieAuthentication 1` obligatorio en Tor (`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`), cifrado DPAPI `LocalMachine` en `config/.env` (`protect-env-secrets.ps1`), bloqueo anti-bypass DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` e IPs DoH en `443`, Chrome/Edge/Brave/Firefox sin DoH propio ni WebRTC directo, lanzadores sin lookup inseguro en `PATH` y contenedores Docker endurecidos (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **Centinela AI y Señuelo privados**: consultas a Gemini tunelizadas por Tor SOCKS5 (`AI_USE_TOR=1`, fail-closed), caché anónima HMAC (`data/checked_domains.json`), cuarentena temporal con TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), saneador de listas externas (`audit-filter-lists.ps1`) y generador señuelo con CSPRNG (`crypto.randomInt`) y distribución triangular.
+- **IDS de host y despliegue sin fricción**: Snort 2.9.x Win64 en modo pasivo (`2.2.3`, 27 reglas, servicio `SnortIDS`, alertas `ntfy` vía Tor, rotación y reversión) e instalación en un solo doble clic (`2.2.4`, `INSTALAR-TODO.cmd`, descargas oficiales y asistente de AdGuard por API).
 - **Supply chain verificada**: todas las GitHub Actions fijadas por SHA inmutable, atestación criptográfica SLSA Provenance en Releases, **CodeQL** JS, detección AST de colisiones `[switch]`, validador Mermaid y suite de **28 comprobaciones**.
 
 ---
@@ -19,7 +20,7 @@ El núcleo actual ya resuelve el plano DNS con garantías verificadas:
 
 ```mermaid
 flowchart LR
-    V22["v2.2.1<br/>Núcleo DNS+Tor+DPAPI<br/>(Actual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>Observabilidad Loopback"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Actual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>Observabilidad Loopback"]
     V23 --> V24["v2.4.0<br/>SBOM + Reproducible +<br/>Sandbox CI + Fuzzing"]
     V24 --> V30["v3.0.0<br/>Paridad Linux systemd +<br/>AllSigned + HMAC"]
     V30 --> V35["v3.5.0<br/>Sharding Multi-DoH +<br/>ODoH + Post-Cuántico"]

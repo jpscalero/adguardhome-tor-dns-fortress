@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md)
 
-> **Versión actual: 2.2.3** — Integración nativa de **Snort 2.9.x Win64 IDS** en modo pasivo (`setup-snort.ps1`, alertas `ntfy` cifradas vía Tor, vigilancia en `watchdog.ps1`, `COMPROBAR_SNORT.cmd` y `revert_snort.ps1`), sobre la base de `2.2.2` y el [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.md).
+> **Versión actual: 2.2.4** — Instalación en un paso con **`INSTALAR-TODO.cmd`** (descarga AdGuard Home, Tor y GoodbyeDPI y lo deja listo sin pasos manuales), contraseña del panel fuera de los registros, e integración nativa de **Snort 2.9.x Win64 IDS** en modo pasivo (`setup-snort.ps1`, alertas `ntfy` cifradas vía Tor, vigilancia en `watchdog.ps1`, `COMPROBAR_SNORT.cmd` y `revert_snort.ps1`). Sobre la base de `2.2.2` y el [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.md).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
@@ -292,6 +292,13 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 Las alertas se registran en `data/analyzer-events.jsonl` y en `analyzer.log`;
 de forma opcional (opt-in) puedes activar avisos externos por `ntfy` o Telegram.
 Detalles y límites en [docs/ANALYZER.md](docs/ANALYZER.md).
+
+## 🔎 Novedades de la 2.2.4 — instalación en un paso para principiantes
+
+- **`INSTALAR-TODO.cmd` (`scripts/instalar-todo.ps1`)**: un doble clic descarga AdGuard Home, Tor Expert Bundle y GoodbyeDPI desde sus páginas oficiales, completa el asistente de AdGuard Home por API, aplica la fortaleza, instala los servicios y comprueba el resultado. Snort es opcional y se pregunta al final.
+- **Descargas y credenciales automáticas (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: descarga y extrae los componentes de forma idempotente (`-SoloLista`, `-Force`) y crea el usuario y la contraseña del panel por `/control/install/configure`, sin navegador.
+- **Contraseña fuera de los registros**: `instalar-todo.log` ya no contiene la contraseña del panel. Solo se guarda en `C:\AdGuardHome\PANEL-CREDENCIALES.txt` y en `config\.env`.
+- **`LEEME-PRIMERO.txt`** con los 4 pasos de instalación dentro del paquete.
 
 ## 🔎 Novedades de la 2.2.3 — Snort 2.9.x Win64 IDS nativo
 

@@ -7,7 +7,14 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base `2.2.2` plus patch **`2.2.3`**: native passive **Snort 2.9.x Win64 IDS** integration (`scripts/setup-snort.ps1`, 27 rules in `config/local.rules`, DPAPI/Tor push watcher `snort-notify.ps1`, log rotation `snort-logrotate.ps1`, `watchdog.ps1` monitoring, 1-click `COMPROBAR_SNORT.cmd`, and rollback `revert_snort.ps1`).
+Base `2.2.2` plus patches **`2.2.3`** (Snort IDS) and **`2.2.4`** (one-step install): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+
+## 2.2.4 — One-step install for beginners
+
+- **Single double-click (`INSTALAR-TODO.cmd`, `scripts/instalar-todo.ps1`)**: a UAC launcher runs 8 steps, downloads AdGuard Home, Tor Expert Bundle and GoodbyeDPI from their official pages, applies the fortress, installs the services and checks the result. Snort is optional and asked at the end; if missing, it shows the guide and does not fail.
+- **Automatic components and credentials (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: idempotent download and extraction of the components (`-SoloLista`, `-Force`) and creation of the panel user and password through `/control/install/configure`, with no browser.
+- **Password kept out of the logs**: `instalar-todo.log` no longer contains the panel password; it stays only in `C:\AdGuardHome\PANEL-CREDENCIALES.txt` and `config\.env`.
+- **`LEEME-PRIMERO.txt`** with the 4 install steps, plus `scripts/instalar-snort-opcional.ps1` and `extras/snort/`.
 
 ## 2.2.3 — Native Snort 2.9.x Win64 IDS on Windows 11
 

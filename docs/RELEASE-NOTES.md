@@ -7,7 +7,14 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base `2.2.2` más el parche **`2.2.3`**: integración nativa de **Snort 2.9.x Win64 IDS** en modo pasivo (`scripts/setup-snort.ps1`, 27 reglas en `config/local.rules`, watcher push DPAPI/Tor `snort-notify.ps1`, rotación `snort-logrotate.ps1`, supervisión en `watchdog.ps1`, comprobación en 1 clic `COMPROBAR_SNORT.cmd` y reversión `revert_snort.ps1`).
+Base `2.2.2` más los parches **`2.2.3`** (Snort IDS) y **`2.2.4`** (instalación en un paso): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+
+## 2.2.4 — Instalación en un paso para principiantes
+
+- **Un solo doble clic (`INSTALAR-TODO.cmd`, `scripts/instalar-todo.ps1`)**: un lanzador con UAC ejecuta 8 pasos, descarga AdGuard Home, Tor Expert Bundle y GoodbyeDPI desde sus páginas oficiales, aplica la fortaleza, instala los servicios y comprueba el resultado. Snort es opcional y se pregunta al final; si falta, muestra la guía y no falla.
+- **Componentes y credenciales automáticos (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: descarga y extracción idempotente de los componentes (`-SoloLista`, `-Force`) y creación del usuario y la contraseña del panel por `/control/install/configure`, sin navegador.
+- **Contraseña fuera de los registros**: `instalar-todo.log` ya no contiene la contraseña del panel; solo queda en `C:\AdGuardHome\PANEL-CREDENCIALES.txt` y en `config\.env`.
+- **`LEEME-PRIMERO.txt`** con los 4 pasos de instalación y `scripts/instalar-snort-opcional.ps1` con `extras/snort/`.
 
 ## 2.2.3 — Snort 2.9.x Win64 IDS nativo en Windows 11
 

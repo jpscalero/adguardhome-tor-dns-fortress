@@ -37,7 +37,7 @@ sudo systemctl restart AdGuardHome
 | DNS النظام | `Set-DnsClientServerAddress` | `/etc/resolv.conf` أو NetworkManager |
 | قواعد منع التسرب | `New-NetFirewallRule` | `nftables`/`iptables` |
 | الخدمات | مجدول المهام | `systemd` (`Restart=always`) |
-| Watchdog/failsafe | PowerShell | لم يُنقل بعد (انظر `ROADMAP.md`) |
+| Watchdog/failsafe | PowerShell | لم يُنقل بعد (انظر `ROADMAP-5.0.0.md`) |
 | GoodbyeDPI | نعم | غير قابل للتطبيق |
 
 ## قواعد منع التسرب مع `nftables` (`scripts/linux/nftables-fortress.sh`)

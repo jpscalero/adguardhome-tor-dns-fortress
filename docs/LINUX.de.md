@@ -37,7 +37,7 @@ sudo systemctl restart AdGuardHome
 | System-DNS | `Set-DnsClientServerAddress` | `/etc/resolv.conf` oder NetworkManager |
 | Anti-Leak-Regeln | `New-NetFirewallRule` | `nftables`/`iptables` |
 | Dienste | Aufgabenplanung | `systemd` (`Restart=always`) |
-| Watchdog/Failsafe | PowerShell | Noch nicht portiert (siehe `ROADMAP.md`) |
+| Watchdog/Failsafe | PowerShell | Noch nicht portiert (siehe `ROADMAP-5.0.0.md`) |
 | GoodbyeDPI | Ja | Nicht anwendbar |
 
 ## Anti-Leak-Regeln mit `nftables` (`scripts/linux/nftables-fortress.sh`)

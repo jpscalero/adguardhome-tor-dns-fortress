@@ -1,16 +1,17 @@
-# Master Roadmap: DNS Fortress 2.2.1 → 5.0.0
+# Master Roadmap: DNS Fortress 2.2.4 → 5.0.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md)
 
 > **Governing principle:** no version ships by calendar date or cosmetics; each milestone advances only when **every** exit criterion has automated CI verification and real checks in `scripts/test_fortress.ps1`, without sacrificing stability or overstating guarantees documented in [docs/LIMITS.en.md](LIMITS.en.md).
 
-## Current baseline (`2.2.1` in production)
+## Current baseline (`2.2.4` in production)
 
 The current core already protects the DNS plane with verified guarantees:
 
 - **Hardened DNS pipeline (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, 1 h RAM-only `querylog`, 24 h `statistics`) wired to `doh-tor-bridge.js` (no static `User-Agent`, 128 B RFC 8467 EDNS0 Padding, RFC 1929 `IsolateSOCKSAuth` credential rotation, Quad9 primary + Cloudflare fallback) or to **own recursive Unbound** (`127.0.0.1:5335`, `private-address:` anti-rebinding, `deny-any: yes`, profile-aware firewall sync and Linux `--unbound-uid`).
 - **Protected control & secrets**: mandatory `CookieAuthentication 1` on Tor `ControlPort 9051` (`NumEntryGuards 1`, `MaxCircuitDirtiness 600`), Windows DPAPI `LocalMachine` encryption for `config/.env` (`protect-env-secrets.ps1`), outbound blocking for DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` and public DoH IPs on `443`, Chrome/Edge/Brave/Firefox anti-DoH & WebRTC policies, PATH-hijack-proof launchers, and hardened Docker containers (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **Privacy-preserving AI Sentinel & Decoy**: Gemini API calls tunneled through Tor SOCKS5 (`AI_USE_TOR=1`, fail-closed), HMAC-only domain cache (`data/checked_domains.json`), TTL-bounded quarantine (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), external filter list auditor (`audit-filter-lists.ps1`), and CSPRNG (`crypto.randomInt`) triangular-jitter decoy generator.
+- **Host IDS and frictionless deployment**: passive Snort 2.9.x Win64 (`2.2.3`, 27 rules, `SnortIDS` service, Tor-routed `ntfy` alerts, rotation and rollback) and one-double-click install (`2.2.4`, `INSTALAR-TODO.cmd`, official downloads and the AdGuard wizard through the API).
 - **Verified supply chain**: all GitHub Actions pinned by immutable commit SHA, SLSA Provenance cryptographic attestations on releases, **CodeQL** JS scanning, AST `[switch]` collision checker, Mermaid CI validator, and **28-check** suite.
 
 ---
@@ -19,7 +20,7 @@ The current core already protects the DNS plane with verified guarantees:
 
 ```mermaid
 flowchart LR
-    V22["v2.2.1<br/>DNS+Tor+DPAPI Core<br/>(Current)"] --> V23["v2.3.0<br/>Windows Endpoint +<br/>Loopback Observability"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Current)"] --> V23["v2.3.0<br/>Windows Endpoint +<br/>Loopback Observability"]
     V23 --> V24["v2.4.0<br/>Verified Supply Chain +<br/>Sandbox CI + Fuzzing"]
     V24 --> V30["v3.0.0<br/>Linux systemd Parity +<br/>AllSigned + HMAC"]
     V30 --> V35["v3.5.0<br/>Multi-DoH Sharding +<br/>ODoH + Post-Quantum"]

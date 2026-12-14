@@ -37,7 +37,7 @@ sudo systemctl restart AdGuardHome
 | DNS du système | `Set-DnsClientServerAddress` | `/etc/resolv.conf` ou NetworkManager |
 | Règles anti-fuite | `New-NetFirewallRule` | `nftables`/`iptables` |
 | Services | Planificateur de tâches | `systemd` (`Restart=always`) |
-| Watchdog/failsafe | PowerShell | Pas encore portés (voir `ROADMAP.md`) |
+| Watchdog/failsafe | PowerShell | Pas encore portés (voir `ROADMAP-5.0.0.md`) |
 | GoodbyeDPI | Oui | Non applicable |
 
 ## Règles anti-fuite avec `nftables` (`scripts/linux/nftables-fortress.sh`)

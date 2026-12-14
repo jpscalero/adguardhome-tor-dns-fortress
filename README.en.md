@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.3** — Native **Snort 2.9.x Win64 IDS** passive integration (`setup-snort.ps1`, Tor-routed DPAPI `ntfy` alerts, `watchdog.ps1` supervision, `COMPROBAR_SNORT.cmd`, and `revert_snort.ps1`), building on `2.2.2` and the [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
+> **Current version: 2.2.4** — One-step install with **`INSTALAR-TODO.cmd`** (downloads AdGuard Home, Tor and GoodbyeDPI and leaves everything ready without manual steps), panel password kept out of the logs, and native passive **Snort 2.9.x Win64 IDS** integration (`setup-snort.ps1`, Tor-routed DPAPI `ntfy` alerts, `watchdog.ps1` supervision, `COMPROBAR_SNORT.cmd`, and `revert_snort.ps1`). Built on `2.2.2` and the [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
 
 [English](README.en.md) · [Español](README.md)
 
@@ -281,6 +281,13 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 Alerts are recorded in `data/analyzer-events.jsonl` and `analyzer.log`;
 optionally (opt-in) you can enable external alerts through `ntfy` or Telegram.
 Details and limits in [docs/ANALYZER.en.md](docs/ANALYZER.en.md).
+
+## 🔎 What is new in 2.2.4 — one-step install for beginners
+
+- **`INSTALAR-TODO.cmd` (`scripts/instalar-todo.ps1`)**: one double-click downloads AdGuard Home, Tor Expert Bundle and GoodbyeDPI from their official pages, completes the AdGuard Home wizard through the API, applies the fortress, installs the services and checks the result. Snort is optional and is asked at the end.
+- **Automatic downloads and credentials (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: idempotent download and extraction of the components (`-SoloLista`, `-Force`) and creation of the panel user and password through `/control/install/configure`, with no browser.
+- **Password kept out of the logs**: `instalar-todo.log` no longer contains the panel password. It is stored only in `C:\AdGuardHome\PANEL-CREDENCIALES.txt` and `config\.env`.
+- **`LEEME-PRIMERO.txt`** with the 4 install steps inside the package.
 
 ## 🔎 What is new in 2.2.3 — Native Snort 2.9.x Win64 IDS
 

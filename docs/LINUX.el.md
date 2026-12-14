@@ -37,7 +37,7 @@ sudo systemctl restart AdGuardHome
 | DNS συστήματος | `Set-DnsClientServerAddress` | `/etc/resolv.conf` ή NetworkManager |
 | Κανόνες κατά διαρροών | `New-NetFirewallRule` | `nftables`/`iptables` |
 | Υπηρεσίες | Χρονοδιάγραμμα εργασιών | `systemd` (`Restart=always`) |
-| Watchdog/failsafe | PowerShell | Δεν έχουν μεταφερθεί ακόμη (βλ. `ROADMAP.md`) |
+| Watchdog/failsafe | PowerShell | Δεν έχουν μεταφερθεί ακόμη (βλ. `ROADMAP-5.0.0.md`) |
 | GoodbyeDPI | Ναι | Δεν εφαρμόζεται |
 
 ## Κανόνες κατά διαρροών με `nftables` (`scripts/linux/nftables-fortress.sh`)
