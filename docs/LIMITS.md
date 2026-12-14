@@ -118,8 +118,10 @@ palabra. Esta fortaleza protege la **capa DNS**, no sustituye un EDR.
 
 - `SharedAccess` desactivado (necesario para liberar el puerto 53) **rompe el
   punto de acceso móvil de Windows**. El tethering USB sigue funcionando.
-- Portales cautivos (hoteles, aeropuertos) pueden no cargar hasta desactivar la
-  fortaleza: usa `scripts/uninstall_fortress.ps1 -RestoreDns`.
+- Portales cautivos (hoteles, aeropuertos, campus universitarios) y VPNs
+  incompatibles con bloqueo `:53` / *Kill-Switch* pueden cortar la red hasta
+  pausar temporalmente la fortaleza (tareas supervisoras + `scripts/failsafe-dns.ps1 -Restore`);
+  consulta el procedimiento paso a paso en [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md#uso-en-universidades-centros-de-trabajo-y-con-vpn).
 - Con `safe_search` activo, las búsquedas salen filtradas por diseño.
 
 ## 9. Ámbito legal

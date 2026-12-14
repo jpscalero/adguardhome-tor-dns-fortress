@@ -363,6 +363,8 @@ machines, keep the following technical aspects in mind:
    - However, thanks to the **optimistic RAM cache** (32 MB / 100,000+ records), later queries for frequent domains are answered instantly in **0 ms**, refreshing in the background without penalizing the browsing experience.
 3. **Preventive blocking of high-risk TLDs (`.zip`, `.mov`, etc.)**:
    - The default configuration blocks domains that use TLDs frequently associated with phishing campaigns and file-extension impersonation (`.zip`, `.mov`, `.country`, `.kim`, `.gdn`, `.stream`, etc.). If you need to reach a legitimate corporate site under these TLDs, you can add an exception rule in `Filters -> Custom rules` in the AdGuard Home web panel (e.g. `@@||example.zip^`).
+4. **University / corporate networks, captive portals and VPNs**:
+   - On campus or enterprise networks, failsafe sees TCP `127.0.0.1:53` alive and keeps outbound port `53` blocked while a Split-DNS VPN or VPN Kill-Switch collides with WFP rules and `failsafe-dns.ps1` / `fortress-analyzer.ps1`. See the full diagnosis, coexistence modes and clean temporary pause procedure in [docs/TROUBLESHOOTING.en.md](docs/TROUBLESHOOTING.en.md#using-the-fortress-in-universities-workplaces-and-with-a-vpn).
 
 ---
 
@@ -444,6 +446,7 @@ All the exhaustive technical documentation is available in the **[Official GitHu
 * 📡 **[Router and Mobile Device Integration](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Integracion-en-Router-y-Dispositivos-Moviles)**: protection for the whole LAN (smart TVs, phones, consoles) and mobile VPN (WireGuard/Tailscale).
 * ⚡ **[Benchmarks and Performance Tests](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: 0 ms latency with the optimistic cache, memory impact (< 180 MB) and test scripts.
 * 🚨 **[Operations Runbook and Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: maintenance procedures, Tor rotation and incident playbooks.
+* 🏫 **[University Networks, VPNs and Internet Outages](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Redes-Universitarias-VPN-y-Cortes-de-Red)**: deep diagnosis on campus Wi-Fi (*eduroam*), captive portals, VPN + DNS collisions and all outage scenarios.
 
 ---
 

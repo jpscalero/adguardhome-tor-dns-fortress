@@ -362,6 +362,8 @@ Antes de desplegar la fortaleza en entornos de producción o estaciones de juego
    - No obstante, gracias a la **Caché Optimista en RAM** (32 MB / 100.000+ registros), las consultas posteriores a dominios frecuentes se resuelven de forma instantánea en **0 ms**, refrescando en segundo plano sin penalizar la experiencia de navegación del usuario.
 3. **Bloqueo Preventivo de TLDs de Alto Riesgo (`.zip`, `.mov`, etc.)**:
    - La configuración por defecto bloquea dominios que emplean TLDs frecuentemente asociados con campañas de phishing y suplantación de extensiones de archivos (`.zip`, `.mov`, `.country`, `.kim`, `.gdn`, `.stream`, etc.). Si necesitas acceder a algún sitio corporativo legítimo bajo estos TLDs, puedes añadir una regla de excepción en `Filtros -> Reglas personalizadas` en el panel web de AdGuard Home (ej: `@@||ejemplo.zip^`).
+4. **Redes universitarias, corporativas, portales cautivos y VPNs**:
+   - En campus o empresas, el failsafe ve el puerto local `127.0.0.1:53` vivo y mantiene bloqueado el puerto `53` externo mientras una VPN *Split-DNS* o un *Kill-Switch* choca con el firewall WFP y con `failsafe-dns.ps1` / `fortress-analyzer.ps1`. Consulta el diagnóstico detallado y cómo convivir o pausar de forma limpia en [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md#uso-en-universidades-centros-de-trabajo-y-con-vpn).
 
 ---
 
@@ -443,6 +445,7 @@ Toda la documentación técnica exhaustiva está disponible en la **[Wiki Oficia
 * 📡 **[Integración en Router y Dispositivos Móviles](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Integracion-en-Router-y-Dispositivos-Moviles)**: Protección para toda la LAN (Smart TVs, móviles, consolas) y VPN móvil (WireGuard/Tailscale).
 * ⚡ **[Benchmarks y Pruebas de Rendimiento](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: Latencia en 0 ms con caché optimista, impacto de memoria (< 180 MB) y scripts de prueba.
 * 🚨 **[Runbook de Operaciones y Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: Procedimientos de mantenimiento, rotación de Tor y playbooks ante incidentes.
+* 🏫 **[Redes Universitarias, VPN y Cortes de Conexión](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Redes-Universitarias-VPN-y-Cortes-de-Red)**: Diagnóstico completo en campus (*eduroam*), portales cautivos, choque VPN + DNS y otros cortes de red.
 
 ---
 

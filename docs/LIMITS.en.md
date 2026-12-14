@@ -116,8 +116,10 @@ This fortress protects the **DNS layer**, it does not replace an EDR.
 
 - `SharedAccess` disabled (needed to free port 53) **breaks the Windows mobile
   hotspot**. USB tethering still works.
-- Captive portals (hotels, airports) may not load until the fortress is disabled:
-  use `scripts/uninstall_fortress.ps1 -RestoreDns`.
+- Captive portals (hotels, airports, university campuses) and VPNs incompatible
+  with `:53` blocking / *Kill-Switch* rules can drop connectivity until the
+  fortress is temporarily paused (supervisor tasks + `scripts/failsafe-dns.ps1 -Restore`);
+  see the step-by-step guide in [docs/TROUBLESHOOTING.en.md](TROUBLESHOOTING.en.md#using-the-fortress-in-universities-workplaces-and-with-a-vpn).
 - With `safe_search` enabled, searches are filtered by design.
 
 ## 9. Legal scope
