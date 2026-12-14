@@ -1,6 +1,6 @@
 # Docker Profile (Linux)
 
-[English](README.en.md) · [Español](README.md)
+[English](README.en.md) · [Español](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md) · [Ελληνικά](README.el.md) · [Svenska](README.sv.md)
 
 The core of the fortress on Linux: **AdGuard Home + Tor**, with DNS and the panel
 reachable **only from the host's `127.0.0.1`**.
