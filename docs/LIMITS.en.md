@@ -1,6 +1,6 @@
 # What this fortress does NOT protect
 
-[English](LIMITS.en.md) · [Español](LIMITS.md)
+[English](LIMITS.en.md) · [Español](LIMITS.md) · [Français](LIMITS.fr.md) · [Deutsch](LIMITS.de.md) · [Português](LIMITS.pt.md) · [Italiano](LIMITS.it.md) · [Polski](LIMITS.pl.md) · [Русский](LIMITS.ru.md) · [中文](LIMITS.zh.md) · [العربية](LIMITS.ar.md) · [Ελληνικά](LIMITS.el.md) · [Svenska](LIMITS.sv.md)
 
 A document of technical honesty. If anything here surprises you, the README sold
 you more than the software can deliver. Every limit includes the mitigation

@@ -1,6 +1,6 @@
 # Qué NO protege esta fortaleza
 
-[English](LIMITS.en.md) · [Español](LIMITS.md)
+[English](LIMITS.en.md) · [Español](LIMITS.md) · [Français](LIMITS.fr.md) · [Deutsch](LIMITS.de.md) · [Português](LIMITS.pt.md) · [Italiano](LIMITS.it.md) · [Polski](LIMITS.pl.md) · [Русский](LIMITS.ru.md) · [中文](LIMITS.zh.md) · [العربية](LIMITS.ar.md) · [Ελληνικά](LIMITS.el.md) · [Svenska](LIMITS.sv.md)
 
 Documento de honestidad técnica. Si algo de aquí te sorprende, el README te ha
 vendido más de lo que el software puede dar. Cada límite incluye la mitigación
