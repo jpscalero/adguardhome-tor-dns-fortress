@@ -245,3 +245,16 @@ automatically because `--check-config`, a YAML invariant or the post-switch
 powershell -ExecutionPolicy Bypass -File scripts\rotate-upstream.ps1 -DryRun -Rotate -Force
 Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 ```
+
+## A legitimate website shows `ERR_ADDRESS_INVALID` (e.g. `netflix.com`)
+
+Snort runs in passive IDS mode and does **not** drop traffic. If the browser displays `ERR_ADDRESS_INVALID`, AdGuard Home is returning `0.0.0.0` because that service is enabled under `filtering.blocked_services.ids` or matched by a block rule in `C:\AdGuardHome\AdGuardHome.yaml`.
+
+1. Inspect the block reason in the web panel (`http://127.0.0.1:3000` -> *Filters -> Blocked services* or *Query log*).
+2. Unblock the service if needed, flush the Windows DNS cache (`Clear-DnsClientCache`), and hard-reload (`Ctrl+F5`).
+
+## `snort.exe -V` or `SnortIDS` fails due to 32-bit DLLs or `Npcap`
+
+The official Snort 2.9.20 Win64 installer ships 32-bit WinPcap DLLs (`wpcap.dll`, `Packet.dll`, `WanPacket.dll`, `npptools.dll`) inside `C:\Snort\bin\`. Run `scripts\setup-snort.ps1` (or move them to `C:\Snort\bin\legacy-x86-winpcap-bak\` and prepend `C:\Windows\System32\Npcap` to the machine `PATH`) without touching `WinDivert`.
+
+To verify the full IDS + Fortress stack in 1 click, double-click `COMPROBAR_SNORT.cmd` (or run `powershell -ExecutionPolicy Bypass -File verify_snort.ps1`).

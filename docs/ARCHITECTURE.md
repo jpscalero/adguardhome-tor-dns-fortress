@@ -17,7 +17,8 @@ flowchart TD
 
         subgraph LocalDefense ["🧠 Módulos de Defensa Local"]
             Centinela["🤖 Centinela AI (ai_dns_guard.js)<br/>• Análisis de Entropía DGA<br/>• Detección de Beacons C2"]
-            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Supervisión de Servicios<br/>• Arbitraje Puerto 53"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Escaneos Nmap, SSH, RDP<br/>• Fugas DNS/DoT, WPAD, mDNS"]
+            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Supervisión de Servicios y SnortIDS<br/>• Arbitraje Puerto 53"]
             Cache["⚡ RAM Optimistic Cache (32MB / 100k+ dominios)"]
         end
 
@@ -26,6 +27,8 @@ flowchart TD
         Watchdog -.->|Supervisa y Repara| AGH
         Watchdog -.->|Supervisa y Repara| TorProxy
         Watchdog -.->|Supervisa y Repara| GDPI
+        Watchdog -.->|Supervisa y Repara| Snort
+        Snort -->|Alertas DPAPI vía SOCKS5| TorProxy
     end
 
     subgraph EvasionLayer ["🛡️ Capa Anti-Inspección (GoodbyeDPI)"]
@@ -140,3 +143,12 @@ lo que hacen es eliminar las vías triviales y dejar rastro en `guard.log`.
 | Rotación verificada | `scripts/rotate-upstream.ps1` | Prueba resolución y bit DNSSEC `AD` en `5336`/`5350`/`5335` (restringido a `5335` en `privacy`), valida invariantes YAML + `--check-config` y revierte si falla el puerto `53`. Opt-in (`UPSTREAM_ROTATION=1`). |
 | Alertas externas opt-in | `scripts/fortress-alerts.ps1` | Envía solo equipo, nivel, código, mensaje fijo y hora UTC por `ntfy` (`https://` o loopback) o Telegram (TLS 1.2+), con rate-limit `ALERT_MIN_INTERVAL`. Sin consultas DNS. |
 | Anti-fuga Linux | `scripts/linux/nftables-fortress.sh` | Tabla aislada `inet fortress` con UID numérico de Tor (`--tor-uid N`), `--dry-run` y `--check` (`nft --check -f`), sin editar `/etc/nftables.conf` automáticamente. |
+
+## IDS Pasivo de Red (Snort 2.9.x Win64)
+
+Como capa opcional de visibilidad perimetral en Windows 11 (`scripts/setup-snort.ps1`), **Snort 2.9.x Win64** captura en modo pasivo sobre la interfaz física LAN mediante **Npcap** (`LoopbackSupport=1`), coexistiendo sin conflicto con `WinDivert` (GoodbyeDPI) y sin tocar el puerto `53`:
+
+- **Reglas locales (`config/local.rules`, 27 reglas `SID 1000001`–`1000081`)**: detectan acceso a dominios monitorizados, pings ICMP en LAN, escaneos Nmap (SYN/FIN/XMAS/NULL/Payload), intentos SSH (`:22`) y RDP (`:3389`), fugas DNS (`:53`) o DoT (`:853`) fuera de AdGuard/Tor, tráfico de descubrimiento local (mDNS/LLMNR/NBT-NS) y ataques WPAD.
+- **Persistencia y rotación**: servicio `SnortIDS` vía NSSM (`AppDirectory=C:\Snort\bin`, dependencia `npcap`), supervisado por `watchdog.ps1` y rotado automáticamente con `scripts/snort-logrotate.ps1`.
+- **Notificaciones push privadas (`scripts/snort-notify.ps1`)**: vigila `C:\Snort\log\alert.ids` como cuenta de privilegios mínimos (`S-1-5-19`), protege la URL/token `ntfy` de alta entropía con Windows **DPAPI** (`C:\Snort\etc\notify.env`), sanitiza IPs internas IPv4/IPv6, aplica *rate-limit* con agrupación de ráfagas y envía preferentemente a través de Tor SOCKS5 (`127.0.0.1:9050`).
+- **Comprobación y vuelta atrás**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` y `revert_snort.ps1` (detalles en [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).

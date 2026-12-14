@@ -427,3 +427,18 @@ ejecuta `INSTALAR.cmd` otra vez; conserva lo que ya existe.
 
 No borres `config\.env` ni `AdGuardHome.yaml` si quieres conservar la
 instalación.
+
+---
+
+## Capa opcional: Snort 2.9.x IDS en Windows 11
+
+Si además quieres vigilancia pasiva de red (escaneos Nmap, SSH, RDP, fugas DNS/DoT, WPAD, mDNS/LLMNR) con alertas `ntfy` por Tor:
+
+1. Instala **Npcap** (con *Loopback Support*) y **Snort 2.9.x Win64** en `C:\Snort`.
+2. Ejecuta como Administrador:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\setup-snort.ps1
+   ```
+
+3. Comprueba todo con doble clic en **`COMPROBAR_SNORT.cmd`**. Para retirar solo Snort sin tocar AdGuard/Tor/GoodbyeDPI, ejecuta `revert_snort.ps1` (consulta [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).

@@ -42,6 +42,7 @@ flowchart TD
         subgraph LocalDefense ["🧠 Local Defense Modules"]
             Centinela["🤖 AI Sentinel (ai_dns_guard.js)<br/>• DGA Entropy Analysis<br/>• C2 Beacon Detection"]
             Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Service Supervision<br/>• Port 53 Arbitration"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Passive LAN &amp; Leak Detection<br/>• Rate-Limited ntfy/Tor Alerts"]
             Cache["⚡ RAM Optimistic Cache (32MB / 100k+ domains)"]
         end
 
@@ -50,6 +51,7 @@ flowchart TD
         Watchdog -.->|Monitors and Repairs| AGH
         Watchdog -.->|Monitors and Repairs| TorProxy
         Watchdog -.->|Monitors and Repairs| GDPI
+        Watchdog -.->|Monitors and Repairs| Snort
     end
 
     subgraph EvasionLayer ["🛡️ Anti-Inspection Layer (GoodbyeDPI)"]
@@ -181,7 +183,7 @@ The installer:
 * Disables LLMNR, NetBIOS over TCP/IP, WPAD and SMBv1 (`harden-network-protocols.ps1`).
 * Hardens scripts, services and tasks against tampering (`protect-fortress.ps1`).
 * Registers the Watchdog with a repeat every 5 minutes, the analyzer every minute and its guard every 10.
-* Runs the 23-check verification suite.
+* Runs the 28-check verification suite (and optionally integrates Snort IDS with `-IncludeSnort` or `scripts\setup-snort.ps1`).
 
 Own recursive profile (optional, recommended for maximum privacy):
 
@@ -239,11 +241,18 @@ Expected output:
 [21] Script integrity and sensitive ports closed to the outside... OK
 [22] LLMNR, NetBIOS, WPAD and SMBv1 disabled (local network)... OK
 [23] Secure upstream DNS and AdGuard with no direct DNS connections... OK
+[24] Privacy profile without third-party resolver in the path... OK
+[25] Opt-in external alerts (ntfy/Telegram) without query data... OK
+[26] Tor direct exit or obfs4/snowflake bridges... OK
+[27] Verified upstream rotation with zero drift... OK
+[28] v2.2 hardening (authenticated ControlPort, DoQ 853/UDP, DoH IPs)... OK
 
 ==========================================================
-   ✅ ALL TESTS PASSED (23/23): FORTRESS 100% ACTIVE
+   ✅ ALL TESTS PASSED (28/28): FORTRESS 100% ACTIVE
 ==========================================================
 ```
+
+To verify **Snort IDS** in 1 click as well: double-click `COMPROBAR_SNORT.cmd` (or run `powershell -ExecutionPolicy Bypass -File verify_snort.ps1`).
 
 ---
 
@@ -270,6 +279,23 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 Alerts are recorded in `data/analyzer-events.jsonl` and `analyzer.log`;
 optionally (opt-in) you can enable external alerts through `ntfy` or Telegram.
 Details and limits in [docs/ANALYZER.en.md](docs/ANALYZER.en.md).
+
+## 🔎 What is new in 2.2.3 — Native Snort 2.9.x Win64 IDS
+
+- **Automated deployment (`scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)**: configures Snort 2.9.x Win64 in passive mode on the physical LAN adapter via **Npcap** (`LoopbackSupport=1`, `checksum_mode: none`), coexisting cleanly with `WinDivert` (GoodbyeDPI) without touching port `53`.
+- **27 local rules (`SID 1000001`–`1000081`)**: detect monitored domains, LAN ICMP pings, Nmap scans (SYN/FIN/XMAS/NULL/Payload), SSH (`:22`) and RDP (`:3389`) connection attempts, DNS/DoT leaks outside AdGuard/Tor, mDNS/LLMNR/NBT-NS discovery traffic, and WPAD attacks.
+- **Persistent service, DPAPI/Tor push & rotation (`scripts/watchdog.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`)**: NSSM `SnortIDS` service, Watchdog auto-healing, `alert.ids` rotation, and DPAPI-encrypted `ntfy` alerts routed via Tor SOCKS5 (`127.0.0.1:9050`) with rate-limiting and internal IP sanitization.
+- **One-click check & clean rollback**: `COMPROBAR_SNORT.cmd` (`verify_snort.ps1`) and `revert_snort.ps1`. Full technical guide in [SNORT_WINDOWS_INTEGRATION.md](SNORT_WINDOWS_INTEGRATION.md).
+
+```powershell
+# Preview or install Snort IDS integrated with The Fortress (Administrator)
+powershell -ExecutionPolicy Bypass -File scripts\setup-snort.ps1 -DryRun
+powershell -ExecutionPolicy Bypass -File scripts\setup-snort.ps1
+
+# Verify Snort + The Fortress or cleanly remove only Snort
+.\COMPROBAR_SNORT.cmd
+powershell -ExecutionPolicy Bypass -File revert_snort.ps1
+```
 
 ## 🛡️ What is new in 2.2.0 — Cryptographic hardening & supply chain
 
@@ -348,11 +374,16 @@ adguardhome-tor-dns-fortress/
 │   ├── AdGuardHome.template.yaml    # Hardened AdGuard Home master configuration
 │   ├── torrc.template                # Hardened Tor service configuration
 │   ├── unbound.conf.template         # Recursive resolver: loopback only + DNSSEC
+│   ├── snort.conf.template           # Passive Snort 2.9.x Win64 template (checksum_mode: none)
+│   ├── local.rules                   # 27 local IDS rules (Nmap, SSH, RDP, DNS leaks, WPAD, mDNS)
 │   └── .env.example                 # Environment variables and sample credentials
 ├── scripts/
 │   ├── install_fortress.ps1         # Automated installer for Windows 11/10
 │   ├── test_fortress.ps1            # Health and diagnostic verification suite
-│   ├── watchdog.ps1                 # Supervision and self-recovery watchdog
+│   ├── watchdog.ps1                 # Supervision and self-recovery watchdog (includes SnortIDS)
+│   ├── setup-snort.ps1              # Passive Snort 2.9.x Win64 + Npcap + NSSM integration
+│   ├── snort-notify.ps1             # DPAPI-encrypted ntfy push watcher via Tor SOCKS5
+│   ├── snort-logrotate.ps1          # Rotation and archiving for C:\Snort\log\alert.ids
 │   ├── fortress-analyzer.ps1        # Real-time analyzer, state and repairs
 │   ├── windows-edition.ps1          # Home/Pro/Education/Enterprise detection
 │   ├── apply-edition-hardening.ps1  # Reversible hardening per edition
@@ -384,6 +415,10 @@ adguardhome-tor-dns-fortress/
 │   ├── apply_maximum_hardening.js   # Bogus NXDOMAIN and TTL protection injector
 │   ├── apply_server_security_privacy.js # Private network restrictions and rate limiting
 │   └── update_adguard_settings.js   # Selective updater for rules and bootstraps
+├── COMPROBAR_SNORT.cmd              # One-click check for Snort IDS + The Fortress
+├── verify_snort.ps1                 # Comprehensive Snort IDS verification suite
+├── revert_snort.ps1                 # Clean Snort rollback without touching AdGuard/Tor/GoodbyeDPI
+├── SNORT_WINDOWS_INTEGRATION.md     # Complete technical guide for Snort 2.9.x on Windows 11
 ├── CHANGELOG.md                     # Detailed log of versions and fixes
 ├── CONTRIBUTING.md                  # Contribution guide and coding standards
 ├── SECURITY.md                      # Security policy and vulnerability reporting
@@ -405,6 +440,7 @@ All the exhaustive technical documentation is available in the **[Official GitHu
 * 🤖 **[AI Sentinel and Decoy Traffic](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Centinela-AI-y-Trafico-Senuelo)**: Shannon entropy algorithm for DGA, C2 beacons and random jitter (20-55s).
 * 🎯 **[Blocklists and Threat Feeds](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Listas-Negras-y-Feeds-de-Ciberinteligencia)**: directory of active lists, advanced syntax and dynamic feeds (URLhaus/ThreatFox).
 * 🌐 **[Browser and System Hardening](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Hardening-Navegadores-y-Sistemas)**: Encrypted Client Hello (ECH), disabling LLMNR, NetBIOS and WPAD on Windows.
+* 🔎 **[Native Snort 2.9.x IDS on Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: passive Npcap/WinDivert integration, 27 local rules, `ntfy` alerts via Tor and rollback.
 * 📡 **[Router and Mobile Device Integration](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Integracion-en-Router-y-Dispositivos-Moviles)**: protection for the whole LAN (smart TVs, phones, consoles) and mobile VPN (WireGuard/Tailscale).
 * ⚡ **[Benchmarks and Performance Tests](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: 0 ms latency with the optimistic cache, memory impact (< 180 MB) and test scripts.
 * 🚨 **[Operations Runbook and Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: maintenance procedures, Tor rotation and incident playbooks.

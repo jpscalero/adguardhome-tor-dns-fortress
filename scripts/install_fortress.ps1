@@ -23,7 +23,8 @@ param(
     [switch]$SkipUnbound = $false,
     [switch]$SkipProtection = $false,
     [switch]$SkipBrowserPrivacy = $false,
-    [switch]$SkipNetworkHardening = $false
+    [switch]$SkipNetworkHardening = $false,
+    [switch]$IncludeSnort = $false
 )
 
 # Ensure script is running as Administrator
@@ -70,7 +71,8 @@ if ($DryRun) {
     Write-Host " 11. Aplicar el hardening adicional de la edicion Windows"
     Write-Host " 12. Desplegar el perfil DNS ($Profile); privacy instala Unbound recursivo"
     Write-Host " 13. Aplicar la capa anti-manipulacion (ACL, servicios, guardian, integridad)"
-    Write-Host " 14. Ejecutar scripts/test_fortress.ps1"
+    Write-Host " 14. Desplegar Snort 2.9.x IDS si se solicita (-IncludeSnort)"
+    Write-Host " 15. Ejecutar scripts/test_fortress.ps1"
     if ($fortressProfile) {
         Write-Host ""
         Write-Host ("  Perfil detectado: {0}" -f $fortressProfile.Summary) -ForegroundColor Cyan
@@ -553,6 +555,18 @@ if (-not $SkipDiagnostics) {
         $decoyReady = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "node.exe" -and $_.CommandLine -like "*decoy_dns.js*" }).Count -gt 0
         if ($aiReady -and $decoyReady) { break }
         Start-Sleep -Seconds 1
+    }
+}
+
+# 5.98. Despliegue opcional de Snort 2.9.x IDS (-IncludeSnort)
+if ($IncludeSnort) {
+    $snortSetupScript = Join-Path $repoRoot "scripts\setup-snort.ps1"
+    if (Test-Path $snortSetupScript) {
+        Write-Host "[5.98/6] Integrando Snort 2.9.x IDS en modo pasivo..." -ForegroundColor Yellow
+        & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $snortSetupScript -TargetDir $TargetDir
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "  -> setup-snort.ps1 devolvio codigo $LASTEXITCODE; la fortaleza DNS/Tor sigue operativa."
+        }
     }
 }
 

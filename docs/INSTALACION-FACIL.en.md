@@ -419,3 +419,18 @@ exists.
 
 Do not delete `config\.env` or `AdGuardHome.yaml` if you want to keep the
 installation.
+
+---
+
+## Optional layer: Snort 2.9.x IDS on Windows 11
+
+If you also want passive network intrusion detection (Nmap scans, SSH, RDP, DNS/DoT leaks, WPAD, mDNS/LLMNR) with Tor-routed `ntfy` alerts:
+
+1. Install **Npcap** (with *Loopback Support*) and **Snort 2.9.x Win64** in `C:\Snort`.
+2. Run as Administrator:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\setup-snort.ps1
+   ```
+
+3. Verify everything in one click via **`COMPROBAR_SNORT.cmd`**. To remove only Snort without touching AdGuard/Tor/GoodbyeDPI, run `revert_snort.ps1` (see [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).

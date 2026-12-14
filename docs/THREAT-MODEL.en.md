@@ -9,6 +9,7 @@
 | AdGuard panel password | `config/.env` | Full control of the network DNS |
 | Gemini API key | `config/.env` | Spending and queries in your name |
 | Salt for the domain hashes | `data/ai_salt.txt` | Dictionary reversal of the hashes sent |
+| Snort alert push topic | `C:\Snort\etc\notify.env` | Alert metadata exposure (`DPAPI LocalMachine` + restricted ACL) |
 | Query history | `data/`, `logs/` | Complete browsing profile |
 | Public IP | Outside the machine | Identity correlation |
 
@@ -22,6 +23,7 @@
 | Local malware with administrator | Everything | ACL, service recovery, watchdog with repeat, guard, SHA256 integrity and inbound firewall. **Not invincible**: see `LIMITS.en.md` |
 | Website visited | Sees session, cookies, fingerprint | Uniform fingerprint (RFP), isolated cookies and WebRTC off; a logged-in session still identifies you |
 | Packaged system app | Reads files with inherited ACL | The `S-1-15-3-...` SID is removed from `.env` |
+| LAN recon or DNS leaks | Nmap scan, SSH/RDP, WPAD, mDNS/LLMNR or `:53`/`:853` leak | LLMNR/NBT-NS/WPAD hardening + passive Snort IDS detection (`config/local.rules`) with Tor-routed alerts |
 | Building network observer | Traffic patterns | Tor padding; latency cannot be hidden |
 
 ## Attack surface of the project itself

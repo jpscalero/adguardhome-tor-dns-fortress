@@ -103,7 +103,12 @@ This fortress protects the **DNS layer**, it does not replace an EDR.
   does not stop an attacker with full kernel control.
 - `scripts/harden-network-protocols.ps1` disables LLMNR, NetBIOS over TCP/IP,
   WPAD and SMBv1: it closes name poisoning and NTLM relay on the LAN. It does not
-  inspect network traffic and does not protect you if the router is compromised.
+  protect you if the router is compromised.
+- **Passive inspection with Snort IDS (`scripts/setup-snort.ps1`)**: detects
+  scans, SSH/RDP attempts, DNS/DoT leaks and mDNS/LLMNR/WPAD traffic on the
+  physical adapter, but **runs in passive IDS mode (alerts, does not drop inline)**;
+  on Wi-Fi without *Monitor Mode*, 802.11 firmware drops third-party unicast
+  frames on the LAN, and `127.0.0.1` traffic traverses `\Device\NPF_Loopback`.
 - What the core does provide: the sentinel detects DGA and beaconing, and the
   failsafe prevents an outage from leaving you without a network.
 

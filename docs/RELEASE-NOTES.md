@@ -7,7 +7,12 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base `2.2.1` más el parche **`2.2.2`**: actualización automática y verificada (SHA-256) de AdGuard Home a `v1.0.0` en Windows/Docker y corrección del arranque inicial de `AdGuardHome_Fortress_Failsafe` para completar la suite `28/28`.
+Base `2.2.2` más el parche **`2.2.3`**: integración nativa de **Snort 2.9.x Win64 IDS** en modo pasivo (`scripts/setup-snort.ps1`, 27 reglas en `config/local.rules`, watcher push DPAPI/Tor `snort-notify.ps1`, rotación `snort-logrotate.ps1`, supervisión en `watchdog.ps1`, comprobación en 1 clic `COMPROBAR_SNORT.cmd` y reversión `revert_snort.ps1`).
+
+## 2.2.3 — Snort 2.9.x Win64 IDS nativo en Windows 11
+
+- **Despliegue y reglas parametrizadas (`scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)**: detección pasiva en la NIC física vía Npcap coexistiendo con `WinDivert` (GoodbyeDPI), con 27 reglas (`SID 1000001`–`1000081`) para dominios monitorizados, ICMP, Nmap (SYN/FIN/XMAS/NULL/Payload), SSH/RDP, fugas DNS/DoT, mDNS/LLMNR/NBT-NS y WPAD.
+- **Persistencia, notificaciones y operación (`scripts/watchdog.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`)**: servicio NSSM `SnortIDS`, avisos `ntfy` cifrados con DPAPI vía Tor SOCKS5 con *rate-limit* y sanitización de IPs, rotación de `alert.ids`, suite en 1 clic y reversión completa.
 
 ## 2.2.2 — AdGuard Home v1.0.0 verificado y tarea Failsafe sin falso aviso
 

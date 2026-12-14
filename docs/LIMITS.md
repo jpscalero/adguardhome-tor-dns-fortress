@@ -105,7 +105,12 @@ palabra. Esta fortaleza protege la **capa DNS**, no sustituye un EDR.
   las vías triviales; no detiene a un atacante con control total del kernel.
 - `scripts/harden-network-protocols.ps1` desactiva LLMNR, NetBIOS sobre TCP/IP,
   WPAD y SMBv1: cierra el envenenamiento de nombres y el relevo NTLM en la LAN.
-  No inspecciona el tráfico de la red ni protege si el router está comprometido.
+  No protege si el router está comprometido.
+- **Inspección pasiva con Snort IDS (`scripts/setup-snort.ps1`)**: detecta
+  escaneos, accesos SSH/RDP, fugas DNS/DoT y tráfico mDNS/LLMNR/WPAD en el
+  adaptador físico, pero **opera en modo IDS pasivo (alerta, no bloquea inline)**;
+  en Wi-Fi sin *Monitor Mode*, el firmware 802.11 descarta tráfico unicast entre
+  otros equipos de la LAN, y el tráfico `127.0.0.1` circula por `\Device\NPF_Loopback`.
 - Lo que sí aporta el núcleo: el centinela detecta DGA y beaconing, y el failsafe
   evita que una caída te deje sin red.
 
