@@ -1,6 +1,6 @@
 # 🏛️ Arquitectura de Seguridad y Privacidad Multicapa
 
-[English](ARCHITECTURE.en.md) · [Español](ARCHITECTURE.md)
+[English](ARCHITECTURE.en.md) · [Español](ARCHITECTURE.md) · [Français](ARCHITECTURE.fr.md) · [Deutsch](ARCHITECTURE.de.md) · [Português](ARCHITECTURE.pt.md) · [Italiano](ARCHITECTURE.it.md) · [Polski](ARCHITECTURE.pl.md) · [Русский](ARCHITECTURE.ru.md) · [中文](ARCHITECTURE.zh.md) · [العربية](ARCHITECTURE.ar.md) · [Ελληνικά](ARCHITECTURE.el.md) · [Svenska](ARCHITECTURE.sv.md)
 
 ## Diagrama de Flujo de Datos
 
