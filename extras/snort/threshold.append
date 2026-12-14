@@ -1,0 +1,20 @@
+# --- The Fortress: filtros anti-ruido (2026-12-14) ---
+# Limitan el registro por origen; la deteccion sigue activa.
+event_filter gen_id 1, sig_id 1000001, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000002, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000003, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000004, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000005, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000006, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000007, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000008, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000009, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000010, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000011, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000040, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000060, type limit, track by_src, count 1, seconds 300
+event_filter gen_id 1, sig_id 1000061, type limit, track by_src, count 1, seconds 300
+event_filter gen_id 1, sig_id 1000062, type limit, track by_src, count 1, seconds 300
+event_filter gen_id 1, sig_id 1000070, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000071, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000072, type limit, track by_src, count 1, seconds 120

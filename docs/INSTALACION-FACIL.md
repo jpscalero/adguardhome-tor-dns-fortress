@@ -55,7 +55,33 @@ que es el servicio que lo gestiona). El tethering por USB sí funciona.
 
 ---
 
-## Resumen en 6 pasos
+## Instalación en un paso (recomendada)
+
+1. Descarga este repositorio y descomprímelo donde quieras (por ejemplo
+   `C:\fortaleza`).
+2. Haz doble clic en **`INSTALAR-TODO.cmd`**.
+3. Acepta el aviso de Windows.
+4. Espera. Al final abre `C:\AdGuardHome\PANEL-CREDENCIALES.txt` para ver el
+   usuario y la contraseña del panel.
+
+`INSTALAR-TODO.cmd` descarga solo, desde las páginas oficiales:
+
+| Programa | Qué hace el instalador |
+|---|---|
+| AdGuard Home | Lo descarga, lo descomprime y crea tu usuario sin abrir el navegador |
+| Tor | Descarga el Expert Bundle y lo deja en `C:\Tor` |
+| GoodbyeDPI | Lo descarga y lo deja en `C:\GoodbyeDPI` (recomendado) |
+| Node.js portable | Lo instala dentro de `C:\AdGuardHome` (opcional) |
+
+Después aplica la fortaleza, instala los servicios y comprueba el resultado.
+Al final pregunta si quieres **Snort** (opcional). Si dices que no, no se
+instala nada de Snort.
+
+La contraseña del panel queda en `C:\AdGuardHome\PANEL-CREDENCIALES.txt` y en
+`config\.env`. **No se escribe en los registros de instalación.** No hace falta
+usar `C:\fortaleza`: el instalador funciona desde cualquier carpeta.
+
+## Resumen manual en 6 pasos (avanzado)
 
 1. Descargar este repositorio y descomprimirlo en `C:\fortaleza`.
 2. Instalar AdGuard Home y crear tu usuario en su asistente.

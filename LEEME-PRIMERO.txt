@@ -1,0 +1,35 @@
+FORTALEZA DNS - LEE ESTO PRIMERO
+================================
+
+1. Descomprime este paquete donde quieras (por ejemplo C:\fortaleza).
+2. Haz doble clic en INSTALAR-TODO.cmd.
+3. Acepta el aviso de Windows y espera.
+4. Al final veras la direccion del panel, el usuario "admin" y una
+   contrasena generada. Tambien quedan en:
+   C:\AdGuardHome\PANEL-CREDENCIALES.txt
+
+El instalador descarga solo, desde las paginas oficiales:
+  - AdGuard Home  (filtro DNS)
+  - Tor           (privacidad de las consultas)
+  - GoodbyeDPI    (evasion de bloqueos, opcional)
+  - Node portable (centinela, opcional)
+
+Snort es opcional. El instalador te preguntara al final.
+
+Para comprobar el estado cuando quieras: doble clic en COMPROBAR.cmd
+Para deshacer los cambios:              doble clic en DESINSTALAR.cmd
+
+Guia completa: docs\INSTALACION-FACIL.md
+
+------------------------------------------------------------
+
+FORTALEZA DNS - READ THIS FIRST
+
+1. Unpack this package anywhere (for example C:\fortaleza).
+2. Double-click INSTALAR-TODO.cmd.
+3. Accept the Windows prompt and wait.
+4. At the end you will see the panel address, the user "admin" and a
+   generated password. They are also saved in:
+   C:\AdGuardHome\PANEL-CREDENCIALES.txt
+
+Snort is optional. The installer asks you at the end.

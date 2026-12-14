@@ -19,6 +19,11 @@ echo ============================================================
 echo    FORTALEZA DNS - INSTALACION FACIL
 echo ============================================================
 echo.
+echo Para principiantes: usa INSTALAR-TODO.cmd. Lo descarga todo solo.
+echo.
+echo Este INSTALAR.cmd es la via manual: supone que ya instalaste
+echo AdGuard Home, Tor y GoodbyeDPI a mano.
+echo.
 echo Esta ventana hara todo el trabajo. No la cierres.
 echo.
 

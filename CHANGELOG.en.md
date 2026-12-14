@@ -7,6 +7,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.4] - 2026-12-14
+
+### Added
+
+- **One-step install (`INSTALAR-TODO.cmd`)**: for beginners. Downloads AdGuard
+  Home, Tor and GoodbyeDPI from their official pages, completes the AdGuard Home
+  wizard through its API (no browser), applies the fortress, installs the
+  services and checks the result. Snort is optional and asked at the end.
+- **`scripts/descargar-componentes.ps1`**: downloads and unpacks AdGuard Home,
+  the Tor Expert Bundle and GoodbyeDPI. Idempotent; supports `-SoloLista`.
+- **`scripts/asistente-adguard.ps1`**: creates the panel user and password with
+  `/control/install/configure` and saves the credentials to
+  `C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
+- **`scripts/instalar-todo.ps1`**: runs the 8 steps and writes
+  `instalar-todo.log`.
+- **`scripts/instalar-snort-opcional.ps1`** and **`extras\snort\`**: integrate
+  Snort only when it is already installed. If it is missing, they show the guide
+  and do not fail.
+- **`LEEME-PRIMERO.txt`**: 4-step summary inside the package.
+
+### Changed
+
+- The pending translations of `SECURITY`, `CONTRIBUTING`, `docs/ROADMAP`,
+  `docs/THREAT-MODEL` and `docs/LINUX` into 10 languages are now in the
+  repository.
+
+### Security
+
+- The panel password **is no longer written to the install logs**
+  (`instalar-todo.log`). It only stays in `PANEL-CREDENCIALES.txt` and
+  `config\.env`.
+
 ## [2.2.3] - 2026-12-14
 
 ### Added

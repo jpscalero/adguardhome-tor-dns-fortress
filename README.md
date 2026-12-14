@@ -18,9 +18,10 @@
 > 🔰 **¿Nunca has usado GitHub ni PowerShell?**
 >
 > Sigue la **[Guía de instalación fácil para principiantes](docs/INSTALACION-FACIL.md)**.
-> Te dice qué descargar, dónde descomprimirlo y qué botón pulsar en cada
-> momento; al final solo tienes que hacer doble clic en `INSTALAR.cmd`. No hace
-> falta saber programar.
+> Descarga el ZIP, descomprímelo donde quieras y haz doble clic en
+> `INSTALAR-TODO.cmd`. Descarga AdGuard Home, Tor y GoodbyeDPI, crea tu usuario
+> del panel y lo deja todo funcionando. Snort es opcional. No hace falta saber
+> programar.
 
 ---
 
@@ -133,17 +134,26 @@ IPv4/IPv6 en **[docs/DNS-ALL-INTERFACES-2026-11-28.md](docs/DNS-ALL-INTERFACES-2
 ## 🚀 Despliegue Rápido (1-Click)
 
 > 🔰 **¿Es tu primera vez?** Usa la **[Guía de instalación fácil](docs/INSTALACION-FACIL.md)**.
-> Descarga el ZIP del repositorio, descomprímelo en `C:\fortaleza` y haz doble
-> clic en `INSTALAR.cmd`. La guía explica también cómo instalar AdGuard Home,
-> Tor y GoodbyeDPI paso a paso.
+> Descarga el ZIP, descomprímelo donde quieras y haz doble clic en
+> `INSTALAR-TODO.cmd`. El instalador descarga AdGuard Home, Tor y GoodbyeDPI,
+> crea tu usuario del panel y lo deja todo funcionando. Snort es opcional.
 
-### Instalación fácil (Windows, sin consola)
+### Instalación en un paso (recomendada, Windows)
 
-1. Descarga el repositorio con **Code → Download ZIP** y descomprímelo en
-   `C:\fortaleza`.
-2. Instala AdGuard Home y completa su asistente (crea tu usuario y contraseña).
-3. Descomprime Tor en `C:\Tor` y, opcionalmente, GoodbyeDPI en `C:\GoodbyeDPI`.
-4. Haz doble clic en `INSTALAR.cmd` y sigue las instrucciones.
+1. Descarga el repositorio con **Code → Download ZIP** y descomprímelo.
+2. Haz doble clic en `INSTALAR-TODO.cmd` y acepta el aviso de Windows.
+3. Espera. Al final verás el panel, el usuario `admin` y la ruta del archivo
+   con la contraseña (`C:\AdGuardHome\PANEL-CREDENCIALES.txt`).
+
+El instalador descarga los programas desde sus páginas oficiales, completa el
+asistente de AdGuard Home por API (sin navegador) y pregunta si quieres Snort.
+La contraseña no se escribe nunca en los registros de instalación.
+
+### Instalación manual (avanzada)
+
+1. Instala AdGuard Home en `C:\AdGuardHome` y crea tu usuario en su asistente.
+2. Descomprime Tor en `C:\Tor` y, opcionalmente, GoodbyeDPI en `C:\GoodbyeDPI`.
+3. Haz doble clic en `INSTALAR.cmd` y sigue las instrucciones.
 
 Para comprobar el estado en cualquier momento, doble clic en `COMPROBAR.cmd`.
 Para deshacer los cambios, doble clic en `DESINSTALAR.cmd`.

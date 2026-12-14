@@ -53,7 +53,32 @@ manages it). USB tethering does work.
 
 ---
 
-## Summary in 6 steps
+## One-step install (recommended)
+
+1. Download this repository and unpack it anywhere (for example `C:\fortaleza`).
+2. Double-click **`INSTALAR-TODO.cmd`**.
+3. Accept the Windows prompt.
+4. Wait. At the end open `C:\AdGuardHome\PANEL-CREDENCIALES.txt` to read the
+   panel user and password.
+
+`INSTALAR-TODO.cmd` downloads everything from the official pages:
+
+| Program | What the installer does |
+|---|---|
+| AdGuard Home | Downloads it, unpacks it and creates your user without a browser |
+| Tor | Downloads the Expert Bundle into `C:\Tor` |
+| GoodbyeDPI | Downloads it into `C:\GoodbyeDPI` (recommended) |
+| Portable Node.js | Installs it inside `C:\AdGuardHome` (optional) |
+
+Then it applies the fortress, installs the services and checks the result.
+At the end it asks about **Snort** (optional). If you say no, nothing related to
+Snort is installed.
+
+The panel password is saved in `C:\AdGuardHome\PANEL-CREDENCIALES.txt` and in
+`config\.env`. **It is never written to the install logs.** `C:\fortaleza` is
+not required: the installer works from any folder.
+
+## Manual summary in 6 steps (advanced)
 
 1. Download this repository and unpack it into `C:\fortaleza`.
 2. Install AdGuard Home and create your user in its wizard.

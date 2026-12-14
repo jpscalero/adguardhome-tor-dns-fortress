@@ -6,6 +6,37 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.4] - 2026-12-14
+
+### Añadido
+
+- **Instalación en un paso (`INSTALAR-TODO.cmd`)**: para principiantes. Descarga
+  AdGuard Home, Tor y GoodbyeDPI desde sus páginas oficiales, completa el
+  asistente de AdGuard Home por API (sin navegador), aplica la fortaleza,
+  instala los servicios y comprueba el resultado. Snort es opcional y se
+  pregunta al final.
+- **`scripts/descargar-componentes.ps1`**: descarga y descomprime AdGuard Home,
+  Tor Expert Bundle y GoodbyeDPI. Idempotente; admite `-SoloLista`.
+- **`scripts/asistente-adguard.ps1`**: crea el usuario y la contraseña del panel
+  con `/control/install/configure` y guarda las credenciales en
+  `C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
+- **`scripts/instalar-todo.ps1`**: ejecuta los 8 pasos y escribe
+  `instalar-todo.log`.
+- **`scripts/instalar-snort-opcional.ps1`** y **`extras\snort\`**: integran
+  Snort solo si ya está instalado. Si falta, muestran la guía y no fallan.
+- **`LEEME-PRIMERO.txt`**: resumen de 4 pasos dentro del paquete.
+
+### Cambiado
+
+- Las traducciones pendientes de `SECURITY`, `CONTRIBUTING`, `docs/ROADMAP`,
+  `docs/THREAT-MODEL` y `docs/LINUX` a 10 idiomas se incorporan al repositorio.
+
+### Seguridad
+
+- La contraseña del panel **ya no se escribe en los registros de instalación**
+  (`instalar-todo.log`). Solo queda en `PANEL-CREDENCIALES.txt` y en
+  `config\.env`.
+
 ## [2.2.3] - 2026-12-14
 
 ### Añadido
