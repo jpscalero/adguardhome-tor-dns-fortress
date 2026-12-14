@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Integra Snort IDS de forma opcional en la Fortaleza DNS.

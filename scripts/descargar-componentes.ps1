@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Descarga e instala AdGuard Home, Tor y GoodbyeDPI sin navegador.

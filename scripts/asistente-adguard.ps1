@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Completa el asistente inicial de AdGuard Home sin abrir el navegador.
