@@ -292,6 +292,83 @@ while ($true) {
         }
 
         # --------------------------------------------------------------------------
+        # 1.6. SNORT IDS SERVICE, ALERT LOG & NOTIFY WATCHER HEALTH CHECK
+        # --------------------------------------------------------------------------
+        $snortRunning = $false
+        $snortLogExists = $false
+        $snortLogBytes = 0
+        $snortNotifyRunning = $false
+        try {
+            $snortLogPath = 'C:\Snort\log\alert.ids'
+            $snortRotateLock = 'C:\Snort\log\.rotating'
+            $isRotating = $false
+            if (Test-Path $snortRotateLock) {
+                $lockAge = ((Get-Date) - (Get-Item $snortRotateLock).LastWriteTime).TotalSeconds
+                if ($lockAge -lt 60) { $isRotating = $true }
+            }
+
+            $snortSvc = Get-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
+            if ($snortSvc -and (-not $isRotating)) {
+                if ($snortSvc.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running) {
+                    Write-WatchdogLog "WARN" "SnortIDS Service no esta en ejecucion. Iniciando..."
+                    if (Get-Command Add-FortressEvent -ErrorAction SilentlyContinue) {
+                        Add-FortressEvent -Code 'SNORT_RESTART' -Level 'WARN' -Message 'SnortIDS detenido; reinicio automatico.' -AdGuardDir $AdGuardDir
+                    }
+                    Start-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 3
+                    $snortSvc = Get-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
+                }
+                $snortProc = @(Get-Process -Name "snort" -ErrorAction SilentlyContinue)
+                $snortRunning = ($snortSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) -and ($snortProc.Count -gt 0)
+                if ($snortSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running -and $snortProc.Count -eq 0) {
+                    Write-WatchdogLog "WARN" "SnortIDS figura Running pero snort.exe no esta vivo. Reiniciando..."
+                    Restart-Service -Name "SnortIDS" -Force -ErrorAction SilentlyContinue
+                }
+            }
+
+            if (Test-Path $snortLogPath) {
+                $snortLogItem = Get-Item -Path $snortLogPath -ErrorAction SilentlyContinue
+                if ($snortLogItem) {
+                    $snortLogExists = $true
+                    $snortLogBytes = [long]$snortLogItem.Length
+                    if ($null -ne $script:lastSnortLogBytes -and $snortLogBytes -gt $script:lastSnortLogBytes) {
+                        $delta = $snortLogBytes - $script:lastSnortLogBytes
+                        if ($cycle % 10 -eq 0) {
+                            Write-WatchdogLog "INFO" "SnortIDS activo: alert.ids crecio +$delta bytes (total $snortLogBytes bytes)."
+                        }
+                    }
+                    $script:lastSnortLogBytes = $snortLogBytes
+                }
+            } elseif ($snortRunning -and ($cycle % 10 -eq 0)) {
+                Write-WatchdogLog "INFO" "SnortIDS activo; aun no se ha generado C:\Snort\log\alert.ids (sin alertas nuevas)."
+            }
+
+            $notifyProc = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like "*-File*snort-notify.ps1*" })
+            $snortNotifyRunning = ($notifyProc.Count -gt 0)
+            if (-not $snortNotifyRunning) {
+                $notifyTask = Get-ScheduledTask -TaskName "Snort_Notify_Watcher" -ErrorAction SilentlyContinue
+                if ($notifyTask) {
+                    if ($null -eq $script:launchBackoff) { $script:launchBackoff = @{} }
+                    $lastNotifyStart = $script:launchBackoff["snort_notify"]
+                    $coolingNotify = ($lastNotifyStart -and ((Get-Date) - $lastNotifyStart).TotalSeconds -lt 180)
+                    if (-not $coolingNotify) {
+                        $script:launchBackoff["snort_notify"] = Get-Date
+                        Write-WatchdogLog "WARN" "Watcher Snort_Notify_Watcher no esta activo. Iniciando tarea..."
+                        Start-ScheduledTask -TaskName "Snort_Notify_Watcher" -ErrorAction SilentlyContinue
+                    }
+                }
+            } elseif ($notifyProc.Count -gt 1) {
+                $notifyProc | Select-Object -Skip 1 | ForEach-Object {
+                    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+                    Write-WatchdogLog "WARN" "Terminada instancia duplicada de snort-notify.ps1 (PID: $($_.ProcessId))."
+                }
+            }
+        } catch {
+            Write-WatchdogLog "ERROR" "Error comprobando SnortIDS: $($_.Exception.Message)"
+        }
+
+        # --------------------------------------------------------------------------
         # 2. ADGUARD HOME SERVICE & DNS HEALTH CHECK
         # --------------------------------------------------------------------------
         try {
@@ -722,6 +799,7 @@ while ($true) {
             pipeline = @{ healthy = $pipelineHealthy }
             decoy = @{ running = ($decoyNow.Count -gt 0); status = $decoyStatus }
             ai = @{ running = ($aiNow.Count -gt 0) }
+            snort = @{ service = (Get-FortressServiceStatus -Name 'SnortIDS'); running = $snortRunning; logExists = $snortLogExists; logBytes = $snortLogBytes; notifyRunning = $snortNotifyRunning }
         }
         Write-FortressState -State $state -AdGuardDir $AdGuardDir
     } catch { }

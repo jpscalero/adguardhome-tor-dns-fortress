@@ -6,6 +6,16 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.3] - 2026-12-14
+
+### Añadido
+
+- **Integración nativa de Snort 2.9.x Win64 IDS en Windows 11 (`config/snort.conf.template`, `config/local.rules`, `scripts/setup-snort.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `scripts/watchdog.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`, `SNORT_WINDOWS_INTEGRATION.md`, `tests/guard.test.js`)**:
+  - Despliegue en modo pasivo IDS sobre el adaptador físico LAN vía Npcap (`LoopbackSupport=1`, `checksum_mode: none`), coexistiendo con `WinDivert` (GoodbyeDPI), `AdGuardHome` (`127.0.0.1:53`) y `tor` (`127.0.0.1:9050`).
+  - 27 reglas locales (`SID 1000001`–`1000081`) para dominios monitorizados, ICMP en LAN, escaneos Nmap (SYN/FIN/XMAS/NULL/Payload), SSH (`:22`), RDP (`:3389`), fugas DNS/DoT fuera de AdGuard/Tor, descubrimiento local (mDNS/LLMNR/NBT-NS) y ataques WPAD.
+  - Servicio persistente `SnortIDS` con NSSM, supervisión y autorrecuperación en `scripts/watchdog.ps1`, rotación automática de logs (`snort-logrotate.ps1`), comprobador en 1 clic (`COMPROBAR_SNORT.cmd` / `verify_snort.ps1`) y reversión limpia (`revert_snort.ps1`).
+  - Notificaciones push cifradas con DPAPI (`LocalMachine`) y topic `ntfy` de alta entropía a través de Tor SOCKS5 (`snort-notify.ps1`), con *rate-limit* (20 s / 60 s por SID y tope de ráfaga) y sanitización de IPs internas IPv4/IPv6.
+
 ## [2.2.2] - 2026-12-02
 
 ### Añadido

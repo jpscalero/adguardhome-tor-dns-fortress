@@ -355,3 +355,40 @@ test('instalador y docker fijan AdGuard Home v1.0.0 con verificacion SHA-256', (
   const testPs1 = fs.readFileSync(path.join(root, 'scripts', 'test_fortress.ps1'), 'utf8');
   assert.match(testPs1, /267011/);
 });
+
+test('snort IDS: plantillas, reglas, watcher, verificador y reversion cumplen invariantes', () => {
+  const root = path.resolve(__dirname, '..');
+  const snortConf = fs.readFileSync(path.join(root, 'config', 'snort.conf.template'), 'utf8');
+  assert.match(snortConf, /ipvar HOME_NET \[__HOME_NET__,127\.0\.0\.1\/32\]/);
+  assert.match(snortConf, /config checksum_mode:\s*none/);
+  assert.match(snortConf, /include \$RULE_PATH\/local\.rules/);
+
+  const rulesRaw = fs.readFileSync(path.join(root, 'config', 'local.rules'), 'utf8');
+  const ruleLines = rulesRaw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !l.startsWith('#'));
+  assert.ok(ruleLines.length >= 25, 'debe incluir el conjunto completo de reglas locales');
+  for (const rule of ruleLines) {
+    assert.match(rule, /^alert\s+(tcp|udp|icmp)\s+/, `regla en una linea esperada: ${rule}`);
+    const sidMatch = rule.match(/\bsid:(\d+);/);
+    assert.ok(sidMatch && Number(sidMatch[1]) > 1000000, `SID > 1000000 requerido: ${rule}`);
+    assert.ok(!rule.includes('192.168.'), 'no debe contener IPs privadas fijas; usa $HOME_NET/$LOCAL_IP/$GATEWAY_IP');
+  }
+
+  const watchdog = fs.readFileSync(path.join(root, 'scripts', 'watchdog.ps1'), 'utf8');
+  assert.match(watchdog, /SnortIDS/);
+  assert.match(watchdog, /snort-notify\.ps1/);
+
+  for (const rel of [
+    'COMPROBAR_SNORT.cmd',
+    'verify_snort.ps1',
+    'revert_snort.ps1',
+    'SNORT_WINDOWS_INTEGRATION.md',
+    'scripts/setup-snort.ps1',
+    'scripts/snort-notify.ps1',
+    'scripts/snort-logrotate.ps1'
+  ]) {
+    assert.ok(fs.existsSync(path.join(root, rel)), `falta artefacto Snort en repo: ${rel}`);
+  }
+});

@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.2** — SHA-256-verified AdGuard Home `v1.0.0` in installer/Docker and Failsafe first-run scheduling fix (`28/28`), building on `2.2.1` and the [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
+> **Current version: 2.2.3** — Native **Snort 2.9.x Win64 IDS** passive integration (`setup-snort.ps1`, Tor-routed DPAPI `ntfy` alerts, `watchdog.ps1` supervision, `COMPROBAR_SNORT.cmd`, and `revert_snort.ps1`), building on `2.2.2` and the [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
 
 [English](README.en.md) · [Español](README.md)
 
@@ -94,6 +94,7 @@ flowchart TD
 | **🕵️ Browser privacy** | Firefox with a uniform fingerprint (UTC time zone, en-US locale) and isolated cookies; Chrome/Edge without third-party cookies or direct WebRTC. |
 | **🔗 Local protocol hardening** | Disables LLMNR, NetBIOS over TCP/IP, WPAD and SMBv1 (server and client), closing name poisoning and NTLM relay on the LAN. Reversible with `-Undo`. |
 | **🪟 Windows edition profiles** | Detects Home, Pro, Education or Enterprise and applies only the hardening that edition supports, without breaking the DNS/Tor core. |
+| **🔎 Snort 2.9.x Win64 IDS (optional)** | Passive LAN inspection in `C:\Snort` via Npcap coexisting with WinDivert (`scripts/setup-snort.ps1`), 27 local rules (`config/local.rules`), Tor-routed DPAPI `ntfy` alerts (`scripts/snort-notify.ps1`), 1-click verifier (`COMPROBAR_SNORT.cmd`), and rollback (`revert_snort.ps1`). |
 
 ---
 
@@ -510,3 +511,4 @@ python tools/validate_fortress_config.py
 | [docs/ANALYZER.en.md](docs/ANALYZER.en.md) | Real-time analyzer and repairs |
 | [docs/ROADMAP-5.0.0.en.md](docs/ROADMAP-5.0.0.en.md) | Full architecture roadmap (`2.2.1 → 5.0.0`) with exit criteria |
 | [docs/LINUX.en.md](docs/LINUX.en.md) | Linux/Docker profile |
+| [SNORT_WINDOWS_INTEGRATION.md](SNORT_WINDOWS_INTEGRATION.md) | Native Snort 2.9.x Win64 IDS integration, local rules, Tor/`ntfy` alerts, 1-click verification, and rollback |

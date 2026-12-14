@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md)
 
-> **Versión actual: 2.2.2** — AdGuard Home `v1.0.0` verificado por SHA-256 en instalador/Docker y corrección del arranque inicial del Failsafe (`28/28`), sobre la base de `2.2.1` y el [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.md).
+> **Versión actual: 2.2.3** — Integración nativa de **Snort 2.9.x Win64 IDS** en modo pasivo (`setup-snort.ps1`, alertas `ntfy` cifradas vía Tor, vigilancia en `watchdog.ps1`, `COMPROBAR_SNORT.cmd` y `revert_snort.ps1`), sobre la base de `2.2.2` y el [Roadmap 2.2.1 → 5.0.0](docs/ROADMAP-5.0.0.md).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
@@ -94,6 +94,7 @@ flowchart TD
 | **🕵️ Privacidad del navegador** | Firefox con fingerprint uniforme (zona horaria UTC, idioma en-US) y cookies aisladas; Chrome/Edge sin cookies de terceros ni WebRTC directo. |
 | **🔗 Endurecimiento de protocolos locales** | Desactiva LLMNR, NetBIOS sobre TCP/IP, WPAD y SMBv1 (servidor y cliente), cerrando el envenenamiento de nombres y el relevo NTLM en la LAN. Reversible con `-Undo`. |
 | **🪟 Perfiles por edición de Windows** | Detecta Home, Pro, Education o Enterprise y aplica solo el hardening que esa edición soporta, sin romper el núcleo DNS/Tor. |
+| **🔎 Snort 2.9.x Win64 IDS (opcional)** | Inspección pasiva de red en `C:\Snort` vía Npcap coexistiendo con WinDivert (`scripts/setup-snort.ps1`), 27 reglas locales (`config/local.rules`), push `ntfy` cifrado vía Tor (`scripts/snort-notify.ps1`), comprobador en 1 clic (`COMPROBAR_SNORT.cmd`) y reversión (`revert_snort.ps1`). |
 
 ---
 
@@ -508,3 +509,4 @@ python tools/validate_fortress_config.py
 | [docs/ANALYZER.md](docs/ANALYZER.md) | Analizador en tiempo real y reparaciones |
 | [docs/ROADMAP-5.0.0.md](docs/ROADMAP-5.0.0.md) | Roadmap completo de la arquitectura (`2.2.1 → 5.0.0`) con criterios de salida |
 | [docs/LINUX.md](docs/LINUX.md) | Perfil Linux/Docker |
+| [SNORT_WINDOWS_INTEGRATION.md](SNORT_WINDOWS_INTEGRATION.md) | Integración nativa de Snort 2.9.x Win64 IDS, reglas locales, alertas Tor/`ntfy`, comprobación en 1 clic y reversión |
