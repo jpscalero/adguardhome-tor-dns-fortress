@@ -7,7 +7,12 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install) and **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install), **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit) and **`2.2.6`** (unified Snort verification and rules): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+
+## 2.2.6 — Snort verification aligned with rev 3 rules
+
+- **`verify_snort.ps1`**: tests RDP against `$LOCAL_IP:3389` on Loopback (`SID 1000040`), sends `Host: wpad` for `SID 1000071`, and checks `SID 1000072` (`/wpad.dat` in `http_uri`).
+- **Unified rules (`config/local.rules`, `extras/snort/local.rules`)**: 32 rev 3 rules in ASCII, with `$GATEWAY_IP` instead of the fixed router IP.
 
 ## 2.2.5 — DNS without outages when Tor fails
 

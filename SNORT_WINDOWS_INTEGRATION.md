@@ -24,7 +24,7 @@
 
 - **Instalador e integrador Snort:** `scripts/setup-snort.ps1` (autodetecta adaptador LAN activo, subred, IP local, puerta de enlace y ruta NPF; admite `-DryRun` y `-Undo`).
 - **Plantilla de configuración:** `config/snort.conf.template` (genera `C:\Snort\etc\snort.conf`).
-- **Reglas locales versionadas:** `config/local.rules` (27 reglas activas en una línea, SID `1000001`–`1000081`, con variables `$HOME_NET`, `$LOCAL_IP` y `$GATEWAY_IP`).
+- **Reglas locales versionadas:** `config/local.rules` y `extras/snort/local.rules` (mismo conjunto de 32 reglas rev 3 en ASCII, SID `1000001`–`1000081`, con variables `$HOME_NET`, `$LOCAL_IP` y `$GATEWAY_IP`; incluye `1000072` para `/wpad.dat`).
 - **Watcher push seguro (`ntfy`):** `scripts/snort-notify.ps1` (desplegado en `C:\Snort\snort-notify.ps1`).
 - **Rotación de logs:** `scripts/snort-logrotate.ps1` (desplegado en `C:\Snort\snort-logrotate.ps1`).
 - **Watchdog de The Fortress:** `scripts/watchdog.ps1` (desplegado en `C:\AdGuardHome\watchdog.ps1`).
@@ -103,14 +103,14 @@ Listado relevante de `snort -W` (requiere `C:\Windows\System32\Npcap` y `C:\Snor
 
 | SID | Protocolo / Flujo | Descripción / Mensaje |
 | :--- | :--- | :--- |
-| `1000001`–`1000005` | TCP/UDP (`any`, `53`, `80,443,8080`) | Acceso a `facebook` (HTTP/SNI/DNS) y dominios monitorizados (`instagram`, `tiktok`, `pastebin.com`) |
+| `1000001`–`1000009` | TCP `[80,8080]` (`http_header`), UDP `53` y TLS SNI `443` (`1000006`–`1000009`) | Acceso a `facebook` (HTTP/SNI/DNS) y dominios monitorizados (`instagram`, `tiktok`, `pastebin.com`) |
 | `1000010`–`1000011` | ICMP (`itype:8`) | `"Haciendo ping entre equipos de la red"` (`$HOME_NET -> $HOME_NET`) y ping externo |
 | `1000020`–`1000028` | TCP -> `[$LOCAL_IP,127.0.0.1] [53,80]` / `$HOME_NET` | `"Escaneo Nmap detectado contra el servidor DNS"` (SYN, FIN, XMAS, NULL, Payload `Nmap`) y barridos LAN |
 | `1000030` | TCP -> `[$LOCAL_IP,127.0.0.1] 22` | `"Intento de conexión SSH a máquina protegida"` |
-| `1000040` | TCP -> `$HOME_NET 3389` | `"Intento de conexión RDP"` |
+| `1000040` | TCP -> `$LOCAL_IP 3389` | `"Intento de conexión RDP"` (solo hacia la máquina protegida) |
 | `1000050`–`1000051` | UDP/TCP `$HOME_NET -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53` | `"Posible fuga DNS fuera de AdGuard"` |
 | `1000060`–`1000062` | UDP `5353`, `5355`, `[137,138]` | `"Tráfico de descubrimiento local detectado"` (mDNS, LLMNR, NBT-NS) |
-| `1000070`–`1000071` | UDP `[53,5353,5355,137]` / TCP `[53,80,8080]` | `"Posible ataque WPAD"` (`content:"wpad"; nocase;`) |
+| `1000070`–`1000072` | UDP `[53,5353,5355,137]` / TCP `[80,8080]` | `"Posible ataque WPAD"`: `1000070` `content:"wpad"` (UDP), `1000071` `content:"wpad"; http_header` (TCP) y `1000072` `content:"/wpad.dat"; http_uri` (TCP) |
 | `1000080`–`1000081` | TCP | Fuga DoT (`853`) fuera de Tor e intento externo a puertos internos Fortress (`3000,5335,5336,5350,9050,9051`) |
 
 ---
@@ -120,18 +120,20 @@ Listado relevante de `snort -W` (requiere `C:\Windows\System32\Npcap` y `C:\Snor
 | # | Prueba Obligatoria | Resultado | Evidencia Observada |
 | :-: | :--- | :---: | :--- |
 | 1 | `snort -V` y `snort -W` | **PASS** | `Version 2.9.20-WIN64 GRE (Build 82)` · 10 interfaces NPF listadas (adaptador físico + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `27 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `32 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3a | Regla ICMP (`ping` a puerta de enlace) | **PASS** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` registrado en `C:\Snort\log\alert.ids` |
 | 3b | Reglas Nmap (SYN, FIN, XMAS, NULL, Payload) y SSH `:22` | **PASS** | `SID 1000020`, `1000030` disparados por socket TCP en `\Device\NPF_Loopback`; `SID 1000020`–`1000027`, `1000030`, `1000081` disparados en el adaptador físico (`alert.ids`) mediante tramas L2 con `wpcap.dll` |
-| 3c | Regla RDP (`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"` disparada por socket TCP en adaptador físico y Loopback |
+| 3c | Regla RDP (`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"` disparada por socket TCP hacia `$LOCAL_IP:3389` capturado en `\Device\NPF_Loopback` (las conexiones al propio host no cruzan la NIC física) |
 | 3d | Dominios monitorizados (`facebook`, `instagram`, `tiktok`, `pastebin.com`) | **PASS** | `SID 1000001`, `1000003`, `1000004`, `1000005` disparados vía HTTP TCP `:80` y `SID 1000002` (DNS UDP `:53`) en Loopback |
 | 3e | Fuga DNS (`:53`) y DoT (`:853`) | **PASS** | Firewall WFP bloquea socket UDP `:53` saliente antes de llegar al adaptador físico; `SID 1000050`, `1000051` y `1000080` verificados en `alert.ids` vía `wpcap.dll` |
-| 3f | Descubrimiento local y WPAD | **PASS** | `SID 1000060` (mDNS pasivo LAN), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` y `SID 1000071` (WPAD UDP/TCP) registrados en `alert.ids` |
+| 3f | Descubrimiento local y WPAD | **PASS** | `SID 1000060` (mDNS pasivo LAN), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD UDP), `SID 1000071` (WPAD `Host: wpad` en `http_header`) y `SID 1000072` (WPAD `/wpad.dat` en `http_uri`) registrados en `alert.ids` |
 | 4 | Modo promiscuo / tráfico ajeno LAN | **PASS (límite 802.11)** | Tramas multicast mDNS IPv4/IPv6 de terceros capturadas pasivamente; unicast 802.11 entre terceros limitado por firmware Wi-Fi sin Monitor Mode |
 | 5 | `C:\Snort\log\alert.ids` y rotación | **PASS** | `alert.ids` activo y creciendo durante las pruebas; `snort-logrotate.ps1` (`ExitCode: 0`) y archivo comprimido `C:\Snort\log\archive\alert-*.ids.zip` verificado |
 | 6 | Servicio Windows persistente y Watchdog | **PASS** | `SnortIDS` (`Automatic`, `Running`); tras `Stop-Service SnortIDS -Force`, `watchdog.ps1` lo recuperó en **4 s** y registró `SNORT_RESTART`; `integrity-check.ps1 -Verify` OK (`49` ficheros) |
 | 7 | Notificaciones push seguras (`ntfy`) | **PASS** | Prueba manual (`snort-notify.ps1 -Test`) y alertas reales entregadas vía `tor-socks5` (con respaldo HTTPS directo); ráfagas limitadas a 6 envíos/`15 s` y `20 s`/`60 s` por SID; IPs internas sanitizadas (`LAN(.xxx)`, `LAN-IPv6`) |
 | 8 | Convivencia con The Fortress y latencia | **PASS** | `test_fortress.ps1` **28/28 OK** y `verify_snort.ps1` **28/28 OK**; `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running`; DNS local `40 ms` (sin caché) / `1 ms` (caché); salida Tor `223 ms` |
+
+> **Nota sobre repeticiones:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`) limita cada SID por origen entre 60 y 300 s. Si se ejecuta `verify_snort.ps1` otra vez dentro de esa ventana, algunos SID no se registran y el check muestra AVISO; espera 5 minutos o reinicia `SnortIDS` para una pasada limpia.
 
 ---
 

@@ -36,9 +36,9 @@ alert tcp any any -> [$LOCAL_IP,127.0.0.1] 22 (msg:"Intento de conexion SSH a ma
 # --- Regla 5: Intento de conexion RDP a la maquina protegida ---
 alert tcp any any -> $LOCAL_IP 3389 (msg:"Intento de conexion RDP"; flags:S,12; classtype:attempted-recon; sid:1000040; rev:3;)
 
-# --- Regla 6: Fuga DNS fuera de AdGuard (excluye 127.0.0.1, router local 192.168.0.1 e IP local) ---
-alert udp $HOME_NET any -> ![127.0.0.1,192.168.0.1,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard"; classtype:policy-violation; sid:1000050; rev:3;)
-alert tcp $HOME_NET any -> ![127.0.0.1,192.168.0.1,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard (TCP)"; flags:S,12; classtype:policy-violation; sid:1000051; rev:3;)
+# --- Regla 6: Fuga DNS fuera de AdGuard (excluye 127.0.0.1, router local $GATEWAY_IP e IP local) ---
+alert udp $HOME_NET any -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard"; classtype:policy-violation; sid:1000050; rev:3;)
+alert tcp $HOME_NET any -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard (TCP)"; flags:S,12; classtype:policy-violation; sid:1000051; rev:3;)
 
 # --- Regla 7: Trafico de descubrimiento local (mDNS, LLMNR, NBT-NS) ---
 alert udp any any -> any 5353 (msg:"Trafico de descubrimiento local detectado (mDNS)"; classtype:misc-activity; sid:1000060; rev:2;)

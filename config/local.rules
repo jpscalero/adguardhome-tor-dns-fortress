@@ -1,50 +1,55 @@
 # ==============================================================================
-# Reglas locales Snort 2.9.x - The Fortress (Windows 11)
-# Cada regla en una sola linea, SID > 1000000, rev incremental
-# Variables esperadas en snort.conf: HOME_NET, LOCAL_IP, GATEWAY_IP
+# Reglas locales Snort 2.9.20 - The Fortress (Windows 11)
+# ASCII only: Snort 2.9 en Windows no interpreta UTF-8 en msg.
+# Cada regla en una linea, SID > 1000000, rev incremental
 # ==============================================================================
 
-# --- Regla 1: Acceso a Facebook y dominios monitorizados ---
-alert tcp any any -> any any (msg:"Alguien está intentando acceder a Facebook"; content:"facebook"; nocase; classtype:policy-violation; sid:1000001; rev:1;)
-alert udp any any -> any 53 (msg:"Alguien está intentando acceder a Facebook (DNS)"; content:"facebook"; nocase; classtype:policy-violation; sid:1000002; rev:1;)
-alert tcp any any -> any [80,443,8080] (msg:"Acceso a dominio monitorizado (Instagram)"; content:"instagram"; nocase; classtype:policy-violation; sid:1000003; rev:1;)
-alert tcp any any -> any [80,443,8080] (msg:"Acceso a dominio monitorizado (TikTok)"; content:"tiktok"; nocase; classtype:policy-violation; sid:1000004; rev:1;)
-alert tcp any any -> any [80,443,8080] (msg:"Acceso a dominio monitorizado (Pastebin)"; content:"pastebin.com"; nocase; classtype:policy-violation; sid:1000005; rev:1;)
+# --- Regla 1: Acceso a dominios monitorizados ---
+alert tcp any any -> any [80,8080] (msg:"Alguien esta intentando acceder a Facebook"; content:"facebook"; http_header; nocase; classtype:policy-violation; sid:1000001; rev:3;)
+alert udp any any -> any 53 (msg:"Alguien esta intentando acceder a Facebook (DNS)"; content:"facebook"; nocase; classtype:policy-violation; sid:1000002; rev:3;)
+alert tcp any any -> any [80,8080] (msg:"Acceso a dominio monitorizado (Instagram)"; content:"instagram"; http_header; nocase; classtype:policy-violation; sid:1000003; rev:3;)
+alert tcp any any -> any [80,8080] (msg:"Acceso a dominio monitorizado (TikTok)"; content:"tiktok"; http_header; nocase; classtype:policy-violation; sid:1000004; rev:3;)
+alert tcp any any -> any [80,8080] (msg:"Acceso a dominio monitorizado (Pastebin)"; content:"pastebin.com"; http_header; nocase; classtype:policy-violation; sid:1000005; rev:3;)
+alert tcp any any -> any 443 (msg:"Acceso TLS a Facebook (SNI)"; content:"facebook"; nocase; ssl_state:client_hello; classtype:policy-violation; sid:1000006; rev:1;)
+alert tcp any any -> any 443 (msg:"Acceso TLS a Instagram (SNI)"; content:"instagram"; nocase; ssl_state:client_hello; classtype:policy-violation; sid:1000007; rev:1;)
+alert tcp any any -> any 443 (msg:"Acceso TLS a TikTok (SNI)"; content:"tiktok"; nocase; ssl_state:client_hello; classtype:policy-violation; sid:1000008; rev:1;)
+alert tcp any any -> any 443 (msg:"Acceso TLS a Pastebin (SNI)"; content:"pastebin.com"; nocase; ssl_state:client_hello; classtype:policy-violation; sid:1000009; rev:1;)
 
 # --- Regla 2: ICMP / Ping entre equipos de la red ---
-alert icmp $HOME_NET any -> $HOME_NET any (msg:"Haciendo ping entre equipos de la red"; itype:8; classtype:icmp-event; sid:1000010; rev:1;)
-alert icmp !$HOME_NET any -> $LOCAL_IP any (msg:"Ping externo hacia máquina protegida"; itype:8; classtype:icmp-event; sid:1000011; rev:1;)
+alert icmp $HOME_NET any -> $HOME_NET any (msg:"Haciendo ping entre equipos de la red"; itype:8; classtype:icmp-event; sid:1000010; rev:2;)
+alert icmp !$HOME_NET any -> $LOCAL_IP any (msg:"Ping externo hacia maquina protegida"; itype:8; classtype:icmp-event; sid:1000011; rev:2;)
 
 # --- Regla 3: Escaneo Nmap al servidor DNS/Web (puertos 53 y 80) y escaneos stealth ---
-alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS"; flags:S,12; classtype:network-scan; sid:1000020; rev:2;)
-alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS (FIN)"; flags:F,12; classtype:network-scan; sid:1000021; rev:2;)
-alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS (XMAS)"; flags:FPU,12; classtype:network-scan; sid:1000022; rev:2;)
-alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS (NULL)"; flags:0; classtype:network-scan; sid:1000023; rev:2;)
-alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS (Payload)"; content:"Nmap"; nocase; classtype:network-scan; sid:1000024; rev:2;)
-alert tcp any any -> $HOME_NET any (msg:"Escaneo Nmap FIN detectado en red local"; flags:F,12; classtype:network-scan; sid:1000025; rev:1;)
-alert tcp any any -> $HOME_NET any (msg:"Escaneo Nmap XMAS detectado en red local"; flags:FPU,12; classtype:network-scan; sid:1000026; rev:1;)
-alert tcp any any -> $HOME_NET any (msg:"Escaneo Nmap NULL detectado en red local"; flags:0; classtype:network-scan; sid:1000027; rev:1;)
-alert tcp any any -> $HOME_NET any (msg:"Posible barrido SYN de puertos detectado en LAN"; flags:S,12; detection_filter:track by_src, count 20, seconds 3; classtype:network-scan; sid:1000028; rev:1;)
+alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS"; flags:S,12; classtype:network-scan; sid:1000020; rev:3;)
+alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS (FIN)"; flags:F,12; classtype:network-scan; sid:1000021; rev:3;)
+alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS (XMAS)"; flags:FPU,12; classtype:network-scan; sid:1000022; rev:3;)
+alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS (NULL)"; flags:0; classtype:network-scan; sid:1000023; rev:3;)
+alert tcp any any -> [$LOCAL_IP,127.0.0.1] [53,80] (msg:"Escaneo Nmap detectado contra el servidor DNS (Payload)"; content:"Nmap"; nocase; classtype:network-scan; sid:1000024; rev:3;)
+alert tcp any any -> $HOME_NET any (msg:"Escaneo Nmap FIN detectado en red local"; flags:F,12; classtype:network-scan; sid:1000025; rev:2;)
+alert tcp any any -> $HOME_NET any (msg:"Escaneo Nmap XMAS detectado en red local"; flags:FPU,12; classtype:network-scan; sid:1000026; rev:2;)
+alert tcp any any -> $HOME_NET any (msg:"Escaneo Nmap NULL detectado en red local"; flags:0; classtype:network-scan; sid:1000027; rev:2;)
+alert tcp any any -> $HOME_NET any (msg:"Posible barrido SYN de puertos detectado en LAN"; flags:S,12; detection_filter:track by_src, count 20, seconds 3; classtype:network-scan; sid:1000028; rev:2;)
 
 # --- Regla 4: Intento de conexion SSH ---
-alert tcp any any -> [$LOCAL_IP,127.0.0.1] 22 (msg:"Intento de conexión SSH a máquina protegida"; flags:S,12; classtype:attempted-recon; sid:1000030; rev:2;)
+alert tcp any any -> [$LOCAL_IP,127.0.0.1] 22 (msg:"Intento de conexion SSH a maquina protegida"; flags:S,12; classtype:attempted-recon; sid:1000030; rev:3;)
 
-# --- Regla 5: Intento de conexion RDP ---
-alert tcp any any -> $HOME_NET 3389 (msg:"Intento de conexión RDP"; flags:S,12; classtype:attempted-recon; sid:1000040; rev:2;)
+# --- Regla 5: Intento de conexion RDP a la maquina protegida ---
+alert tcp any any -> $LOCAL_IP 3389 (msg:"Intento de conexion RDP"; flags:S,12; classtype:attempted-recon; sid:1000040; rev:3;)
 
-# --- Regla 6: Fuga DNS fuera de AdGuard (excluye 127.0.0.1, router local GATEWAY_IP e IP local) ---
-alert udp $HOME_NET any -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard"; classtype:policy-violation; sid:1000050; rev:2;)
-alert tcp $HOME_NET any -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard (TCP)"; flags:S,12; classtype:policy-violation; sid:1000051; rev:2;)
+# --- Regla 6: Fuga DNS fuera de AdGuard (excluye 127.0.0.1, router local $GATEWAY_IP e IP local) ---
+alert udp $HOME_NET any -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard"; classtype:policy-violation; sid:1000050; rev:3;)
+alert tcp $HOME_NET any -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard (TCP)"; flags:S,12; classtype:policy-violation; sid:1000051; rev:3;)
 
 # --- Regla 7: Trafico de descubrimiento local (mDNS, LLMNR, NBT-NS) ---
-alert udp any any -> any 5353 (msg:"Tráfico de descubrimiento local detectado (mDNS)"; classtype:misc-activity; sid:1000060; rev:1;)
-alert udp any any -> any 5355 (msg:"Tráfico de descubrimiento local detectado (LLMNR)"; classtype:misc-activity; sid:1000061; rev:1;)
-alert udp any any -> any [137,138] (msg:"Tráfico de descubrimiento local detectado (NBT-NS)"; classtype:misc-activity; sid:1000062; rev:1;)
+alert udp any any -> any 5353 (msg:"Trafico de descubrimiento local detectado (mDNS)"; classtype:misc-activity; sid:1000060; rev:2;)
+alert udp any any -> any 5355 (msg:"Trafico de descubrimiento local detectado (LLMNR)"; classtype:misc-activity; sid:1000061; rev:2;)
+alert udp any any -> any [137,138] (msg:"Trafico de descubrimiento local detectado (NBT-NS)"; classtype:misc-activity; sid:1000062; rev:2;)
 
 # --- Regla 8: Posible ataque WPAD (DNS/Descubrimiento y HTTP) ---
-alert udp any any -> any [53,5353,5355,137] (msg:"Posible ataque WPAD"; content:"wpad"; nocase; classtype:attempted-recon; sid:1000070; rev:1;)
-alert tcp any any -> any [53,80,8080] (msg:"Posible ataque WPAD (HTTP/TCP)"; content:"wpad"; nocase; classtype:attempted-recon; sid:1000071; rev:2;)
+alert udp any any -> any [53,5353,5355,137] (msg:"Posible ataque WPAD"; content:"wpad"; nocase; classtype:attempted-recon; sid:1000070; rev:2;)
+alert tcp any any -> any [80,8080] (msg:"Posible ataque WPAD (HTTP/TCP)"; content:"wpad"; http_header; nocase; classtype:attempted-recon; sid:1000071; rev:3;)
+alert tcp any any -> any [80,8080] (msg:"Posible ataque WPAD (wpad.dat)"; content:"/wpad.dat"; http_uri; nocase; classtype:attempted-recon; sid:1000072; rev:1;)
 
 # --- Reglas adicionales The Fortress: fuga DoT y acceso a puertos internos ---
-alert tcp $HOME_NET any -> !$HOME_NET 853 (msg:"Posible fuga DNS-over-TLS (puerto 853) fuera de Tor"; flags:S,12; classtype:policy-violation; sid:1000080; rev:1;)
-alert tcp ![127.0.0.1] any -> $LOCAL_IP [3000,5335,5336,5350,9050,9051] (msg:"Intento de acceso externo a puerto interno de The Fortress"; flags:S,12; classtype:attempted-recon; sid:1000081; rev:1;)
+alert tcp $HOME_NET any -> !$HOME_NET 853 (msg:"Posible fuga DNS-over-TLS (puerto 853) fuera de Tor"; flags:S,12; classtype:policy-violation; sid:1000080; rev:2;)
+alert tcp ![127.0.0.1] any -> $LOCAL_IP [3000,5335,5336,5350,9050,9051] (msg:"Intento de acceso externo a puerto interno de The Fortress"; flags:S,12; classtype:attempted-recon; sid:1000081; rev:2;)

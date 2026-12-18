@@ -7,6 +7,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.6] - 2026-12-18
+
+### Fixed
+
+- **Snort verification aligned with rev 3 rules (`verify_snort.ps1`)**: the HTTP test now sends a request with `Host: wpad` to trigger SID `1000071` (`content:"wpad"; http_header`), checks SID `1000072` (`/wpad.dat` in `http_uri`), and moves the RDP test (`1000040`) to Loopback against `$LOCAL_IP:3389`, the real destination of the rule. Before, RDP was tested against the gateway and WPAD with `Host: facebook.com`, so both checks showed WARN even though the rules worked.
+- **Unified local rules (`config/local.rules`, `extras/snort/local.rules`)**: both copies now hold the same 32 rev 3 rules in ASCII and use `$GATEWAY_IP` in the DNS leak rules (`1000050`/`1000051`) instead of a fixed IP; `scripts/setup-snort.ps1` and `scripts/instalar-snort-opcional.ps1` install the same set.
+
+### Verified
+
+- **Snort 2.9.20 in production (2026-12-18)**: `SnortIDS` service (`Automatic`, `Running`), `snort.exe` active, `alert.ids` growing, `Snort_Health`, `Snort_LogRotate` and `Snort_Notify_Watcher` tasks correct, `integrity-check.ps1 -Verify` OK (49 files) and `verify_snort.ps1` **28/28 OK**. The inherited permissions of `C:\Snort\snort-notify.ps1` were restored (it only allowed `SERVICIO LOCAL` and blocked the manual push test).
+
 ## [2.2.5] - 2026-12-18
 
 ### Fixed

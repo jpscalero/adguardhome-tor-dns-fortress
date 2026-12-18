@@ -1,5 +1,5 @@
 # 🔍 Full Technical Audit — adguardhome-tor-dns-fortress
-> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.5) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
+> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.6) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
 
@@ -160,3 +160,23 @@ Review of the 18/12/2026 incident (Tor with no exit between 11:42 and 11:52 UTC 
 - `v2.2.5` release published with `fortress-v2.2.5.zip`, `SHA256SUMS` and SLSA attestation.
 - Fix commit `01ba1b2` (tag `v2.2.5`) and verification note commit `5ca42c1` on `main`; CI and CodeQL green.
 - Final suite: **28/28** on the real machine.
+
+## Annex — Revision 2.2.6: Snort IDS verification (2026-12-18)
+
+Review of the Snort 2.9.20 IDS in production and fix of the verification, the rules and the notifier permissions.
+
+### H4. Snort verification did not match the rev 3 rules — `[FIXED]`
+- **Cause:** the `SnortIDS` service, alerts and watchdog worked (0 failures in `verify_snort.ps1`), but two checks showed WARN: the RDP rule (`1000040`, rev 3) only alerts on traffic to `$LOCAL_IP:3389` and the test sent it to the gateway; the WPAD TCP rule (`1000071`, rev 3) looks for `wpad` in `http_header` and the test sent `Host: facebook.com` (`/wpad.dat` is covered by SID `1000072`). Also, `config/local.rules` was still on rev 2 (27 rules, with accents) while `extras/snort/local.rules` had rev 3 (32 rules, with a fixed router IP).
+- **Implemented solution:** `verify_snort.ps1` sends a request with `Host: wpad` (SID `1000071`), checks SID `1000072`, and tests RDP against `$LOCAL_IP:3389` on `\Device\NPF_Loopback` (SID `1000040`). `config/local.rules` and `extras/snort/local.rules` are identical: 32 rev 3 rules in ASCII and `$GATEWAY_IP` in `1000050`/`1000051`; the copy was deployed to `C:\Snort\rules\local.rules` (previous backup, `snort -T` OK with 32 rules and `SnortIDS` restart).
+
+### H5. `C:\Snort\snort-notify.ps1` without permissions for Administrators or SYSTEM — `[FIXED]`
+- **Cause:** the file had an explicit ACL only for `SERVICIO LOCAL:(RX)`. The watcher worked (it runs as `SERVICIO LOCAL`), but the manual test `snort-notify.ps1 -Test` failed with "Access denied" and check 6 of `verify_snort.ps1` failed.
+- **Implemented solution:** `icacls C:\Snort\snort-notify.ps1 /reset` restores the permissions inherited from `C:\Snort` (Users RX, SERVICIO LOCAL RX, Administrators F, SYSTEM F); the other files in `C:\Snort` already had correct ACLs.
+- **Verification:** the manual push test returns `OK: Notificacion manual enviada via tor-socks5`.
+
+### Note on repeated runs (`threshold.conf`)
+- `extras/snort/threshold.append` limits each SID per source between 60 and 300 s. Running `verify_snort.ps1` twice inside that window causes WARN messages about SIDs not seen (it is not an IDS failure). After restarting `SnortIDS` or waiting 5 minutes, the full run scores **28/28 OK**.
+
+### 2.2.6 release evidence
+- `SnortIDS` `Running`, `snort.exe` active, `alert.ids` growing, `Snort_Health`, `Snort_LogRotate` and `Snort_Notify_Watcher` tasks correct, `integrity-check.ps1 -Verify` OK (49 files), `test_fortress.ps1` **28/28** and `verify_snort.ps1` **28/28 OK** (including the `ntfy` push test).
+- Fix commit on `main`; CI and CodeQL green.

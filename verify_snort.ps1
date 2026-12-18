@@ -213,6 +213,29 @@ try {
     $null = $_
 }
 
+# 4c2. HTTP con Host: wpad (SID 1000071: content "wpad" en http_header)
+try {
+    $wpadIp = ([System.Net.Dns]::GetHostAddresses('example.com') | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1).IPAddressToString
+    if ($wpadIp) {
+        $wpadClient = New-Object System.Net.Sockets.TcpClient
+        try {
+            $arWpad = $wpadClient.BeginConnect($wpadIp, 80, $null, $null)
+            if ($arWpad.AsyncWaitHandle.WaitOne(2500, $false) -and $wpadClient.Connected) {
+                $wpadClient.EndConnect($arWpad)
+                $wpadStream = $wpadClient.GetStream()
+                $wpadReq = [System.Text.Encoding]::ASCII.GetBytes("GET / HTTP/1.1`r`nHost: wpad`r`nConnection: close`r`n`r`n")
+                $wpadStream.Write($wpadReq, 0, $wpadReq.Length)
+                $wpadStream.Flush()
+                Start-Sleep -Milliseconds 300
+            }
+        } finally {
+            try { $wpadClient.Close() } catch { $null = $_ }
+        }
+    }
+} catch {
+    $null = $_
+}
+
 # 4d. LLMNR (5355) y NBT-NS (137) con payload wpad hacia gateway
 $udp = New-Object System.Net.Sockets.UdpClient
 try {
@@ -250,16 +273,16 @@ if ($afterLen -gt $beforeLen -and $firedSids.Count -ge 4) {
 foreach ($expected in @(
     @{ Sid = '1000010'; Name = 'Regla ICMP (ping LAN)' },
     @{ Sid = '1000001'; Name = 'Regla Facebook (TCP/HTTP)' },
-    @{ Sid = '1000040'; Name = 'Regla RDP (:3389)' },
     @{ Sid = '1000061'; Name = 'Regla LLMNR (:5355)' },
     @{ Sid = '1000062'; Name = 'Regla NBT-NS (:137)' },
     @{ Sid = '1000070'; Name = 'Regla WPAD (UDP)' },
-    @{ Sid = '1000071'; Name = 'Regla WPAD (HTTP/TCP)' }
+    @{ Sid = '1000071'; Name = 'Regla WPAD (HTTP/TCP, Host: wpad)' },
+    @{ Sid = '1000072'; Name = 'Regla WPAD (/wpad.dat en http_uri)' }
 )) {
     if ($firedSids -contains $expected.Sid) {
         Write-CheckResult -Label "$($expected.Name) [SID $($expected.Sid)]" -Status 'OK'
     } else {
-        Write-CheckResult -Label "$($expected.Name) [SID $($expected.Sid)]" -Status 'WARN' -Detail 'No visto en la rafaga actual'
+        Write-CheckResult -Label "$($expected.Name) [SID $($expected.Sid)]" -Status 'WARN' -Detail 'No visto en la rafaga actual (event_filter limita repeticiones: espera 5 min o reinicia SnortIDS)'
     }
 }
 
@@ -286,6 +309,20 @@ if ($SkipLoopback) {
                 try { $c.Close() } catch { $null = $_ }
             }
         }
+        $lbLocalIp = ''
+        $confLocal = Select-String -Path $snortConf -Pattern '^ipvar\s+LOCAL_IP\s+(\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($confLocal -and $confLocal.Matches.Count -gt 0) { $lbLocalIp = $confLocal.Matches[0].Groups[1].Value }
+        if ($lbLocalIp) {
+            $cRdp = New-Object System.Net.Sockets.TcpClient
+            try {
+                $arRdp = $cRdp.BeginConnect($lbLocalIp, 3389, $null, $null)
+                [void]$arRdp.AsyncWaitHandle.WaitOne(450, $false)
+            } catch {
+                $null = $_
+            } finally {
+                try { $cRdp.Close() } catch { $null = $_ }
+            }
+        }
         $uLb = New-Object System.Net.Sockets.UdpClient
         try {
             $fbDns = [byte[]](0x22, 0x33, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x66, 0x61, 0x63, 0x65, 0x62, 0x6F, 0x6F, 0x6B, 0x03, 0x63, 0x6F, 0x6D, 0x00, 0x00, 0x01, 0x00, 0x01)
@@ -303,13 +340,13 @@ if ($SkipLoopback) {
         $lbAlert = Join-Path $lbDir 'alert.ids'
         $lbText = if (Test-Path $lbAlert) { Get-Content -Path $lbAlert -Encoding UTF8 -Raw } else { '' }
         $lbSids = @()
-        foreach ($sid in @('1000020', '1000030', '1000002')) {
+        foreach ($sid in @('1000020', '1000030', '1000002', '1000040')) {
             if ($lbText -match "\[1:${sid}:") { $lbSids += $sid }
         }
-        if ($lbSids.Count -eq 3) {
-            Write-CheckResult -Label 'Loopback TCP:80 (1000020), SSH:22 (1000030), DNS Facebook (1000002)' -Status 'OK'
+        if ($lbSids.Count -eq 4) {
+            Write-CheckResult -Label 'Loopback TCP:80 (1000020), SSH:22 (1000030), DNS Facebook (1000002), RDP:3389 a IP local (1000040)' -Status 'OK'
         } else {
-            Write-CheckResult -Label 'Loopback TCP:80 / SSH:22 / DNS Facebook' -Status 'WARN' -Detail ("Detectados: $($lbSids -join ', ')")
+            Write-CheckResult -Label 'Loopback TCP:80 / SSH:22 / DNS Facebook / RDP:3389 a IP local' -Status 'WARN' -Detail ("Detectados: $($lbSids -join ', ')")
         }
     } finally {
         if ($lbProc -and (-not $lbProc.HasExited)) {

@@ -7,7 +7,12 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso) y **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso), **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida) y **`2.2.6`** (verificación y reglas de Snort unificadas): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+
+## 2.2.6 — Verificación de Snort alineada con las reglas rev 3
+
+- **`verify_snort.ps1`**: prueba RDP hacia `$LOCAL_IP:3389` en Loopback (`SID 1000040`), envía `Host: wpad` para el `SID 1000071` y comprueba el `SID 1000072` (`/wpad.dat` en `http_uri`).
+- **Reglas unificadas (`config/local.rules`, `extras/snort/local.rules`)**: 32 reglas rev 3 en ASCII, con `$GATEWAY_IP` en lugar de la IP fija del router.
 
 ## 2.2.5 — DNS sin cortes cuando falla Tor
 

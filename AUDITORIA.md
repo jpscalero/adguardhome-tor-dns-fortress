@@ -1,7 +1,7 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
-> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.5) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
+> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.6) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global
 Todos los hallazgos críticos (C1 a C7) y de mejora (M1 a M20) han sido completamente subsanados. Los scripts de PowerShell cuentan con codificación UTF-8 con BOM y pasan la verificación de sintaxis con 0 errores en PowerShell 5.1 y 7; la plantilla maestra enruta el 100% del tráfico DNS upstream a través del proxy SOCKS5 de Tor; el arbitraje del puerto 53 opera con lista blanca estricta; los clientes Node.js implementan agentes HTTP dedicados, gestión de señales y backoff; y la documentación incluye políticas de seguridad, riesgos operativos y changelog formal.
@@ -154,3 +154,23 @@ Revisión del incidente del 18/12/2026 (Tor sin salida entre las 11:42 y las 11:
 - Release `v2.2.5` publicada con `fortress-v2.2.5.zip`, `SHA256SUMS` y atestación SLSA.
 - Commit de la corrección `01ba1b2` (tag `v2.2.5`) y commit de la nota de verificación `5ca42c1` en `main`; CI y CodeQL en verde.
 - Suite final: **28/28** en el equipo real.
+
+## Anexo — Revisión 2.2.6: verificación de Snort IDS (2026-12-18)
+
+Revisión del IDS Snort 2.9.20 en producción y corrección de la verificación, de las reglas y de los permisos del notificador.
+
+### H4. La verificación de Snort no coincidía con las reglas rev 3 — `[CORREGIDO]`
+- **Causa:** el servicio `SnortIDS`, las alertas y el watchdog funcionaban (0 fallos en `verify_snort.ps1`), pero dos checks daban AVISO: la regla RDP (`1000040`, rev 3) solo alerta del tráfico hacia `$LOCAL_IP:3389` y la prueba lo enviaba a la puerta de enlace; la regla WPAD TCP (`1000071`, rev 3) busca `wpad` en `http_header` y la prueba enviaba `Host: facebook.com` (el `/wpad.dat` lo cubre el SID `1000072`). Además, `config/local.rules` seguía en la rev 2 (27 reglas, con acentos) mientras `extras/snort/local.rules` tenía la rev 3 (32 reglas, con la IP del router fija).
+- **Solución implementada:** `verify_snort.ps1` envía una petición con `Host: wpad` (SID `1000071`), comprueba el SID `1000072` y prueba RDP contra `$LOCAL_IP:3389` en `\Device\NPF_Loopback` (SID `1000040`). `config/local.rules` y `extras/snort/local.rules` son idénticos: 32 reglas rev 3 en ASCII y `$GATEWAY_IP` en `1000050`/`1000051`; se desplegó la copia en `C:\Snort\rules\local.rules` (respaldo previo, `snort -T` OK con 32 reglas y reinicio de `SnortIDS`).
+
+### H5. `C:\Snort\snort-notify.ps1` sin permisos para Administradores ni SYSTEM — `[CORREGIDO]`
+- **Causa:** el archivo tenía una ACL explícita solo para `SERVICIO LOCAL:(RX)`. El watcher funcionaba (corre como `SERVICIO LOCAL`), pero la prueba manual `snort-notify.ps1 -Test` fallaba con «Acceso denegado» y el check 6 de `verify_snort.ps1` daba FAIL.
+- **Solución implementada:** `icacls C:\Snort\snort-notify.ps1 /reset` restaura los permisos heredados de `C:\Snort` (Usuarios RX, SERVICIO LOCAL RX, Administradores F, SYSTEM F); el resto de archivos de `C:\Snort` ya tenían ACL correctas.
+- **Verificación:** la prueba manual push devuelve `OK: Notificacion manual enviada via tor-socks5`.
+
+### Nota sobre repeticiones (`threshold.conf`)
+- `extras/snort/threshold.append` limita cada SID por origen entre 60 y 300 s. Ejecutar `verify_snort.ps1` dos veces dentro de esa ventana provoca AVISOS de SID no vistos (no es un fallo del IDS). Tras reiniciar `SnortIDS` o esperar 5 minutos, la pasada completa da **28/28 OK**.
+
+### Evidencia de la versión 2.2.6
+- `SnortIDS` `Running`, `snort.exe` activo, `alert.ids` creciendo, tareas `Snort_Health`, `Snort_LogRotate` y `Snort_Notify_Watcher` correctas, `integrity-check.ps1 -Verify` OK (49 ficheros), `test_fortress.ps1` **28/28** y `verify_snort.ps1` **28/28 OK** (incluida la prueba push `ntfy`).
+- Commit de la corrección en `main`; CI y CodeQL en verde.
