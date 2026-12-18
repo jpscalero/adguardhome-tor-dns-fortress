@@ -7,7 +7,12 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base `2.2.2` plus patches **`2.2.3`** (Snort IDS) and **`2.2.4`** (one-step install): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install) and **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+
+## 2.2.5 — DNS without outages when Tor fails
+
+- **Failsafe with real DNS probe (`scripts/failsafe-dns.ps1`)**: checks that AdGuard Home not only opens port 53 but actually resolves real names (UDP 53 query to `127.0.0.1`). If it answers but does not resolve (DoH/Tor bridge down), it enables emergency mode with public DNS (`1.1.1.1`/`1.0.0.1`) and anti-leak rules disabled; when it recovers, it returns to `127.0.0.1` only and re-enables the rules.
+- **Watchdog restarts Tor when its exit fails (`scripts/watchdog.ps1`)**: after 2 consecutive audits with the Tor exit failing (even if port 9050 stays open), it restarts the `tor` service with a 5-minute cooldown between restarts.
 
 ## 2.2.4 — One-step install for beginners
 

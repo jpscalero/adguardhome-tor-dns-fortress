@@ -163,6 +163,7 @@ $torPortOpen = $false
 $lastTorRestart = $null
 $lastTorDownEvent = $null
 $torDownReported = $false
+$torExitFailCount = 0
 $lastAghRestart = $null
 $lastBridgeRestart = $null
 $lastDecoyStart = $null
@@ -743,8 +744,29 @@ while ($true) {
                     }
 
                     if (-not $pipe.TorPort -or ($pipe.TorExit -and -not $pipe.TorExit.Success)) {
-                        Write-WatchdogLog "WARN" "Salida Tor no sana; no se reinicia automaticamente en la auditoria (evita bloqueos del watchdog)."
-                        Add-FortressEvent -Code 'TOR_EXIT_FAIL' -Level 'WARN' -Message "Salida Tor fallida: $torDetail" -AdGuardDir $AdGuardDir
+                        $torExitFailCount++
+                        Write-WatchdogLog "WARN" "Salida Tor no sana (Fallo $torExitFailCount de 2): $torDetail"
+                        if ($torExitFailCount -ge 2 -and (Test-RepairCooldown -Last $lastTorRestart -Seconds 300)) {
+                            Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando Tor Service tras 2 auditorias con salida fallida..."
+                            Add-FortressEvent -Code 'TOR_RESTART' -Level 'WARN' -Message 'Salida Tor fallida en 2 auditorias; reinicio de Tor.' -AdGuardDir $AdGuardDir
+                            $lastTorRestart = Get-Date
+                            $torExitFailCount = 0
+                            try {
+                                Stop-Service -Name "tor" -Force -ErrorAction SilentlyContinue
+                                Start-Sleep -Seconds 2
+                                $torCheckStop = Get-Service -Name "tor" -ErrorAction SilentlyContinue
+                                if ($torCheckStop -and $torCheckStop.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped) {
+                                    Get-Process -Name "tor" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                                    Start-Sleep -Seconds 1
+                                }
+                                Start-Service -Name "tor" -ErrorAction SilentlyContinue
+                                Start-Sleep -Seconds 5
+                            } catch { }
+                        } else {
+                            Add-FortressEvent -Code 'TOR_EXIT_FAIL' -Level 'WARN' -Message "Salida Tor fallida: $torDetail" -AdGuardDir $AdGuardDir
+                        }
+                    } else {
+                        $torExitFailCount = 0
                     }
 
                     if (-not $pipe.BridgePort -or ($pipe.BridgeDns -and -not $pipe.BridgeDns.Success)) {

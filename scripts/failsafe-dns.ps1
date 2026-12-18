@@ -6,10 +6,11 @@
     Se ejecuta cada 2 minutos desde el Programador de tareas (SYSTEM) y mantiene
     coherentes tres cosas: resolucion local, DNS del sistema y reglas anti-fuga.
 
-      - AdGuard responde y las reglas estan apagadas -> restaura MODO FORTALEZA
+      - AdGuard responde y ADEMAS resuelve nombres reales -> restaura MODO FORTALEZA
         (DNS 127.0.0.1 + reglas de bloqueo activas).
-      - AdGuard NO responde -> MODO EMERGENCIA: apaga las reglas anti-fuga y pone
-        DNS publico para no dejar el equipo sin resolucion.
+      - AdGuard NO responde o responde pero NO resuelve (puente DoH/Tor caido) ->
+        MODO EMERGENCIA: apaga las reglas anti-fuga y pone DNS publico para no
+        dejar el equipo sin Internet.
 
     Si AdGuard responde, restaura IPv4 127.0.0.1 en todos los adaptadores
     fisicos presentes, incluida Wi-Fi, aunque DHCP haya puesto un DNS publico:
@@ -110,6 +111,44 @@ function Test-AdGuard53 {
             if ($client) { try { $client.Close() } catch { } }
         }
         if ($i -lt $ProbeAttempts) { Start-Sleep -Seconds $ProbeDelaySeconds }
+    }
+    return $false
+}
+
+function Test-AdGuardResolves {
+    # Prueba real de resolucion contra AdGuard (127.0.0.1:53, UDP).
+    # Devuelve $true si al menos un nombre conocido devuelve NOERROR con respuestas.
+    # Evita el falso positivo de 'TCP 53 abierto pero upstream/puente caido'.
+    param(
+        [string[]]$Names = @('example.com', 'www.wikipedia.org'),
+        [int]$TimeoutMs = 4000
+    )
+    foreach ($name in $Names) {
+        $udp = $null
+        try {
+            $labels = @()
+            foreach ($label in $name.Split('.')) {
+                $lb = [System.Text.Encoding]::ASCII.GetBytes($label)
+                $labels += [byte]$lb.Length
+                $labels += $lb
+            }
+            $labels += [byte]0
+            $query = [byte[]](@(0x46, 0x53, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00) + $labels + @(0x00, 0x01, 0x00, 0x01))
+            $udp = New-Object System.Net.Sockets.UdpClient
+            $udp.Client.ReceiveTimeout = $TimeoutMs
+            $udp.Connect('127.0.0.1', 53)
+            [void]$udp.Send($query, $query.Length)
+            $remote = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+            $resp = $udp.Receive([ref]$remote)
+            if ($resp.Length -ge 12) {
+                $rcode = $resp[3] -band 0x0F
+                $ancount = ([int]$resp[6] * 256) + [int]$resp[7]
+                if ($rcode -eq 0 -and $ancount -gt 0) { return $true }
+            }
+        } catch {
+        } finally {
+            if ($udp) { try { $udp.Close() } catch { } }
+        }
     }
     return $false
 }
@@ -296,14 +335,20 @@ try {
     }
 
     $adguardUp = Test-AdGuard53
+    $adguardResolves = $false
+    if ($adguardUp) { $adguardResolves = Test-AdGuardResolves }
     $rulesState = Get-FortressRulesState
     $service = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
 
     if ($Trace) {
-        Write-FailsafeLog ("traza: adguard_53={0} reglas={1} servicio={2}" -f $adguardUp, $rulesState, $(if ($service) { $service.Status } else { 'ausente' }))
+        Write-FailsafeLog ("traza: adguard_53={0} adguard_resuelve={1} reglas={2} servicio={3}" -f $adguardUp, $adguardResolves, $rulesState, $(if ($service) { $service.Status } else { 'ausente' }))
     }
 
-    if ($adguardUp) {
+    if ($adguardUp -and (-not $adguardResolves)) {
+        Write-FailsafeLog 'AdGuard responde en 53 pero no resuelve nombres (puente/upstream caido).'
+    }
+
+    if ($adguardUp -and $adguardResolves) {
         $rulesChanged = ($rulesState -ne 'on')
         if ($rulesChanged) {
             Write-FailsafeLog ("MODO FORTALEZA: AdGuard responde en 53 y las reglas estan {0}. Restaurando." -f $rulesState)
@@ -333,9 +378,9 @@ try {
         }
     }
 
-    Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no responde; DNS publico y reglas anti-fuga desactivadas'
+    Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no resuelve; DNS publico y reglas anti-fuga desactivadas'
     if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
-        [void](Send-FortressAlert -Code 'FAILSAFE_EMERGENCY' -Level 'ERROR' -Message 'AdGuard no responde; DNS publico activo y reglas anti-fuga desactivadas.' -AdGuardDir $AdGuardDir)
+        [void](Send-FortressAlert -Code 'FAILSAFE_EMERGENCY' -Level 'ERROR' -Message 'AdGuard no resuelve; DNS publico activo y reglas anti-fuga desactivadas.' -AdGuardDir $AdGuardDir)
     }
     Set-FortressRules $false
     [void](Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @())

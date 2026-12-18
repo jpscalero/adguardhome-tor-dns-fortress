@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.4** — One-step install with **`INSTALAR-TODO.cmd`** (downloads AdGuard Home, Tor and GoodbyeDPI and leaves everything ready without manual steps), panel password kept out of the logs, and native passive **Snort 2.9.x Win64 IDS** integration (`setup-snort.ps1`, Tor-routed DPAPI `ntfy` alerts, `watchdog.ps1` supervision, `COMPROBAR_SNORT.cmd`, and `revert_snort.ps1`). Built on `2.2.2` and the [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
+> **Current version: 2.2.5** — Fixes DNS loss when Tor fails: the failsafe now checks real resolution through AdGuard Home (not only port 53) and switches to emergency mode when the DoH/Tor bridge cannot resolve, and the watchdog restarts Tor when its exit fails even if port 9050 stays open. Includes one-step install with **`INSTALAR-TODO.cmd`** (downloads AdGuard Home, Tor and GoodbyeDPI and leaves everything ready without manual steps), panel password kept out of the logs, and native passive **Snort 2.9.x Win64 IDS** integration (`setup-snort.ps1`, Tor-routed DPAPI `ntfy` alerts, `watchdog.ps1` supervision, `COMPROBAR_SNORT.cmd`, and `revert_snort.ps1`). Built on `2.2.2` and the [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
 
 [English](README.en.md) · [Español](README.md)
 

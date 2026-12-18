@@ -6,6 +6,13 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.5] - 2026-12-18
+
+### Corregido
+
+- **Failsafe DNS con sonda de resolución real (`scripts/failsafe-dns.ps1`)**: además de comprobar que AdGuard Home abre el puerto 53 (TCP), hace una consulta DNS real (UDP 53 a `127.0.0.1`) de nombres conocidos. Si AdGuard responde pero no resuelve (puente DoH/Tor caído), pasa a **modo emergencia** (DNS público `1.1.1.1`/`1.0.0.1` y reglas anti-fuga desactivadas) para no dejar el equipo sin Internet; cuando vuelve a resolver, restaura solo el modo fortaleza (`127.0.0.1` + reglas). Antes, una caída de Tor con AdGuard vivo dejaba el DNS sin respuesta y el equipo sin Internet sin activar la emergencia.
+- **Reinicio de Tor por salida fallida (`scripts/watchdog.ps1`)**: si la auditoría de extremo a extremo detecta la salida de Tor caída en 2 auditorías seguidas (aunque el puerto SOCKS5 9050 siga abierto), reinicia el servicio `tor` con una espera de 5 minutos entre reinicios. Antes solo se reiniciaba si el puerto 9050 estaba cerrado.
+
 ## [2.2.4] - 2026-12-14
 
 ### Añadido

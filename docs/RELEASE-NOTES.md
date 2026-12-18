@@ -7,7 +7,12 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base `2.2.2` más los parches **`2.2.3`** (Snort IDS) y **`2.2.4`** (instalación en un paso): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso) y **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+
+## 2.2.5 — DNS sin cortes cuando falla Tor
+
+- **Failsafe con sonda DNS real (`scripts/failsafe-dns.ps1`)**: comprueba que AdGuard Home no solo abre el puerto 53, sino que resuelve nombres reales (consulta UDP 53 a `127.0.0.1`). Si responde pero no resuelve (puente DoH/Tor caído), activa el modo emergencia con DNS público (`1.1.1.1`/`1.0.0.1`) y reglas anti-fuga desactivadas; al recuperarse, vuelve solo a `127.0.0.1` y reactiva las reglas.
+- **Watchdog reinicia Tor si su salida falla (`scripts/watchdog.ps1`)**: tras 2 auditorías seguidas con la salida de Tor caída (aunque el puerto 9050 siga abierto), reinicia el servicio `tor` con una espera de 5 minutos entre reinicios.
 
 ## 2.2.4 — Instalación en un paso para principiantes
 

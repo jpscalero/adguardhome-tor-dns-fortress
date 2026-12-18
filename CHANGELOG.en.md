@@ -7,6 +7,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.5] - 2026-12-18
+
+### Fixed
+
+- **Failsafe DNS with a real resolution probe (`scripts/failsafe-dns.ps1`)**: besides checking that AdGuard Home opens port 53 (TCP), it sends a real DNS query (UDP 53 to `127.0.0.1`) for known names. If AdGuard answers but does not resolve (DoH/Tor bridge down), it switches to **emergency mode** (public DNS `1.1.1.1`/`1.0.0.1` and anti-leak rules disabled) so the computer keeps Internet access; when resolution returns, it restores fortress mode only (`127.0.0.1` + rules). Before, a Tor outage with AdGuard alive left DNS unanswered and the computer offline without triggering emergency mode.
+- **Tor restart on failed exit (`scripts/watchdog.ps1`)**: if the end-to-end audit finds the Tor exit failing in 2 consecutive audits (even if SOCKS5 port 9050 stays open), it restarts the `tor` service with a 5-minute cooldown between restarts. Before, it only restarted when port 9050 was closed.
+
 ## [2.2.4] - 2026-12-14
 
 ### Added
