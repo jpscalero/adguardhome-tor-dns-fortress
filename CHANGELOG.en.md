@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Failsafe DNS with a real resolution probe (`scripts/failsafe-dns.ps1`)**: besides checking that AdGuard Home opens port 53 (TCP), it sends a real DNS query (UDP 53 to `127.0.0.1`) for known names. If AdGuard answers but does not resolve (DoH/Tor bridge down), it switches to **emergency mode** (public DNS `1.1.1.1`/`1.0.0.1` and anti-leak rules disabled) so the computer keeps Internet access; when resolution returns, it restores fortress mode only (`127.0.0.1` + rules). Before, a Tor outage with AdGuard alive left DNS unanswered and the computer offline without triggering emergency mode.
 - **Tor restart on failed exit (`scripts/watchdog.ps1`)**: if the end-to-end audit finds the Tor exit failing in 2 consecutive audits (even if SOCKS5 port 9050 stays open), it restarts the `tor` service with a 5-minute cooldown between restarts. Before, it only restarted when port 9050 was closed.
 
+### Verified
+
+- **Real machine (2026-12-18)**: the `scripts/test_fortress.ps1` suite passes **28/28**. The deployed scripts still on older versions (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) were updated, the SHA-256 manifest was regenerated with `integrity-check.ps1 -Create` (49 files), and `data\adguard-home.sha256` was updated to the signed AdGuard Home v1.0.2 binary. DNS, HTTPS, Tor, DoH bridge and watchdog were checked and work.
+
 ## [2.2.4] - 2026-12-14
 
 ### Added

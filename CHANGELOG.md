@@ -13,6 +13,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 - **Failsafe DNS con sonda de resolución real (`scripts/failsafe-dns.ps1`)**: además de comprobar que AdGuard Home abre el puerto 53 (TCP), hace una consulta DNS real (UDP 53 a `127.0.0.1`) de nombres conocidos. Si AdGuard responde pero no resuelve (puente DoH/Tor caído), pasa a **modo emergencia** (DNS público `1.1.1.1`/`1.0.0.1` y reglas anti-fuga desactivadas) para no dejar el equipo sin Internet; cuando vuelve a resolver, restaura solo el modo fortaleza (`127.0.0.1` + reglas). Antes, una caída de Tor con AdGuard vivo dejaba el DNS sin respuesta y el equipo sin Internet sin activar la emergencia.
 - **Reinicio de Tor por salida fallida (`scripts/watchdog.ps1`)**: si la auditoría de extremo a extremo detecta la salida de Tor caída en 2 auditorías seguidas (aunque el puerto SOCKS5 9050 siga abierto), reinicia el servicio `tor` con una espera de 5 minutos entre reinicios. Antes solo se reiniciaba si el puerto 9050 estaba cerrado.
 
+### Verificado
+
+- **Equipo real (2026-12-18)**: la suite `scripts/test_fortress.ps1` da **28/28**. Se actualizaron los scripts desplegados que seguían en versiones anteriores (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`), se regeneró el manifiesto SHA-256 con `integrity-check.ps1 -Create` (49 ficheros) y se actualizó `data\adguard-home.sha256` al binario firmado AdGuard Home v1.0.2. DNS, HTTPS, Tor, puente DoH y watchdog comprobados en funcionamiento.
+
 ## [2.2.4] - 2026-12-14
 
 ### Añadido
