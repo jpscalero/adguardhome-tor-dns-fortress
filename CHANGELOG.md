@@ -6,6 +6,16 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Corregido
+
+- **`scripts/test_fortress.ps1` sin Administrador producía fallos falsos (commit `e3487c3`)**: al ejecutarlo desde una consola de PowerShell no elevada, la ACL protegida de `C:\AdGuardHome` hacía fallar lecturas y consultas con "Acceso denegado" y la suite marcaba 21/28 aunque el equipo estuviera bien (AVISO en el check 14 "tarea del failsafe" sin tareas detectadas; ERROR en el check 16 al comprobar `AdGuardHome.exe`; ERROR en el check 20 en `Get-Acl`/recuperación; FAILED en el check 21 con "hashes alterados"; FAILED en el check 23 con "puente detenido"). Ahora el script comprueba si se ejecuta como Administrador (`WindowsPrincipal.IsInRole`) y, si no, se relanza en una ventana elevada con UAC (`Start-Process -Verb RunAs`, `-NoExit` para conservar la salida) y termina con código 1; si se cancela la elevación, indica usar `COMPROBAR.cmd` o PowerShell como Administrador. El check 16 usa `$env:FORTRESS_DIR` (por defecto `C:\AdGuardHome`) y `Test-Path -LiteralPath ... -ErrorAction SilentlyContinue` para no abortar por permisos. Sin cambios en el resto de comprobaciones ni en `COMPROBAR.cmd`.
+
+### Verificado
+
+- **Equipo real (2026-12-18)**: con el script elevado, `test_fortress.ps1` **28/28** e `integrity-check.ps1 -Verify` **49 ficheros sin cambios**; `integrity-check.ps1 -Create` regeneró `fortress.manifest.json` y `config\baseline` tras desplegar `C:\AdGuardHome\test_fortress.ps1`. CI y CodeQL en verde en `main` (`e3487c3`).
+
 ## [2.2.7] - 2026-12-18
 
 ### Añadido
