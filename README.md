@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md)
 
-> **Versión actual: 2.2.7** — **Snort 2.9.x Win64 IDS** da un salto: pasa de 32 a **55 reglas locales** (fuerza bruta SSH/RDP, escaneos y flood ICMP, accesos remotos desde fuera de la LAN, Telnet/FTP/SMB/RDP/VNC/SSDP hacia Internet, puertos de backdoor, exfiltración ICMP, user-agents y descargas `.exe`/`.ps1`/`.bat`), el multicast local entra en `HOME_NET` para evitar falsos positivos y se añade el **gestor de Snort** (`GESTOR_SNORT.cmd` + `snort-manager.ps1`) con 12 opciones: estado, alertas, reglas, configuración, verificación, servicio, rotación, notificaciones, integridad, informe, tareas y ayuda. Mantiene la instalación en un paso con **`INSTALAR-TODO.cmd`**, el failsafe DNS con sonda real y el reinicio de Tor del watchdog (2.2.5) y la verificación de Snort alineada con las reglas (2.2.6). Sobre la base de `2.2.2` y el [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.md).
+> **Versión actual: 2.2.8** — parche de verificación: `scripts/test_fortress.ps1` se autoeleva con UAC si se ejecuta sin Administrador y deja de dar fallos falsos por «Acceso denegado» (checks 14, 16, 20, 21 y 23), y el check 16 lee el binario con `Test-Path` seguro. Mantiene la 2.2.7: **Snort 2.9.x Win64 IDS** da un salto: pasa de 32 a **55 reglas locales** (fuerza bruta SSH/RDP, escaneos y flood ICMP, accesos remotos desde fuera de la LAN, Telnet/FTP/SMB/RDP/VNC/SSDP hacia Internet, puertos de backdoor, exfiltración ICMP, user-agents y descargas `.exe`/`.ps1`/`.bat`), el multicast local entra en `HOME_NET` para evitar falsos positivos y se añade el **gestor de Snort** (`GESTOR_SNORT.cmd` + `snort-manager.ps1`) con 12 opciones: estado, alertas, reglas, configuración, verificación, servicio, rotación, notificaciones, integridad, informe, tareas y ayuda. Mantiene la instalación en un paso con **`INSTALAR-TODO.cmd`**, el failsafe DNS con sonda real y el reinicio de Tor del watchdog (2.2.5) y la verificación de Snort alineada con las reglas (2.2.6). Sobre la base de `2.2.2` y el [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.md).
 
 > [!IMPORTANT]
 > **Dos releases independientes.** El DNS (AdGuard Home + Tor + Unbound + GoodbyeDPI) se publica en este repositorio; **Snort IDS** tiene repositorio y release propios: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress). Snort funciona **solo** (modo autónomo, sin AdGuard/Tor/GoodbyeDPI) o **junto a The Fortress** (modo conjunto, con ntfy vía Tor); el modo se detecta automáticamente. Aquí Snort sigue integrado en `INSTALAR-TODO.cmd` y en el release de Fortaleza DNS.
@@ -304,6 +304,12 @@ Detalles y límites en [docs/ANALYZER.md](docs/ANALYZER.md).
 - **Descargas y credenciales automáticas (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: descarga y extrae los componentes de forma idempotente (`-SoloLista`, `-Force`) y crea el usuario y la contraseña del panel por `/control/install/configure`, sin navegador.
 - **Contraseña fuera de los registros**: `instalar-todo.log` ya no contiene la contraseña del panel. Solo se guarda en `C:\AdGuardHome\PANEL-CREDENCIALES.txt` y en `config\.env`.
 - **`LEEME-PRIMERO.txt`** con los 4 pasos de instalación dentro del paquete.
+
+## 🔎 Novedades de la 2.2.8 — `test_fortress.ps1` sin Administrador
+
+- **Autoelevación del test (`scripts/test_fortress.ps1`)**: si no se ejecuta como Administrador, se relanza en una ventana elevada con UAC (`-NoExit` para conservar el resultado) y termina con código 1; si se cancela el UAC, explica cómo ejecutarlo (`COMPROBAR.cmd` o PowerShell como Administrador).
+- **Sin fallos falsos por permisos**: antes, la ACL de `C:\AdGuardHome` provocaba «Acceso denegado» en los checks 14, 16, 20, 21 y 23 (21/28) aunque el equipo estuviera correcto. El check 16 usa `$env:FORTRESS_DIR` (por defecto `C:\AdGuardHome`) y `Test-Path -LiteralPath ... -ErrorAction SilentlyContinue`.
+- **Verificado**: `test_fortress.ps1` 28/28 en elevado, `integrity-check.ps1 -Verify` 49 ficheros sin cambios y manifiesto regenerado (`-Create`). Detalle en `CHANGELOG.md` y en el hallazgo H8 de `AUDITORIA.md`.
 
 ## 🔎 Novedades de la 2.2.7 — Snort más fuerte y gestor completo
 

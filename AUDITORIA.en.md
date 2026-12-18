@@ -1,5 +1,5 @@
 # 🔍 Full Technical Audit — adguardhome-tor-dns-fortress
-> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.7 + test_fortress fix) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
+> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.8) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
 
@@ -196,7 +196,7 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 - `snort -T` OK with **55 rules**; `SnortIDS` `Running`; `alert.ids` growing; manager tested; report generated in `C:\Snort\log\informe-snort-*.txt`; `verify_snort.ps1` **28/28 OK**.
 - Commit on `main`; CI and CodeQL green.
 
-## Annex — Post-2.2.7 fix: `test_fortress.ps1` without Administrator (2026-12-18)
+## Annex — 2.2.8 review: `test_fortress.ps1` without Administrator (2026-12-18)
 
 ### H8. The suite reported false failures when run without privileges — `[FIXED]`
 - **Cause:** `scripts/test_fortress.ps1` did not check whether the session was Administrator. When run from a non-elevated PowerShell (for example, `...\adguard dns\scripts\test_fortress.ps1`), the ACL of `C:\AdGuardHome` denied reading `AdGuardHome.exe`, `Get-Acl` and `integrity-check.ps1`, and the DoH bridge process (SYSTEM) was not visible: the suite reported **21/28** with false errors or warnings in checks 14 (failsafe task "none registered"), 16 (`Test-Path` "Access denied" on `AdGuardHome.exe`), 20 (`Get-Acl`/recovery "invalid operation"), 21 ("hashes altered") and 23 ("bridge stopped"). The service, tasks, bridge and manifest were actually correct.
@@ -204,5 +204,5 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 - **Deployment:** `scripts/test_fortress.ps1` updated on `main` (commit `e3487c3`), copied to `C:\AdGuardHome\test_fortress.ps1` and synced in the local working copy; `integrity-check.ps1 -Create` regenerated `fortress.manifest.json` and `config\baseline` (49 files).
 - **Verification:** `test_fortress.ps1` **28/28** when elevated; `integrity-check.ps1 -Verify` **49 files unchanged**; `snort -T` and `verify_snort.ps1` unchanged; CI and CodeQL green on `e3487c3`. The non-Administrator path (UAC prompt and elevated window) was not launched interactively to avoid opening a UAC prompt in the user's session; syntax was validated with 0 errors and behaviour was validated when elevated.
 
-### Post-2.2.7 fix evidence
+### 2.2.8 release evidence
 - Machine state after the change: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` and `npcap` `Running`; `AdGuardHome_Fortress_Failsafe` task `Ready` (last result 0) and `AdGuardHome_Fortress_DoHBridge` `Running`; `test_fortress.ps1` **28/28**; integrity **49/49**; CI and CodeQL green on `main` (`e3487c3`).

@@ -7,7 +7,14 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso), **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida), **`2.2.6`** (verificación y reglas de Snort unificadas) y **`2.2.7`** (Snort ampliado a 55 reglas y gestor de Snort): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso), **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida), **`2.2.6`** (verificación y reglas de Snort unificadas), **`2.2.7`** (Snort ampliado a 55 reglas y gestor de Snort) y **`2.2.8`** (autoelevación de `test_fortress.ps1` y fin de los fallos falsos sin Administrador): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+
+## 2.2.8 — `test_fortress.ps1` se eleva solo y deja de dar fallos falsos
+
+- **Autoelevación del test (`scripts/test_fortress.ps1`)**: si se ejecuta sin permisos de Administrador, comprueba el rol (`WindowsPrincipal.IsInRole`) y se relanza en una ventana elevada con UAC (`Start-Process -Verb RunAs`, `-NoExit` para conservar la salida); si se cancela el UAC, indica usar `COMPROBAR.cmd` o PowerShell como Administrador. Antes, la ACL de `C:\AdGuardHome` provocaba «Acceso denegado» y fallos falsos en los checks 14, 16, 20, 21 y 23 (21/28) aunque el equipo estuviera bien.
+- **Check 16 más seguro**: usa `$env:FORTRESS_DIR` (por defecto `C:\AdGuardHome`) y `Test-Path -LiteralPath ... -ErrorAction SilentlyContinue` para no abortar por permisos.
+- **Auditoría y changelog**: hallazgo H8 en `AUDITORIA.md`/`AUDITORIA.en.md` y corrección documentada en `CHANGELOG.md`/`CHANGELOG.en.md`.
+- **Verificado**: `test_fortress.ps1` **28/28** en elevado, `integrity-check.ps1 -Verify` **49 ficheros sin cambios** y manifiesto y copia base regenerados con `integrity-check.ps1 -Create`; CI y CodeQL en verde.
 
 ## 2.2.7 — Snort más fuerte y gestor completo
 

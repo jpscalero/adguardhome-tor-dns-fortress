@@ -1,7 +1,7 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
-> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.7 + fix test_fortress) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
+> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.8) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global
 Todos los hallazgos críticos (C1 a C7) y de mejora (M1 a M20) han sido completamente subsanados. Los scripts de PowerShell cuentan con codificación UTF-8 con BOM y pasan la verificación de sintaxis con 0 errores en PowerShell 5.1 y 7; la plantilla maestra enruta el 100% del tráfico DNS upstream a través del proxy SOCKS5 de Tor; el arbitraje del puerto 53 opera con lista blanca estricta; los clientes Node.js implementan agentes HTTP dedicados, gestión de señales y backoff; y la documentación incluye políticas de seguridad, riesgos operativos y changelog formal.
@@ -190,7 +190,7 @@ Revisión del IDS Snort 2.9.20 en producción y corrección de la verificación,
 - `snort -T` OK con **55 reglas**; `SnortIDS` `Running`; `alert.ids` creciendo; gestor probado; informe generado en `C:\Snort\log\informe-snort-*.txt`; `verify_snort.ps1` **28/28 OK**.
 - Commit en `main`; CI y CodeQL en verde.
 
-## Anexo — Corrección posterior a 2.2.7: `test_fortress.ps1` sin Administrador (2026-12-18)
+## Anexo — Revisión 2.2.8: `test_fortress.ps1` sin Administrador (2026-12-18)
 
 ### H8. La suite daba fallos falsos al ejecutarse sin privilegios — `[CORREGIDO]`
 - **Causa:** `scripts/test_fortress.ps1` no comprobaba si la sesión era de Administrador. Al ejecutarlo desde PowerShell sin elevar (por ejemplo, `...\adguard dns\scripts\test_fortress.ps1`), la ACL de `C:\AdGuardHome` denegaba la lectura de `AdGuardHome.exe`, `Get-Acl` y `integrity-check.ps1`, y el proceso del puente DoH (SYSTEM) no era visible: la suite daba **21/28** con errores o avisos falsos en los checks 14 (tarea del failsafe "ninguna registrada"), 16 (`Test-Path` con "Acceso denegado" en `AdGuardHome.exe`), 20 (`Get-Acl`/recuperación con "operación no válida"), 21 ("hashes alterados") y 23 ("puente detenido"). En realidad el servicio, las tareas, el puente y el manifiesto estaban correctos.
@@ -198,5 +198,5 @@ Revisión del IDS Snort 2.9.20 en producción y corrección de la verificación,
 - **Despliegue:** `scripts/test_fortress.ps1` actualizado en `main` (commit `e3487c3`), copiado a `C:\AdGuardHome\test_fortress.ps1` y sincronizado en la copia local de trabajo; `integrity-check.ps1 -Create` regeneró `fortress.manifest.json` y `config\baseline` (49 ficheros).
 - **Verificación:** `test_fortress.ps1` **28/28** en elevado; `integrity-check.ps1 -Verify` **49 ficheros sin cambios**; `snort -T` y `verify_snort.ps1` sin cambios; CI y CodeQL en verde en `e3487c3`. La ruta sin Administrador (aviso UAC y ventana elevada) no se lanzó de forma interactiva para no abrir un UAC en la sesión del usuario; se validó la sintaxis con 0 errores y el comportamiento en elevado.
 
-### Evidencia de la corrección (post-2.2.7)
+### Evidencia de la versión 2.2.8
 - Estado del equipo tras el cambio: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` y `npcap` `Running`; tarea `AdGuardHome_Fortress_Failsafe` `Ready` (último resultado 0) y `AdGuardHome_Fortress_DoHBridge` `Running`; `test_fortress.ps1` **28/28**; integridad **49/49**; CI y CodeQL en verde en `main` (`e3487c3`).

@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.7** — **Snort 2.9.x Win64 IDS** gets a major boost: from 32 to **55 local rules** (SSH/RDP brute force, scans and ICMP floods, remote access from outside the LAN, Telnet/FTP/SMB/RDP/VNC/SSDP to the Internet, backdoor ports, ICMP exfiltration, user agents and `.exe`/`.ps1`/`.bat` downloads), local multicast is now part of `HOME_NET` to avoid false positives, and a **Snort manager** (`GESTOR_SNORT.cmd` + `snort-manager.ps1`) adds 12 options: status, alerts, rules, config, verification, service, rotation, notifications, integrity, report, tasks and help. Keeps the one-step install (`INSTALAR-TODO.cmd`), the real-probe DNS failsafe and Tor restart (2.2.5), and Snort verification aligned with the rules (2.2.6). Built on `2.2.2` and the [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
+> **Current version: 2.2.8** — verification patch: `scripts/test_fortress.ps1` now self-elevates through UAC when run without Administrator and stops reporting false failures from "Access denied" (checks 14, 16, 20, 21 and 23), and check 16 reads the binary with a safe `Test-Path`. Keeps 2.2.7: **Snort 2.9.x Win64 IDS** gets a major boost: from 32 to **55 local rules** (SSH/RDP brute force, scans and ICMP floods, remote access from outside the LAN, Telnet/FTP/SMB/RDP/VNC/SSDP to the Internet, backdoor ports, ICMP exfiltration, user agents and `.exe`/`.ps1`/`.bat` downloads), local multicast is now part of `HOME_NET` to avoid false positives, and a **Snort manager** (`GESTOR_SNORT.cmd` + `snort-manager.ps1`) adds 12 options: status, alerts, rules, config, verification, service, rotation, notifications, integrity, report, tasks and help. Keeps the one-step install (`INSTALAR-TODO.cmd`), the real-probe DNS failsafe and Tor restart (2.2.5), and Snort verification aligned with the rules (2.2.6). Built on `2.2.2` and the [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
 
 [English](README.en.md) · [Español](README.md)
 
@@ -293,6 +293,12 @@ Details and limits in [docs/ANALYZER.en.md](docs/ANALYZER.en.md).
 - **Automatic downloads and credentials (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: idempotent download and extraction of the components (`-SoloLista`, `-Force`) and creation of the panel user and password through `/control/install/configure`, with no browser.
 - **Password kept out of the logs**: `instalar-todo.log` no longer contains the panel password. It is stored only in `C:\AdGuardHome\PANEL-CREDENCIALES.txt` and `config\.env`.
 - **`LEEME-PRIMERO.txt`** with the 4 install steps inside the package.
+
+## 🔎 What is new in 2.2.8 — `test_fortress.ps1` without Administrator
+
+- **Test self-elevation (`scripts/test_fortress.ps1`)**: when not run as Administrator, it relaunches itself in an elevated UAC window (`-NoExit` to keep the result) and exits with code 1; if UAC is cancelled, it explains how to run it (`COMPROBAR.cmd` or PowerShell as Administrator).
+- **No more false permission failures**: before, the ACL of `C:\AdGuardHome` caused "Access denied" in checks 14, 16, 20, 21 and 23 (21/28) even when the machine was healthy. Check 16 uses `$env:FORTRESS_DIR` (default `C:\AdGuardHome`) and `Test-Path -LiteralPath ... -ErrorAction SilentlyContinue`.
+- **Verified**: `test_fortress.ps1` 28/28 when elevated, `integrity-check.ps1 -Verify` 49 files unchanged and manifest regenerated (`-Create`). Details in `CHANGELOG.en.md` and finding H8 in `AUDITORIA.en.md`.
 
 ## 🔎 What is new in 2.2.7 — Stronger Snort and a complete manager
 

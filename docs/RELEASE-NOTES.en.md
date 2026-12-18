@@ -7,7 +7,14 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install), **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit), **`2.2.6`** (unified Snort verification and rules) and **`2.2.7`** (Snort expanded to 55 rules and Snort manager): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install), **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit), **`2.2.6`** (unified Snort verification and rules), **`2.2.7`** (Snort expanded to 55 rules and Snort manager) and **`2.2.8`** (`test_fortress.ps1` self-elevation and no more false failures without Administrator): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+
+## 2.2.8 — `test_fortress.ps1` self-elevates and stops reporting false failures
+
+- **Test self-elevation (`scripts/test_fortress.ps1`)**: when run without Administrator rights, it checks the role (`WindowsPrincipal.IsInRole`) and relaunches itself in an elevated UAC window (`Start-Process -Verb RunAs`, `-NoExit` to keep the output); if UAC is cancelled, it explains how to run it (`COMPROBAR.cmd` or PowerShell as Administrator). Before, the ACL of `C:\AdGuardHome` caused "Access denied" and false failures in checks 14, 16, 20, 21 and 23 (21/28) even when the machine was healthy.
+- **Safer check 16**: it uses `$env:FORTRESS_DIR` (default `C:\AdGuardHome`) and `Test-Path -LiteralPath ... -ErrorAction SilentlyContinue` so it does not abort on permissions.
+- **Audit and changelog**: finding H8 in `AUDITORIA.md`/`AUDITORIA.en.md` and fix documented in `CHANGELOG.md`/`CHANGELOG.en.md`.
+- **Verified**: `test_fortress.ps1` **28/28** when elevated, `integrity-check.ps1 -Verify` **49 files unchanged**, and manifest and baseline regenerated with `integrity-check.ps1 -Create`; CI and CodeQL green.
 
 ## 2.2.7 — Stronger Snort and a complete manager
 
