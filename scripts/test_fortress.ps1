@@ -7,6 +7,23 @@
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 
+# Este test necesita Administrador (ACL de C:\AdGuardHome, servicio, tareas e
+# integridad). Sin elevacion se relanza en una ventana elevada para evitar
+# fallos falsos por "Acceso denegado".
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+    Write-Host ''
+    Write-Host '[ADMIN] Este test necesita permisos de Administrador. Se abrira una ventana elevada...' -ForegroundColor Yellow
+    $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { Join-Path $PSScriptRoot 'test_fortress.ps1' }
+    try {
+        Start-Process -FilePath 'powershell.exe' -Verb RunAs -WorkingDirectory (Split-Path -Parent $scriptPath) -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', ('"' + $scriptPath + '"'))
+        exit 1
+    } catch {
+        Write-Host '[ERROR] No se pudo elevar. Usa COMPROBAR.cmd o abre PowerShell como Administrador.' -ForegroundColor Red
+        exit 1
+    }
+}
+
 # Helper compartido: consultas DNS reales con timeout y puerto explicito.
 $healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
 if (Test-Path $healthHelper) { . $healthHelper }
@@ -323,15 +340,16 @@ Assert-Check "DoH del navegador desactivado por politica (Chrome/Edge/Brave)" {
 
 # 16. Integridad del binario de AdGuard Home
 Assert-Check "Integridad del binario de AdGuardHome (hash registrado)" {
-    $exe = Join-Path $env:FORTRESS_DIR "AdGuardHome.exe"
-    if (-not (Test-Path $exe)) { $exe = "C:\AdGuardHome\AdGuardHome.exe" }
-    if (-not (Test-Path $exe)) {
+    $fortressDir16 = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+    $exe = Join-Path $fortressDir16 "AdGuardHome.exe"
+    if (-not (Test-Path -LiteralPath $exe -ErrorAction SilentlyContinue)) { $exe = "C:\AdGuardHome\AdGuardHome.exe" }
+    if (-not (Test-Path -LiteralPath $exe -ErrorAction SilentlyContinue)) {
         Write-Host " (binario no encontrado) " -NoNewline -ForegroundColor Yellow
         return "WARN"
     }
     $hashFile = Join-Path (Split-Path $exe) "data\adguard-home.sha256"
     $current = (Get-FileHash -Path $exe -Algorithm SHA256).Hash
-    if (-not (Test-Path $hashFile)) {
+    if (-not (Test-Path -LiteralPath $hashFile -ErrorAction SilentlyContinue)) {
         try {
             New-Item -ItemType Directory -Path (Split-Path $hashFile) -Force | Out-Null
             Set-Content -Path $hashFile -Value $current -Encoding ASCII
