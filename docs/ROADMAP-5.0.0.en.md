@@ -1,6 +1,6 @@
 # Master Roadmap: DNS Fortress 2.2.4 → 5.0.0
 
-[English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md)
+[English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
 > **Governing principle:** no version ships by calendar date or cosmetics; each milestone advances only when **every** exit criterion has automated CI verification and real checks in `scripts/test_fortress.ps1`, without sacrificing stability or overstating guarantees documented in [docs/LIMITS.en.md](LIMITS.en.md).
 
@@ -155,4 +155,4 @@ Architectural culmination engineered to withstand even user-space compromise on 
 
 - **Unconditional global blocking of `443/UDP` (all QUIC)**: breaks YouTube, HTTP/3 and legitimate video conferencing. Since `2.2.x`, **`443/UDP` is blocked strictly for known public DoH IPs** alongside `853/UDP` (DoQ); per-app QUIC policy lands in `4.0.0`.
 - **Dual commercial VPN over Tor without compartmentalization**: increases latency and introduces a centralized trust point without improving anonymity over 3-hop Tor circuits.
-- **Mutating protected Windows system DLL mappings (`ServiceDll` / `ipnathlp.dll.disabled`)**: violates [SECURITY.en.md](SECURITY.en.md) and breaks across Windows Updates. Port `53` arbitration strictly uses native `SharedAccess` DNS settings (`IcsDnsEnabled = 0`) or WFP/Hyper-V compartmentalization.
+- **Mutating protected Windows system DLL mappings (`ServiceDll` / `ipnathlp.dll.disabled`)**: violates [SECURITY.en.md](../SECURITY.en.md) and breaks across Windows Updates. Port `53` arbitration strictly uses native `SharedAccess` DNS settings (`IcsDnsEnabled = 0`) or WFP/Hyper-V compartmentalization.

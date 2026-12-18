@@ -1,6 +1,6 @@
 # Comprobación Cero Confianza: Verificar que Nada es Falso
 
-[English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md)
+[English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
 Para tener certeza técnica de que **The Fortress** está protegiendo paquetes reales y no se limita a mostrar mensajes en verde ni a responder desde caché, no te bases solo en una comprobación interna: combina las suites automatizadas del repositorio con **8 pruebas empíricas externas y destructivas** desde **PowerShell como Administrador**.
 

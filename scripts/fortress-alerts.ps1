@@ -70,6 +70,8 @@ function Get-MaskedUrl {
 }
 
 $config = Get-FortressAlertConfig -AdGuardDir $TargetDir
+$showStatus = $Status.IsPresent
+if (-not $Test -and -not $Simulate) { $showStatus = $true }
 
 if ($Test -or $Simulate) {
     $code = 'TEST'

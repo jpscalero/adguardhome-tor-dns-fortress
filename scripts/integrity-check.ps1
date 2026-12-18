@@ -100,7 +100,7 @@ function New-Manifest {
     }
     $manifest = [ordered]@{
         created_at = (Get-Date).ToUniversalTime().ToString('o')
-        version = '2.2.8'
+        version = '2.2.9'
         files = $entries
     }
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $ManifestPath -Encoding UTF8
@@ -164,6 +164,7 @@ function Restore-Manifest {
     return (Test-Manifest)
 }
 
+if ($Create -and $Verify) { throw 'Usa -Create o -Verify, no ambos a la vez.' }
 if ($Create) { New-Manifest; exit 0 }
 if ($Restore) { exit (Restore-Manifest) }
 exit (Test-Manifest)

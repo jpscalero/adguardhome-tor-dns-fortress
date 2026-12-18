@@ -1,6 +1,6 @@
 # Fortress DNS — release notes
 
-[English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md)
+[English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md) · [Français](RELEASE-NOTES.fr.md) · [Deutsch](RELEASE-NOTES.de.md) · [Português](RELEASE-NOTES.pt.md) · [Italiano](RELEASE-NOTES.it.md) · [Polski](RELEASE-NOTES.pl.md) · [Русский](RELEASE-NOTES.ru.md) · [中文](RELEASE-NOTES.zh.md) · [العربية](RELEASE-NOTES.ar.md) · [Ελληνικά](RELEASE-NOTES.el.md) · [Svenska](RELEASE-NOTES.sv.md)
 
 > This file feeds the release body (`body_path` in
 > `.github/workflows/release.yml`). It is kept **without a version number**: the
@@ -8,6 +8,15 @@
 > never inherits the previous number.
 
 Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install), **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit), **`2.2.6`** (unified Snort verification and rules), **`2.2.7`** (Snort expanded to 55 rules and Snort manager) and **`2.2.8`** (`test_fortress.ps1` self-elevation and no more false failures without Administrator): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+
+## 2.2.9 — full audit: fail-closed privacy, verified installer and 12 languages
+
+- **Fail-closed Snort notify**: with Tor enabled there is no silent `https-direct` fallback; only with `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. Retry with `--max-time 8`, rotating SOCKS credential, 60 s cooldown and always-logged `[WARN]`.
+- **Verified installer**: pinned SHA-256 for AdGuard Home v1.0.0, Tor 16.0.4 and GoodbyeDPI 0.2.2; mandatory Authenticode signer check on `AdGuardHome.exe`; fatal error with exit code 1.
+- **No CLI secrets**: passwords via an ephemeral file with exclusive ACL destroyed in `finally`; immediate restrictive ACL on `PANEL-CREDENCIALES.txt` and `.env`.
+- **Tolerant failsafe**: real UDP DNS probe with a 6.5 s timeout, retries and service/SOCKS check before opening anti-leak rules.
+- **Unified Snort**: 55 tuned rules, NSSM and `snort-notify.log` rotation, watchdog/`Snort_Health` mutex, `verify_snort.ps1` and `snort-manager.ps1` aligned with `snort-fortress` v1.1.0.
+- **Quality**: CI with universal BOM, blocking PSSA, version, link and i18n checks; 21 doc families in 12 languages and updated Wiki.
 
 ## 2.2.8 — `test_fortress.ps1` self-elevates and stops reporting false failures
 

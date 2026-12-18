@@ -405,3 +405,78 @@ test('snort IDS: plantillas, reglas, watcher, verificador y reversion cumplen in
   assert.match(thresholdAppend, /sig_id 1000090,/);
   assert.match(thresholdAppend, /sig_id 1000112,/);
 });
+
+test('snort-notify: fail-closed por defecto con ViaTor y fallback directo solo opt-in', () => {
+  const root = path.resolve(__dirname, '..');
+  const notify = fs.readFileSync(path.join(root, 'scripts', 'snort-notify.ps1'), 'utf8');
+  assert.match(notify, /StrictTor\s*=\s*'1'/);
+  assert.match(notify, /AllowDirectFallback\s*=\s*'0'/);
+  assert.match(notify, /SNORT_NTFY_STRICT_TOR=\$StrictTor/);
+  assert.match(notify, /SNORT_NTFY_ALLOW_DIRECT_FALLBACK=\$AllowDirectFallback/);
+  assert.match(notify, /\$allowDirect\s*=\s*\$false/);
+  assert.match(notify, /if \(\$Config\.PSObject\.Properties\['AllowDirectFallback'\][^\n]*\)/);
+  assert.match(notify, /if \(-not \$allowDirect\) \{\s*return \[pscustomobject\]@\{ Sent = \$false; Transport = 'tor-failed'/);
+  assert.match(notify, /Invoke-NtfyTorPush/);
+  assert.match(notify, /--max-time/);
+  assert.match(notify, /--proxy-user/);
+  assert.match(notify, /Fallback https-direct por fallo Tor/);
+  assert.match(notify, /TorBackoffSeconds\s*=\s*60/);
+
+  const envExample = fs.readFileSync(path.join(root, 'config', '.env.example'), 'utf8');
+  assert.match(envExample, /SNORT_NTFY_STRICT_TOR=1/);
+  assert.match(envExample, /SNORT_NTFY_ALLOW_DIRECT_FALLBACK=0/);
+});
+
+test('failsafe-dns: sonda UDP real tolerante con reintentos y verificacion de Tor antes de emergencia', () => {
+  const fsSafe = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'failsafe-dns.ps1'), 'utf8');
+  assert.match(fsSafe, /TimeoutMs\s*=\s*6500/);
+  assert.match(fsSafe, /Test-AdGuardResolves\s+-Attempts\s+\$ProbeAttempts\s+-DelaySeconds\s+\$ProbeDelaySeconds/);
+  assert.match(fsSafe, /Test-TcpPortOpen\s+-HostName\s+'127\.0\.0\.1'\s+-Port\s+9050/);
+  assert.match(fsSafe, /ReceiveTimeout\s*=\s*\$TimeoutMs/);
+  assert.ok(!/la sonda es TCP al puerto 53/.test(fsSafe), 'el comentario obsoleto debe estar corregido');
+});
+
+test('snort reglas afinadas: ICMP dsize>512 y pcre acotado para .exe/.ps1/.bat', () => {
+  const root = path.resolve(__dirname, '..');
+  const raw = fs.readFileSync(path.join(root, 'config', 'local.rules'), 'utf8');
+  const extMirror = fs.readFileSync(path.join(root, 'extras', 'snort', 'local.rules'), 'utf8');
+  assert.strictEqual(raw, extMirror, 'config/local.rules y extras/snort/local.rules deben ser identicos');
+  const lines = raw.split(/\r?\n/);
+  const rule = (sid) => lines.find((l) => l.includes(`sid:${sid};`)) || '';
+  const r103 = rule('1000103');
+  assert.match(r103, /dsize:>512;/);
+  assert.ok(!/dsize:>100;/.test(r103), '1000103 no debe usar el umbral viejo >100');
+  assert.match(r103, /rev:2;/);
+  for (const [sid, ext] of [['1000110', 'exe'], ['1000111', 'ps1'], ['1000112', 'bat']]) {
+    const r = rule(sid);
+    assert.ok(r.includes(`pcre:"/\\.${ext}([?#]|$)/iU"`), `${sid} debe usar pcre acotado a .${ext}`);
+    assert.ok(!r.includes(`content:".${ext}";`), `${sid} no debe usar content suelto`);
+    assert.ok(!r.includes('http_uri'), `${sid} no debe depender de http_uri`);
+    assert.match(r, /rev:2;/);
+  }
+});
+
+test('integridad, version 2.2.9 y ausencia de secretos en la linea de comandos', () => {
+  const root = path.resolve(__dirname, '..');
+  const integrity = fs.readFileSync(path.join(root, 'scripts', 'integrity-check.ps1'), 'utf8');
+  assert.match(integrity, /version\s*=\s*'2\.2\.9'/);
+  assert.match(integrity, /Get-FileHash|SHA256/i);
+  assert.match(integrity, /fortress\.manifest\.json/);
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.strictEqual(pkg.version, '2.2.9');
+  assert.strictEqual(pkg.scripts.test, 'node --test tests/');
+  const compose = fs.readFileSync(path.join(root, 'docker', 'docker-compose.yml'), 'utf8');
+  assert.match(compose, /image:\s*fortress-tor:2\.2\.9\b/);
+  const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+  assert.match(changelog, /^## \[2\.2\.9\]/m);
+
+  const instalarTodo = fs.readFileSync(path.join(root, 'scripts', 'instalar-todo.ps1'), 'utf8');
+  assert.match(instalarTodo, /New-EphemeralSecretFile/);
+  assert.match(instalarTodo, /-InputFile/);
+  assert.ok(!/-AdminPassword\b/.test(instalarTodo), 'no debe pasar -AdminPassword por CLI');
+  assert.ok(!/-SkipEnvAcl\b/.test(instalarTodo), 'no debe existir -SkipEnvAcl');
+  const asistente = fs.readFileSync(path.join(root, 'scripts', 'asistente-adguard.ps1'), 'utf8');
+  assert.match(asistente, /PANEL-CREDENCIALES\.txt/);
+  assert.match(asistente, /icacls|Set-Acl/i);
+});

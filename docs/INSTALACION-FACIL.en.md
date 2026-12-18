@@ -1,6 +1,6 @@
 # Easy installation (for beginners)
 
-[English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md)
+[English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md) · [Français](INSTALACION-FACIL.fr.md) · [Deutsch](INSTALACION-FACIL.de.md) · [Português](INSTALACION-FACIL.pt.md) · [Italiano](INSTALACION-FACIL.it.md) · [Polski](INSTALACION-FACIL.pl.md) · [Русский](INSTALACION-FACIL.ru.md) · [中文](INSTALACION-FACIL.zh.md) · [العربية](INSTALACION-FACIL.ar.md) · [Ελληνικά](INSTALACION-FACIL.el.md) · [Svenska](INSTALACION-FACIL.sv.md)
 
 This guide is for someone who has **never used GitHub, PowerShell or Tor**.
 You do not need to know how to program: just download, unpack and double-click.
@@ -315,7 +315,7 @@ changing the system configuration.
 ### The installer says `C:\AdGuardHome\AdGuardHome.yaml` is missing
 
 You have not completed the AdGuard Home wizard yet. Go back to
-[Step 2](#step-2--install-adguard-home-and-create-your-user), create the user and
+[Step 2](#step-2-install-adguard-home-and-create-your-user), create the user and
 close the black window. Then run `INSTALAR.cmd` again.
 
 ### "Port 53 is in use" or AdGuard does not start

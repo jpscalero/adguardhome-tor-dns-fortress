@@ -18,8 +18,9 @@ param(
     [ValidateSet('Auto', 'Home', 'Pro', 'Education', 'Enterprise')]
     [string]$EditionProfile = 'Auto',
     [switch]$SkipEditionHardening = $false,
+    [Alias('Profile')]
     [ValidateSet('tor', 'speed', 'censorship', 'privacy')]
-    [string]$Profile = 'tor',
+    [string]$DnsProfile = 'tor',
     [switch]$SkipUnbound = $false,
     [switch]$SkipProtection = $false,
     [switch]$SkipBrowserPrivacy = $false,
@@ -69,7 +70,7 @@ if ($DryRun) {
     Write-Host "  9. Desactivar el DoH propio de Chrome/Edge/Firefox y uniformar el fingerprint"
     Write-Host " 10. Endurecer LLMNR, NetBIOS, WPAD y SMBv1 (red local)"
     Write-Host " 11. Aplicar el hardening adicional de la edicion Windows"
-    Write-Host " 12. Desplegar el perfil DNS ($Profile); privacy instala Unbound recursivo"
+    Write-Host " 12. Desplegar el perfil DNS ($DnsProfile); privacy instala Unbound recursivo"
     Write-Host " 13. Aplicar la capa anti-manipulacion (ACL, servicios, guardian, integridad)"
     Write-Host " 14. Desplegar Snort 2.9.x IDS si se solicita (-IncludeSnort)"
     Write-Host " 15. Ejecutar scripts/test_fortress.ps1"
@@ -149,7 +150,7 @@ if (Test-Path $unboundTemplate) {
 Write-Host "[2.5/6] Verificando y desplegando configuración de Tor..." -ForegroundColor Yellow
 $torPaths = @("C:\Tor\torrc", "C:\Program Files\Tor\torrc")
 $torTemplate = Join-Path $repoRoot "config\torrc.template"
-if (Test-Path $torTemplate) {
+if ((Test-Path $torTemplate) -and (-not $SkipTorInstall)) {
     foreach ($tp in $torPaths) {
         $tDir = Split-Path $tp
         if (Test-Path $tDir) {
@@ -207,7 +208,7 @@ foreach ($s in $scriptsToCopy) {
 
 # 3.2. Asegurar ControlPort 9051 en torrc de forma idempotente (para lectura de bootstrap)
 $torBridgesScript = Join-Path $TargetDir "tor-bridges.ps1"
-if (Test-Path $torBridgesScript) {
+if ((Test-Path $torBridgesScript) -and (-not $SkipTorInstall)) {
     & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $torBridgesScript -TargetDir $TargetDir -EnsureControl
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "  -> No se pudo asegurar ControlPort en torrc; el nucleo Tor sigue operativo."
@@ -503,25 +504,25 @@ if (-not $SkipEditionHardening) {
 }
 
 # 5.8. Perfil DNS: tor (por defecto), speed, censorship o privacy
-if (($Profile -eq 'privacy') -and (-not $SkipUnbound)) {
+if (($DnsProfile -eq 'privacy') -and (-not $SkipUnbound)) {
     Write-Host "[5.8/6] Desplegando resolutor recursivo propio (Unbound)..." -ForegroundColor Yellow
     $unboundScript = Join-Path $TargetDir "setup-unbound.ps1"
     if (Test-Path $unboundScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $unboundScript -TargetDir $TargetDir
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "  -> No se pudo instalar Unbound; se usara el perfil tor. Ejecuta scripts\setup-unbound.ps1 y vuelve a aplicar privacy."
-            $Profile = 'tor'
+            $DnsProfile = 'tor'
         }
     }
 }
 $profileScript = Join-Path $TargetDir "apply-dns-profile.ps1"
 $configFile = Join-Path $TargetDir "AdGuardHome.yaml"
 if ((Test-Path $profileScript) -and (Test-Path $configFile)) {
-    & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $profileScript -Profile $Profile -TargetDir $TargetDir -Restart
+    & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $profileScript -Profile $DnsProfile -TargetDir $TargetDir -Restart
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning "  -> El perfil $Profile no se pudo aplicar; revisa AdGuardHome.yaml."
+        Write-Warning "  -> El perfil $DnsProfile no se pudo aplicar; revisa AdGuardHome.yaml."
     } else {
-        Write-Host "  -> Perfil DNS activo: $Profile." -ForegroundColor Green
+        Write-Host "  -> Perfil DNS activo: $DnsProfile." -ForegroundColor Green
     }
 }
 

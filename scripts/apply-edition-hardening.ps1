@@ -390,10 +390,10 @@ if (-not (Test-Path $editionScript)) {
 }
 . $editionScript
 
-$profile = Get-WindowsFortressProfile -Edition $Edition
-Show-WindowsFortressProfile -WindowsProfile $profile
+$windowsProfile = Get-WindowsFortressProfile -Edition $Edition
+Show-WindowsFortressProfile -WindowsProfile $windowsProfile
 
-if (-not $profile.SupportedOS) {
+if (-not $windowsProfile.SupportedOS) {
     Write-Warn 'Esta edicion de Windows no esta soportada oficialmente. Se aplicara solo lo que sea seguro.'
 }
 
@@ -415,7 +415,7 @@ $reportPath = Join-Path $TargetDir 'edition-hardening.report.json'
 
 if ($DryRun) {
     Write-Step 'Modulos que se aplicarian (DRY-RUN):'
-    foreach ($module in $profile.Modules) {
+    foreach ($module in $windowsProfile.Modules) {
         if ($module.Enabled) {
             Write-Host ('  [SI] {0}: {1}' -f $module.Id, $module.Description)
         } else {
@@ -453,7 +453,7 @@ if ($Undo) {
     try { Restore-DefenderAudit -State $state; Write-Ok 'Defender restaurado.' }
     catch { $warnings += ('Defender: ' + $_.Exception.Message); $failed = $true; Write-Warn $_.Exception.Message }
 
-    Write-HardeningReport -Path $reportPath -WindowsProfile $profile -Applied @() -Skipped @() -Readiness ([pscustomobject]@{}) -Warnings $warnings -Undo $true
+    Write-HardeningReport -Path $reportPath -WindowsProfile $windowsProfile -Applied @() -Skipped @() -Readiness ([pscustomobject]@{}) -Warnings $warnings -Undo $true
 
     if ($failed) {
         Write-Warn 'Algunos cambios no se pudieron revertir. Se conserva el archivo de estado para reintentar.'
@@ -486,7 +486,7 @@ $warnings = @()
 $readiness = [ordered]@{}
 
 Write-Step 'Aplicando modulos del perfil...'
-foreach ($module in $profile.Modules) {
+foreach ($module in $windowsProfile.Modules) {
     if (-not $module.Enabled) {
         $skipped += [pscustomobject]@{ Id = $module.Id; Reason = $module.Reason }
         Write-Skip ('{0}: {1}' -f $module.Id, $module.Reason)
@@ -619,7 +619,7 @@ foreach ($module in $profile.Modules) {
     }
 }
 
-Write-HardeningReport -Path $reportPath -WindowsProfile $profile -Applied $applied -Skipped $skipped -Readiness $readiness -Warnings $warnings
+Write-HardeningReport -Path $reportPath -WindowsProfile $windowsProfile -Applied $applied -Skipped $skipped -Readiness $readiness -Warnings $warnings
 
 Write-Host ''
 Write-Host ('Hardening de edicion completado. Informe: {0}' -f $reportPath) -ForegroundColor Green

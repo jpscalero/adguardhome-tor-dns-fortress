@@ -40,7 +40,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = $false
-          Get-ChildItem scripts -Recurse -Filter *.ps1 | ForEach-Object {
+          Get-ChildItem -Path . -Recurse -Filter *.ps1 | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } | ForEach-Object {
             $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
             if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
               Write-Host ("::error file={0}::Falta BOM UTF-8 (EF BB BF)" -f $_.FullName)
@@ -48,7 +48,7 @@ jobs:
             }
           }
           if ($failed) { throw 'Faltan BOM en scripts PowerShell.' }
-          Write-Host 'BOM correcto en scripts/*.ps1.'
+          Write-Host 'BOM correcto en todos los *.ps1 del repositorio.'
 
       - name: Detectar colisiones de parametros [switch] (AST)
         shell: pwsh
@@ -69,6 +69,7 @@ jobs:
             'install_fortress.ps1',
             'preparar-config-inicial.ps1',
             'setup-snort.ps1',
+            'snort-health.ps1',
             'snort-logrotate.ps1',
             'snort-notify.ps1',
             'test-dhcp-mode.ps1',
@@ -85,7 +86,7 @@ jobs:
           }
           Write-Host ('Cobertura de despliegue correcta (' + $copied.Count + ' copiados, ' + $exclusions.Count + ' excluidos justificados).')
 
-      - name: PSScriptAnalyzer (errores bloquean, avisos informan)
+      - name: PSScriptAnalyzer (errores y reglas de seguridad bloquean)
         shell: pwsh
         run: |
           Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
@@ -93,7 +94,13 @@ jobs:
           $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
           $errors = @($results | Where-Object { $_.Severity -eq 'Error' })
           if ($errors.Count -gt 0) { throw ("PSScriptAnalyzer: {0} error(es) bloqueantes." -f $errors.Count) }
-          Write-Host ("PSScriptAnalyzer: {0} aviso(s) informativos, 0 errores." -f $results.Count)
+          $blockingRules = @('PSAvoidUsingPlainTextForPassword', 'PSAvoidAssignmentToAutomaticVariable', 'PSPossibleIncorrectComparisonWithNull', 'PSReviewUnusedParameter')
+          $blocking = @($results | Where-Object { $_.RuleName -in $blockingRules })
+          if ($blocking.Count -gt 0) {
+            $blocking | Format-Table RuleName, ScriptName, Line, Message -AutoSize | Out-String -Width 200 | Write-Host
+            throw ("PSScriptAnalyzer: {0} aviso(s) bloqueantes en reglas de seguridad/calidad." -f $blocking.Count)
+          }
+          Write-Host ("PSScriptAnalyzer: {0} aviso(s) informativos (PSAvoidUsingEmptyCatchBlock), 0 errores, 0 bloqueantes." -f $results.Count)
 
   node:
     name: Node (sintaxis + tests sin red)
@@ -193,32 +200,11 @@ jobs:
             fi
           done
 
-      - name: Consistencia de version (package.json / CHANGELOG / README)
-        run: |
-          python3 - <<'PY'
-          import json, re, sys
-          from pathlib import Path
+      - name: Consistencia de version (package.json / CHANGELOG / README / docker / integrity-check)
+        run: python3 tools/check-version.py
 
-          pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))["version"].strip()
-          ch = Path("CHANGELOG.md").read_text(encoding="utf-8")
-          m_ch = re.search(r"^## \[(\d+\.\d+\.\d+)\]", ch, re.M)
-          if not m_ch:
-              sys.exit("ERROR: no se encontro encabezado ## [X.Y.Z] en CHANGELOG.md")
-          ch_ver = m_ch.group(1)
+      - name: Enlaces relativos y anclas
+        run: python3 tools/check-links.py
 
-          rm_es = Path("README.md").read_text(encoding="utf-8")
-          m_es = re.search(r"Versi[oó]n actual:\s*(\d+\.\d+\.\d+)", rm_es)
-          if not m_es:
-              sys.exit("ERROR: no se encontro 'Versión actual: X.Y.Z' en README.md")
-          es_ver = m_es.group(1)
-
-          rm_en = Path("README.en.md").read_text(encoding="utf-8")
-          m_en = re.search(r"Current version:\s*(\d+\.\d+\.\d+)", rm_en)
-          if not m_en:
-              sys.exit("ERROR: no se encontro 'Current version: X.Y.Z' en README.en.md")
-          en_ver = m_en.group(1)
-
-          if not (pkg == ch_ver == es_ver == en_ver):
-              sys.exit(f"ERROR de consistencia de version: package.json={pkg}, CHANGELOG.md={ch_ver}, README.md={es_ver}, README.en.md={en_ver}")
-          print(f"OK: version coherente en todos los ficheros ({pkg}).")
-          PY
+      - name: Cobertura i18n (12 idiomas por familia)
+        run: python3 tools/check-i18n.py

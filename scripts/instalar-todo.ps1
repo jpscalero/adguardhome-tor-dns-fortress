@@ -27,7 +27,9 @@
     No descarga nada; usa lo que ya exista en el equipo.
 
 .PARAMETER PanelPassword
-    Contrasena del panel. Si se omite, se genera una aleatoria.
+    Contrasena del panel como SecureString (opcional). Si se omite, se genera
+    una aleatoria. Nunca se pasa en claro por la linea de comandos a los
+    scripts hijos: se entrega con un fichero efimero de ACL exclusiva.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\instalar-todo.ps1
@@ -42,7 +44,7 @@ param(
     [string]$Snort = 'Preguntar',
     [switch]$SaltarGoodbye,
     [switch]$SaltarDescargas,
-    [string]$PanelPassword = ''
+    [Security.SecureString]$PanelPassword = $null
 )
 
 $ErrorActionPreference = 'Stop'
@@ -83,8 +85,27 @@ function New-SecurePassword {
     return (-join $chars)
 }
 
+function New-EphemeralSecretFile {
+    param([string]$Secret)
+    $p = Join-Path $env:TEMP ('fortress-secret-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($p, '', $utf8)
+    & icacls $p /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' 2>&1 | Out-Null
+    [System.IO.File]::WriteAllText($p, $Secret, $utf8)
+    return $p
+}
+
+function ConvertFrom-SecureOnce {
+    param([Security.SecureString]$Secure)
+    if (-not $Secure) { return '' }
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
 Assert-Admin
 Start-Transcript -Path $logFile -Append -Force | Out-Null
+$secretFiles = New-Object System.Collections.Generic.List[string]
 
 try {
     Write-Host ''
@@ -117,16 +138,20 @@ try {
         $configurado = ($texto -match 'password:\s*\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}')
     }
 
+    $panelSecret = ''
     if (-not $configurado) {
-        if (-not $PanelPassword) { $PanelPassword = New-SecurePassword }
-        $rc = Invoke-Child -Script 'asistente-adguard.ps1' -Argumentos @('-TargetDir', $TargetDir, '-Password', $PanelPassword, '-Quiet')
+        $panelSecret = ConvertFrom-SecureOnce -Secure $PanelPassword
+        if (-not $panelSecret) { $panelSecret = New-SecurePassword }
+        $secretFile = New-EphemeralSecretFile -Secret $panelSecret
+        [void]$secretFiles.Add($secretFile)
+        $rc = Invoke-Child -Script 'asistente-adguard.ps1' -Argumentos @('-TargetDir', $TargetDir, '-InputFile', $secretFile, '-Quiet')
         if ($rc -ne 0) { throw 'No se pudo completar el asistente de AdGuard Home.' }
         Write-Ok 'Usuario del panel creado: admin'
         Write-Ok ('La contrasena NO se escribe en este registro. Esta en {0}\PANEL-CREDENCIALES.txt' -f $TargetDir)
     } elseif (-not (Test-Path $envFile)) {
         Write-Host '    El panel ya tiene contrasena, pero falta config\.env.'
         $seguro = Read-Host 'Escribe la contrasena actual del panel' -AsSecureString
-        $PanelPassword = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro))
+        $panelSecret = ConvertFrom-SecureOnce -Secure $seguro
         Write-Ok 'Contrasena leida.'
     } else {
         Write-Ok 'El panel ya estaba configurado.'
@@ -135,10 +160,15 @@ try {
     Write-Step 'PASO 3 de 8: preparar la configuracion de la fortaleza'
     $argsPrep = @('-TargetDir', $TargetDir, '-RepoRoot', $repoRoot, '-AiMode', 'off')
     if ($configurado -and (Test-Path $envFile)) { $argsPrep += '-SkipServiceStop' }
-    if ($PanelPassword) { $argsPrep += @('-AdminPassword', $PanelPassword) }
+    if ($panelSecret) {
+        $prepSecretFile = New-EphemeralSecretFile -Secret $panelSecret
+        [void]$secretFiles.Add($prepSecretFile)
+        $argsPrep += @('-InputFile', $prepSecretFile)
+    }
     $rc = Invoke-Child -Script 'preparar-config-inicial.ps1' -Argumentos $argsPrep
     if ($rc -ne 0) { throw 'Fallo la preparacion de la configuracion.' }
     Write-Ok 'Configuracion preparada.'
+    Write-Ok 'Centinela AI en AI_MODE=off: no necesita Gemini ni Ollama y no envia datos fuera del equipo.'
 
     Write-Step 'PASO 4 de 8: instalar Node portable (opcional)'
     if (Test-Path (Join-Path $TargetDir 'node\node.exe')) {
@@ -149,7 +179,7 @@ try {
     }
 
     Write-Step 'PASO 5 de 8: aplicar la fortaleza (DNS, Tor, firewall, tareas)'
-    $rc = Invoke-Child -Script 'install_fortress.ps1' -Argumentos @('-TargetDir', $TargetDir, '-SkipEnvAcl', '-SkipDiagnostics')
+    $rc = Invoke-Child -Script 'install_fortress.ps1' -Argumentos @('-TargetDir', $TargetDir, '-SkipDiagnostics')
     if ($rc -ne 0) { throw 'El instalador de la fortaleza devolvio un error.' }
     Write-Ok 'Fortaleza aplicada.'
 
@@ -195,6 +225,7 @@ try {
     Write-Host ('Usuario:   admin')
     Write-Host ('Contrasena: abre C:\AdGuardHome\PANEL-CREDENCIALES.txt')
     Write-Host ('Registro:  {0}' -f $logFile)
+    Write-Host 'Secretos:  config\.env queda con ACL restringida; puedes cifrarlo con scripts\protect-env-secrets.ps1'
     Write-Host ''
 } catch {
     Write-Host ''
@@ -202,6 +233,8 @@ try {
     Write-Host 'Vuelve a ejecutar INSTALAR-TODO.cmd: es seguro repetirlo.' -ForegroundColor Yellow
     exit 1
 } finally {
+    foreach ($sf in $secretFiles) { Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue }
+    $panelSecret = ''
     try { Stop-Transcript | Out-Null } catch { $null = $_ }
 }
 

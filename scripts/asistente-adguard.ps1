@@ -24,8 +24,9 @@
 .PARAMETER Usuario
     Usuario del panel. Por defecto admin.
 
-.PARAMETER Password
-    Contrasena del panel. Si se omite, se genera una aleatoria segura.
+.PARAMETER InputFile
+    Ruta a un fichero efimero con la contrasena del panel (ACL exclusiva,
+    lo borra quien invoca). Si se omite, se genera una aleatoria segura.
 
 .PARAMETER TimeoutSegundos
     Espera maxima a que el asistente responda. Por defecto 90.
@@ -43,7 +44,7 @@ param(
     [int]$WebPort = 3000,
     [int]$DnsPort = 53,
     [string]$Usuario = 'admin',
-    [string]$Password = '',
+    [string]$InputFile = '',
     [int]$TimeoutSegundos = 90,
     [switch]$KeepRunning,
     [switch]$Quiet
@@ -82,7 +83,12 @@ function New-SecurePassword {
     return (-join $chars)
 }
 
-if (-not $Password) { $Password = New-SecurePassword }
+$panelSecret = ''
+if ($InputFile) {
+    if (-not (Test-Path -LiteralPath $InputFile)) { throw ("No existe el fichero de contrasena: {0}" -f $InputFile) }
+    $panelSecret = [System.IO.File]::ReadAllText($InputFile, [System.Text.Encoding]::UTF8).TrimEnd("`r", "`n")
+}
+if (-not $panelSecret) { $panelSecret = New-SecurePassword }
 
 Write-Step 'Arrancando AdGuard Home para el asistente...'
 $argumentos = @('-w', $TargetDir, '-c', $config, '--web-addr', ("127.0.0.1:{0}" -f $WebPort), '--no-check-update', '--no-permcheck')
@@ -122,7 +128,7 @@ $cuerpo = @{
     web      = @{ ip = '127.0.0.1'; port = $WebPort }
     dns      = @{ ip = '127.0.0.1'; port = $DnsPort }
     username = $Usuario
-    password = $Password
+    password = $panelSecret
 } | ConvertTo-Json
 
 try {
@@ -160,13 +166,16 @@ if ($ok) {
         'Guarda este archivo o borra este texto cuando apuntes la contrasena.',
         'La contrasena tambien esta en config\.env como ADGUARD_PASSWORD.'
     ) -join "`r`n"
-    Set-Content -Path $credFile -Value $contenido -Encoding UTF8
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($credFile, '', $utf8NoBom)
+    & icacls $credFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' 2>&1 | Out-Null
+    [System.IO.File]::WriteAllText($credFile, $contenido + "`r`n", $utf8NoBom)
     Write-Ok ('Credenciales guardadas en {0}' -f $credFile)
 }
 
 Write-Host ''
 Write-Host 'Asistente de AdGuard Home completado.' -ForegroundColor Green
 Write-Host ('  Usuario:  {0}' -f $Usuario)
-if (-not $Quiet) { Write-Host ('  Password: {0}' -f $Password) }
+if (-not $Quiet) { Write-Host ('  Credenciales: {0}' -f $credFile) }
 Write-Host ''
 exit 0

@@ -45,6 +45,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+$script:AllowUpstreamFallback = [bool]$AllowUpstreamFallback
 
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
@@ -83,14 +84,14 @@ function Add-AnalyzerEvent {
             if (Test-Path $old) { Remove-Item $old -Force -ErrorAction SilentlyContinue }
             Move-Item $eventsPath $old -Force -ErrorAction SilentlyContinue
         }
-        $event = [ordered]@{
+        $eventRecord = [ordered]@{
             ts = [DateTime]::UtcNow.ToString('o')
             level = $Level
             code = $Code
             message = $Message
             data = $Data
         }
-        Add-Content -Path $eventsPath -Value ($event | ConvertTo-Json -Compress -Depth 8) -Encoding UTF8
+        Add-Content -Path $eventsPath -Value ($eventRecord | ConvertTo-Json -Compress -Depth 8) -Encoding UTF8
     } catch { }
 }
 
@@ -369,7 +370,7 @@ function Invoke-AnalyzerCycle {
                     $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
                 }
             }
-            if ($AllowUpstreamFallback -and -not $bridgeHealthy -and $bridgeFailures -ge 3) {
+            if ($script:AllowUpstreamFallback -and -not $bridgeHealthy -and $bridgeFailures -ge 3) {
                 $torExitDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5350 -TimeoutMs 10000
                 if ($torExitDns.Success -and (Repair-UpstreamToTorDns -Reason ('Puente 5336 sin respuesta tras ' + $bridgeFailures + ' ciclos y 5350 operativo.'))) {
                     $bridgeFailures = 0

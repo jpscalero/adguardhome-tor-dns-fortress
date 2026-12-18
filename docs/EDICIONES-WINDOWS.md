@@ -1,6 +1,6 @@
 # Compatibilidad por edición de Windows y por Ethernet
 
-[English](EDICIONES-WINDOWS.en.md) · [Español](EDICIONES-WINDOWS.md)
+[English](EDICIONES-WINDOWS.en.md) · [Español](EDICIONES-WINDOWS.md) · [Français](EDICIONES-WINDOWS.fr.md) · [Deutsch](EDICIONES-WINDOWS.de.md) · [Português](EDICIONES-WINDOWS.pt.md) · [Italiano](EDICIONES-WINDOWS.it.md) · [Polski](EDICIONES-WINDOWS.pl.md) · [Русский](EDICIONES-WINDOWS.ru.md) · [中文](EDICIONES-WINDOWS.zh.md) · [العربية](EDICIONES-WINDOWS.ar.md) · [Ελληνικά](EDICIONES-WINDOWS.el.md) · [Svenska](EDICIONES-WINDOWS.sv.md)
 
 Este documento explica qué módulos de la fortaleza se activan en **Windows Home,
 Pro, Education y Enterprise**, qué se omite en cada una y si todo funciona cuando

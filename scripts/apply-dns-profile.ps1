@@ -39,7 +39,8 @@
 [CmdletBinding()]
 param(
     [ValidateSet('tor', 'speed', 'censorship', 'privacy')]
-    [string]$Profile = 'tor',
+    [Alias('Profile')]
+    [string]$DnsProfile = 'tor',
     [string]$TargetDir = '',
     [switch]$Restart,
     [switch]$DryRun
@@ -220,14 +221,14 @@ $censorshipBlock = @'
 
 $block = $torBlock
 $timeout = '8s'
-if ($Profile -eq 'privacy') {
+if ($DnsProfile -eq 'privacy') {
     $block = $privacyBlock
     $timeout = '8s'
     if (-not (Test-TcpPort -Port $unboundPort)) {
         Write-Error ('El perfil privacy necesita Unbound en 127.0.0.1:{0}. Ejecuta scripts\setup-unbound.ps1.' -f $unboundPort)
         exit 3
     }
-} elseif ($Profile -eq 'censorship') {
+} elseif ($DnsProfile -eq 'censorship') {
     $block = $censorshipBlock
     $timeout = '10s'
     if (-not (Test-TcpPort -Port $bridgePort)) {
@@ -235,9 +236,9 @@ if ($Profile -eq 'privacy') {
         exit 3
     }
 } else {
-    if ($Profile -eq 'speed') { $block = $speedBlock; $timeout = '8s' }
+    if ($DnsProfile -eq 'speed') { $block = $speedBlock; $timeout = '8s' }
     if (-not (Test-TcpPort -Port $bridgePort)) {
-        Write-Error ('El perfil {0} necesita el puente DoH en 127.0.0.1:{1}. Inicia la tarea AdGuardHome_Fortress_DoHBridge.' -f $Profile, $bridgePort)
+        Write-Error ('El perfil {0} necesita el puente DoH en 127.0.0.1:{1}. Inicia la tarea AdGuardHome_Fortress_DoHBridge.' -f $DnsProfile, $bridgePort)
         exit 3
     }
 }
@@ -272,7 +273,7 @@ if ($updated -match '(?m)^(\s*upstream_timeout:\s*).*$') {
 }
 
 if ($DryRun) {
-    Write-Host ('DRY-RUN: perfil {0} (upstream_timeout {1}). Bloque resultante:' -f $Profile, $timeout) -ForegroundColor Cyan
+    Write-Host ('DRY-RUN: perfil {0} (upstream_timeout {1}). Bloque resultante:' -f $DnsProfile, $timeout) -ForegroundColor Cyan
     Write-Host $block
     exit 0
 }
@@ -317,11 +318,11 @@ try {
         }
     }
 
-    Set-DnsProfileEnv -Value $Profile
+    Set-DnsProfileEnv -Value $DnsProfile
     if (Get-Command Sync-FortressProfileFirewall -ErrorAction SilentlyContinue) {
-        Sync-FortressProfileFirewall -ProfileName $Profile -TargetDir $TargetDir
+        Sync-FortressProfileFirewall -ProfileName $DnsProfile -TargetDir $TargetDir
     }
-    Write-Host ("  Perfil DNS aplicado: {0}" -f $Profile) -ForegroundColor Green
+    Write-Host ("  Perfil DNS aplicado: {0}" -f $DnsProfile) -ForegroundColor Green
 
     if ($Restart -and $wasRunning) {
         Write-Step 'Reiniciando AdGuard Home...'
@@ -338,5 +339,5 @@ try {
 }
 
 Write-Host ''
-Write-Host ('Perfil activo: {0}. Comprueba con scripts\test_fortress.ps1.' -f $Profile) -ForegroundColor Cyan
+Write-Host ('Perfil activo: {0}. Comprueba con scripts\test_fortress.ps1.' -f $DnsProfile) -ForegroundColor Cyan
 exit 0

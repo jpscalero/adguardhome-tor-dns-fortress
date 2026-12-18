@@ -21,8 +21,9 @@
     Modo del centinela para el .env: off, local, aggregate o full.
     Por defecto off (no sale ningun dato del equipo).
 
-.PARAMETER AdminPassword
-    Contrasena del panel. Si se omite, se pide de forma interactiva.
+.PARAMETER InputFile
+    Ruta a un fichero efimero con la contrasena del panel (ACL exclusiva, lo
+    borra quien invoca). Si se omite, se pide de forma interactiva.
     Solo se usa para escribir ADGUARD_PASSWORD en config\.env.
 
 .PARAMETER Force
@@ -48,7 +49,7 @@ param(
     [string]$RepoRoot = '',
     [ValidateSet('off', 'local', 'aggregate', 'full')]
     [string]$AiMode = 'off',
-    [string]$AdminPassword = '',
+    [string]$InputFile = '',
     [switch]$Force,
     [switch]$SkipAcl,
     [switch]$SkipServiceStop,
@@ -252,9 +253,16 @@ Write-Step 'Preparando config\.env...'
 if ((Test-Path $envFile) -and (-not $Force)) {
     Write-Ok ('.env ya existe en {0}; se conserva.' -f $envFile)
 } else {
-    if (-not $AdminPassword) {
+    $adminSecret = ''
+    if ($InputFile) {
+        if (-not (Test-Path -LiteralPath $InputFile)) {
+            throw ("No existe el fichero de contrasena: {0}" -f $InputFile)
+        }
+        $adminSecret = [IO.File]::ReadAllText($InputFile, [System.Text.Encoding]::UTF8).TrimEnd("`r", "`n")
+    }
+    if (-not $adminSecret) {
         if ($DryRun) {
-            $AdminPassword = 'DRY-RUN'
+            $adminSecret = 'DRY-RUN'
         } else {
             $first = Read-PasswordPlain ("Escribe la contrasena del panel para '{0}'" -f $adminUser)
             $second = Read-PasswordPlain 'Repite la contrasena'
@@ -264,7 +272,7 @@ if ((Test-Path $envFile) -and (-not $Force)) {
             if (-not $first) {
                 throw 'La contrasena no puede estar vacia.'
             }
-            $AdminPassword = $first
+            $adminSecret = $first
         }
     }
 
@@ -272,7 +280,7 @@ if ((Test-Path $envFile) -and (-not $Force)) {
     $newEnvLines = foreach ($line in $envLines) {
         switch -Regex ($line) {
             '^ADGUARD_USERNAME=' { 'ADGUARD_USERNAME=' + $adminUser; break }
-            '^ADGUARD_PASSWORD=' { 'ADGUARD_PASSWORD=' + $AdminPassword; break }
+            '^ADGUARD_PASSWORD=' { 'ADGUARD_PASSWORD=' + $adminSecret; break }
             '^AI_MODE='          { 'AI_MODE=' + $AiMode; break }
             default              { $line }
         }
@@ -286,8 +294,10 @@ if ((Test-Path $envFile) -and (-not $Force)) {
             New-Item -ItemType Directory -Path $envDir -Force | Out-Null
         }
         $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [IO.File]::WriteAllText($envFile, '', $utf8)
+        & icacls $envFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' 2>&1 | Out-Null
         [IO.File]::WriteAllText($envFile, (($newEnvLines -join "`r`n") + "`r`n"), $utf8)
-        Write-Ok ('Credenciales guardadas en {0}' -f $envFile)
+        Write-Ok ('Credenciales guardadas en {0} con ACL restrictiva inmediata' -f $envFile)
         if ($AiMode -in @('aggregate', 'full')) {
             Write-Warn 'AI_MODE necesita GEMINI_API_KEY. Si no la tienes, deja AI_MODE=off en config\.env.'
         }

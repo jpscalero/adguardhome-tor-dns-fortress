@@ -254,7 +254,7 @@ if ($dnsAdapters.Count -eq 0) {
         -Cause 'DHCP u otro programa cambio el DNS; el sistema puede saltarse AdGuard.' `
         -Fix 'Ejecutar failsafe-dns.ps1 o volver a poner DNS 127.0.0.1 en el adaptador activo.'
 }
-if ($wpad -ne $null -and [int]$wpad -ne 0) {
+if ($null -ne $wpad -and [int]$wpad -ne 0) {
     Add-Finding -Code 'WPAD_ON' -Severity 'WARN' -Title 'WPAD/AutoDetect activo' `
         -Cause 'Puede intentar descubrir un proxy por red y generar consultas/errores.' `
         -Fix 'Poner AutoDetect=0 en HKCU Internet Settings.'

@@ -1,11 +1,23 @@
 # Changelog
 
-[English](CHANGELOG.en.md) · [Español](CHANGELOG.md)
+[English](CHANGELOG.en.md) · [Español](CHANGELOG.md) · [Français](CHANGELOG.fr.md) · [Deutsch](CHANGELOG.de.md) · [Português](CHANGELOG.pt.md) · [Italiano](CHANGELOG.it.md) · [Polski](CHANGELOG.pl.md) · [Русский](CHANGELOG.ru.md) · [中文](CHANGELOG.zh.md) · [العربية](CHANGELOG.ar.md) · [Ελληνικά](CHANGELOG.el.md) · [Svenska](CHANGELOG.sv.md)
 
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.2.9] - 2026-12-18
+
+### Fixed (security and privacy)
+
+- **Fail-closed `scripts/snort-notify.ps1`**: with `ViaTor` enabled it no longer silently falls back to `https-direct` (real IP leak to `ntfy`). Direct delivery requires explicit `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`; when Tor fails a `[WARN]` records the code and pending events, with limited retry (`--max-time 8`), random SOCKS credential (`IsolateSOCKSAuth`) and 60 s cooldown. `config/.env.example` documents `SNORT_NTFY_STRICT_TOR=1`.
+- **Cryptographically verified installer (`scripts/descargar-componentes.ps1`)**: pinned versions and SHA-256 (AdGuard Home v1.0.0, Tor Expert Bundle 16.0.4, GoodbyeDPI 0.2.2) plus Authenticode signer validation on `AdGuardHome.exe` (`Adguard Software Limited`) before extraction or deployment; any mismatch aborts with exit code 1.
+- **No secrets on the command line**: `instalar-todo.ps1`, `asistente-adguard.ps1` and `preparar-config-inicial.ps1` receive the password through an ephemeral file with `SYSTEM`/`Administrators` ACL destroyed in `finally`; `PANEL-CREDENCIALES.txt` and `.env` are created with restricted ACL. `-SkipEnvAcl` is removed.
+- **Stability (`scripts/failsafe-dns.ps1`)**: real UDP DNS probe with `TimeoutMs=6500` (above `upstream_timeout`), several rounds with `ProbeAttempts`/`ProbeDelaySeconds`, and an extra service/SOCKS 9050 check before opening anti-leak rules.
+- **Unified Snort**: rules `1000103` (`dsize:>512`) and `1000110`–`1000112` (`pcre` bounded to a real extension); `snort-logrotate.ps1` prunes NSSM logs (keeps 10) and rotates `snort-notify.log`; `Global\FortressSnortService` mutex between `watchdog.ps1` and `snort-health.ps1`; `setup-snort.ps1` registers `Snort_Health` and Npcap `AdminOnly=1`; `extras/snort/*` are wrappers over `scripts/`; `verify_snort.ps1` and `snort-manager.ps1` aligned with `jpscalero/snort-fortress` v1.1.0.
+- **CI and PSSA**: universal UTF-8 BOM, `PSAvoidUsingPlainTextForPassword`/`PSAvoidAssignmentToAutomaticVariable`/`PSPossibleIncorrectComparisonWithNull`/`PSReviewUnusedParameter` at 0, `tools/check-version.py`, `tools/check-links.py` and `tools/check-i18n.py` wired in.
+- **Documentation**: fixed links (`ROADMAP`, `LIMITS`), coherent 2.2.9 version and **12-language** coverage across the 21 doc families and the Wiki.
 
 ## [2.2.8] - 2026-12-18
 

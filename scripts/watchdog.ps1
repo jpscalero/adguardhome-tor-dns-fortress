@@ -310,6 +310,15 @@ while ($true) {
 
             $snortSvc = Get-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
             if ($snortSvc -and (-not $isRotating)) {
+                # Mutex compartido con Snort_Health: evita que ambos reinicien SnortIDS a la vez.
+                $snortMutex = New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+                $snortMutexGot = $false
+                try { $snortMutexGot = $snortMutex.WaitOne(10000) } catch [System.Threading.AbandonedMutexException] { $snortMutexGot = $true } catch { $snortMutexGot = $false }
+                if (-not $snortMutexGot) {
+                    Write-WatchdogLog "INFO" "SnortIDS ocupado por Snort_Health u otro proceso; se omite este ciclo."
+                } else {
+                try {
+                $snortSvc = Get-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
                 if ($snortSvc.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running) {
                     Write-WatchdogLog "WARN" "SnortIDS Service no esta en ejecucion. Iniciando..."
                     if (Get-Command Add-FortressEvent -ErrorAction SilentlyContinue) {
@@ -324,6 +333,11 @@ while ($true) {
                 if ($snortSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running -and $snortProc.Count -eq 0) {
                     Write-WatchdogLog "WARN" "SnortIDS figura Running pero snort.exe no esta vivo. Reiniciando..."
                     Restart-Service -Name "SnortIDS" -Force -ErrorAction SilentlyContinue
+                }
+                } finally {
+                    try { $snortMutex.ReleaseMutex() } catch { $null = $_ }
+                    $snortMutex.Dispose()
+                }
                 }
             }
 

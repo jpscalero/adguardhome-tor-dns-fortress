@@ -1,6 +1,6 @@
 # Contributing to AdGuard Home DNS Fortress
 
-[English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.md)
+[English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.md) · [Français](CONTRIBUTING.fr.md) · [Deutsch](CONTRIBUTING.de.md) · [Português](CONTRIBUTING.pt.md) · [Italiano](CONTRIBUTING.it.md) · [Polski](CONTRIBUTING.pl.md) · [Русский](CONTRIBUTING.ru.md) · [中文](CONTRIBUTING.zh.md) · [العربية](CONTRIBUTING.ar.md) · [Ελληνικά](CONTRIBUTING.el.md) · [Svenska](CONTRIBUTING.sv.md)
 
 Thank you for your interest in improving this project! We welcome contributions
 focused on privacy, DNS security, watchdog stability and censorship mitigation.

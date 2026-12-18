@@ -8,11 +8,22 @@ FORTALEZA DNS - LEE ESTO PRIMERO
    contrasena generada. Tambien quedan en:
    C:\AdGuardHome\PANEL-CREDENCIALES.txt
 
-El instalador descarga solo, desde las paginas oficiales:
-  - AdGuard Home  (filtro DNS)
-  - Tor           (privacidad de las consultas)
-  - GoodbyeDPI    (evasion de bloqueos, opcional)
-  - Node portable (centinela, opcional)
+El instalador descarga solo, desde las paginas oficiales, con versiones
+fijadas y verificacion criptografica (SHA-256 y firma Authenticode cuando el
+binario esta firmado):
+  - AdGuard Home v1.0.0 (filtro DNS; firma de Adguard Software Limited)
+  - Tor Expert Bundle 16.0.4 (privacidad de las consultas)
+  - GoodbyeDPI 0.2.2 (evasion de bloqueos, opcional)
+  - Node portable (centinela, opcional; SHASUMS256.txt oficial)
+Si un hash o una firma no coincide, la instalacion se detiene.
+
+El centinela AI queda en AI_MODE=off: no necesita Gemini ni Ollama y no envia
+datos fuera del equipo. Solo se activa si tu lo configuras en config\.env.
+
+Las credenciales del panel se guardan en C:\AdGuardHome\PANEL-CREDENCIALES.txt
+con permisos restringidos (SYSTEM y Administradores). config\.env tambien
+queda con ACL restringida; puedes cifrar sus secretos con DPAPI ejecutando
+scripts\protect-env-secrets.ps1.
 
 Snort es opcional. El instalador te preguntara al final.
 
@@ -33,3 +44,7 @@ FORTALEZA DNS - READ THIS FIRST
    C:\AdGuardHome\PANEL-CREDENCIALES.txt
 
 Snort is optional. The installer asks you at the end.
+
+Downloads are pinned and verified (SHA-256 and Authenticode when signed). AI
+mode defaults to off (no Gemini/Ollama needed, no data leaves the machine).
+Credentials are stored with restricted ACLs.

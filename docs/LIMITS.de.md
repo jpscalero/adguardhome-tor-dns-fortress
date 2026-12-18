@@ -130,7 +130,7 @@ schützt die **DNS-Ebene**, sie ersetzt kein EDR.
   `:53`-Blockierung / *Kill-Switch* nicht umgehen können, können das Netz kappen,
   bis die Festung kurz pausiert wird (Überwachungsaufgaben +
   `scripts/failsafe-dns.ps1 -Restore`); die Schritt-für-Schritt-Anleitung steht in
-  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md#nutzung-in-universitäten-firmen-und-mit-vpn).
+  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.de.md#nutzung-in-universitäten-firmen-und-mit-vpn).
 - Mit aktivem `safe_search` sind Suchen designbedingt gefiltert.
 
 ## 9. Rechtlicher Rahmen

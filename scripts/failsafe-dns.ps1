@@ -19,8 +19,12 @@
     deshabilitada por politica (DisabledComponents=255), solo toca IPv4. En
     emergencia solo cambia adaptadores que ya apuntaban a la fortaleza.
 
-    Tapon de seguridad: la sonda es TCP al puerto 53 (no Resolve-DnsName, que da
-    falsos negativos cuando solo falla un upstream y no el servidor local).
+    Sonda: consulta DNS real por UDP a 127.0.0.1:53 (peticion A con respuesta
+    NOERROR y al menos una respuesta). El tiempo de espera (6500 ms) supera el
+    upstream_timeout de AdGuard (5 s) y se repite varias veces (ProbeAttempts)
+    para no declarar caida por un circuito Tor de 3 saltos momentaneamente
+    lento. Antes de abrir las reglas anti-fuga se distingue entre AdGuard
+    caido y una resolucion lenta por Tor.
 
 .PARAMETER DryRun
     Calcula y muestra lo que haria, sin cambiar nada.
@@ -62,6 +66,7 @@ $healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
 if (Test-Path $healthHelper) { . $healthHelper }
 
 $ErrorActionPreference = 'SilentlyContinue'
+$script:RequestedInterfaces = @($InterfaceAlias)
 
 if (-not $AdGuardDir) {
     $AdGuardDir = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
@@ -117,12 +122,18 @@ function Test-AdGuard53 {
 
 function Test-AdGuardResolves {
     # Prueba real de resolucion contra AdGuard (127.0.0.1:53, UDP).
-    # Devuelve $true si al menos un nombre conocido devuelve NOERROR con respuestas.
-    # Evita el falso positivo de 'TCP 53 abierto pero upstream/puente caido'.
+    # Devuelve $true si al menos un nombre conocido devuelve NOERROR con respuestas
+    # en alguna de las rondas (Attempts) con espera superior al upstream_timeout.
+    # Evita el falso positivo de 'TCP 53 abierto pero upstream/puente caido' y de
+    # un circuito Tor lento ocasional.
     param(
         [string[]]$Names = @('example.com', 'www.wikipedia.org'),
-        [int]$TimeoutMs = 4000
+        [int]$TimeoutMs = 6500,
+        [int]$Attempts = 3,
+        [int]$DelaySeconds = 2
     )
+    if ($Attempts -lt 1) { $Attempts = 1 }
+    for ($round = 1; $round -le $Attempts; $round++) {
     foreach ($name in $Names) {
         $udp = $null
         try {
@@ -147,10 +158,26 @@ function Test-AdGuardResolves {
             }
         } catch {
         } finally {
-            if ($udp) { try { $udp.Close() } catch { } }
+            if ($udp) { try { $udp.Close() } catch { $null = $_ } }
         }
     }
+    if ($round -lt $Attempts) { Start-Sleep -Seconds $DelaySeconds }
+    }
     return $false
+}
+
+function Test-TcpPortOpen {
+    param([string]$HostName = '127.0.0.1', [int]$Port = 9050, [int]$TimeoutMs = 800)
+    $client = $null
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $ar = $client.BeginConnect($HostName, $Port, $null, $null)
+        $ok = $ar.AsyncWaitHandle.WaitOne($TimeoutMs, $false)
+        if ($ok -and $client.Connected) { $client.EndConnect($ar); return $true }
+        return $false
+    } catch { return $false } finally {
+        if ($client) { try { $client.Close() } catch { $null = $_ } }
+    }
 }
 
 function Get-FortressRulesState {
@@ -219,7 +246,8 @@ function Set-FortressRules {
 }
 
 function Get-TargetAdapters {
-    if ($InterfaceAlias.Count -gt 0) { return $InterfaceAlias }
+    param([string[]]$Aliases = @())
+    if ($Aliases.Count -gt 0) { return $Aliases }
     $names = @()
     # Incluye Wi-Fi, adaptadores virtuales y desconectados con direccion IP:
     # su DNS queda preparado para la proxima conexion y no puede heredar el
@@ -256,7 +284,7 @@ function Set-SystemDns {
     $desired = @($ServersV4)
     if (-not $ipv6Disabled -and @($ServersV6).Count -gt 0) { $desired += $ServersV6 }
     $desiredText = ($desired -join ',')
-    foreach ($alias in Get-TargetAdapters) {
+    foreach ($alias in Get-TargetAdapters -Aliases $script:RequestedInterfaces) {
         $currentV4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
         $currentV6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
         $isFortressV4 = ($currentV4.Count -eq 1 -and $currentV4[0] -eq '127.0.0.1')
@@ -296,7 +324,7 @@ function Set-SystemDns {
 }
 
 function Reset-SystemDns {
-    foreach ($alias in Get-TargetAdapters) {
+    foreach ($alias in Get-TargetAdapters -Aliases $script:RequestedInterfaces) {
         $currentV4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
         $currentV6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
         $isFortress = (($currentV4.Count -eq 1 -and $currentV4[0] -eq '127.0.0.1') -or ($currentV6.Count -eq 1 -and $currentV6[0] -eq '::1'))
@@ -336,7 +364,7 @@ try {
 
     $adguardUp = Test-AdGuard53
     $adguardResolves = $false
-    if ($adguardUp) { $adguardResolves = Test-AdGuardResolves }
+    if ($adguardUp) { $adguardResolves = Test-AdGuardResolves -Attempts $ProbeAttempts -DelaySeconds $ProbeDelaySeconds }
     $rulesState = Get-FortressRulesState
     $service = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
 
@@ -378,6 +406,22 @@ try {
         }
     }
 
+    if ($adguardUp -and $service -and $service.Status -eq 'Running') {
+        $torSocksUp = Test-TcpPortOpen -HostName '127.0.0.1' -Port 9050
+        if ($torSocksUp) {
+            Write-FailsafeLog ("AdGuard sigue respondiendo en 53 y el servicio esta Running, pero la resolucion fallo tras {0} intento(s); Tor SOCKS 9050 abierto: posible circuito Tor lento. Se hace una ronda extra antes de la emergencia." -f $ProbeAttempts)
+            $adguardResolves = Test-AdGuardResolves -Attempts 1 -DelaySeconds $ProbeDelaySeconds
+        } else {
+            Write-FailsafeLog ("AdGuard responde en 53 pero no resuelve tras {0} intento(s) y Tor SOCKS 9050 no escucha: upstream/puente caido." -f $ProbeAttempts)
+        }
+    }
+    if ($adguardUp -and $adguardResolves) {
+        Write-FailsafeLog 'La resolucion se recupero en la ronda extra; no se activa el modo emergencia.'
+        Set-FortressRules $true
+        $dnsChanged = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
+        if ((-not $DryRun) -and ($dnsChanged -gt 0)) { Clear-DnsClientCache }
+        exit 0
+    }
     Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no resuelve; DNS publico y reglas anti-fuga desactivadas'
     if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
         [void](Send-FortressAlert -Code 'FAILSAFE_EMERGENCY' -Level 'ERROR' -Message 'AdGuard no resuelve; DNS publico activo y reglas anti-fuga desactivadas.' -AdGuardDir $AdGuardDir)

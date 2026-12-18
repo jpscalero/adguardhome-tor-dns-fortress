@@ -1,10 +1,22 @@
 # Changelog
 
-[English](CHANGELOG.en.md) · [Español](CHANGELOG.md)
+[English](CHANGELOG.en.md) · [Español](CHANGELOG.md) · [Français](CHANGELOG.fr.md) · [Deutsch](CHANGELOG.de.md) · [Português](CHANGELOG.pt.md) · [Italiano](CHANGELOG.it.md) · [Polski](CHANGELOG.pl.md) · [Русский](CHANGELOG.ru.md) · [中文](CHANGELOG.zh.md) · [العربية](CHANGELOG.ar.md) · [Ελληνικά](CHANGELOG.el.md) · [Svenska](CHANGELOG.sv.md)
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.2.9] - 2026-12-18
+
+### Corregido (seguridad y privacidad)
+
+- **`scripts/snort-notify.ps1` fail-closed**: con `ViaTor` activo ya no hace fallback silencioso a `https-direct` (fuga de IP real a `ntfy`). El envío directo exige `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1` explícito; si Tor falla se registra `[WARN]` con código y eventos pendientes, con reintento limitado (`--max-time 8`), credencial SOCKS aleatoria (`IsolateSOCKSAuth`) y cooldown de 60 s. `config/.env.example` documenta `SNORT_NTFY_STRICT_TOR=1`.
+- **Instalador verificado criptográficamente (`scripts/descargar-componentes.ps1`)**: versiones y SHA-256 fijados (AdGuard Home v1.0.0, Tor Expert Bundle 16.0.4, GoodbyeDPI 0.2.2) y validación Authenticode del firmante de `AdGuardHome.exe` (`Adguard Software Limited`) antes de extraer o desplegar; cualquier discrepancia aborta con código 1.
+- **Cero secretos en línea de comandos**: `instalar-todo.ps1`, `asistente-adguard.ps1` y `preparar-config-inicial.ps1` reciben la contraseña por fichero efímero con ACL `SYSTEM`/`Administradores` destruido en `finally`; `PANEL-CREDENCIALES.txt` y `.env` nacen con ACL restringida. Se elimina `-SkipEnvAcl`.
+- **Estabilidad (`scripts/failsafe-dns.ps1`)**: sonda UDP DNS real con `TimeoutMs=6500` (mayor que `upstream_timeout`), varias rondas con `ProbeAttempts`/`ProbeDelaySeconds` y comprobación extra de servicio y SOCKS 9050 antes de abrir reglas anti-fuga.
+- **Snort unificado**: reglas `1000103` (`dsize:>512`) y `1000110`–`1000112` (`pcre` acotado a extensión real); `snort-logrotate.ps1` purga logs NSSM (conserva 10) y rota `snort-notify.log`; mutex `Global\FortressSnortService` entre `watchdog.ps1` y `snort-health.ps1`; `setup-snort.ps1` registra `Snort_Health` y `AdminOnly=1` en Npcap; `extras/snort/*` son wrappers de `scripts/`; `verify_snort.ps1` y `snort-manager.ps1` alineados con `jpscalero/snort-fortress` v1.1.0.
+- **CI y PSSA**: BOM UTF-8 universal, `PSAvoidUsingPlainTextForPassword`/`PSAvoidAssignmentToAutomaticVariable`/`PSPossibleIncorrectComparisonWithNull`/`PSReviewUnusedParameter` en 0, `tools/check-version.py`, `tools/check-links.py` y `tools/check-i18n.py` integrados.
+- **Documentación**: enlaces corregidos (`ROADMAP`, `LIMITS`), versión 2.2.9 coherente y cobertura de **12 idiomas** en las 21 familias documentales y en la Wiki.
 
 ## [2.2.8] - 2026-12-18
 

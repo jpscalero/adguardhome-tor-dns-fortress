@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-title Snort IDS + The Fortress - Comprobacion en 1 clic
+title Snort IDS + Snort Fortress - Comprobacion en 1 clic
 cd /d "%~dp0"
 
 fltmc filters >nul 2>&1
@@ -10,7 +10,7 @@ if errorlevel 1 (
 )
 
 echo ======================================================================
-echo    COMPROBACION SNORT IDS + THE FORTRESS
+echo    COMPROBACION SNORT IDS - SNORT FORTRESS
 echo ======================================================================
 echo.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0verify_snort.ps1" %*

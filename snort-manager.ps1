@@ -1,13 +1,17 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Gestor de Snort IDS para The Fortress: programa de consola con menu.
+    Gestor de Snort IDS (Snort Fortress): programa de consola con menu.
 
 .DESCRIPTION
     Reune en un solo programa toda la operacion de Snort 2.9.x Win64 IDS en Windows:
     estado general, alertas, reglas, filtros anti-ruido, configuracion, verificacion
-    integral, control del servicio, rotacion de logs, notificaciones ntfy, integridad
-    de The Fortress, informe completo, tareas programadas y ayuda detallada.
+    integral, control del servicio, rotacion de logs, notificaciones ntfy,
+    diagnostico de red/Npcap y sistema (con integridad de The Fortress si existe),
+    informe completo, tareas programadas y ayuda detallada.
+
+    Funciona en modo autonomo (solo Snort + Npcap) y en modo conjunto con The
+    Fortress (AdGuard Home + Tor + GoodbyeDPI). El modo se detecta solo.
 
     Sin parametros abre el menu interactivo (recomendado: GESTOR_SNORT.cmd).
     Con -Opcion N ejecuta una opcion y termina (para automatizacion y pruebas).
@@ -47,6 +51,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Parametros de automatizacion expuestos al ambito de script para funciones internas.
+$script:LineasParam = $Lineas
+$script:SidParam = $Sid
+$script:VerifyArgsParam = $VerifyArgs
+
 # --- Comprobacion de permisos de administrador ---
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -67,6 +76,14 @@ $script:ThresholdFile = Join-Path $script:SnortBase 'etc\threshold.conf'
 $script:AdGuardDir = 'C:\AdGuardHome'
 $script:HeartbeatFile = Join-Path $script:AdGuardDir 'watchdog.heartbeat'
 if ($PSScriptRoot) { $script:ScriptDir = $PSScriptRoot } else { $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
+$script:Version = '1.0.0'
+$script:FortressPresent = $false
+if (Test-Path -LiteralPath $script:AdGuardDir) {
+    if ((Test-Path -LiteralPath (Join-Path $script:AdGuardDir 'watchdog.ps1')) -or (Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue)) {
+        $script:FortressPresent = $true
+    }
+}
+$script:ModeLabel = if ($script:FortressPresent) { 'Conjunto con The Fortress' } else { 'Autonomo (solo Snort)' }
 $script:NonInteractive = $false
 $script:LastExit = 0
 
@@ -274,8 +291,12 @@ function Get-StatusReport {
     $out = New-Object System.Collections.Generic.List[string]
     $now = Get-Date
 
+    $out.Add(('MODO DE USO: {0}' -f $script:ModeLabel))
+    $out.Add('')
     $out.Add('SERVICIOS')
-    foreach ($n in @('SnortIDS', 'npcap', 'GoodbyeDPI', 'AdGuardHome', 'tor')) {
+    $svcNames = @('SnortIDS', 'npcap')
+    if ($script:FortressPresent) { $svcNames += @('GoodbyeDPI', 'AdGuardHome', 'tor') }
+    foreach ($n in $svcNames) {
         $s = Get-SvcState -Name $n
         $out.Add(('  {0,-14} {1,-12} inicio: {2,-10} cuenta: {3}' -f $s.Name, $s.Status, $s.StartMode, $s.StartName))
     }
@@ -326,11 +347,15 @@ function Get-StatusReport {
 
     $out.Add('')
     $out.Add('VIGILANCIA Y NOTIFICACIONES')
-    if (Test-Path -LiteralPath $script:HeartbeatFile) {
-        $hb = Get-Item -LiteralPath $script:HeartbeatFile
-        $out.Add(('  Latido del watchdog: {0}' -f $hb.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')))
+    if ($script:FortressPresent) {
+        if (Test-Path -LiteralPath $script:HeartbeatFile) {
+            $hb = Get-Item -LiteralPath $script:HeartbeatFile
+            $out.Add(('  Latido del watchdog de The Fortress: {0}' -f $hb.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')))
+        } else {
+            $out.Add('  Latido del watchdog de The Fortress: no encontrado.')
+        }
     } else {
-        $out.Add('  Latido del watchdog: no encontrado.')
+        $out.Add('  Modo autonomo: vigilancia por la tarea Snort_Health (cada 5 minutos).')
     }
     if (Test-Path -LiteralPath $script:NotifyLog) {
         $nl = @(Get-Content -LiteralPath $script:NotifyLog -Tail 1 -ErrorAction SilentlyContinue)
@@ -462,6 +487,7 @@ function Show-Rules {
 
 function Show-Config {
     Write-Title 'CONFIGURACION ACTUAL DE SNORT'
+    Write-Host ('  Modo: {0}' -f $script:ModeLabel) -ForegroundColor Cyan
     Write-Sub 'Variables de red (snort.conf)'
     $vars = Get-ConfVars
     foreach ($k in @('HOME_NET', 'EXTERNAL_NET', 'LOCAL_IP', 'GATEWAY_IP', 'DNS_SERVERS', 'HTTP_SERVERS', 'SSH_SERVERS')) {
@@ -492,7 +518,7 @@ function Show-Config {
         Write-Host ('  Binario: {0} | version {1}' -f $snortExe, $vi.FileVersion)
     }
     Write-Sub 'Ficheros clave'
-    foreach ($f in @($script:ConfFile, $script:RulesFile, $script:ThresholdFile, $script:AlertFile, (Join-Path $script:SnortBase 'etc\notify.env'), (Join-Path $script:SnortBase 'snort-notify.ps1'), (Join-Path $script:SnortBase 'snort-logrotate.ps1'), (Join-Path $script:SnortBase 'snort-health.ps1'))) {
+    foreach ($f in @($script:ConfFile, $script:RulesFile, $script:ThresholdFile, $script:AlertFile, (Join-Path $script:SnortBase 'etc\notify.env'), (Join-Path $script:SnortBase 'snort-notify.ps1'), (Join-Path $script:SnortBase 'snort-logrotate.ps1'), (Join-Path $script:SnortBase 'snort-health.ps1'), (Join-Path $script:SnortBase 'snort-manager.ps1'), (Join-Path $script:SnortBase 'verify_snort.ps1'))) {
         if (Test-Path -LiteralPath $f) {
             $fi = Get-Item -LiteralPath $f
             Write-Host ('  {0,-46} {1,10}  {2}' -f $fi.FullName, (Format-Size $fi.Length), $fi.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))
@@ -510,21 +536,23 @@ function Invoke-VerifyOption {
     Write-Title 'VERIFICACION INTEGRAL DE SNORT'
     $verify = Find-FortressScript -Name 'verify_snort.ps1'
     if (-not $verify) {
-        Write-Host '  No se encontro verify_snort.ps1 (junto al gestor, en C:\AdGuardHome o en C:\Snort).' -ForegroundColor Red
+        Write-Host '  No se encontro verify_snort.ps1 (junto al gestor, en C:\Snort o en C:\AdGuardHome).' -ForegroundColor Red
         return
     }
     $mode = '1'
     if (-not $script:NonInteractive) {
         Write-Host ('  Script: {0}' -f $verify)
-        Write-Host '  1) Verificacion completa (28 comprobaciones, envia push ntfy de prueba)'
+        Write-Host ('  Modo actual: {0}' -f $script:ModeLabel)
+        Write-Host '  1) Verificacion completa (modo automatico: 28 checks conjunto / 23 autonomo)'
         Write-Host '  2) Verificacion sin prueba ntfy (-SkipNtfyTest)'
         Write-Host '  3) Verificacion sin Loopback (-SkipLoopback)'
         Write-Host '  4) Verificacion con prueba de recuperacion (-TestRecovery)'
-        Write-Host '  5) Volver'
+        Write-Host '  5) Forzar modo autonomo (-Standalone)'
+        Write-Host '  6) Volver'
         $mode = Read-Host '  Elige [1]'
         if ([string]::IsNullOrWhiteSpace($mode)) { $mode = '1' }
-        if ($mode -eq '5') { return }
-    } elseif ($VerifyArgs -ne '') {
+        if ($mode -eq '6') { return }
+    } elseif ($script:VerifyArgsParam -ne '') {
         $mode = 'custom'
     }
     $verifyArgList = @()
@@ -533,7 +561,8 @@ function Invoke-VerifyOption {
         '2' { $verifyArgList = @('-SkipNtfyTest') }
         '3' { $verifyArgList = @('-SkipLoopback') }
         '4' { $verifyArgList = @('-TestRecovery') }
-        'custom' { $verifyArgList = @($VerifyArgs -split '\s+' | Where-Object { $_ -ne '' }) }
+        '5' { $verifyArgList = @('-Standalone') }
+        'custom' { $verifyArgList = @($script:VerifyArgsParam -split '\s+' | Where-Object { $_ -ne '' }) }
         default { Write-Host '  Opcion no valida.' -ForegroundColor Yellow; return }
     }
     Write-Host ''
@@ -671,47 +700,108 @@ function Invoke-NotifyOption {
 }
 
 # =====================================================================
-# Bloque 9: integridad y suite
+# Bloque 9: diagnostico de red, Npcap y The Fortress (opcional)
 # =====================================================================
 
+function Show-Diagnostics {
+    Write-Title 'DIAGNOSTICO DE RED, NPCAP Y SALUD DE SNORT'
+    Write-Sub 'Npcap (HKLM\SOFTWARE\WOW6432Node\Npcap)'
+    $np = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Npcap' -ErrorAction SilentlyContinue
+    if ($np) {
+        foreach ($k in @('AdminOnly', 'LoopbackSupport', 'Dot11Support')) {
+            $val = '(no definido)'
+            if ($np.PSObject.Properties.Name -contains $k) { $val = [string]$np.$k }
+            Write-Host ('  {0,-18} = {1}' -f $k, $val)
+        }
+    } else {
+        Write-Host '  Clave de Npcap no encontrada en el registro.' -ForegroundColor Yellow
+    }
+    Write-Sub 'Red activa'
+    $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
+    if ($route) {
+        $ad = Get-NetAdapter -InterfaceIndex $route.InterfaceIndex -ErrorAction SilentlyContinue | Select-Object -First 1
+        $ip = Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($ad) { Write-Host ('  Adaptador: {0} | {1}' -f $ad.Name, $ad.InterfaceDescription) }
+        if ($ip) { Write-Host ('  IP local : {0}/{1} | gateway {2}' -f $ip.IPAddress, $ip.PrefixLength, $route.NextHop) }
+        if ($ad) { Write-Host ('  Interfaz NPF esperada: \Device\NPF_{0}' -f $ad.InterfaceGuid) }
+    } else {
+        Write-Host '  Sin ruta por defecto.' -ForegroundColor Yellow
+    }
+    Write-Sub 'Interfaces NPF visibles para Snort (snort -W)'
+    $snortExe = Join-Path $script:SnortBase 'bin\snort.exe'
+    if (Test-Path -LiteralPath $snortExe) {
+        Push-Location (Join-Path $script:SnortBase 'bin')
+        try {
+            $wOut = (& cmd /c 'snort.exe -W 2>&1' | Out-String)
+            foreach ($l in ($wOut -split "`r?`n")) {
+                if ($l -match 'NPF_\{|NPF_Loopback|Index\s+Sensor') { Write-Host ('  ' + $l.Trim()) }
+            }
+        } finally {
+            Pop-Location
+        }
+    } else {
+        Write-Host ('  No existe {0}' -f $snortExe) -ForegroundColor Red
+    }
+    Write-Sub 'Servicio SnortIDS'
+    $svc = Get-SvcState -Name 'SnortIDS'
+    Write-Host ('  Estado: {0} | inicio: {1} | cuenta: {2}' -f $svc.Status, $svc.StartMode, $svc.StartName)
+    Write-Host ('  Linea: {0}' -f $svc.PathName)
+    Write-Sub 'Vigilancia Snort_Health (ultimas 5 lineas de snort-health.log)'
+    $hl = Join-Path $script:LogDir 'snort-health.log'
+    if (Test-Path -LiteralPath $hl) {
+        foreach ($l in @(Get-Content -LiteralPath $hl -Tail 5 -ErrorAction SilentlyContinue)) { Write-Host ('  ' + $l) }
+    } else {
+        Write-Host '  snort-health.log aun no existe (la tarea se ejecuta cada 5 min).'
+    }
+    Write-Sub 'The Fortress'
+    if ($script:FortressPresent) {
+        Write-Host '  Detectado: modo conjunto (AdGuard Home + Tor + GoodbyeDPI).'
+        Write-Host '  Usa las opciones 2 y 3 de este menu para integridad SHA-256 y test_fortress.ps1.'
+    } else {
+        Write-Host '  No detectado: modo autonomo (solo Snort + Npcap).'
+    }
+}
+
 function Invoke-IntegrityOption {
-    Write-Title 'INTEGRIDAD Y SUITE DE THE FORTRESS'
-    $integrity = Join-Path $script:AdGuardDir 'integrity-check.ps1'
-    $suite = Find-FortressScript -Name 'test_fortress.ps1'
-    Write-Host ('  integrity-check.ps1: {0}' -f $integrity)
-    Write-Host ('  test_fortress.ps1  : {0}' -f $(if ($suite) { $suite } else { 'no encontrado' }))
+    Write-Title 'DIAGNOSTICO DEL SISTEMA Y THE FORTRESS (OPCIONAL)'
     $mode = '1'
     if (-not $script:NonInteractive) {
-        Write-Host ''
-        Write-Host '  1) Integridad de AdGuard Home (integrity-check.ps1 -Verify)'
-        Write-Host '  2) Suite completa de The Fortress (test_fortress.ps1)'
-        Write-Host '  3) Ambas'
+        Write-Host ('  Modo actual: {0}' -f $script:ModeLabel)
+        Write-Host '  1) Diagnostico de red, Npcap y salud de Snort'
+        Write-Host '  2) Integridad SHA-256 de AdGuard Home (solo The Fortress)'
+        Write-Host '  3) Suite test_fortress.ps1 (solo The Fortress)'
         Write-Host '  4) Volver'
         $mode = Read-Host '  Elige [1]'
         if ([string]::IsNullOrWhiteSpace($mode)) { $mode = '1' }
         if ($mode -eq '4') { return }
     }
-    if ($mode -eq '1' -or $mode -eq '3') {
-        if (Test-Path -LiteralPath $integrity) {
-            Write-Host ''
-            Write-Host '  Ejecutando integrity-check.ps1 -Verify...' -ForegroundColor Cyan
-            $c = Invoke-ChildPowerShell -ScriptPath $integrity -ScriptArguments @('-Verify')
-            if ($c -ne 0) { $script:LastExit = $c }
-            Write-Host ('  Resultado integridad: codigo {0}' -f $c)
-        } else {
-            Write-Host ('  No existe {0}' -f $integrity) -ForegroundColor Red
-        }
+    if ($mode -eq '1') {
+        Show-Diagnostics
+        return
     }
     if ($mode -eq '2' -or $mode -eq '3') {
-        if ($suite) {
-            Write-Host ''
-            Write-Host '  Ejecutando test_fortress.ps1...' -ForegroundColor Cyan
-            $c = Invoke-ChildPowerShell -ScriptPath $suite -ScriptArguments @()
-            if ($c -ne 0) { $script:LastExit = $c }
-            Write-Host ('  Resultado suite: codigo {0}' -f $c)
-        } else {
-            Write-Host '  No se encontro test_fortress.ps1.' -ForegroundColor Red
+        if (-not $script:FortressPresent) {
+            Write-Host '  The Fortress no esta instalado (modo autonomo): esta opcion no aplica.' -ForegroundColor Yellow
+            return
         }
+    }
+    if ($mode -eq '2') {
+        $integrity = Join-Path $script:AdGuardDir 'integrity-check.ps1'
+        if (-not (Test-Path -LiteralPath $integrity)) { Write-Host ('  No existe {0}' -f $integrity) -ForegroundColor Red; return }
+        Write-Host ''
+        Write-Host '  Ejecutando integrity-check.ps1 -Verify...' -ForegroundColor Cyan
+        $c = Invoke-ChildPowerShell -ScriptPath $integrity -ScriptArguments @('-Verify')
+        if ($c -ne 0) { $script:LastExit = $c }
+        Write-Host ('  Resultado integridad: codigo {0}' -f $c)
+    }
+    if ($mode -eq '3') {
+        $suite = Find-FortressScript -Name 'test_fortress.ps1'
+        if (-not $suite) { Write-Host '  No se encontro test_fortress.ps1.' -ForegroundColor Red; return }
+        Write-Host ''
+        Write-Host '  Ejecutando test_fortress.ps1...' -ForegroundColor Cyan
+        $c = Invoke-ChildPowerShell -ScriptPath $suite -ScriptArguments @()
+        if ($c -ne 0) { $script:LastExit = $c }
+        Write-Host ('  Resultado suite: codigo {0}' -f $c)
     }
 }
 
@@ -724,8 +814,9 @@ function New-Report {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $path = Join-Path $script:LogDir ('informe-snort-{0}.txt' -f $stamp)
     $sb = New-Object System.Collections.Generic.List[string]
-    $sb.Add('INFORME SNORT IDS - THE FORTRESS')
+    $sb.Add('INFORME SNORT IDS - SNORT FORTRESS')
     $sb.Add(('Generado: {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')))
+    $sb.Add(('Modo: {0}' -f $script:ModeLabel))
     $sb.Add('')
     $sb.Add('== 1. ESTADO GENERAL ==')
     foreach ($l in @(Get-StatusReport)) { $sb.Add($l) }
@@ -781,8 +872,12 @@ function New-Report {
     foreach ($t in @(Get-TaskRows -Filter 'Snort_*')) {
         $sb.Add(('  {0,-20} {1,-10} ultima {2}  resultado {3}  proxima {4}' -f $t.Name, $t.State, $t.LastRun, $t.Result, $t.NextRun))
     }
-    foreach ($t in @(Get-TaskRows -Filter 'AdGuardHome_Fortress_*')) {
-        $sb.Add(('  {0,-32} {1,-10} ultima {2}  resultado {3}' -f $t.Name, $t.State, $t.LastRun, $t.Result))
+    if ($script:FortressPresent) {
+        foreach ($t in @(Get-TaskRows -Filter 'AdGuardHome_Fortress_*')) {
+            $sb.Add(('  {0,-32} {1,-10} ultima {2}  resultado {3}' -f $t.Name, $t.State, $t.LastRun, $t.Result))
+        }
+    } else {
+        $sb.Add('  The Fortress no instalado (modo autonomo).')
     }
     $sb.Add('')
     $sb.Add('== 7. NOTIFICACIONES ==')
@@ -821,6 +916,10 @@ function Show-Tasks {
         Write-Host ('      proxima ejecucion: {0}' -f $t.NextRun) -ForegroundColor Gray
     }
     Write-Sub 'Tareas de The Fortress (AdGuardHome_Fortress_*)'
+    if (-not $script:FortressPresent) {
+        Write-Host '  The Fortress no instalado (modo autonomo): no hay tareas AdGuardHome_Fortress_*.' -ForegroundColor Gray
+        return
+    }
     $fgTasks = @(Get-TaskRows -Filter 'AdGuardHome_Fortress_*')
     if ($fgTasks.Count -eq 0) { Write-Host '  No hay tareas AdGuardHome_Fortress_*.' }
     foreach ($t in $fgTasks) {
@@ -836,11 +935,20 @@ function Show-Tasks {
 function Show-Help {
     Write-Title 'AYUDA DETALLADA DEL GESTOR DE SNORT'
     $help = @'
-QUE HACE SNORT EN THE FORTRESS
+QUE HACE SNORT EN SNORT FORTRESS
   Snort 2.9.x Win64 inspecciona de forma pasiva el trafico del adaptador de red
   fisico mediante Npcap. No bloquea paquetes: detecta y escribe alertas.
-  Servicio: SnortIDS (NSSM) ejecuta C:\Snort\bin\snort.exe con C:\Snort\etc\snort.conf.
-  Convive con GoodbyeDPI (WinDivert), AdGuard Home (DNS local) y Tor.
+
+DOS MODOS DE USO (la deteccion es automatica)
+  A) AUTONOMO: solo Snort IDS + Npcap. No necesita AdGuard Home, Tor ni
+     GoodbyeDPI. Los avisos ntfy salen por HTTPS directo (si hay Tor, usa Tor
+     SOCKS5). La vigilancia la hace la tarea Snort_Health cada 5 minutos.
+  B) CONJUNTO CON THE FORTRESS: si C:\AdGuardHome existe, Snort convive con
+     AdGuard Home (DNS local), Tor y GoodbyeDPI (WinDivert). Los avisos salen
+     por Tor SOCKS5, el watchdog de The Fortress supervisa SnortIDS y se
+     comprueban integrity-check.ps1 y test_fortress.ps1.
+  El mismo instalador y el mismo gestor sirven para los dos modos. No hace falta
+  reinstalar Snort si The Fortress se instala despues.
 
 FICHEROS IMPORTANTES
   C:\Snort\etc\snort.conf        configuracion (HOME_NET, LOCAL_IP, GATEWAY_IP, preprocesadores)
@@ -850,15 +958,17 @@ FICHEROS IMPORTANTES
   C:\Snort\log\archive\          alertas rotadas y comprimidas (.zip)
   C:\Snort\log\notify\           estado y registro del notificador ntfy
   C:\Snort\etc\notify.env        topic ntfy cifrado con DPAPI
-  C:\Snort\snort-notify.ps1      watcher que envia alertas push via Tor SOCKS5
+  C:\Snort\snort-notify.ps1      watcher que envia alertas push
   C:\Snort\snort-logrotate.ps1   rota alert.ids y limpia capturas snort.log.*
-  C:\Snort\snort-health.ps1      vigilancia periodica del servicio y las tareas
+  C:\Snort\snort-health.ps1      vigilancia periodica y autorrecuperacion del servicio
+  C:\Snort\snort-manager.ps1     este programa
+  C:\Snort\verify_snort.ps1      verificador integral (23 checks autonomo / 28 con conjunto)
 
 OPCIONES DEL MENU
-  1) Estado general: servicios (SnortIDS, npcap, GoodbyeDPI, AdGuardHome, tor),
-     proceso snort.exe (PID, inicio, CPU, memoria), tamano de alert.ids, alertas
-     de las ultimas 24 h, ultima alerta, tareas Snort, latido del watchdog,
-     ultimo aviso ntfy, archivos de rotacion, disco libre y variables de red.
+  1) Estado general: modo de uso, servicios, proceso snort.exe (PID, inicio,
+     CPU, memoria), tamano de alert.ids, alertas de las ultimas 24 h, ultima
+     alerta, tareas Snort, watchdog o Snort_Health, ultimo aviso ntfy, archivos
+     de rotacion, disco libre y variables de red.
   2) Alertas: resumen por SID (top 15 con contador y ultima vez) y las ultimas N
      alertas con hora, SID, revision, protocolo, origen y destino.
      Acepta -Lineas N para cambiar la cantidad y -Sid NNNNNNN para filtrar.
@@ -868,9 +978,8 @@ OPCIONES DEL MENU
   4) Configuracion: variables de red, checksum_mode, logdir, detection,
      event_queue, includes, preprocesadores activos, datos del servicio,
      version del binario y estado de los ficheros clave.
-  5) Verificacion: ejecuta verify_snort.ps1 (28 comprobaciones reales:
-     servicio, tareas, ACL, configuracion, reglas en Wi-Fi y Loopback, DNS,
-     push ntfy). Modos: completa, sin ntfy, sin Loopback o con recuperacion.
+  5) Verificacion: ejecuta verify_snort.ps1 (completa, sin ntfy, sin Loopback,
+     con recuperacion o forzando modo autonomo con -Standalone).
      IMPORTANTE: no repitas la verificacion antes de 5 minutos; los
      event_filter limitan cada SID por origen y darian avisos.
   6) Servicio: ver estado, iniciar, detener o reiniciar SnortIDS.
@@ -878,20 +987,25 @@ OPCIONES DEL MENU
      snort.log.*; permite ejecutar snort-logrotate.ps1 -Force.
   8) Notificaciones: estado del watcher, ultimas lineas del registro, prueba
      de push ntfy, ver topic actual o rotar topic (cifrado DPAPI).
-  9) Integridad: ejecuta integrity-check.ps1 -Verify (manifiesto de AdGuard
-     Home) y/o test_fortress.ps1 (suite completa de la fortaleza).
+  9) Diagnostico: configuracion de Npcap (AdminOnly, LoopbackSupport), red
+     activa, interfaces NPF visibles con snort -W, servicio, ultimas lineas de
+     snort-health.log y, si The Fortress esta instalado, integridad SHA-256 y
+     suite test_fortress.ps1.
  10) Informe: genera C:\Snort\log\informe-snort-FECHA.txt con estado, alertas,
      reglas, filtros, configuracion, tareas, notificaciones y logs.
- 11) Tareas: tareas programadas Snort_* y AdGuardHome_Fortress_* con estado,
-     ultima ejecucion, resultado y proxima ejecucion.
+ 11) Tareas: tareas programadas Snort_* (y AdGuardHome_Fortress_* si existe
+     The Fortress) con estado, ultima ejecucion, resultado y proxima ejecucion.
  12) Ayuda: esta guia.
 
 QUE VIGILAN LAS REGLAS (55 en total)
-  Base 2.2.3-2.2.6 (SID 1000001-1000081): fugas de DNS fuera de AdGuard y
-  DNS-over-TLS (853), consultas facebook.com y pastebin.com, WPAD, mDNS/LLMNR,
+  Base 2.2.3-2.2.6 (SID 1000001-1000081): fugas de DNS fuera del resolutor local
+  y DNS-over-TLS (853), consultas facebook.com y pastebin.com, WPAD, mDNS/LLMNR,
   escaneos Nmap, SYN a puertos comunes, SSH y RDP, trafico ICMP, dominios de
   riesgo y acceso externo a puertos internos de The Fortress.
-  Nuevas en 2.2.7 (SID 1000090-1000112):
+  Nota: en modo autonomo (sin AdGuard Home) las alertas 1000050/1000051 indican
+  consultas DNS enviadas a servidores externos distintos del router y de la IP
+  local; revisa ese trafico igualmente.
+  Ampliacion 2.2.7 (SID 1000090-1000112):
     1000090  fuerza bruta SSH contra la maquina protegida (6 SYN en 60 s)
     1000091  fuerza bruta RDP contra la maquina protegida (6 SYN en 60 s)
     1000092  escaneo de puertos comunes a la maquina protegida (8 en 5 s)
@@ -915,9 +1029,8 @@ QUE VIGILAN LAS REGLAS (55 en total)
     1000110  descarga de ejecutable .exe por HTTP
     1000111  descarga de script .ps1 por HTTP
     1000112  descarga de script .bat por HTTP
-  Cada regla nueva saliente hacia Internet usa !$HOME_NET; HOME_NET incluye
-  la LAN, 127.0.0.1/32 y el multicast local 224.0.0.0/4 para no alertar del
-  trafico SSDP/mDNS legitimo de la red.
+  HOME_NET incluye la LAN, 127.0.0.1/32 y el multicast local 224.0.0.0/4 para no
+  alertar del trafico SSDP/mDNS legitimo de la red.
 
 FILTROS ANTI-RUIDO
   threshold.conf limita cada SID por origen (por ejemplo 1 alerta cada 60 o
@@ -932,10 +1045,13 @@ COMO ACTUAR ANTE UNA ALERTA
   5) El informe (opcion 10) guarda una copia para analisis posterior.
 
 SOLUCION DE PROBLEMAS
-  - SnortIDS detenido: opcion 6 -> iniciar; si falla, revisa servico npcap y
+  - SnortIDS detenido: opcion 6 -> iniciar; si falla, revisa servicio npcap y
     ejecuta opcion 5 (verificacion) para ver el detalle.
+  - Sin alertas en una red tranquila: es normal; prueba con COMPROBAR_SNORT.cmd.
+  - Sin notificaciones: opcion 8 para probar el push y ver el registro. En modo
+    autonomo necesita salida HTTPS a ntfy.sh (o Tor si esta instalado).
   - Alertas duplicadas o ruido: revisa los filtros en la opcion 3/4.
-  - Sin notificaciones: opcion 8 para probar el push y ver el registro.
+  - Desinstalar: DESINSTALAR_SNORT.cmd (no toca Npcap ni The Fortress).
 '@
     foreach ($l in ($help -split "`r?`n")) { Write-Host $l }
 }
@@ -950,7 +1066,8 @@ function Show-Menu {
     if ($svc.Status -eq 'Running') { $svcColor = 'Green' }
     Write-Host ''
     Write-Sep '='
-    Write-Host '   FORTALEZA DNS - GESTOR DE SNORT IDS 2.9.x' -ForegroundColor Cyan
+    Write-Host ('   SNORT FORTRESS {0} - GESTOR DE SNORT IDS 2.9.x' -f $script:Version) -ForegroundColor Cyan
+    Write-Host ('   Modo: {0}' -f $script:ModeLabel) -ForegroundColor Cyan
     Write-Host '   Servicio SnortIDS: ' -NoNewline
     Write-Host ('{0,-10}' -f $svc.Status) -ForegroundColor $svcColor -NoNewline
     Write-Host (' | reglas: {0} | filtros: {1}' -f @(Get-Rules).Count, @(Get-Filters).Count)
@@ -963,7 +1080,7 @@ function Show-Menu {
     Write-Host '   6) Servicio SnortIDS: iniciar, detener, reiniciar'
     Write-Host '   7) Rotacion de logs y archivos'
     Write-Host '   8) Notificaciones ntfy: prueba, topic'
-    Write-Host '   9) Integridad de AdGuard Home y suite The Fortress'
+    Write-Host '   9) Diagnostico de red, Npcap y sistema (e integridad si hay Fortress)'
     Write-Host '  10) Generar informe completo en C:\Snort\log'
     Write-Host '  11) Tareas programadas'
     Write-Host '  12) Ayuda detallada'
@@ -976,15 +1093,15 @@ function Invoke-MenuOption {
     switch ($Choice) {
         '1' { Show-Status }
         '2' {
-            $n = $Lineas
+            $n = $script:LineasParam
             if (-not $script:NonInteractive) {
                 $inp = Read-Host ('  Numero de alertas a mostrar [{0}]' -f $n)
                 if ($inp -match '^\d+$') { $n = [int]$inp }
             }
-            Show-Alerts -Count $n -OnlySid $Sid
+            Show-Alerts -Count $n -OnlySid $script:SidParam
         }
         '3' {
-            $s = $Sid
+            $s = $script:SidParam
             if (-not $script:NonInteractive -and $s -eq '') {
                 $s = Read-Host '  Buscar SID (Enter para listar todas las reglas)'
                 if ($null -eq $s) { $s = '' }

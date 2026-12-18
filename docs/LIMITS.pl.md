@@ -123,7 +123,7 @@ reguły zapory i usługę: administrator ma ostatnie słowo. Ta forteca chroni
   blokowaniem `:53` / *Kill-Switch* mogą odciąć sieć do czasu chwilowej pauzy
   fortecy (zadania nadzorcze + `scripts/failsafe-dns.ps1 -Restore`); procedura
   krok po kroku jest w
-  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md#użycie-na-uczelniach-w-firmach-i-z-vpn).
+  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.pl.md#korzystanie-z-the-fortress-na-uczelniach-w-miejscach-pracy-oraz-z-vpn).
 - Przy aktywnym `safe_search` wyszukiwania są filtrowane z założenia.
 
 ## 9. Zakres prawny

@@ -290,14 +290,14 @@ function Add-FortressEvent {
             if (Test-Path $old) { Remove-Item $old -Force }
             Move-Item $path $old -Force
         }
-        $event = [ordered]@{
+        $eventRecord = [ordered]@{
             ts = [DateTime]::UtcNow.ToString('o')
             level = $Level
             code = $Code
             message = $Message
             data = $Data
         }
-        $line = $event | ConvertTo-Json -Compress -Depth 8
+        $line = $eventRecord | ConvertTo-Json -Compress -Depth 8
         Add-Content -Path $path -Value $line -Encoding UTF8
     } catch {
         # El historial no debe tumbar el watchdog.

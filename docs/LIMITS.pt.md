@@ -121,7 +121,7 @@ palavra. Esta fortaleza protege a **camada DNS**, não substitui um EDR.
   incompatíveis com o bloqueio `:53` / *Kill-Switch* podem cortar a rede até
   pausar a fortaleza temporariamente (tarefas supervisoras +
   `scripts/failsafe-dns.ps1 -Restore`); veja o procedimento passo a passo em
-  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md#uso-em-universidades-empresas-e-com-vpn).
+  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.pt.md#usando-the-fortress-em-universidades-locais-de-trabalho-e-com-vpn).
 - Com `safe_search` ativo, as pesquisas saem filtradas por desenho.
 
 ## 9. Âmbito legal

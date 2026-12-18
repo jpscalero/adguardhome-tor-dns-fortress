@@ -4,6 +4,11 @@
 # Author: jpscalero
 # ==============================================================================
 
+param(
+    [switch]$NoElevate,
+    [string]$RcFile = ''
+)
+
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 
@@ -12,12 +17,26 @@ if (Test-Path $consoleHelper) { . $consoleHelper }
 # fallos falsos por "Acceso denegado".
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
+    if ($NoElevate) {
+        Write-Host '[ERROR] test_fortress.ps1 necesita Administrador y se pidio -NoElevate.' -ForegroundColor Red
+        if ($RcFile) { try { Set-Content -LiteralPath $RcFile -Value 2 -Encoding ASCII } catch { $null = $_ } }
+        exit 2
+    }
     Write-Host ''
     Write-Host '[ADMIN] Este test necesita permisos de Administrador. Se abrira una ventana elevada...' -ForegroundColor Yellow
     $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { Join-Path $PSScriptRoot 'test_fortress.ps1' }
+    $rcFile = Join-Path $env:TEMP ('fortress-test-rc-' + [guid]::NewGuid().ToString('N') + '.txt')
     try {
-        Start-Process -FilePath 'powershell.exe' -Verb RunAs -WorkingDirectory (Split-Path -Parent $scriptPath) -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', ('"' + $scriptPath + '"'))
-        exit 1
+        $argLine = '-NoProfile -ExecutionPolicy Bypass -File "' + $scriptPath + '" -RcFile "' + $rcFile + '"'
+        $p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -WorkingDirectory (Split-Path -Parent $scriptPath) -ArgumentList $argLine -PassThru -Wait
+        $code = 1
+        if (Test-Path -LiteralPath $rcFile) {
+            try { $code = [int](Get-Content -LiteralPath $rcFile -Raw).Trim() } catch { $code = 1 }
+            Remove-Item -LiteralPath $rcFile -Force -ErrorAction SilentlyContinue
+        } elseif ($p) {
+            $code = [int]$p.ExitCode
+        }
+        exit $code
     } catch {
         Write-Host '[ERROR] No se pudo elevar. Usa COMPROBAR.cmd o abre PowerShell como Administrador.' -ForegroundColor Red
         exit 1
@@ -431,12 +450,12 @@ Assert-Check "DNS real de Windows apunta a la fortaleza en IPv4/IPv6 (127.0.0.1/
 Assert-Check "Perfil DNS activo (puente DoH/Tor o Unbound)" {
     $fortressDir18 = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
     $envFile18 = Join-Path $fortressDir18 'config\.env'
-    $profile = 'tor'
+    $dnsProfileName = 'tor'
     if (Test-Path $envFile18) {
         $match = [regex]::Match((Get-Content $envFile18 -Raw), '(?m)^\s*DNS_PROFILE\s*=\s*(\w+)')
-        if ($match.Success) { $profile = $match.Groups[1].Value.ToLowerInvariant() }
+        if ($match.Success) { $dnsProfileName = $match.Groups[1].Value.ToLowerInvariant() }
     }
-    if ($profile -eq 'privacy') {
+    if ($dnsProfileName -eq 'privacy') {
         $port = 5335
         $label = 'Unbound'
     } elseif ((Get-Command Test-FortressBridgeRequired -ErrorAction SilentlyContinue) -and (-not (Test-FortressBridgeRequired -AdGuardDir $fortressDir18))) {
@@ -454,7 +473,7 @@ Assert-Check "Perfil DNS activo (puente DoH/Tor o Unbound)" {
             Where-Object { $_.LocalAddress -in @('127.0.0.1', '::1') }
     }
     if (-not $ep) {
-        Write-Host (" (perfil {0} pero {1} no escucha en {2}) " -f $profile, $label, $port) -NoNewline -ForegroundColor Yellow
+        Write-Host (" (perfil {0} pero {1} no escucha en {2}) " -f $dnsProfileName, $label, $port) -NoNewline -ForegroundColor Yellow
         return $false
     }
     # nslookup no soporta -port en todas las versiones de Windows; se usa la sonda real.
@@ -776,4 +795,6 @@ if ($passed -eq $total) {
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # El código de salida debe reflejar el resultado: los avisos tampoco son un OK.
-if ($passed -eq $total) { exit 0 } else { exit 1 }
+$finalCode = if ($passed -eq $total) { 0 } else { 1 }
+if ($RcFile) { try { Set-Content -LiteralPath $RcFile -Value $finalCode -Encoding ASCII } catch { $null = $_ } }
+exit $finalCode

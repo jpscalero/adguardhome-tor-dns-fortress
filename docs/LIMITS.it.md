@@ -121,7 +121,7 @@ Questa fortezza protegge il **livello DNS**, non sostituisce un EDR.
   il blocco `:53` / *Kill-Switch* possono tagliare la rete fino a una pausa
   temporanea della fortezza (attività di supervisione +
   `scripts/failsafe-dns.ps1 -Restore`); vedi la procedura passo passo in
-  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md#uso-in-università-aziende-e-con-vpn).
+  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.it.md#uso-di-the-fortress-in-università-aziende-e-con-una-vpn).
 - Con `safe_search` attivo, le ricerche escono filtrate per progetto.
 
 ## 9. Ambito legale

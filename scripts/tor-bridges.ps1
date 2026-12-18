@@ -85,6 +85,9 @@ param(
     [switch]$Force
 )
 
+$script:TorDirParam = $TorDir
+$script:TorrcPathParam = $TorrcPath
+$script:CheckRequested = [bool]$Check
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 
@@ -116,10 +119,10 @@ function Resolve-TorPaths {
     $resolvedExe = ''
     $resolvedRc = ''
 
-    if ($TorDir) {
-        $resolvedDir = $TorDir
-        $resolvedExe = Join-Path $TorDir 'tor.exe'
-        $resolvedRc = Join-Path $TorDir 'torrc'
+    if ($script:TorDirParam) {
+        $resolvedDir = $script:TorDirParam
+        $resolvedExe = Join-Path $script:TorDirParam 'tor.exe'
+        $resolvedRc = Join-Path $script:TorDirParam 'torrc'
     } else {
         $candidates = @(
             'C:\Tor',
@@ -138,10 +141,10 @@ function Resolve-TorPaths {
         }
     }
 
-    if ($TorrcPath) {
-        $resolvedRc = $TorrcPath
+    if ($script:TorrcPathParam) {
+        $resolvedRc = $script:TorrcPathParam
         if (-not $resolvedDir) {
-            $parent = Split-Path -Parent $TorrcPath
+            $parent = Split-Path -Parent $script:TorrcPathParam
             if ($parent) { $resolvedDir = $parent }
         }
     }

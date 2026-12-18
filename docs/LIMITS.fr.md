@@ -128,7 +128,7 @@ EDR.
   incompatibles avec le blocage `:53` / le *Kill-Switch* peuvent couper le réseau
   jusqu'à une pause temporaire de la forteresse (tâches de supervision +
   `scripts/failsafe-dns.ps1 -Restore`) ; voir la procédure pas à pas dans
-  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md#usage-dans-les-universités-les-entreprises-et-avec-un-vpn).
+  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.fr.md#utilisation-de-the-fortress-dans-les-universités-les-entreprises-et-avec-un-vpn).
 - Avec `safe_search` actif, les recherches sortent filtrées par conception.
 
 ## 9. Cadre légal

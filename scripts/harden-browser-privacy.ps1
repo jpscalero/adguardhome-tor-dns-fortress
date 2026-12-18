@@ -72,16 +72,16 @@ function Get-FirefoxProfiles {
 }
 
 $firefoxTouched = @()
-foreach ($profile in Get-FirefoxProfiles) {
-    $userJs = Join-Path $profile.FullName 'user.js'
-    $backup = Join-Path $profile.FullName 'user.js.fortress-bak'
+foreach ($firefoxProfile in Get-FirefoxProfiles) {
+    $userJs = Join-Path $firefoxProfile.FullName 'user.js'
+    $backup = Join-Path $firefoxProfile.FullName 'user.js.fortress-bak'
     if ($Undo) {
         if (Test-Path $backup) {
             if (-not $DryRun) { Move-Item -Path $backup -Destination $userJs -Force }
-            Write-Host ("  Firefox {0}: user.js restaurado." -f $profile.Name) -ForegroundColor Green
+            Write-Host ("  Firefox {0}: user.js restaurado." -f $firefoxProfile.Name) -ForegroundColor Green
         } elseif (Test-Path $userJs) {
             if (-not $DryRun) { Remove-Item $userJs -Force }
-            Write-Host ("  Firefox {0}: user.js eliminado." -f $profile.Name) -ForegroundColor Green
+            Write-Host ("  Firefox {0}: user.js eliminado." -f $firefoxProfile.Name) -ForegroundColor Green
         }
         continue
     }
@@ -101,8 +101,8 @@ foreach ($profile in Get-FirefoxProfiles) {
         $lines += ('user_pref("{0}", {1});' -f $key, $firefoxPrefs[$key])
     }
     [System.IO.File]::WriteAllText($userJs, (($lines -join [Environment]::NewLine) + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
-    $firefoxTouched += $profile.Name
-    Write-Host ("  Firefox {0}: user.js aplicado." -f $profile.Name) -ForegroundColor Green
+    $firefoxTouched += $firefoxProfile.Name
+    Write-Host ("  Firefox {0}: user.js aplicado." -f $firefoxProfile.Name) -ForegroundColor Green
 }
 
 $policyValues = @(

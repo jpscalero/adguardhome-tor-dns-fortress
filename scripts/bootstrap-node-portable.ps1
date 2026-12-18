@@ -48,7 +48,8 @@ function Write-Step {
 }
 
 function Resolve-NodeVersion {
-    if ($Version) { return $Version }
+    param([string]$Requested = '')
+    if ($Requested) { return $Requested }
     Write-Step 'Consultando la ultima version LTS en nodejs.org/dist/index.json ...'
     $index = Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json' -UseBasicParsing
     $lts = $index | Where-Object { $_.lts -ne $false } | Select-Object -First 1
@@ -56,7 +57,7 @@ function Resolve-NodeVersion {
     return [string]$lts.version
 }
 
-$resolved = Resolve-NodeVersion
+$resolved = Resolve-NodeVersion -Requested $Version
 Write-Step ("Version objetivo: {0}" -f $resolved)
 
 $arch = if ([Environment]::Is64BitOperatingSystem) { 'win-x64' } else { 'win-x86' }

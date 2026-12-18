@@ -263,6 +263,16 @@ try {
         throw 'No se encontro AdGuardHome.exe dentro del archivo ZIP descargado.'
     }
 
+    $exeSig = Get-AuthenticodeSignature -LiteralPath $extractedExe
+    if ($exeSig.Status -ne 'Valid') {
+        throw ("Firma Authenticode de AdGuardHome.exe no valida ({0}). Instalacion abortada." -f $exeSig.Status)
+    }
+    $signerSubject = if ($exeSig.SignerCertificate) { [string]$exeSig.SignerCertificate.Subject } else { '' }
+    if ($signerSubject -notmatch 'Adguard Software Limited') {
+        throw ("Firmante inesperado para AdGuardHome.exe: '{0}'. Instalacion abortada." -f $signerSubject)
+    }
+    Write-Step 'Firma Authenticode de AdGuardHome.exe verificada (Adguard Software Limited).'
+
     $stagedInfo = Get-InstalledAdGuardVersion -ExePath $extractedExe
     if (-not $stagedInfo) {
         throw 'El binario descargado no respondio correctamente a --version.'

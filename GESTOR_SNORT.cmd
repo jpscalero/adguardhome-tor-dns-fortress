@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-title Snort IDS + The Fortress - Gestor
+title Snort IDS + Snort Fortress - Gestor
 cd /d "%~dp0"
 
 fltmc filters >nul 2>&1

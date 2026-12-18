@@ -1,7 +1,7 @@
 # 🔍 Full Technical Audit — adguardhome-tor-dns-fortress
 > Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.8) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
 
-[English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
+[English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
 ## Overall verdict
 All critical findings (C1 to C7) and improvement findings (M1 to M20) have been
@@ -206,3 +206,11 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 
 ### 2.2.8 release evidence
 - Machine state after the change: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` and `npcap` `Running`; `AdGuardHome_Fortress_Failsafe` task `Ready` (last result 0) and `AdGuardHome_Fortress_DoHBridge` `Running`; `test_fortress.ps1` **28/28**; integrity **49/49**; CI and CodeQL green on `main` (`e3487c3`).
+
+## Audit close-out v2.2.9 (2026-12-18)
+
+- **Fail-closed privacy**: `scripts/snort-notify.ps1` does not silently fall back to `https-direct` while Tor is active; only with `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. 60 s backoff, `--max-time 8`, rotating SOCKS credential and logged `[WARN]`.
+- **Supply chain**: `scripts/descargar-componentes.ps1` pins version and SHA-256 (AdGuard Home v1.0.0, Tor 16.0.4, GoodbyeDPI 0.2.2) and validates `AdGuardHome.exe` Authenticode.
+- **Secrets**: passwords through an ephemeral file with exclusive ACL (no CLI arguments), immediate ACL on `PANEL-CREDENCIALES.txt` and `.env`, `-SkipEnvAcl` removed.
+- **Availability**: `failsafe-dns.ps1` uses a real UDP probe (`TimeoutMs=6500`), retries and service/SOCKS 9050 checks before emergency mode.
+- **Snort and quality**: tuned rules, rotated NSSM logs, watchdog/`Snort_Health` mutex, CI with universal BOM, blocking PSSA, links, version and i18n; 21 families in 12 languages.

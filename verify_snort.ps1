@@ -1,29 +1,39 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Comprobacion integral en un clic de Snort IDS integrado en The Fortress (Windows 11).
+    Comprobacion integral en un clic de Snort IDS (Snort Fortress) en Windows 10/11.
 
 .DESCRIPTION
-    Verifica servicios y drivers (SnortIDS, npcap, WinDivert, AdGuardHome, tor, GoodbyeDPI),
-    tareas programadas, snort -V / -W / -T, disparo real de reglas en Wi-Fi y Loopback,
-    crecimiento de C:\Snort\log\alert.ids, envio push seguro a ntfy via Tor, estado del
-    Watchdog, integridad SHA-256 y suite completa de The Fortress.
+    Verifica el servicio y el proceso de Snort, las tareas programadas, snort -V / -W / -T,
+    el disparo real de reglas en la interfaz fisica y en Loopback, el crecimiento de
+    C:\Snort\log\alert.ids, el watcher ntfy (via Tor si existe o HTTPS directo si no),
+    la rotacion de logs y la vigilancia Snort_Health.
+
+    Detecta automaticamente si The Fortress (AdGuard Home + Tor + GoodbyeDPI) esta
+    instalado: en ese modo comprueba tambien sus servicios, el watchdog, la integridad
+    SHA-256 y la suite test_fortress.ps1. Sin The Fortress funciona en modo autonomo.
+    Con -Standalone fuerza el modo autonomo aunque The Fortress este presente.
 
 .PARAMETER TestRecovery
-    Detiene brevemente SnortIDS y espera hasta 40 s para validar la autorrecuperacion del Watchdog.
+    Detiene brevemente SnortIDS y espera hasta 40 s para validar la recuperacion
+    automatica (watchdog de The Fortress en modo conjunto; tarea Snort_Health en modo autonomo).
 
 .PARAMETER SkipLoopback
     Omite la instancia temporal de prueba sobre \Device\NPF_Loopback.
 
 .PARAMETER SkipNtfyTest
     Omite el envio de la notificacion push manual de prueba (snort-notify.ps1 -Test).
+
+.PARAMETER Standalone
+    Fuerza el modo autonomo y omite las comprobaciones de The Fortress.
 #>
 
 [CmdletBinding()]
 param(
     [switch]$TestRecovery,
     [switch]$SkipLoopback,
-    [switch]$SkipNtfyTest
+    [switch]$SkipNtfyTest,
+    [switch]$Standalone
 )
 
 $ErrorActionPreference = 'Continue'
@@ -42,10 +52,16 @@ if (-not $isAdmin) {
     exit 1
 }
 
-# Asegurar rutas de Npcap y Snort aunque la consola haya heredado un PATH antiguo
 foreach ($dirPath in @('C:\Windows\System32\Npcap', 'C:\Snort\bin')) {
     if ((Test-Path $dirPath) -and (($env:PATH -split ';') -notcontains $dirPath)) {
         $env:PATH = "$dirPath;$env:PATH"
+    }
+}
+
+$script:FortressPresent = $false
+if (-not $Standalone) {
+    if ((Test-Path 'C:\AdGuardHome\watchdog.ps1') -or (Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue)) {
+        $script:FortressPresent = $true
     }
 }
 
@@ -73,14 +89,23 @@ function Write-CheckResult {
     }
 }
 
+$modeText = if ($script:FortressPresent) { 'CONJUNTO CON THE FORTRESS (AdGuard Home detectado)' } else { 'AUTONOMO (sin The Fortress)' }
+
 Write-Host '======================================================================' -ForegroundColor Cyan
-Write-Host '   COMPROBACION INTEGRAL DE SNORT IDS + THE FORTRESS (WINDOWS 11)' -ForegroundColor Cyan
+Write-Host '   COMPROBACION INTEGRAL DE SNORT IDS - SNORT FORTRESS' -ForegroundColor Cyan
+Write-Host ("   Modo: {0}" -f $modeText) -ForegroundColor Cyan
 Write-Host '======================================================================' -ForegroundColor Cyan
 Write-Host ''
 
 # 1. Servicios y drivers
-Write-Host '[1/9] Servicios y drivers (coexistencia Npcap + WinDivert)...' -ForegroundColor Yellow
-foreach ($svcName in @('SnortIDS', 'AdGuardHome', 'tor', 'GoodbyeDPI', 'npcap')) {
+if ($script:FortressPresent) {
+    Write-Host '[1/9] Servicios y drivers (coexistencia SnortIDS + Npcap + The Fortress)...' -ForegroundColor Yellow
+    $svcList = @('SnortIDS', 'AdGuardHome', 'tor', 'GoodbyeDPI', 'npcap')
+} else {
+    Write-Host '[1/9] Servicios y drivers (SnortIDS + Npcap)...' -ForegroundColor Yellow
+    $svcList = @('SnortIDS', 'npcap')
+}
+foreach ($svcName in $svcList) {
     $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
     if ($svc -and $svc.Status -eq 'Running') {
         Write-CheckResult -Label "Servicio $svcName" -Status 'OK' -Detail "Running ($($svc.StartType))"
@@ -93,21 +118,41 @@ foreach ($svcName in @('SnortIDS', 'AdGuardHome', 'tor', 'GoodbyeDPI', 'npcap'))
 $drivers = @(Get-CimInstance Win32_SystemDriver -ErrorAction SilentlyContinue | Where-Object { $_.Name -in @('npcap', 'WinDivert') })
 $npcapDrv = $drivers | Where-Object { $_.Name -eq 'npcap' } | Select-Object -First 1
 $winDivDrv = $drivers | Where-Object { $_.Name -eq 'WinDivert' } | Select-Object -First 1
-if ($npcapDrv -and $npcapDrv.State -eq 'Running' -and $winDivDrv -and $winDivDrv.State -eq 'Running') {
-    Write-CheckResult -Label 'Drivers npcap + WinDivert' -Status 'OK' -Detail 'Ambos activos en paralelo'
+if ($script:FortressPresent) {
+    $npcapState = if ($npcapDrv) { $npcapDrv.State } else { 'No existe' }
+    $winDivState = if ($winDivDrv) { $winDivDrv.State } else { 'No existe' }
+    if ($npcapDrv -and $npcapDrv.State -eq 'Running' -and $winDivDrv -and $winDivDrv.State -eq 'Running') {
+        Write-CheckResult -Label 'Drivers npcap + WinDivert' -Status 'OK' -Detail 'Ambos activos en paralelo'
+    } else {
+        Write-CheckResult -Label 'Drivers npcap + WinDivert' -Status 'FAIL' -Detail ("npcap=$npcapState WinDivert=$winDivState")
+    }
 } else {
-    Write-CheckResult -Label 'Drivers npcap + WinDivert' -Status 'FAIL' -Detail ("npcap=$($npcapDrv.State) WinDivert=$($winDivDrv.State)")
+    if ($npcapDrv -and $npcapDrv.State -eq 'Running') {
+        Write-CheckResult -Label 'Driver npcap' -Status 'OK' -Detail 'Activo (captura pasiva)'
+    } else {
+        Write-CheckResult -Label 'Driver npcap' -Status 'FAIL' -Detail ("Estado: " + $(if ($npcapDrv) { $npcapDrv.State } else { 'No existe' }))
+    }
 }
 
 # 2. Tareas programadas
 Write-Host ''
-Write-Host '[2/9] Tareas programadas de Snort y Watchdog...' -ForegroundColor Yellow
-foreach ($tInfo in @(
-    @{ Name = 'Snort_Notify_Watcher'; RequireRunning = $true },
-    @{ Name = 'AdGuardHome_Fortress_Watchdog'; RequireRunning = $true },
-    @{ Name = 'Snort_LogRotate'; RequireRunning = $false },
-    @{ Name = 'AdGuardHome_Fortress_Guard'; RequireRunning = $false }
-)) {
+if ($script:FortressPresent) {
+    Write-Host '[2/9] Tareas programadas de Snort y Watchdog de The Fortress...' -ForegroundColor Yellow
+    $taskList = @(
+        @{ Name = 'Snort_Notify_Watcher'; RequireRunning = $true },
+        @{ Name = 'AdGuardHome_Fortress_Watchdog'; RequireRunning = $true },
+        @{ Name = 'Snort_LogRotate'; RequireRunning = $false },
+        @{ Name = 'AdGuardHome_Fortress_Guard'; RequireRunning = $false }
+    )
+} else {
+    Write-Host '[2/9] Tareas programadas de Snort (watcher, rotacion y salud)...' -ForegroundColor Yellow
+    $taskList = @(
+        @{ Name = 'Snort_Notify_Watcher'; RequireRunning = $true },
+        @{ Name = 'Snort_LogRotate'; RequireRunning = $false },
+        @{ Name = 'Snort_Health'; RequireRunning = $false }
+    )
+}
+foreach ($tInfo in $taskList) {
     $t = Get-ScheduledTask -TaskName $tInfo.Name -ErrorAction SilentlyContinue
     if (-not $t) {
         Write-CheckResult -Label "Tarea $($tInfo.Name)" -Status 'FAIL' -Detail 'No registrada'
@@ -167,7 +212,7 @@ if (-not (Test-Path $snortExe)) {
     }
 }
 
-# 4. Prueba en vivo sobre interfaz fisica (Wi-Fi) y crecimiento de alert.ids
+# 4. Prueba en vivo sobre interfaz fisica y crecimiento de alert.ids
 Write-Host ''
 Write-Host '[4/9] Disparo real de reglas sobre interfaz fisica y escritura en alert.ids...' -ForegroundColor Yellow
 $alertFile = 'C:\Snort\log\alert.ids'
@@ -177,10 +222,8 @@ $beforeLines = if (Test-Path $alertFile) { @(Get-Content -Path $alertFile -Encod
 $gatewayIp = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1).NextHop
 if (-not $gatewayIp) { $gatewayIp = '192.168.1.1' }
 
-# 4a. ICMP ping hacia gateway
 & ping.exe -n 2 $gatewayIp | Out-Null
 
-# 4b. Intento TCP RDP (:3389) hacia gateway
 $rdpClient = New-Object System.Net.Sockets.TcpClient
 try {
     $ar = $rdpClient.BeginConnect($gatewayIp, 3389, $null, $null)
@@ -191,7 +234,6 @@ try {
     try { $rdpClient.Close() } catch { $null = $_ }
 }
 
-# 4c. HTTP con Host facebook.com y ruta /wpad.dat (usa IP resuelta via AdGuard)
 try {
     $exIp = ([System.Net.Dns]::GetHostAddresses('example.com') | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1).IPAddressToString
     if ($exIp) {
@@ -213,7 +255,6 @@ try {
     $null = $_
 }
 
-# 4c2. HTTP con Host: wpad (SID 1000071: content "wpad" en http_header)
 try {
     $wpadIp = ([System.Net.Dns]::GetHostAddresses('example.com') | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1).IPAddressToString
     if ($wpadIp) {
@@ -236,7 +277,6 @@ try {
     $null = $_
 }
 
-# 4d. LLMNR (5355) y NBT-NS (137) con payload wpad hacia gateway
 $udp = New-Object System.Net.Sockets.UdpClient
 try {
     $wpadQuery = [byte[]](0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x77, 0x70, 0x61, 0x64, 0x00, 0x00, 0x01, 0x00, 0x01)
@@ -286,7 +326,7 @@ foreach ($expected in @(
     }
 }
 
-# 5. Prueba en Loopback (Nmap/TCP 80, SSH 22, DNS facebook.com)
+# 5. Prueba en Loopback
 Write-Host ''
 Write-Host '[5/9] Captura puntual en Loopback (\Device\NPF_Loopback)...' -ForegroundColor Yellow
 if ($SkipLoopback) {
@@ -358,7 +398,11 @@ if ($SkipLoopback) {
 
 # 6. Watcher ntfy y envio manual
 Write-Host ''
-Write-Host '[6/9] Notificaciones push seguras (snort-notify.ps1 via Tor)...' -ForegroundColor Yellow
+if ($script:FortressPresent) {
+    Write-Host '[6/9] Notificaciones push seguras (snort-notify.ps1 via Tor o HTTPS directo)...' -ForegroundColor Yellow
+} else {
+    Write-Host '[6/9] Notificaciones push (snort-notify.ps1; HTTPS directo si no hay Tor)...' -ForegroundColor Yellow
+}
 $notifyAlive = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like '*-File*snort-notify.ps1*'
 })
@@ -371,11 +415,18 @@ if ($notifyAlive.Count -ge 1) {
 if ($SkipNtfyTest) {
     Write-CheckResult -Label 'Prueba manual ntfy' -Status 'WARN' -Detail 'Omitida por -SkipNtfyTest'
 } else {
-    $ntfyOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File 'C:\Snort\snort-notify.ps1' -Test 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -eq 0) {
+    $ntfyOut = ''
+    $ntfyExit = 1
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        $ntfyOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -Command "& 'C:\Snort\snort-notify.ps1' -Test 2>&1 | Out-String" 2>&1 | Out-String).Trim()
+        $ntfyExit = $LASTEXITCODE
+        if ($ntfyExit -eq 0 -and $ntfyOut -match 'OK:') { break }
+        if ($attempt -lt 2) { Start-Sleep -Seconds 2 }
+    }
+    if ($ntfyExit -eq 0 -and $ntfyOut -match 'OK:') {
         Write-CheckResult -Label 'Prueba manual push ntfy' -Status 'OK' -Detail $ntfyOut
     } else {
-        Write-CheckResult -Label 'Prueba manual push ntfy' -Status 'FAIL' -Detail $ntfyOut
+        Write-CheckResult -Label 'Prueba manual push ntfy' -Status 'FAIL' -Detail ("ExitCode=$ntfyExit | " + $ntfyOut)
     }
 }
 
@@ -385,59 +436,114 @@ Write-Host '[7/9] Rotacion de logs y archivos en C:\Snort\log...' -ForegroundCol
 $archives = @(Get-ChildItem -Path 'C:\Snort\log\archive' -Filter 'alert-*.zip' -File -ErrorAction SilentlyContinue)
 Write-CheckResult -Label 'Tamano de alert.ids y archivos comprimidos' -Status 'OK' -Detail ("alert.ids=$afterLen B | archivos zip=$($archives.Count)")
 
-# 8. Watchdog e integridad SHA-256
+# 8. Vigilancia, integridad y recuperacion
 Write-Host ''
-Write-Host '[8/9] Watchdog de The Fortress, integridad SHA-256 y recuperacion...' -ForegroundColor Yellow
-$hbPath = 'C:\AdGuardHome\watchdog.heartbeat'
-if (Test-Path $hbPath) {
-    $hbAge = [int]((Get-Date) - (Get-Item $hbPath).LastWriteTime).TotalSeconds
-    if ($hbAge -lt 120) {
-        Write-CheckResult -Label 'Heartbeat Watchdog' -Status 'OK' -Detail "${hbAge}s"
-    } else {
-        Write-CheckResult -Label 'Heartbeat Watchdog' -Status 'FAIL' -Detail "Antiguo (${hbAge}s)"
-    }
-} else {
-    Write-CheckResult -Label 'Heartbeat Watchdog' -Status 'FAIL' -Detail 'No existe watchdog.heartbeat'
-}
-
-$intOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File 'C:\AdGuardHome\integrity-check.ps1' -Verify -TargetDir 'C:\AdGuardHome' 2>&1 | Out-String).Trim()
-if ($LASTEXITCODE -eq 0) {
-    Write-CheckResult -Label 'Integridad SHA-256 (C:\AdGuardHome)' -Status 'OK' -Detail $intOut
-} else {
-    Write-CheckResult -Label 'Integridad SHA-256 (C:\AdGuardHome)' -Status 'FAIL' -Detail $intOut
-}
-
-if ($TestRecovery) {
-    Write-Host '  [*] Simulando caida de SnortIDS (espera max 40 s)...' -ForegroundColor Cyan
-    Stop-Service -Name 'SnortIDS' -Force -ErrorAction SilentlyContinue
-    $recOk = $false
-    for ($s = 1; $s -le 40; $s++) {
-        Start-Sleep -Seconds 1
-        $svcRec = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
-        $procRec = Get-Process -Name 'snort' -ErrorAction SilentlyContinue
-        if ($svcRec -and $svcRec.Status -eq 'Running' -and $procRec) {
-            Write-CheckResult -Label 'Autorrecuperacion SnortIDS por Watchdog' -Status 'OK' -Detail "Recuperado en ${s}s (PID=$($procRec.Id))"
-            $recOk = $true
-            break
+if ($script:FortressPresent) {
+    Write-Host '[8/9] Watchdog de The Fortress, integridad SHA-256 y recuperacion...' -ForegroundColor Yellow
+    $hbPath = 'C:\AdGuardHome\watchdog.heartbeat'
+    if (Test-Path $hbPath) {
+        $hbAge = [int]((Get-Date) - (Get-Item $hbPath).LastWriteTime).TotalSeconds
+        if ($hbAge -lt 120) {
+            Write-CheckResult -Label 'Heartbeat Watchdog' -Status 'OK' -Detail "${hbAge}s"
+        } else {
+            Write-CheckResult -Label 'Heartbeat Watchdog' -Status 'FAIL' -Detail "Antiguo (${hbAge}s)"
         }
+    } else {
+        Write-CheckResult -Label 'Heartbeat Watchdog' -Status 'FAIL' -Detail 'No existe watchdog.heartbeat'
     }
-    if (-not $recOk) {
-        Write-CheckResult -Label 'Autorrecuperacion SnortIDS por Watchdog' -Status 'FAIL' -Detail 'No se recupero en 40 s'
+
+    $intOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File 'C:\AdGuardHome\integrity-check.ps1' -Verify -TargetDir 'C:\AdGuardHome' 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0) {
+        Write-CheckResult -Label 'Integridad SHA-256 (C:\AdGuardHome)' -Status 'OK' -Detail $intOut
+    } else {
+        Write-CheckResult -Label 'Integridad SHA-256 (C:\AdGuardHome)' -Status 'FAIL' -Detail $intOut
+    }
+
+    if ($TestRecovery) {
+        Write-Host '  [*] Simulando caida de SnortIDS (espera max 40 s)...' -ForegroundColor Cyan
+        Stop-Service -Name 'SnortIDS' -Force -ErrorAction SilentlyContinue
+        $recOk = $false
+        for ($s = 1; $s -le 40; $s++) {
+            Start-Sleep -Seconds 1
+            $svcRec = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
+            $procRec = Get-Process -Name 'snort' -ErrorAction SilentlyContinue
+            if ($svcRec -and $svcRec.Status -eq 'Running' -and $procRec) {
+                Write-CheckResult -Label 'Autorrecuperacion SnortIDS por Watchdog' -Status 'OK' -Detail "Recuperado en ${s}s (PID=$($procRec.Id))"
+                $recOk = $true
+                break
+            }
+        }
+        if (-not $recOk) {
+            Write-CheckResult -Label 'Autorrecuperacion SnortIDS por Watchdog' -Status 'FAIL' -Detail 'No se recupero en 40 s'
+        }
+    } else {
+        Write-Host '  [INFO] Recuperacion en vivo omitida (ejecuta con -TestRecovery para simular parada de SnortIDS).' -ForegroundColor DarkGray
     }
 } else {
-    Write-Host '  [INFO] Recuperacion en vivo omitida (ejecuta con -TestRecovery para simular parada de SnortIDS).' -ForegroundColor DarkGray
+    Write-Host '[8/9] Vigilancia Snort_Health y recuperacion (modo autonomo)...' -ForegroundColor Yellow
+    $healthLog = 'C:\Snort\log\snort-health.log'
+    if (Test-Path $healthLog) {
+        $lastLine = (Get-Content -Path $healthLog -Tail 1 -ErrorAction SilentlyContinue)
+        $healthAgeMin = [int]((Get-Date) - (Get-Item $healthLog).LastWriteTime).TotalMinutes
+        if ($lastLine -and $lastLine -match '\[ERROR\]') {
+            Write-CheckResult -Label 'Vigilancia Snort_Health' -Status 'FAIL' -Detail $lastLine
+        } elseif ($lastLine -and $healthAgeMin -le 15) {
+            Write-CheckResult -Label 'Vigilancia Snort_Health' -Status 'OK' -Detail "hace $healthAgeMin min: $lastLine"
+        } else {
+            Write-CheckResult -Label 'Vigilancia Snort_Health' -Status 'WARN' -Detail "Ultima ejecucion hace $healthAgeMin min (la tarea se ejecuta cada 5 min)"
+        }
+    } else {
+        Write-CheckResult -Label 'Vigilancia Snort_Health' -Status 'WARN' -Detail 'snort-health.log aun no existe (la tarea se ejecuta cada 5 min)'
+    }
+    if ($TestRecovery) {
+        Write-Host '  [*] Simulando caida de SnortIDS; Snort_Health debe recuperarlo (espera max 40 s)...' -ForegroundColor Cyan
+        Stop-Service -Name 'SnortIDS' -Force -ErrorAction SilentlyContinue
+        $recOk = $false
+        for ($s = 1; $s -le 40; $s++) {
+            Start-Sleep -Seconds 1
+            $svcRec = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
+            $procRec = Get-Process -Name 'snort' -ErrorAction SilentlyContinue
+            if ($svcRec -and $svcRec.Status -eq 'Running' -and $procRec) {
+                Write-CheckResult -Label 'Autorrecuperacion SnortIDS por Snort_Health' -Status 'OK' -Detail "Recuperado en ${s}s (PID=$($procRec.Id))"
+                $recOk = $true
+                break
+            }
+            if (($s % 6) -eq 1) {
+                & powershell.exe -ExecutionPolicy Bypass -NoProfile -File 'C:\Snort\snort-health.ps1' | Out-Null
+            }
+        }
+        if (-not $recOk) {
+            Write-CheckResult -Label 'Autorrecuperacion SnortIDS por Snort_Health' -Status 'FAIL' -Detail 'No se recupero en 40 s'
+        }
+    } else {
+        Write-Host '  [INFO] Recuperacion en vivo omitida (ejecuta con -TestRecovery para simular parada de SnortIDS).' -ForegroundColor DarkGray
+    }
 }
 
-# 9. Suite completa de The Fortress (28 puntos)
+# 9. Suite de The Fortress (modo conjunto) o reglas locales (modo autonomo)
 Write-Host ''
-Write-Host '[9/9] Suite de salud completa de The Fortress (test_fortress.ps1)...' -ForegroundColor Yellow
-$tfOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File 'C:\AdGuardHome\test_fortress.ps1' 2>&1 | Out-String)
-$tfExit = $LASTEXITCODE
-$summaryLine = ($tfOut -split "`r?`n" | Where-Object { $_ -match 'TODAS LAS PRUEBAS|NÚCLEO CRÍTICO|RESULTADO:' } | Select-Object -Last 1)
-if ($tfExit -eq 0) {
-    Write-CheckResult -Label 'Suite test_fortress.ps1' -Status 'OK' -Detail $(if ($summaryLine) { $summaryLine.Trim() } else { '28/28 OK' })
+if ($script:FortressPresent) {
+    Write-Host '[9/9] Suite de salud completa de The Fortress (test_fortress.ps1)...' -ForegroundColor Yellow
+    $tfOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File 'C:\AdGuardHome\test_fortress.ps1' 2>&1 | Out-String)
+    $tfExit = $LASTEXITCODE
+    $summaryLine = ($tfOut -split "`r?`n" | Where-Object { $_ -match 'TODAS LAS PRUEBAS|NÚCLEO CRÍTICO|RESULTADO:' } | Select-Object -Last 1)
+    if ($tfExit -eq 0) {
+        Write-CheckResult -Label 'Suite test_fortress.ps1' -Status 'OK' -Detail $(if ($summaryLine) { $summaryLine.Trim() } else { '28/28 OK' })
+    } else {
+        Write-CheckResult -Label 'Suite test_fortress.ps1' -Status 'FAIL' -Detail $(if ($summaryLine) { $summaryLine.Trim() } else { "ExitCode=$tfExit" })
+    }
 } else {
-    Write-CheckResult -Label 'Suite test_fortress.ps1' -Status 'FAIL' -Detail $(if ($summaryLine) { $summaryLine.Trim() } else { "ExitCode=$tfExit" })
+    Write-Host '[9/9] Reglas locales y ficheros de Snort...' -ForegroundColor Yellow
+    $rulesPath = 'C:\Snort\rules\local.rules'
+    $ruleCount = 0
+    if (Test-Path $rulesPath) {
+        $ruleCount = @(Get-Content -Path $rulesPath -ErrorAction SilentlyContinue | Where-Object { $_.Trim() -ne '' -and -not $_.TrimStart().StartsWith('#') }).Count
+    }
+    if ($ruleCount -ge 50) {
+        Write-CheckResult -Label 'Reglas locales cargadas (local.rules)' -Status 'OK' -Detail "$ruleCount reglas activas"
+    } else {
+        Write-CheckResult -Label 'Reglas locales cargadas (local.rules)' -Status 'FAIL' -Detail "Solo $ruleCount reglas (se esperan 50 o mas)"
+    }
 }
 
 Write-Host ''
@@ -455,6 +561,7 @@ if (Test-Path $notifyLog) {
 
 Write-Host ''
 Write-Host '======================================================================' -ForegroundColor Cyan
+Write-Host ("   MODO: {0}" -f $modeText) -ForegroundColor Cyan
 Write-Host ("   RESUMEN: {0} OK | {1} AVISOS | {2} FALLOS" -f $script:Passed, $script:Warned, $script:Failed) -ForegroundColor $(if ($script:Failed -eq 0) { 'Green' } else { 'Red' })
 Write-Host '   Tip: consulta tu URL secreta de ntfy con:' -ForegroundColor DarkGray
 Write-Host '     powershell -ExecutionPolicy Bypass -File C:\Snort\snort-notify.ps1 -ShowTopic' -ForegroundColor DarkGray

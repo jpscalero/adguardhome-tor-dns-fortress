@@ -1,5 +1,7 @@
 # Integración Nativa de Snort 2.9.x IDS en Windows 11 ("The Fortress")
 
+[English](SNORT_WINDOWS_INTEGRATION.en.md) · [Español](SNORT_WINDOWS_INTEGRATION.md) · [Français](SNORT_WINDOWS_INTEGRATION.fr.md) · [Deutsch](SNORT_WINDOWS_INTEGRATION.de.md) · [Português](SNORT_WINDOWS_INTEGRATION.pt.md) · [Italiano](SNORT_WINDOWS_INTEGRATION.it.md) · [Polski](SNORT_WINDOWS_INTEGRATION.pl.md) · [Русский](SNORT_WINDOWS_INTEGRATION.ru.md) · [中文](SNORT_WINDOWS_INTEGRATION.zh.md) · [العربية](SNORT_WINDOWS_INTEGRATION.ar.md) · [Ελληνικά](SNORT_WINDOWS_INTEGRATION.el.md) · [Svenska](SNORT_WINDOWS_INTEGRATION.sv.md)
+
 > **Estado:** Integración verificada y operativa en modo pasivo IDS sobre Windows 11 Pro sin interferir con AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`) ni GoodbyeDPI (`WinDivert64.sys`).
 
 > **Repositorio y release propios de Snort:** [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress) (release `v1.0.0`, paquete `snort-fortress-v1.0.0.zip`). Su instalador `INSTALAR_SNORT.cmd` funciona en dos modos que se detectan automáticamente:
@@ -215,3 +217,9 @@ Para desinstalar la integración de Snort limpiamente (servicios, tareas, proces
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 ```
+
+## Actualización v2.2.9
+
+- `scripts/snort-notify.ps1` es fail-closed con `SNORT_NTFY_VIA_TOR=1` (sin fallback directo salvo `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`), con reintento por Tor, credencial SOCKS rotativa y backoff de 60 s.
+- `scripts/snort-logrotate.ps1` purga logs NSSM (conserva 10) y rota `snort-notify.log`; `scripts/snort-health.ps1` y `scripts/watchdog.ps1` comparten el mutex `Global\FortressSnortService`.
+- Reglas `1000103` (`dsize:>512`) y `1000110`–`1000112` (`pcre` acotado a extensión real) validadas con `snort -T`; `extras/snort/*.ps1` son wrappers de `scripts/`; `verify_snort.ps1` y `snort-manager.ps1` coinciden con `jpscalero/snort-fortress` v1.1.0.

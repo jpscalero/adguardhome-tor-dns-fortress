@@ -52,14 +52,14 @@ if (-not $servicio) {
     exit 0
 }
 
-$setup = Join-Path $extras 'setup-snort-integration.ps1'
+$setup = Join-Path $repoRoot 'scripts\setup-snort.ps1'
 if (-not (Test-Path $setup)) {
     Write-Warn2 ('No se encontro {0}. Se omite la integracion de Snort.' -f $setup)
     exit 1
 }
 
 Write-Step 'Aplicando reglas y filtros de Snort (paquete extras\snort)...'
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup -FixDir $extras
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $setup
 $rc = $LASTEXITCODE
 if ($rc -ne 0) {
     Write-Warn2 'El instalador de Snort devolvio un aviso. Revisa C:\Snort\log\setup-snort-integration.log'

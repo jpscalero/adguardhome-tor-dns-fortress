@@ -294,7 +294,7 @@ try {
 
 # 7. Copiar snort-notify.ps1 y snort-logrotate.ps1 e inicializar canal DPAPI ntfy si falta
 Write-Step 'Desplegando watcher de alertas y rotacion de logs...'
-foreach ($snScript in @('snort-notify.ps1', 'snort-logrotate.ps1')) {
+foreach ($snScript in @('snort-notify.ps1', 'snort-logrotate.ps1', 'snort-health.ps1')) {
     $srcSn = Join-Path $PSScriptRoot $snScript
     if (Test-Path $srcSn) {
         Copy-Item -Path $srcSn -Destination (Join-Path $SnortDir $snScript) -Force
@@ -364,6 +364,25 @@ if (Test-Path $logRotateScript) {
     $rSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
     $rPrincipal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     Register-ScheduledTask -TaskName 'Snort_LogRotate' -Action $rAction -Trigger $rTriggers -Settings $rSettings -Principal $rPrincipal -Force | Out-Null
+}
+
+$healthScript = Join-Path $SnortDir 'snort-health.ps1'
+if (Test-Path $healthScript) {
+    $hAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "{0}"' -f $healthScript) -WorkingDirectory $SnortDir
+    $hTrigger = New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(1)) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
+    $hSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 5)
+    Register-ScheduledTask -TaskName 'Snort_Health' -Action $hAction -Trigger $hTrigger -Settings $hSettings -Principal $rPrincipal -Force | Out-Null
+    Start-ScheduledTask -TaskName 'Snort_Health' -ErrorAction SilentlyContinue
+}
+
+# Npcap en modo AdminOnly (solo administradores pueden abrir capturas)
+try {
+    if (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\Npcap') {
+        Set-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\Npcap' -Name 'AdminOnly' -Value 1 -Type DWord -ErrorAction Stop
+        Write-Host '  -> Npcap AdminOnly=1.' -ForegroundColor Green
+    }
+} catch {
+    Write-Warning ("No se pudo fijar Npcap AdminOnly=1: " + $_.Exception.Message)
 }
 
 # 9. Sincronizar watchdog.ps1 y manifiesto en TargetDir si existe

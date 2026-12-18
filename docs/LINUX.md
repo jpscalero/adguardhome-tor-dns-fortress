@@ -1,6 +1,6 @@
 # Perfil Linux
 
-[English](LINUX.en.md) · [Español](LINUX.md)
+[English](LINUX.en.md) · [Español](LINUX.md) · [Français](LINUX.fr.md) · [Deutsch](LINUX.de.md) · [Português](LINUX.pt.md) · [Italiano](LINUX.it.md) · [Polski](LINUX.pl.md) · [Русский](LINUX.ru.md) · [中文](LINUX.zh.md) · [العربية](LINUX.ar.md) · [Ελληνικά](LINUX.el.md) · [Svenska](LINUX.sv.md)
 
 El repositorio nace para Windows porque los problemas que resuelve (puerto 53
 secuestrado por ICS, DoH del navegador por políticas, tareas SYSTEM) son de

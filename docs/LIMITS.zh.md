@@ -57,7 +57,7 @@ Tor 把您的 IP 对解析器和中间节点隐藏起来，但**你连接的网�
 ## 8. 已知副作用
 
 - 关闭 `SharedAccess`（释放端口 53 所必需）**会破坏 Windows 移动热点**。USB 网络共享仍可用。
-- 强制门户（酒店、机场、大学校园）和与 `:53` 封锁 / *Kill-Switch* 不兼容的 VPN 可能断网，直到临时暂停堡垒（监督任务 + `scripts/failsafe-dns.ps1 -Restore`）；分步流程见 [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md#在大学和公司以及配合-vpn-使用)。
+- 强制门户（酒店、机场、大学校园）和与 `:53` 封锁 / *Kill-Switch* 不兼容的 VPN 可能断网，直到临时暂停堡垒（监督任务 + `scripts/failsafe-dns.ps1 -Restore`）；分步流程见 [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.zh.md#在高校办公场所以及配合-vpn-使用-the-fortress)。
 - 开启 `safe_search` 时，搜索按设计被过滤。
 
 ## 9. 法律范围

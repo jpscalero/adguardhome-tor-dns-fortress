@@ -1,6 +1,6 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
 
-[English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
+[English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 > Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.8) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global
@@ -200,3 +200,11 @@ Revisión del IDS Snort 2.9.20 en producción y corrección de la verificación,
 
 ### Evidencia de la versión 2.2.8
 - Estado del equipo tras el cambio: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` y `npcap` `Running`; tarea `AdGuardHome_Fortress_Failsafe` `Ready` (último resultado 0) y `AdGuardHome_Fortress_DoHBridge` `Running`; `test_fortress.ps1` **28/28**; integridad **49/49**; CI y CodeQL en verde en `main` (`e3487c3`).
+
+## Cierre de auditoría v2.2.9 (2026-12-18)
+
+- **Privacidad fail-closed**: `scripts/snort-notify.ps1` no hace fallback silencioso a `https-direct` con Tor activo; solo con `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. Backoff de 60 s, `--max-time 8`, credencial SOCKS rotativa y `[WARN]` trazado.
+- **Cadena de suministro**: `scripts/descargar-componentes.ps1` fija versión y SHA-256 (AdGuard Home v1.0.0, Tor 16.0.4, GoodbyeDPI 0.2.2) y valida Authenticode de `AdGuardHome.exe`.
+- **Secretos**: contraseñas por fichero efímero con ACL exclusiva (sin argumentos CLI), ACL inmediata en `PANEL-CREDENCIALES.txt` y `.env`, sin `-SkipEnvAcl`.
+- **Disponibilidad**: `failsafe-dns.ps1` usa sonda UDP real (`TimeoutMs=6500`), reintentos y comprobación de servicio/SOCKS 9050 antes de la emergencia.
+- **Snort y calidad**: reglas afinadas, logs NSSM rotados, mutex watchdog/`Snort_Health`, CI con BOM universal, PSSA bloqueante, enlaces, versión e i18n; 21 familias en 12 idiomas.

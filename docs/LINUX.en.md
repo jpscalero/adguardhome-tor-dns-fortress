@@ -1,6 +1,6 @@
 # Linux profile
 
-[English](LINUX.en.md) · [Español](LINUX.md)
+[English](LINUX.en.md) · [Español](LINUX.md) · [Français](LINUX.fr.md) · [Deutsch](LINUX.de.md) · [Português](LINUX.pt.md) · [Italiano](LINUX.it.md) · [Polski](LINUX.pl.md) · [Русский](LINUX.ru.md) · [中文](LINUX.zh.md) · [العربية](LINUX.ar.md) · [Ελληνικά](LINUX.el.md) · [Svenska](LINUX.sv.md)
 
 The repository was born for Windows because the problems it solves (port 53
 hijacked by ICS, browser DoH by policy, SYSTEM tasks) are Windows problems. On

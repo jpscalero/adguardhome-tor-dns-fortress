@@ -119,7 +119,7 @@ skyddar **DNS-lagret**, den ersätter inte ett EDR.
   `:53`-blockering / *Kill-Switch* kan bryta nätet tills fästningen pausas
   tillfälligt (övervakningsuppgifter + `scripts/failsafe-dns.ps1 -Restore`); se
   stegen i
-  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md#användning-på-universitet-på-jobbet-och-med-vpn).
+  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.sv.md#användning-på-universitet-på-jobbet-och-med-vpn).
 - Med `safe_search` på blir sökningarna filtrerade enligt design.
 
 ## 9. Juridisk ram

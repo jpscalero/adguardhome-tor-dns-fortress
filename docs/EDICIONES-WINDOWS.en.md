@@ -1,6 +1,6 @@
 # Compatibility by Windows edition and by Ethernet
 
-[English](EDICIONES-WINDOWS.en.md) · [Español](EDICIONES-WINDOWS.md)
+[English](EDICIONES-WINDOWS.en.md) · [Español](EDICIONES-WINDOWS.md) · [Français](EDICIONES-WINDOWS.fr.md) · [Deutsch](EDICIONES-WINDOWS.de.md) · [Português](EDICIONES-WINDOWS.pt.md) · [Italiano](EDICIONES-WINDOWS.it.md) · [Polski](EDICIONES-WINDOWS.pl.md) · [Русский](EDICIONES-WINDOWS.ru.md) · [中文](EDICIONES-WINDOWS.zh.md) · [العربية](EDICIONES-WINDOWS.ar.md) · [Ελληνικά](EDICIONES-WINDOWS.el.md) · [Svenska](EDICIONES-WINDOWS.sv.md)
 
 This document explains which fortress modules are enabled on **Windows Home,
 Pro, Education and Enterprise**, what is skipped on each one and whether

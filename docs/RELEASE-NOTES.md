@@ -1,13 +1,22 @@
 # Fortaleza DNS — notas de la versión
 
-[English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md)
+[English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md) · [Français](RELEASE-NOTES.fr.md) · [Deutsch](RELEASE-NOTES.de.md) · [Português](RELEASE-NOTES.pt.md) · [Italiano](RELEASE-NOTES.it.md) · [Polski](RELEASE-NOTES.pl.md) · [Русский](RELEASE-NOTES.ru.md) · [中文](RELEASE-NOTES.zh.md) · [العربية](RELEASE-NOTES.ar.md) · [Ελληνικά](RELEASE-NOTES.el.md) · [Svenska](RELEASE-NOTES.sv.md)
 
 > Este fichero alimenta el cuerpo de la release (`body_path` en
 > `.github/workflows/release.yml`). Se mantiene **sin número de versión**: el
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso), **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida), **`2.2.6`** (verificación y reglas de Snort unificadas), **`2.2.7`** (Snort ampliado a 55 reglas y gestor de Snort) y **`2.2.8`** (autoelevación de `test_fortress.ps1` y fin de los fallos falsos sin Administrador): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso), **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida), **`2.2.6`** (verificación y reglas de Snort unificadas), **`2.2.7`** (Snort ampliado a 55 reglas y gestor de Snort) y **`2.2.8`** (autoelevación de `test_fortress.ps1` y fin de los fallos falsos sin Administrador) y **`2.2.9`** (auditoría completa: privacidad fail-closed, instalador verificado, failsafe tolerante y 12 idiomas): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+
+## 2.2.9 — auditoría completa: privacidad fail-closed, instalador verificado y 12 idiomas
+
+- **Snort notify fail-closed**: con Tor activo no hay fallback silencioso a `https-direct`; solo con `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. Reintento con `--max-time 8`, credencial SOCKS rotativa, cooldown de 60 s y `[WARN]` siempre trazado.
+- **Instalador verificado**: SHA-256 fijado para AdGuard Home v1.0.0, Tor 16.0.4 y GoodbyeDPI 0.2.2; Authenticode obligatorio del firmante de `AdGuardHome.exe`; fallo fatal con código 1.
+- **Secretos fuera de la CLI**: contraseñas por fichero efímero con ACL exclusiva y destruido en `finally`; ACL restrictiva inmediata en `PANEL-CREDENCIALES.txt` y `.env`.
+- **Failsafe tolerante**: sonda UDP DNS real con 6,5 s de timeout, reintentos y verificación de servicio/SOCKS antes de abrir reglas anti-fuga.
+- **Snort unificado**: 55 reglas afinadas, rotación de logs NSSM y `snort-notify.log`, mutex watchdog/`Snort_Health`, `verify_snort.ps1` y `snort-manager.ps1` alineados con `snort-fortress` v1.1.0.
+- **Calidad**: CI con BOM universal, PSSA bloqueante, verificación de versión, enlaces e i18n; 21 familias documentales en 12 idiomas y Wiki actualizada.
 
 ## 2.2.8 — `test_fortress.ps1` se eleva solo y deja de dar fallos falsos
 

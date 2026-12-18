@@ -1,6 +1,6 @@
 # Roadmap Maestro: Fortaleza DNS 2.2.4 → 5.0.0
 
-[English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md)
+[English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
 > **Principio rector:** ninguna versión se publica por fecha ni por cosmética; cada hito avanza solo cuando **todos** sus criterios de salida tienen verificación automatizada en CI y comprobación real en la suite (`scripts/test_fortress.ps1`), sin sacrificar estabilidad ni prometer garantías falsas en [docs/LIMITS.md](LIMITS.md).
 
@@ -158,4 +158,4 @@ Culminación arquitectónica orientada a resistir incluso compromisos en espacio
 
 - **Bloquear QUIC (`443/UDP`) de forma global sin distinción de proceso/IP**: degrada YouTube, HTTP/3 y videollamadas legítimas. En `2.2.x` bloqueamos **`443/UDP` solo hacia IPs DoH públicas conocidas** y `853/UDP` (DoQ); el control selectivo por aplicación llega en la `4.0.0`.
 - **Doble VPN comercial sobre Tor sin compartimentación**: añade latencia y superficie de confianza centralizada sin mejorar el anonimato frente al circuito Tor de 3 saltos.
-- **Manipular DLL protegidas del sistema (`ServiceDll` / `ipnathlp.dll.disabled`)**: viola los principios de [SECURITY.md](SECURITY.md) y provoca roturas tras Windows Update. El arbitraje del puerto `53` se hace exclusivamente vía configuración nativa (`IcsDnsEnabled = 0`) o compartimentación WFP/Hyper-V.
+- **Manipular DLL protegidas del sistema (`ServiceDll` / `ipnathlp.dll.disabled`)**: viola los principios de [SECURITY.md](../SECURITY.md) y provoca roturas tras Windows Update. El arbitraje del puerto `53` se hace exclusivamente vía configuración nativa (`IcsDnsEnabled = 0`) o compartimentación WFP/Hyper-V.

@@ -75,7 +75,7 @@ if not exist "%TARGET%\node\node.exe" (
 
 echo.
 echo [3/5] Aplicando la configuracion de la fortaleza...
-%PS% -File "%~dp0scripts\install_fortress.ps1" -TargetDir "%TARGET%" -SkipEnvAcl -SkipDiagnostics
+%PS% -File "%~dp0scripts\install_fortress.ps1" -TargetDir "%TARGET%" -SkipDiagnostics
 if errorlevel 1 goto :error
 
 echo.
