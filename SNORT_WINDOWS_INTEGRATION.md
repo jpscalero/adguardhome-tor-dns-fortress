@@ -2,6 +2,13 @@
 
 > **Estado:** Integración verificada y operativa en modo pasivo IDS sobre Windows 11 Pro sin interferir con AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`) ni GoodbyeDPI (`WinDivert64.sys`).
 
+> **Repositorio y release propios de Snort:** [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress) (release `v1.0.0`, paquete `snort-fortress-v1.0.0.zip`). Su instalador `INSTALAR_SNORT.cmd` funciona en dos modos que se detectan automáticamente:
+>
+> - **Autónomo (solo Snort):** no requiere AdGuard Home, Tor ni GoodbyeDPI; notificaciones ntfy por HTTPS directo y verificación de 23 checks (`verify_snort.ps1 -Standalone`).
+> - **Conjunto (con The Fortress):** ntfy por Tor con respaldo HTTPS directo, respaldo del watchdog/manifiesto en `C:\AdGuardHome\backup-pre-snort` y verificación de 28 checks.
+>
+> Este documento describe la integración dentro de The Fortress; el repositorio Snort Fortress contiene la guía completa de ambos modos.
+
 ---
 
 ## 1. Versiones y Componentes Desplegados

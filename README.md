@@ -4,6 +4,9 @@
 
 > **Versión actual: 2.2.7** — **Snort 2.9.x Win64 IDS** da un salto: pasa de 32 a **55 reglas locales** (fuerza bruta SSH/RDP, escaneos y flood ICMP, accesos remotos desde fuera de la LAN, Telnet/FTP/SMB/RDP/VNC/SSDP hacia Internet, puertos de backdoor, exfiltración ICMP, user-agents y descargas `.exe`/`.ps1`/`.bat`), el multicast local entra en `HOME_NET` para evitar falsos positivos y se añade el **gestor de Snort** (`GESTOR_SNORT.cmd` + `snort-manager.ps1`) con 12 opciones: estado, alertas, reglas, configuración, verificación, servicio, rotación, notificaciones, integridad, informe, tareas y ayuda. Mantiene la instalación en un paso con **`INSTALAR-TODO.cmd`**, el failsafe DNS con sonda real y el reinicio de Tor del watchdog (2.2.5) y la verificación de Snort alineada con las reglas (2.2.6). Sobre la base de `2.2.2` y el [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.md).
 
+> [!IMPORTANT]
+> **Dos releases independientes.** El DNS (AdGuard Home + Tor + Unbound + GoodbyeDPI) se publica en este repositorio; **Snort IDS** tiene repositorio y release propios: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress). Snort funciona **solo** (modo autónomo, sin AdGuard/Tor/GoodbyeDPI) o **junto a The Fortress** (modo conjunto, con ntfy vía Tor); el modo se detecta automáticamente. Aquí Snort sigue integrado en `INSTALAR-TODO.cmd` y en el release de Fortaleza DNS.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
 [![DNS: DoH + Tor + Unbound + DNSSEC](https://img.shields.io/badge/DNS-DoH%20%2B%20Tor%20%2B%20Unbound%20%2B%20DNSSEC-brightgreen.svg)]()
@@ -98,7 +101,7 @@ flowchart TD
 | **🕵️ Privacidad del navegador** | Firefox con fingerprint uniforme (zona horaria UTC, idioma en-US) y cookies aisladas; Chrome/Edge sin cookies de terceros ni WebRTC directo. |
 | **🔗 Endurecimiento de protocolos locales** | Desactiva LLMNR, NetBIOS sobre TCP/IP, WPAD y SMBv1 (servidor y cliente), cerrando el envenenamiento de nombres y el relevo NTLM en la LAN. Reversible con `-Undo`. |
 | **🪟 Perfiles por edición de Windows** | Detecta Home, Pro, Education o Enterprise y aplica solo el hardening que esa edición soporta, sin romper el núcleo DNS/Tor. |
-| **🔎 Snort 2.9.x Win64 IDS (opcional)** | Inspección pasiva de red en `C:\Snort` vía Npcap coexistiendo con WinDivert (`scripts/setup-snort.ps1`), **55 reglas locales** (`config/local.rules`), push `ntfy` cifrado vía Tor (`scripts/snort-notify.ps1`), gestor de consola (`GESTOR_SNORT.cmd`), comprobador en 1 clic (`COMPROBAR_SNORT.cmd`) y reversión (`revert_snort.ps1`). |
+| **🔎 Snort 2.9.x Win64 IDS (opcional)** | Inspección pasiva de red en `C:\Snort` vía Npcap coexistiendo con WinDivert (`scripts/setup-snort.ps1`), **55 reglas locales** (`config/local.rules`), push `ntfy` cifrado vía Tor (`scripts/snort-notify.ps1`), gestor de consola (`GESTOR_SNORT.cmd`), comprobador en 1 clic (`COMPROBAR_SNORT.cmd`) y reversión (`revert_snort.ps1`). También como proyecto y release independientes: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (modos autónomo y conjunto). |
 
 ---
 

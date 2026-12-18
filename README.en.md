@@ -4,6 +4,9 @@
 
 [English](README.en.md) · [Español](README.md)
 
+> [!IMPORTANT]
+> **Two independent releases.** DNS (AdGuard Home + Tor + Unbound + GoodbyeDPI) is published in this repository; **Snort IDS** has its own repository and release: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress). Snort works **standalone** (no AdGuard/Tor/GoodbyeDPI) or **alongside The Fortress** (combined mode, ntfy over Tor); the mode is detected automatically. Here Snort remains integrated in `INSTALAR-TODO.cmd` and in the Fortaleza DNS release.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
 [![DNS: DoH + Tor + Unbound + DNSSEC](https://img.shields.io/badge/DNS-DoH%20%2B%20Tor%20%2B%20Unbound%20%2B%20DNSSEC-brightgreen.svg)]()
@@ -96,7 +99,7 @@ flowchart TD
 | **🕵️ Browser privacy** | Firefox with a uniform fingerprint (UTC time zone, en-US locale) and isolated cookies; Chrome/Edge without third-party cookies or direct WebRTC. |
 | **🔗 Local protocol hardening** | Disables LLMNR, NetBIOS over TCP/IP, WPAD and SMBv1 (server and client), closing name poisoning and NTLM relay on the LAN. Reversible with `-Undo`. |
 | **🪟 Windows edition profiles** | Detects Home, Pro, Education or Enterprise and applies only the hardening that edition supports, without breaking the DNS/Tor core. |
-| **🔎 Snort 2.9.x Win64 IDS (optional)** | Passive LAN inspection in `C:\Snort` via Npcap coexisting with WinDivert (`scripts/setup-snort.ps1`), **55 local rules** (`config/local.rules`), Tor-routed DPAPI `ntfy` alerts (`scripts/snort-notify.ps1`), console manager (`GESTOR_SNORT.cmd`), 1-click verifier (`COMPROBAR_SNORT.cmd`), and rollback (`revert_snort.ps1`). |
+| **🔎 Snort 2.9.x Win64 IDS (optional)** | Passive LAN inspection in `C:\Snort` via Npcap coexisting with WinDivert (`scripts/setup-snort.ps1`), **55 local rules** (`config/local.rules`), Tor-routed DPAPI `ntfy` alerts (`scripts/snort-notify.ps1`), console manager (`GESTOR_SNORT.cmd`), 1-click verifier (`COMPROBAR_SNORT.cmd`), and rollback (`revert_snort.ps1`). Also available as a separate project and release: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (standalone and combined modes). |
 
 ---
 
