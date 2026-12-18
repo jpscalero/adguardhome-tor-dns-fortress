@@ -1,5 +1,5 @@
 # 🔍 Full Technical Audit — adguardhome-tor-dns-fortress
-> Date: 30/09/2026 · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
+> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.5) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
 
@@ -136,3 +136,27 @@ policies, operational risks and a formal changelog.
   Enterprise the AppLocker/Credential Guard checks depend on the system having
   those features. The hardening is no substitute for a corporate Intune/GPO
   policy.
+
+## Annex — Revision 2.2.5: DNS availability and verification (2026-12-18)
+
+Review of the 18/12/2026 incident (Tor with no exit between 11:42 and 11:52 UTC while AdGuard Home stayed up) and of the fixes released in version 2.2.5.
+
+### H1. The failsafe did not detect "AdGuard alive but not resolving" — `[FIXED]`
+- **Cause:** `scripts/failsafe-dns.ps1` only checked that TCP port 53 was open. With the DoH/Tor bridge down, AdGuard Home accepted the connection but did not resolve names; the computer lost Internet access without switching to emergency mode.
+- **Implemented solution:** the failsafe now sends a real DNS query (UDP 53 to `127.0.0.1`) for known names. If AdGuard answers but does not resolve, it switches to **emergency mode** (public DNS `1.1.1.1`/`1.0.0.1` and anti-leak rules disabled); when resolution returns, it restores fortress mode only (`127.0.0.1` + rules).
+- **Verification:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running`; active DNS profile `tor` (DoH bridge 127.0.0.1:5336).
+
+### H2. The watchdog did not restart Tor when the exit failed with port 9050 open — `[FIXED]`
+- **Cause:** `scripts/watchdog.ps1` only restarted the `tor` service when SOCKS5 port 9050 was closed. A failed Tor exit with the port open (`Timeout SOCKS5` in `doh-bridge.log`) stayed unrepaired.
+- **Implemented solution:** if the end-to-end audit finds the Tor exit failing in 2 consecutive audits, the watchdog restarts the `tor` service, with a 5-minute cooldown between restarts.
+- **Verification:** the watchdog logs `[PIPELINE HEALTHY] Tor exit + puente + AdGuard + DNS OK` every 5 minutes; `tor` and `AdGuardHome` are `Running`.
+
+### H3. Outdated deployed scripts and stale integrity manifest — `[FIXED]`
+- **Cause:** `C:\AdGuardHome` had `install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1` and `integrity-check.ps1` from versions older than 2.2.5, and the SHA-256 manifest was from 14/12. The `scripts/test_fortress.ps1` suite scored 26/28: check 16 (binary hash) and check 21 (script hashes) failed.
+- **Implemented solution:** the 4 scripts were updated to the repository version (backups `.bak-20261218-1345`), the manifest was regenerated with `integrity-check.ps1 -Create` (49 files, version 2.2.5), and `data\adguard-home.sha256` was updated to the signed **AdGuard Home v1.0.2** binary (SHA-256 hash `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`; valid Authenticode signature from Adguard Software Limited, thumbprint `32C54BF90362116E5EFE7219DABD1A5FCA64C7B9`).
+- **Verification:** `integrity-check.ps1 -Verify` → "Integridad correcta: 49 ficheros sin cambios"; the `scripts/test_fortress.ps1` suite passes **28/28** on Windows 11 Pro; DNS at `127.0.0.1`, resolution of `example.com`, `www.wikipedia.org` and `www.cloudflare.com`, HTTPS for `example.com` returns 200, and DoH bridge 5336 works.
+
+### 2.2.5 release evidence
+- `v2.2.5` release published with `fortress-v2.2.5.zip`, `SHA256SUMS` and SLSA attestation.
+- Fix commit `01ba1b2` (tag `v2.2.5`) and verification note commit `5ca42c1` on `main`; CI and CodeQL green.
+- Final suite: **28/28** on the real machine.

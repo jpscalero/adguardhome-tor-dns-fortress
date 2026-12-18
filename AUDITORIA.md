@@ -1,7 +1,7 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
-> Fecha: 30/09/2026 · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
+> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.5) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global
 Todos los hallazgos críticos (C1 a C7) y de mejora (M1 a M20) han sido completamente subsanados. Los scripts de PowerShell cuentan con codificación UTF-8 con BOM y pasan la verificación de sintaxis con 0 errores en PowerShell 5.1 y 7; la plantilla maestra enruta el 100% del tráfico DNS upstream a través del proxy SOCKS5 de Tor; el arbitraje del puerto 53 opera con lista blanca estricta; los clientes Node.js implementan agentes HTTP dedicados, gestión de señales y backoff; y la documentación incluye políticas de seguridad, riesgos operativos y changelog formal.
@@ -130,3 +130,27 @@ Todos los hallazgos críticos (C1 a C7) y de mejora (M1 a M20) han sido completa
   Enterprise las comprobaciones de AppLocker/Credential Guard dependen de que el
   sistema tenga esas características. El hardening no sustituye una política
   corporativa de Intune/GPO.
+
+## Anexo — Revisión 2.2.5: disponibilidad del DNS y verificación (2026-12-18)
+
+Revisión del incidente del 18/12/2026 (Tor sin salida entre las 11:42 y las 11:52 UTC con AdGuard Home vivo) y de las correcciones publicadas en la versión 2.2.5.
+
+### H1. El failsafe no detectaba «AdGuard vivo pero sin resolver» — `[CORREGIDO]`
+- **Causa:** `scripts/failsafe-dns.ps1` solo comprobaba que el puerto 53/TCP estuviera abierto. Con el puente DoH/Tor caído, AdGuard Home aceptaba la conexión pero no resolvía nombres; el equipo quedaba sin Internet sin activar el modo emergencia.
+- **Solución implementada:** el failsafe hace una consulta DNS real (UDP 53 a `127.0.0.1`) de nombres conocidos. Si AdGuard responde pero no resuelve, pasa a **modo emergencia** (DNS público `1.1.1.1`/`1.0.0.1` y reglas anti-fuga desactivadas); cuando vuelve a resolver, restaura solo el modo fortaleza (`127.0.0.1` + reglas).
+- **Verificación:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running`; perfil DNS activo `tor` (puente DoH 127.0.0.1:5336).
+
+### H2. El watchdog no reiniciaba Tor si la salida fallaba con el puerto 9050 abierto — `[CORREGIDO]`
+- **Causa:** `scripts/watchdog.ps1` solo reiniciaba el servicio `tor` cuando el puerto SOCKS5 9050 estaba cerrado. Una salida de Tor caída con el puerto abierto (`Timeout SOCKS5` en `doh-bridge.log`) se quedaba sin reparar.
+- **Solución implementada:** si la auditoría de extremo a extremo detecta la salida de Tor caída en 2 auditorías seguidas, el watchdog reinicia el servicio `tor`, con una espera de 5 minutos entre reinicios.
+- **Verificación:** el watchdog registra `[PIPELINE HEALTHY] Tor exit + puente + AdGuard + DNS OK` cada 5 minutos; `tor` y `AdGuardHome` en estado `Running`.
+
+### H3. Scripts desplegados desactualizados y manifiesto de integridad antiguo — `[CORREGIDO]`
+- **Causa:** `C:\AdGuardHome` tenía `install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1` e `integrity-check.ps1` en versiones anteriores a 2.2.5, y el manifiesto SHA-256 era del 14/12. La suite `scripts/test_fortress.ps1` daba 26/28: fallaban el check 16 (hash del binario) y el check 21 (hashes de scripts).
+- **Solución implementada:** se actualizaron los 4 scripts a la versión del repositorio (copias `.bak-20261218-1345`), se regeneró el manifiesto con `integrity-check.ps1 -Create` (49 ficheros, versión 2.2.5) y se actualizó `data\adguard-home.sha256` al binario firmado **AdGuard Home v1.0.2** (hash SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`; firma Authenticode válida de Adguard Software Limited, huella `32C54BF90362116E5EFE7219DABD1A5FCA64C7B9`).
+- **Verificación:** `integrity-check.ps1 -Verify` → «Integridad correcta: 49 ficheros sin cambios»; la suite `scripts/test_fortress.ps1` da **28/28** en Windows 11 Pro; DNS en `127.0.0.1`, resolución de `example.com`, `www.wikipedia.org` y `www.cloudflare.com`, HTTPS de `example.com` con código 200 y puente DoH 5336 operativo.
+
+### Evidencia de la versión 2.2.5
+- Release `v2.2.5` publicada con `fortress-v2.2.5.zip`, `SHA256SUMS` y atestación SLSA.
+- Commit de la corrección `01ba1b2` (tag `v2.2.5`) y commit de la nota de verificación `5ca42c1` en `main`; CI y CodeQL en verde.
+- Suite final: **28/28** en el equipo real.
