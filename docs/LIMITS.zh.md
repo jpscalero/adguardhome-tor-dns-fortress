@@ -1,65 +1,131 @@
-# 这个堡垒不保护什么
+# 这并不能保护这座堡垒
 
 [English](LIMITS.en.md) · [Español](LIMITS.md) · [Français](LIMITS.fr.md) · [Deutsch](LIMITS.de.md) · [Português](LIMITS.pt.md) · [Italiano](LIMITS.it.md) · [Polski](LIMITS.pl.md) · [Русский](LIMITS.ru.md) · [中文](LIMITS.zh.md) · [العربية](LIMITS.ar.md) · [Ελληνικά](LIMITS.el.md) · [Svenska](LIMITS.sv.md)
 
-技术诚实文档。如果你对这里的内容感到意外，说明 README 承诺得比软件能做到的更多。每个限制都给出仓库现在可用的缓解办法。
+一份技术诚实的文件。 如果这里有什么让你惊讶的,雷米会抓住你的.
+售出超过软件所能提供的. 每个限制包括缓解
+今天可到仓库。
 
-## 1. 最终目的地仍然看得到你
+## 1. 联合国 最后的目的地会一直见到你
 
-Tor 把您的 IP 对解析器和中间节点隐藏起来，但**你连接的网站仍然能识别你**：已登录的会话、Cookie、浏览器指纹、时区、语言。如果你用 Tor 登录邮箱，邮箱知道你是谁。
+Tor从解冻器和中间隐藏你的IP 但是 *
+你被连接 识别你为 *: 登录、饼干、指纹
+浏览器 时区 语言 如果你和Tor一起进入你的邮件,电子邮件知道
+你是谁?
 
-- 缓解：`scripts/harden-browser-privacy.ps1` 在 Firefox 中开启
-  `privacy.resistFingerprinting`（统一指纹、UTC 时区和 en-US 语言），隔离 Cookie 并关闭 WebRTC；Chrome/Edge 阻止第三方 Cookie。即使这样，**已登录的会话仍会识别你**：用一个不含账户的配置文件浏览，另一个用于邮箱。
+- 缓解: `scripts/harden-browser-privacy.ps1` 激活
+Firefox中的`privacy.resistFingerprinting`(统一指纹,时区)
+UTC和语言 at -US),隔离cookie和失效WebRTC. 铬/边缘块
+第三方饼干。 不过,**的初始会话 确定您**: 使用情况
+没有浏览的帐号,也没有不同的邮件配置。
 
-## 2. DoH 解析器看得到你的查询（`privacy` 还会把它暴露给 ISP）
+## 2. 国家 该 DoH 解脱者看到你的询问(和 `privacy` 让他们接触到IAPA).
 
-默认配置 `tor` 通过本地桥和 Tor 用 DoH 把 DNS 送到 **Quad9（`9.9.9.9`/`149.112.112.112`）**，备用 **Cloudflare（`1.1.1.1`/`1.0.0.1`）**（*EDNS0 Padding* RFC 8467，128 字节块，无唯一 `User-Agent` 头，`IsolateSOCKSAuth` 轮换；可通过 `DOH_UPSTREAMS` 或 `--upstream` 只设为 Quad9）。Quad9/Cloudflare 看不到你的真实 IP，也不容易关联长时间会话，但能看到该线路上的查询域名。桥不解析 Tor 之外的名字，也不直接回退：桥挂了，DNS 就失败关闭。
+默认的 `tor` 配置文件发送到 **Quad9 (`9.9.9.9` / `149.112.112.112`)**
+带有后退 **云纹(C)`1.1.1.1` / `1.0.0.1`)** 由 DoH 通过本地桥
+和 Tor(用 *EDNS0 铺设* RFC 8467 在128字节区块中无标题)
+`User-Agent` 独特的和 `IsolateSOCKSAuth` 旋转只能配置到Quad9 由
+`DOH_UPSTREAMS` 或 `--upstream`) (中文(简体)). Quad9 / Cloudfrare 没有看到您的 IP 或链接
+简单长的会话,但他们确实观察了咨询的领域
+电路。 该桥在Tor之外不解决名字,也不使用直接倒置: 对
+他倒下了 DNS的关闭。
 
-- 对 DoH 第三方的缓解：`privacy` 配置使用**自己的递归 Unbound**（`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`），从根解析并在本地做 DNSSEC，不委托任何 DoH 提供商。也支持通过 `DNSPort` 使用 `.onion`（无第三方）。
-- **`privacy` 的真实取舍**：Unbound 直接以**明文 `53/UDP`（不走 Tor）**向根、TLD 和权威服务器查询，所以**你的 ISP 和中间网络可以看到查询的域名**（`qname-minimisation` 只能部分缓解）。如果优先隐藏查询不给 ISP 看，用 **`tor`**；如果优先避免集中的 DoH 解析器，用 **`privacy`**。切换可逆。
+- 第三方缓解 DoH: `privacy` 配置文件为 * * Unbound 递归
+*(`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`),即
+从根部与本地的DNSSEC,不委托给任何DoH供应商.
+另外`.onion`由`DNSPort`(无第三方)进行.
+- **实际概况承诺 `privacy`**: Unbound 与
+根,TLD和权威直接由**`53/UDP`以清晰(不含托尔)**,,
+这样 **您的 IAPA 和中间网络可以观察所咨询的名称**
+(部分因 `qname-minimisation`如果你的优先权是隐藏
+请使用 **`tor`** 简介. 如果你的当务之急是避免
+专注 DoH 解决方案, 使用 **`privacy`**。 。 。 。 变化可逆.
 
-## 3. AI 哨兵会把域名发给 Google（`full` 模式）
+## 3个 AI sentinel向谷歌发送域名(`full` 模式)
 
-`ai_dns_guard.js` 调用 Gemini API 判断域名是否恶意。在 `full` 模式下，**可疑域名会离开本机**。这是设计上最大的取舍，因此有 `AI_MODE`：
+`ai_dns_guard.js` 检查双子座的 API 以确认一个域是
+这是不好的。 在`full` **模式中,可疑域离开**设备. 这就是他。
+更大的设计承诺, 这就是为什么 `AI_MODE` 已存在:
 
-| 模式 | 发送什么 | 何时使用 |
+| 模式 | 送来的东西 | 何时使用 |
 |---|---|---|
-| `off` | 什么都不发 | 最高隐私；只用本地启发式 |
-| `aggregate`（默认） | apex 的加盐哈希、熵和 beacon 统计 | 日常使用 |
-| `local` | 不发；由 `127.0.0.1:11434`（Ollama）的本地模型判断 | 有 GPU/内存的人 |
-| `full` | 完整域名 | 调试或最高检测率 |
+| `off` | 没什么 | 仅限最大隐私局部热度 |
+| `aggregate`(默认) | 含最高盐、py和信标统计的散列 | 每日使用 |
+| `local` | 没什么 在`127.0.0.1:11434`(Olama)决定一个本地模型 | 谁有GPU/内存 |
+| `full` | 全域 | 净化或最大检测 |
 
-- 实际后果：`aggregate` 下模型看不到域名，命中率下降。用本地规则弥补。开启 `AI_USE_TOR=1`（默认开启）后，对 Gemini 的请求经 Tor SOCKS5（`9050`）以 *fail-closed* 方式发出，不把你的真实 IP 暴露给 Google，`config/.env` 中的机密可用 `scripts/protect-env-secrets.ps1`（Windows DPAPI）加密保存。
+- 实际行为: 在 `aggregate` 模型中也看不到域
+成功率下降。 由地方规定补偿. 带 `AI_USE_TOR=1`
+(违约资产),双子座的请求来自Tor SOCKS5(`9050`)
+在 *失败关闭的* 模式中,以避免将您实际的IP 暴露在 Google 中,以及该模式中的秘密
+`config/.env` 可以在休息时编码 `scripts/protect-env-secrets.ps1`
+(温道DPAPI).
 
-## 4. DNSSEC 取决于上游
+## 4个 DNSSEC取决于上游
 
-`enable_dnssec: true` 让 AdGuard Home 把没有有效验证的响应标为失败，但**验证由上游解析器完成**。`tor` 配置下由 Quad9/Cloudflare 验证；桥只转发 DO 位和响应，不改内容。`privacy` 配置下 Unbound 从根在本地验证 DNSSEC。测试包含：`dnssec-failed.org` 必须被拒绝。
+`enable_dnssec: true`使AdGuard Home标记为不良反应
+没有有效的验证,但**验证由**顶级resoler进行. 单位
+`tor`配置文件有效Quad9 / CloudFlare; 2. 桥只发送位 DO 和
+答案不碰他们。 在 `privacy` 剖面图中, Unbound 有效的 DNSSEC
+从根进行本地测试。测试包括: `dnssec-failed.org` 应该是
+拒绝。
 
-## 5. 堡垒不控制的泄漏
+## 5个 堡垒无法控制的泡沫
 
-- **浏览器自带的 DoH**：Chrome、Edge 和 Firefox 可以开启自己的 DoH 并绕过 AdGuard。缓解见 `scripts/harden-browser-doh.ps1`。
-- **内置 DNS 的应用**：一些客户端（游戏、商业 VPN、某些安全软件）自己解析。防火墙规则阻止 `53/UDP`、`53/TCP`、DoT `853/TCP`、DoQ `853/UDP`、mDNS `5353`，以及直接到已知公共 DoH 解析器（`1.1.1.1`、`8.8.8.8`、`9.9.9.9`、`94.140.14.14` 等）的 `443` TCP/UDP，但不覆盖代理后面或任意域名上 `443` 的未知 DoH 服务。
-- **IPv6**：`aaaa_disabled: true` 可避免 AAAA 泄漏，代价是破坏纯 IPv6 服务。如果 IPv6 栈已启用，非环回且有 IP 的接口上 IPv6 DNS 固定为 `::1`；`DisabledComponents=255` 时只配置 IPv4，没有可泄漏的 IPv6 地址。详见 `docs/DNS-ALL-INTERFACES-2026-11-28.md`。
+- **DoH 浏览器本身**编号: Chrome、Edge和Firefox可以激活它们自己
+DoH并跳过AdGuard. 在`scripts/harden-browser-doh.ps1`缓解.
+- ****嵌入式DNS应用程序: 一些顾客(游戏,商业VPN,
+一些安全软件)独立解决. 防火墙规则
+`53/UDP`, `53/TCP`, DoT `853/TCP`显示 `853/UDP`, mDNS `5353` 和
+`443` TCP / UDP 端口直接面向已知公众 DoH 决议
+(`1.1.1.1`、`8.8.8.8`、`9.9.9.9`、`94.140.14.14`等)但不涵盖
+DoH服务在`443`任意代理或域后未知.
+- **IPv6**: 与 `aaaa_disabled: true` 由 AAA 避免泄漏,费用由
+中断 IPv6 仅服务 。 如果启动 IPv6 堆栈, IPv6 DNS 将是
+(a) 在`::1`与IP的无回路接口上铺设; 与
+`DisabledComponents=255` 只设置 IPv4 且没有 IPv6 地址
+可泄泻. 记录在 `docs/DNS-ALL-INTERFACES-2026-11-28.md`.
 
-## 6. 延迟与匿名互相冲突
+## 6个 短暂和匿名斗争
 
-每个冷查询到达 DoH 前要经过三个 Tor 跳。在真实机器上测得：冷查询 200-500 毫秒，缓存 2-3 毫秒，`google 204` 为 0.2-0.5 秒。谁承诺“瞬间又匿名的 DNS”，两件事里必有一件是假的。
+每一次寒冷的咨询在到达DoH之前跨越Tor的三跃. 测量时间
+实际设备: 200-500米冷,2-3米缓存,`google 204`值0.2-0,5克. 对
+有人答应说"即时匿名DNS" 他们在骗他们中的一个
 
-## 7. 对已被入侵的主机没有保护
+## 7个 无法保护承诺的宿主
 
-如果有管理员权限的恶意软件，它**可以**关掉 watchdog、防火墙规则和服务：管理员说了算。这个堡垒保护 **DNS 层**，不能替代 EDR。
+如果存在有管理员权限的恶意软件, **能够** 关机
+监视狗,防火墙规则和服务: 管理员有最后一个
+词 那座堡垒保护着**DNS披风**,不能取代EDR.
 
-- 已实现的缓解（`scripts/protect-fortress.ps1`、`watchdog-guard.ps1`、`integrity-check.ps1`）：只读 ACL、服务自动恢复、每 5 分钟的 watchdog、每 10 分钟的守卫、入站规则和带恢复的 SHA256 清单。这提高了成本并封住简单路径；挡不住完全控制内核的攻击者。
-- `scripts/harden-network-protocols.ps1` 关闭 LLMNR、TCP/IP 上的 NetBIOS、WPAD 和 SMBv1：关闭局域网中的名称投毒和 NTLM 中继。路由器被入侵时无效。
-- **Snort IDS 被动检查（`scripts/setup-snort.ps1`）**：在物理适配器上发现扫描、SSH/RDP 访问、DNS/DoT 泄漏和 mDNS/LLMNR/WPAD 流量，但**以被动 IDS 模式运行（只告警，不阻断）**；Wi-Fi 没有 *Monitor Mode* 时，802.11 固件会丢弃局域网中其他设备之间的单播流量，`127.0.0.1` 流量走 `\Device\NPF_Loopback`。
-- 核心带来的：哨兵能发现 DGA 和 beaconing，failsafe 让故障不至于断网。
+- 执行缓解措施(`scripts/protect-fortress.ps1`, `watchdog-guard.ps1`,
+`integrity-check.ps1`: 未读ACL, 自动回收
+服务,每5分钟看狗 每隔10分钟看狗
+进入规则和显示 SHA256与修复。 贷款完毕
+微不足道的路径; 他不会阻止一个内核完全控制的攻击者.
+- `scripts/harden-network-protocols.ps1`解除了LLMNR,NetBIOS关于TCP/IP,
+WPAD 和 SMBv1: (中文(简体)). 近名中毒和NTLM中继到局域网.
+如果路由器被承诺,它不会保护.
+- **用Snort ids(`scripts/setup-snort.ps1`)**进行被动监测: 探测器
+扫描、SSH/RDP访问、DNS/DoT和流量mDNS/LLMNR/WPAD at
+一个物理适配器但**在被动的IDS模式下运行(提醒,不屏蔽内含)**
+无线网络 *监视器模式*,固件 802.11 丢弃
+其他局域网设备和交通`127.0.0.1`通过`\Device\NPF_Loopback`流通.
+- 核心会带来什么: 哨兵侦测到DGA和信标 和Falesafe
+保持掉下来打破你的网。
 
-## 8. 已知副作用
+## 8. 联合国 已知副作用
 
-- 关闭 `SharedAccess`（释放端口 53 所必需）**会破坏 Windows 移动热点**。USB 网络共享仍可用。
-- 强制门户（酒店、机场、大学校园）和与 `:53` 封锁 / *Kill-Switch* 不兼容的 VPN 可能断网，直到临时暂停堡垒（监督任务 + `scripts/failsafe-dns.ps1 -Restore`）；分步流程见 [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.zh.md#在高校办公场所以及配合-vpn-使用-the-fortress)。
-- 开启 `safe_search` 时，搜索按设计被过滤。
+- `SharedAccess` 已禁用(自由端口 53 必需) * * 断开端口
+Windows移动接入点 * *. USB小费仍在运作。
+- 专用门户(旅馆、机场、大学校园)和VPN
+与 `:53` / *Kill-Switch* 封锁不兼容的网络可以切到
+临时关闭堡垒(监测任务+ `scripts/failsafe-dns.ps1 -Restore`)
+请检查access-date=中的日期值 (帮助) [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.zh.md#在大学工作场所和vpn的使用)的分步程序.
+- 随着`safe_search`的启动,搜索被设计泄露.
 
-## 9. 法律范围
+## 9. 国家 法律范围
 
-这个软件用于规避审查并保护 DNS 隐私。使用后果由安装者承担，某些国家对绕过网络管控有规定。不提供任何保证：见 `LICENSE`。
+该软件防止审查,保护DNS隐私. 使用
+而在一些国家,
+网络控制受到管制。 没有提供担保: 见`LICENSE`.

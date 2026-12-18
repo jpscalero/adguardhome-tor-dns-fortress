@@ -24,7 +24,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = 0
-          Get-ChildItem -Path . -Recurse -Filter *.ps1 | ForEach-Object {
+          Get-ChildItem -Path . -Recurse -Filter *.ps1 | Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|dist)[\\/]' } | ForEach-Object {
             $tokens = $null
             $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors)
@@ -90,7 +90,8 @@ jobs:
         shell: pwsh
         run: |
           Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
-          $results = @(Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1)
+          $psFiles = @(Get-ChildItem -Path . -Recurse -Filter *.ps1 -File | Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|dist)[\\/]' })
+          $results = @($psFiles | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Settings ./PSScriptAnalyzerSettings.psd1 })
           $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
           $errors = @($results | Where-Object { $_.Severity -eq 'Error' })
           if ($errors.Count -gt 0) { throw ("PSScriptAnalyzer: {0} error(es) bloqueantes." -f $errors.Count) }

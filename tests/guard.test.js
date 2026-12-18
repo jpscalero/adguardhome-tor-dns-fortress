@@ -456,20 +456,20 @@ test('snort reglas afinadas: ICMP dsize>512 y pcre acotado para .exe/.ps1/.bat',
   }
 });
 
-test('integridad, version 2.2.9 y ausencia de secretos en la linea de comandos', () => {
+test('integridad, version 2.2.10 y ausencia de secretos en la linea de comandos', () => {
   const root = path.resolve(__dirname, '..');
   const integrity = fs.readFileSync(path.join(root, 'scripts', 'integrity-check.ps1'), 'utf8');
-  assert.match(integrity, /version\s*=\s*'2\.2\.9'/);
+  assert.match(integrity, /version\s*=\s*'2\.2\.10'/);
   assert.match(integrity, /Get-FileHash|SHA256/i);
   assert.match(integrity, /fortress\.manifest\.json/);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.2.9');
+  assert.strictEqual(pkg.version, '2.2.10');
   assert.strictEqual(pkg.scripts.test, 'node --test tests/');
   const compose = fs.readFileSync(path.join(root, 'docker', 'docker-compose.yml'), 'utf8');
-  assert.match(compose, /image:\s*fortress-tor:2\.2\.9\b/);
+  assert.match(compose, /image:\s*fortress-tor:2\.2\.10\b/);
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  assert.match(changelog, /^## \[2\.2\.9\]/m);
+  assert.match(changelog, /^## \[2\.2\.10\]/m);
 
   const instalarTodo = fs.readFileSync(path.join(root, 'scripts', 'instalar-todo.ps1'), 'utf8');
   assert.match(instalarTodo, /New-EphemeralSecretFile/);
@@ -479,4 +479,53 @@ test('integridad, version 2.2.9 y ausencia de secretos en la linea de comandos',
   const asistente = fs.readFileSync(path.join(root, 'scripts', 'asistente-adguard.ps1'), 'utf8');
   assert.match(asistente, /PANEL-CREDENCIALES\.txt/);
   assert.match(asistente, /icacls|Set-Acl/i);
+});
+
+test('asistente-adguard: PANEL-CREDENCIALES usa $panelSecret tras la ACL y limpia el secreto', () => {
+  const root = path.resolve(__dirname, '..');
+  const script = fs.readFileSync(path.join(root, 'scripts', 'asistente-adguard.ps1'), 'utf8');
+  assert.ok(!/\$Password\b/.test(script), 'no debe quedar ninguna referencia a $Password');
+  assert.match(script, /\('Password: \{0\}' -f \$panelSecret\),/);
+  const iAcl = script.indexOf('icacls $credFile');
+  const iWriteContent = script.indexOf('[System.IO.File]::WriteAllText($credFile, $contenido');
+  const iClear = script.indexOf("$panelSecret = ''", iWriteContent);
+  assert.ok(iAcl >= 0 && iWriteContent > iAcl, 'la ACL debe aplicarse antes de escribir la contrasena');
+  assert.ok(iClear > iWriteContent, 'debe limpiar $panelSecret tras escribir PANEL-CREDENCIALES.txt');
+  assert.match(script, /\$LASTEXITCODE -ne 0/);
+  assert.match(script, /'\*S-1-5-18:F'/);
+  assert.match(script, /'\*S-1-5-32-544:F'/);
+  assert.ok(!script.includes('S-1-5-32-519'));
+
+  for (const rel of ['scripts/instalar-todo.ps1', 'scripts/preparar-config-inicial.ps1']) {
+    const t = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.match(t, /\$LASTEXITCODE -ne 0/, `${rel} debe comprobar LASTEXITCODE tras icacls`);
+    assert.ok(!t.includes('S-1-5-32-519'), `${rel} no debe usar SIDs inexistentes`);
+  }
+});
+
+test('snort-notify: ACL del .curlcfg con SIDs validos y verificacion de LASTEXITCODE', () => {
+  const root = path.resolve(__dirname, '..');
+  const script = fs.readFileSync(path.join(root, 'scripts', 'snort-notify.ps1'), 'utf8');
+  assert.ok(!script.includes('S-1-5-32-519'), 'S-1-5-32-519 no existe en Windows');
+  const iAcl = script.indexOf('icacls $cfgFile');
+  assert.ok(iAcl > 0, 'debe existir icacls sobre $cfgFile');
+  const block = script.slice(iAcl, script.indexOf('\n', script.indexOf('WriteAllLines($cfgFile', iAcl)) + 1);
+  assert.ok(script.slice(iAcl, iAcl + 400).includes("'*S-1-5-18:F'"));
+  assert.ok(script.slice(iAcl, iAcl + 400).includes("'*S-1-5-32-544:F'"));
+  assert.ok(script.slice(iAcl, iAcl + 400).includes("'*S-1-5-19:R'"));
+  assert.match(script.slice(iAcl, iAcl + 900), /\$LASTEXITCODE -ne 0/);
+  assert.match(script.slice(iAcl, iAcl + 900), /acl-failed-/);
+  const iWriteLines = script.indexOf('WriteAllLines($cfgFile', iAcl);
+  assert.ok(iWriteLines > iAcl, 'las credenciales solo se escriben despues de verificar la ACL');
+  assert.ok(script.slice(iAcl - 200, iWriteLines).includes("WriteAllText($cfgFile, ''"));
+});
+
+test('lint PowerShell: check-ps-syntax y colisiones excluyen .git, node_modules y dist', () => {
+  const root = path.resolve(__dirname, '..');
+  for (const rel of ['tools/check-ps-syntax.ps1', 'tools/check-ps-param-collisions.ps1']) {
+    const s = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.match(s, /\.git\|node_modules\|dist/);
+    assert.match(s, /node_modules/);
+    assert.match(s, /dist/);
+  }
 });

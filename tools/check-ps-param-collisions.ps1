@@ -82,7 +82,7 @@ function Test-ScopeCollisions {
 }
 
 $violations = New-Object System.Collections.Generic.List[string]
-$psFiles = @(Get-ChildItem -Path $RootDir -Recurse -Filter '*.ps1' -File | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' })
+$psFiles = @(Get-ChildItem -Path $RootDir -Recurse -Filter '*.ps1' -File | Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|dist)[\\/]' })
 
 foreach ($file in $psFiles) {
     $tokens = $null

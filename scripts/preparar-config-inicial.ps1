@@ -296,6 +296,10 @@ if ((Test-Path $envFile) -and (-not $Force)) {
         $utf8 = New-Object System.Text.UTF8Encoding($false)
         [IO.File]::WriteAllText($envFile, '', $utf8)
         & icacls $envFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            try { Remove-Item -LiteralPath $envFile -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+            throw ('No se pudo aplicar la ACL restrictiva a {0} (icacls salio con codigo {1}).' -f $envFile, $LASTEXITCODE)
+        }
         [IO.File]::WriteAllText($envFile, (($newEnvLines -join "`r`n") + "`r`n"), $utf8)
         Write-Ok ('Credenciales guardadas en {0} con ACL restrictiva inmediata' -f $envFile)
         if ($AiMode -in @('aggregate', 'full')) {

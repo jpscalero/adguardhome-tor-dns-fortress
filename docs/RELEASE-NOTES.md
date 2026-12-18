@@ -9,6 +9,15 @@
 
 Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso), **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida), **`2.2.6`** (verificación y reglas de Snort unificadas), **`2.2.7`** (Snort ampliado a 55 reglas y gestor de Snort) y **`2.2.8`** (autoelevación de `test_fortress.ps1` y fin de los fallos falsos sin Administrador) y **`2.2.9`** (auditoría completa: privacidad fail-closed, instalador verificado, failsafe tolerante y 12 idiomas): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
 
+## 2.2.10 — cierre de auditoría: contraseña del panel, ACL temporal y traducciones completas
+
+- **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` ya escribe la contraseña real (`$panelSecret`), limpia el secreto en memoria y solo escribe tras un `icacls` verificado; si la ACL falla, borra el fichero y aborta.
+- **`snort-notify.ps1`**: ACL del `.curlcfg` con SIDs reales (`S-1-5-32-544` en lugar del inexistente `S-1-5-32-519`), creado vacío, blindado y verificado con `$LASTEXITCODE` antes de escribir credenciales; `notify.env` igual.
+- **`lint:ps`**: excluye `.git`, `node_modules` y `dist`; CI alinea parseo, BOM y PSSA con el mismo filtro.
+- **`test_fortress.ps1`**: pausa final en ejecuciones interactivas y parámetro `-Pause`.
+- **i18n real**: `check-i18n.py` bloquea resúmenes y exige paridad de secciones, longitud y versión; 12 familias traducidas íntegramente en 12 idiomas y Wiki completa en 12 idiomas.
+- **Operación**: hashes SHA-256 100 % idénticos entre repo y `C:\Snort` (EOL CRLF fijado en `.gitattributes`); `VER_SNORT.exe` retirado de `C:\Snort` y documentado; `AdGuardHome.exe` v1.0.2 firmado documentado frente al pin v1.0.0; manifiesto regenerado.
+
 ## 2.2.9 — auditoría completa: privacidad fail-closed, instalador verificado y 12 idiomas
 
 - **Snort notify fail-closed**: con Tor activo no hay fallback silencioso a `https-direct`; solo con `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. Reintento con `--max-time 8`, credencial SOCKS rotativa, cooldown de 60 s y `[WARN]` siempre trazado.

@@ -1,216 +1,282 @@
-# 堡垒（Fortress）验证与修复 — 2026-11-28
+# 2026-11-28 监测和纠正堡垒
 
 [English](VERIFICACION-2026-11-28.en.md) · [Español](VERIFICACION-2026-11-28.md) · [Français](VERIFICACION-2026-11-28.fr.md) · [Deutsch](VERIFICACION-2026-11-28.de.md) · [Português](VERIFICACION-2026-11-28.pt.md) · [Italiano](VERIFICACION-2026-11-28.it.md) · [Polski](VERIFICACION-2026-11-28.pl.md) · [Русский](VERIFICACION-2026-11-28.ru.md) · [中文](VERIFICACION-2026-11-28.zh.md) · [العربية](VERIFICACION-2026-11-28.ar.md) · [Ελληνικά](VERIFICACION-2026-11-28.el.md) · [Svenska](VERIFICACION-2026-11-28.sv.md)
 
-**软件包版本：`2.0.4`。**
+**软件包版本: `2.0.4`.**
 
 ## 结果
 
-在修复 ACL、心跳、NetBIOS 以及 DNS 测试的健壮性问题后，完整测试套件以 **23/23 项测试全部通过** 的结果完成。
+在**23 / 23高级**测试后完成的全套套件
+ACL, Heartbeat, NetBIOS和强力DNS测试失败.
 
-- **修复前：** 20/23。
-- **修复后：** 23/23。
-- **系统 DNS：** `127.0.0.1`（AdGuard Home）。
-- **互联网连接：** 通过 AdGuard/Tor 正常工作；`example.com` 可正常解析。
-- **服务：** AdGuard Home、Tor SOCKS5 `9050`、Tor 原生 DNS `5350`、DoH 桥接 `5336` 以及看门狗（watchdog）均处于活动状态。
-- **清单（Manifest）：** 38 个文件，已重新生成且可读。
-- **NetBIOS/SMBv1：** 已禁用；仍需重启一次以使 NetBIOS 更改完全生效。
+- **在此之前:** 20 / 23.
+- 后 **:** 23号机车.
+- **DNS系统:** `127.0.0.1` (AdGuard Home).
+- **互联网: 通过 AdGuard / Tor `example.com` 解析操作**.
+- **服务:** AdGuard Home键 SOCKS5 `9050`, DNS 原生为 Tor `5350`,
+DoH `5336`桥与主动守望犬.
+- **宣言:** 38个文件,再生成和可辨认.
+- **NetBIOS / SMBv1: (中文(简体)).** 已禁用
+网络BIOS的改变仍然充分有效。
 
-> **关于 DNS 的重要说明：** 本轮测试开始时，以太网（Ethernet）适配器已将 `127.0.0.1` 设为 DNS。曾尝试将其恢复为 DHCP 以遵守不手动设置 DNS 的条件，但故障保护（`AdGuardHome_DNS_Failsafe`）再次应用了该设置，此外 `AdGuard_Block_Outbound_DNS_UDP/TCP` 规则会拦截**任何**程序对 53 端口的访问。使用 DHCP 时系统会失去域名解析能力；使用 `127.0.0.1` 时则一切正常。为避免中断互联网连接，保留了 `127.0.0.1`。并未留下任何新配置：这是故障保护持续维持的既有状态。
+> **重要DNS注释: 本轮开始时的**适配器
+> 以太网已经有`127.0.0.1`作为DNS. 他试图回到DHCP去
+> 尊重不手工设置DNS但无法安全的条件
+> (`AdGuardHome_DNS_Failsafe`)重新适用,此外,规则
+> `AdGuard_Block_Outbound_DNS_UDP/TCP`区块端口53,用于**任何**
+> 程序。 与DHCP相比,该系统仍然没有解析。 带 `127.0.0.1`
+> 工作内容。 `127.0.0.1`被保存下来,以避免破坏互联网. 他没有留下一个
+> 新配置: 失败安全组织维持的状态是先前的状态。
 
 ## 基线
 
-初始运行结果：
+初步执行情况:
 
 ```text
-[13] Recent watchdog heartbeat ... (20654s) FAILED
-[21] Script integrity and sensitive ports ... Access denied to
+[13] Heartbeat del watchdog reciente ... (20654s) FAILED
+[21] Integridad de scripts y puertos sensibles ... Acceso denegado a
      fortress.manifest.json ... FAILED
-[22] LLMNR, NetBIOS, WPAD and SMBv1 ... (pending: NetBIOS (1/2)) WARNING
-20 of 23 tests passed
+[22] LLMNR, NetBIOS, WPAD y SMBv1 ... (pendiente: NetBIOS (1/2)) AVISO
+20 de 23 pruebas superadas
 ```
 
-从用户账户读取 `edition-hardening.report.json` 和 `fortress.manifest.json` 时也出现了拒绝访问（Access-denied）错误。
+阅读时也被拒绝进入 `edition-hardening.report.json` 和
+来自用户账户的`fortress.manifest.json`.
 
-## 根本原因与修复方案
+## 根源和惩戒
 
-### 1. 心跳陈旧（测试 13）
+### 1. 联合国 老心跳(第13次试验)
 
-**原因：** 看门狗以 `SYSTEM` 身份运行。AdGuard Home 的 `permcheck` 在启动时会从目录 ACL 中移除 `SYSTEM` 条目，导致该进程无法再写入 `watchdog.heartbeat`。此外，`AdGuardHome_Fortress_Watchdog` 任务处于停止状态。
+**原因:**那只守望的狗跑来跑去 `SYSTEM`。 。 。 。 卫报 `permcheck`
+Home 启动后将 `SYSTEM` 的条目从 ACL 目录中删除, 所以
+这一过程停止了写 `watchdog.heartbeat`. 此外,任务
+`AdGuardHome_Fortress_Watchdog`举行.
 
-**修复：**
+**页:1**
 
-- 使用 `ARCKANGEL\jpsca` 账户重新注册看门狗（watchdog）与守护任务（guard），配置 `LogonType = S4U` 和 `RunLevel = Highest`，而非以 `SYSTEM` 运行。
-- `watchdog.heartbeat` 的所有者更改为 Administrators 组，授予 Administrators 写入权限和 Users 读取权限，同时保留 SYSTEM 的写入权限。
-- 重启看门狗；心跳在 10 秒时验证通过，随后在最终测试套件中于 3 秒时验证通过。
+- 在`ARCKANGEL\jpsca`账户中重新注册的监视者和守护者
+`LogonType = S4U`和`RunLevel = Highest`,不作为`SYSTEM`.
+- `watchdog.heartbeat`成为集团管理员的财产,
+授予管理员写入并读给用户同时维护
+写入系统。
+- 重新启动的"守望者心跳"在最后的套房中检查了10秒和3秒.
 
-### 2. 清单和报告拒绝访问（测试 21）
+### 2. 国家 拒绝获得宣言和报告(测试21)
 
-**原因：** 诊断 JSON 文件的 ACL 未包含 `BUILTIN\Users` 的读取权限；而测试套件是在无提权状态下运行的。
+**原因:** JSON诊断的ACL不包括阅读
+`BUILTIN\Usuarios` 套房运行无高架.
 
-**修复：**
+**页:1**
 
-- 对 `fortress.manifest.json`、`edition-hardening.report.json`、`network-hardening.state.json` 和 `watchdog.heartbeat` 使用 `takeown /A` 和带有 SID 的 `icacls`（`*S-1-5-32-545:R`、`*S-1-5-32-544:F`、`*S-1-5-18:F`）。
-- 使用 `integrity-check.ps1 -Create` 重新生成清单；共 38 个文件。
-- 清单与报告现已支持在无提权的情况下读取。
+- `takeown /A`和`icacls`配有Sids(`*S-1-5-32-545:R`,
+`*S-1-5-32-544:F`, `*S-1-5-18:F`和(或) `fortress.manifest.json`,
+`edition-hardening.report.json`、`network-hardening.state.json`和
+(原始内容存档于2017-09-21). `watchdog.heartbeat`.
+- 重新成长 `integrity-check.ps1 -Create` 38个档案.
+- 宣言和报告可以在不高处阅读。
 
-### 3. 待生效的 NetBIOS（测试 22）
+### 3个 NetBIOS未完成(测试22)
 
-**原因：** 由于 `network-hardening.state.json` 没有对 Administrators 的写入权限，加固未能完成。
+**原因:** 哈定号未能完成,因为
+`network-hardening.state.json`没有给管理员写信.
 
-**修复：**
+**页:1**
 
-- 修复了状态文件的 ACL，并运行了 `harden-network-protocols.ps1 -TargetDir C:\AdGuardHome`，以退出码 0 完成。
-- 已禁用 LLMNR、WPAD、基于 TCP/IP 的 NetBIOS（1 个适配器）以及 SMBv1 服务器。
-- **待办：** 重启以使 NetBIOS 和 SMBv1 完全生效；注册表状态已经正确。
+- ACL 状态已更正并运行
+0号出口的`harden-network-protocols.ps1 -TargetDir C:\AdGuardHome`.
+- 装配了LLMNR,WPAD,NetBIOS进入TCP / IP(1个适配器)和SMBv1服务器.
+- **耳鸣:** 重启将 NetBIOS 和 SMBv1 完全启动
+军人 登记状况已经对了
 
-### 4. 脆弱的 DNS 测试（测试 4、5、6 和 18）
+### 4个 脆弱DNS测试(测试4、5、6和18)
 
-**原因：** 套件之前使用 `Resolve-DnsName -QuickTimeout` 和 `nslookup -port`，它们在不同 Windows 版本上不可靠，可能导致误报或挂起。
+**原因:** 使用的套装 `Resolve-DnsName -QuickTimeout` 和
+`nslookup -port`,它们在所有Windows版本中都不可靠,并且可以
+给假阳性或阻断。
 
-**修复：**
+**页:1**
 
-- 检查改用来自 `fortress-health.ps1` 的 `Test-FortressDnsQuery`：执行真实 DNS 查询，并带有显式超时、显式端口和 RCODE 校验。
-- 测试 5（`.onion`）和测试 6（NXDOMAIN）使用相同的探测逻辑。
-- 测试 18 针对 5335/5336 端口使用该探测，不再依赖 `nslookup`。
-- 如果 DNS 为自动获取，测试 17 返回 **WARN**：这是尚待执行的最终激活步骤，并非堡垒故障。配置为 `127.0.0.1` 时返回 OK。
-- 误报审查：测试 1/3 拒绝回环地址之外的绑定；测试 2 要求通过 3 次重试和 15 秒超时来确认 `IsTor`（首个 Tor 链路可能需要一定时间）；测试 14 要求故障保护处于活动状态；测试 16 在哈希缺失时发出警告；测试 19 在看门狗/守护任务被禁用时发出警告；测试 21 在 `integrity-check.ps1` 缺失时发出警告。
+- 检查使用`Test-FortressDnsQuery` `fortress-health.ps1`:
+DNS咨询、明确暂停、明确端口和RCODE。
+- 试验5(`.onion`)和试验6(NXDOMAIN)使用相同的探测器.
+- 试验18使用探测器对端口5335/5336,而不依赖 `nslookup`.
+- 如果 DNS 是自动的,测试 17 返回 **WARN**: 这就是激活。
+最后的杰出,不是堡垒的失败。 `127.0.0.1` 返回 OK 。
+- 假阳性审查: 测试 1 / 3 在回路外被拒绝绑定
+试验2要求确认`IsTor`的3次重试和15s的超时(第一次)
+Tor电路可能需要一段时间) 测试14需要主动的故障安全测试 16
+如果哈什没有测试 19 警告是否监督/监护人
+禁用测试 21 表示是否仍保留 `integrity-check.ps1` 。
 
-### 5. 以 SYSTEM 运行的看门狗与守护任务
+### 5个 作为系统的监视者和守护者
 
-**原因：** AdGuard 的 ACL 会移除 SYSTEM；守护任务和看门狗可能会失去写入日志/心跳的权限。
+**原因:** AdGuard ACL 删除系统 守护者和监视者可以
+无法写入登录 / Heartbeat 。
 
-**修复：**
+**页:1**
 
-- 当不以 SYSTEM 运行时，`watchdog.ps1` 和 `install_fortress.ps1` 会使用当前用户（S4U，Highest）注册任务。
-- 守护任务保留提权逻辑，但在正常安装中不再强制使用 SYSTEM。
-- 每次循环开始时都会写入心跳；写入失败不会中止看门狗。
+- `watchdog.ps1`和`install_fortress.ps1`记录用户的任务
+目前(S4U,最高),当它们不是作为系统运行时.
+- 《卫报》保留了高架逻辑,但不再强迫系统进入
+定期安装。
+- Heartbeat 在每个周期开始时写无写失败
+拦住守望犬
 
-### 6. `repair-system.ps1` 在未提示的情况下修改了 DNS
+### 6个 `repair-system.ps1`在毫无警告的情况下更改了DNS
 
-**原因：** 该脚本每次运行时都会将每个 IPv4 适配器的 DNS 固定为 `127.0.0.1`。这就是恢复为 DHCP 后以太网仍保持手动 DNS 设置的原因。
+**原因:** 附加脚本 `127.0.0.1` 每次到所有 IPv4 适配器
+这是运行。 这就是为什么以太网 仍然手动后
+恢复为DHCP.
 
-**修复：**
+**页:1**
 
-- 新增 `-SetSystemDns` 参数。未指定该参数时，脚本**不会修改 DNS**，并在日志中留下一条提示信息。
-- 最终激活必须显式执行：
-  `powershell -File scripts\repair-system.ps1 -SetSystemDns`。
-- 安装程序在安装过程中仍会将 DNS 固定为 `127.0.0.1`；这是堡垒的预期行为。
+- 新建 `-SetSystemDns` 参数. 没有它, **脚本不会播放** DNS 并离开
+日志上留言
+- 最后激活应明确:
+(原始内容存档于2017-09-21). `powershell -File scripts\repair-system.ps1 -SetSystemDns`.
+- 安装器不断设置`127.0.0.1`作为安装的一部分. 这是他的
+堡垒的预期行为.
 
-### 7. 在防泄漏规则下自动 DNS 不可行
+### 7个 自动 DNS 不可行 反逃逸规则
 
-**证据：** 执行 `Set-DnsClientServerAddress -ResetServerAddresses` 后，接口在 DHCP 激活状态下保持为 `192.168.0.1`，但是：
+**证据: 在`Set-DnsClientServerAddress -ResetServerAddresses`之后的**,
+界面仍位于 `192.168.0.1` 和 DHCP 激活,但:
 
-- `Resolve-DnsName example.com` 超时。
-- `Resolve-DnsName example.com -Server 192.168.0.1` 同样超时。
-- `Resolve-DnsName example.com -Server 9.9.9.9` 同样超时。
-- `Resolve-DnsName example.com -Server 127.0.0.1` 返回 `104.20.23.154`。
-- 故障保护日志在 17:40 显示：
-  `Ethernet: foreign DNS 192.168.0.1; AdGuard answers, adopting 127.0.0.1`。
+- `Resolve-DnsName example.com`花了他的等待时间.
+- `Resolve-DnsName example.com -Server 192.168.0.1`也花了他的时间.
+- `Resolve-DnsName example.com -Server 9.9.9.9`也花了他的时间.
+- `Resolve-DnsName example.com -Server 127.0.0.1` 返回
+  `104.20.23.154`.
+- Failsafe的日志显示在 17: 40岁:
+(原始内容存档于2017-09-21). `Ethernet: DNS 192.168.0.1 ajeno; AdGuard responde, adoptando 127.0.0.1`.
 
-`AdGuard_Block_Outbound_DNS_UDP` 和 `AdGuard_Block_Outbound_DNS_TCP` 规则设置为 `Program = Any`、`RemoteAddress = Any` 和 `RemotePort = 53`；它们会拦截除 AdGuard 监听的回环地址以外的所有 DNS 流量。因此正常工作的状态就是 `127.0.0.1`。`AdGuardHome_DNS_Failsafe` 故障保护（不同于已禁用的 `AdGuardHome_Fortress_Failsafe`）每隔几分钟会重新应用该配置。
+`AdGuard_Block_Outbound_DNS_UDP` 和
+`AdGuard_Block_Outbound_DNS_TCP` 已经 `Program = Any`, `RemoteAddress = Any`
+和`RemotePort = 53` 他们屏蔽了所有的DNS 但AdGuard出席的回路
+这就是为什么功能状态是`127.0.0.1`. 安全无虞
+`AdGuardHome_DNS_Failsafe`(不包括`AdGuardHome_Fortress_Failsafe`,即
+每几分钟重新申请一次。
 
-**决定：** 在未进行隐私审查前，不要禁用该故障保护或开放 53 端口；这样做会使系统无法解析域名或造成 DNS 泄漏。
+**决定:**未经审查不关闭无保障港或开放港53
+这样做将使该系统无法解决或允许泄漏。
 
-### 8. 受控 DHCP 测试（17:48）
+### 8. 联合国 控制 DHCP 测试(17: 第48次会议
 
-在 `finally` 块中配置自动恢复的情况下运行了 `test-dhcp-mode.ps1`：
+`test-dhcp-mode.ps1` 运行时自动恢复 `finally`:
 
-- 暂停了 `AdGuardHome_DNS_Failsafe`、守护任务和看门狗。
-- 临时禁用了 `AdGuard_Block_Outbound_DNS_UDP/TCP`。
-- 将以太网设为使用 DNS `192.168.0.1` 的 DHCP 模式。
-- 路由器的 TCP 53 端口响应为 `True`，但 DNS 查询被**拒绝**（`REFUSED`）。
-- 系统与 HTTPS 均告失败；脚本立即恢复了规则、计划任务和 `127.0.0.1`。
-- 用户明确批准了最终的 `127.0.0.1` 状态。
+- `AdGuardHome_DNS_Failsafe`,"卫报"和"守望者"被暂停.
+- `AdGuard_Block_Outbound_DNS_UDP/TCP`被暂时关闭。
+- 以太网仍保留DHCP和DNS `192.168.0.1`.
+- Roulter的TCP 53对`True`作出了答复,但DNS磋商
+**拒绝了**(`REFUSED`).
+- 系统与 HTTPS 失败 。 脚本恢复规则、任务和
+`127.0.0.1` 马上
+- 用户明确批准了最终地位`127.0.0.1`.
 
-结论：路由器不提供可用的 DNS；在此网络中，若不更改路由器设置或允许直连公共 DNS，DHCP 无法完成域名解析。`127.0.0.1` 状态是经过批准且唯一可用的工作状态。
+结论: 路由器不提供可用的DNS; DHCP 无法解决 。
+此网络无需更改路由器或允许直接公开 DNS 。 国家
+`127.0.0.1`是经过批准的,只有功能.
 
-## 仓库变更
+## 仓库更改
 
-| 文件 | 变更内容 |
+| 菲塞罗 | 变动 |
 |---|---|
-| `scripts/test_fortress.ps1` | 在测试 4/5/6/18 中使用真实 DNS 探测；消除测试 1/2/3/14/16/19/21 的误报；测试 17 如实报告 WARN |
-| `scripts/watchdog.ps1` | 非 SYSTEM 环境下使用 S4U 用户运行守护任务；校验现有心跳 |
-| `scripts/install_fortress.ps1` | 复制 `fortress-health.ps1`、`fortress-doctor.ps1`、`repair-system.ps1`、`dns-probe.js` 和 `set-adguard-upstreams.js`；使用 S4U 用户配置看门狗 |
-| `scripts/repair-system.ps1` | 整合功能：ACL、入站规则 3000/9050、S4U 任务、加固、DNS 等待和清单。`-SetSystemDns` 将 DNS 固定为 `127.0.0.1`；不带该标志时不修改 DNS |
-| `scripts/test-dhcp-mode.ps1` | 带自动恢复功能的 DHCP 诊断脚本；不属于常规运行时的一部分 |
-| `docs/VERIFICACION-2026-11-28.md` | 本文档 |
-| `README.md`、`CHANGELOG.md`、`docs/TROUBLESHOOTING.md` | 参考说明与诊断信息 |
+| `scripts/test_fortress.ps1` | 4 / 5 / 6 / 18 测试 测试 1 / 2 / 3 / 14 / 16 / 19 / 21 无假阳性 WRNA在测试 17 |
+| `scripts/watchdog.ps1` | S4U 用户的守护者, 当系统未验证已存在的 Heartbeat 时 |
+| `scripts/install_fortress.ps1` | Copia `fortress-health.ps1`,`fortress-doctor.ps1`,`repair-system.ps1`,`dns-probe.js`和`set-adguard-upstreams.js` 手表与用户S4U |
+| `scripts/repair-system.ps1` | 合并: ACL,规则3000 / 9050,任务S4U,硬化,DNS和多重. `-SetSystemDns` 固定 `127.0.0.1` 没有旗帜不会碰DNS |
+| `scripts/test-dhcp-mode.ps1` | 自动修复的DHCP诊断不是常规运行 |
+| `docs/VERIFICACION-2026-11-28.md` | 该文件 |
+| `README.md`,`CHANGELOG.md`,`docs/TROUBLESHOOTING.md` | 参考资料和诊断 |
 
-部署到 `C:\AdGuardHome` 的副本：`test_fortress.ps1`、`fortress-health.ps1`、`watchdog.ps1` 和 `repair-system.ps1`。临时修补程序已移除；DHCP 诊断脚本仅保留在仓库中，不复制到运行时目录。
+在`C:\AdGuardHome`部署的副本: `test_fortress.ps1`,(美国)
+`fortress-health.ps1`,`watchdog.ps1`和`repair-system.ps1`. 星洲网. A的补丁
+只取消了使用; DHCP诊断只存在于寄存器中,没有
+复制到运行。
 
-## 最终证据
+## 最后证据
 
 ```text
-[1] Port 53 UDP ... OK
-[2] Tor SOCKS5 tunnel ... (Exit IP confirmed) OK
-[3] Tor native DNS ... OK
-[4] Local DNS resolution ... (1892ms) OK
-[5] .onion domains ... OK
-[6] Telemetry blocking ... OK
+[1] Puerto 53 UDP ... OK
+[2] Túnel Tor SOCKS5 ... (Exit IP confirmada) OK
+[3] DNS nativo de Tor ... OK
+[4] Resolución DNS local ... (1892ms) OK
+[5] Dominios .onion ... OK
+[6] Bloqueo de telemetría ... OK
 [7] GoodbyeDPI ... OK
-[8] AI Sentinel ... OK
+[8] Centinela AI ... OK
 [9] Decoy DNS ... OK
-[10] Port 53 / ICS ... OK
-[11] config\.env restricted ... OK
+[10] Puerto 53 / ICS ... OK
+[11] config\.env restringido ... OK
 [12] DoT 853 / mDNS 5353 ... OK
 [13] Heartbeat ... (19s) OK
-[14] Failsafe active ... (active: AdGuardHome_DNS_Failsafe) OK
-[15] Browser DoH ... OK
-[16] Binary integrity ... OK
-[17] Real Windows DNS ... (Ethernet) OK
-[18] Active DNS profile ... (DoH/Tor bridge 127.0.0.1:5336) OK
-[19] Watchdog and guard ... OK
-[20] Protected directory and recovery ... OK
-[21] Script integrity and ports ... OK
-[22] LLMNR, NetBIOS, WPAD and SMBv1 ... OK
-[23] DoH/Tor bridge ... (bridge PID 15556) OK
+[14] Failsafe activo ... (activa: AdGuardHome_DNS_Failsafe) OK
+[15] DoH del navegador ... OK
+[16] Integridad del binario ... OK
+[17] DNS real de Windows ... (Ethernet) OK
+[18] Perfil DNS activo ... (puente DoH/Tor 127.0.0.1:5336) OK
+[19] Watchdog y guardián ... OK
+[20] Directorio protegido y recuperación ... OK
+[21] Integridad de scripts y puertos ... OK
+[22] LLMNR, NetBIOS, WPAD y SMBv1 ... OK
+[23] Puente DoH/Tor ... (puente PID 15556) OK
 
-ALL TESTS PASSED (23/23): FORTRESS 100% ACTIVE
+TODAS LAS PRUEBAS SUPERADAS (23/23): FORTALEZA 100% ACTIVA
 ```
 
-现在该套件仅在 `$passed -eq $total` 时返回 **exit 0**。任何 `FAILED` 或 `WARN` 都会产生 **exit 1**，从而防止 CI 或脚本将未完整通过的套件误判为成功。如果修复后 AdGuard 仍无法解析，`repair-system.ps1` 同样会以 **exit 1** 退出。
+套房现在返回 **考试 0,只有 `$passed -eq $total`**. 任意
+`FAILED`或`WARN` 生产 **EXIT 1** 这样CI或一个脚本不能
+作为成功来玩 一个不完整的套房。 `repair-system.ps1` 也出来
+与 **第1节** 如果AdGuard在修复后没有解决。
 
-复现命令：
+复制的命令:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\test_fortress.ps1
 ```
 
-输出保存在 [test-final-20261128.txt](test-final-20261128.txt) 和 `C:\AdGuardHome\data\test-final-20261128.txt` 中。
+在[test-final-20261128.txt](test-final-20261128.txt)和
+`C:\AdGuardHome\data\test-final-20261128.txt` (英语).
 
-## 限制与后续步骤
+## 限制和下一步
 
-1. **重启 Windows** 以完成 NetBIOS/SMBv1 配置生效。套件已经读取到正确的状态，但适配器在重启前可能仍保留 NetBIOS。
-2. **工作时间请勿运行** `test-dhcp-mode.ps1`：它会暂时禁用防泄漏规则以测试 DHCP。虽然它会自动恢复，但它不是生产脚本。最终 DNS 应通过 `repair-system.ps1 -SetSystemDns` 显式设置。
-3. 在没有替代方案的情况下，**请勿禁用 `AdGuardHome_DNS_Failsafe`**：它是负责在 AdGuard 响应时将 DNS 维持在 `127.0.0.1` 的组件。
-4. **AdGuard 日志：** `C:\AdGuardHome\AdGuardHome.log` 保留了旧条目，当前服务不再向该文件写入；这不影响测试套件。如果需要排查服务诊断信息，请检查 `log.file` 配置。
-5. **GitHub：** 已随 2.0.4 版本提交发布到 `github.com/jpscalero/adguardhome-tor-dns-fortress` 的 `main` 分支。未自动创建标签（tag）或发行版（release）。
+1. **重新启动窗口** 以完成 NetBIOS / SMBv1 。 套房已经读过
+右侧状态,但适配器可以保留 NetBIOS 以重新启动。
+2. **使用时不运行** `test-dhcp-mode.ps1`: 已失效
+临时反逃逸规则衡量 DHCP. 是自动的 它恢复了
+但这不是制作剧本 最后的DNS会刻意设定
+与 `repair-system.ps1 -SetSystemDns`.
+3. **没有替代计划,不要关闭`AdGuardHome_DNS_Failsafe`**: 这是他的
+这使得DNS在`127.0.0.1` 与AdGuard响应.
+4. **日志, 由 AdGuard 编写:** `C:\AdGuardHome\AdGuardHome.log` 保留投入
+旧的和现在的服务不写在那里 它不影响套房。 若为
+要求服务诊断,审查`log.file`配置.
+5. **GitHub: (英语). 在`main`分部发表的**
+`github.com/jpscalero/adguardhome-tor-dns-fortress` 带
+2.0.4. (中文(简体)). 没有创建或自动发布标签 。
 
-## 仓库与发布
+## 仓库和出版物
 
-- 远程仓库：`https://github.com/jpscalero/adguardhome-tor-dns-fortress.git`（`origin`，`main` 分支）。
-- 状态：已随 2.0.4 版本提交发布到 `main`；包含此前工作树中待提交的堡垒变更。
-- 未自动创建标签或发行版。GitHub 发行版在向现有标签派发 `release.yml` 工作流时生成。
+- 退休情况: `https://github.com/jpscalero/adguardhome-tor-dns-fortress.git`
+(`origin`,`main`分支).
+- 状态: 发布于`main`,承诺版本2.0.4. 包括
+以前在树上等待的堡垒的改变。
+- 没有创建或自动发布标签 。 GitHub 的释放是用
+工作流程 `release.yml` 当运入已有标签时。
 
-## 如何回滚
+## 如何反转
 
 ```powershell
-# Revert the network hardening
+# Revertir el hardening de red
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\harden-network-protocols.ps1 -Undo
 
-# Back to DHCP (only if you accept that automatic DNS may not resolve)
-# DHCP diagnostic (self-restores 127.0.0.1; do not use in production)
+# Volver a DHCP (solo si se acepta que el DNS automático puede no resolver)
+# Diagnóstico DHCP (auto-restaura 127.0.0.1; no usar en producción)
 powershell -ExecutionPolicy Bypass -File scripts\test-dhcp-mode.ps1
 
-# Restore the fortress state from the manifest
+# Restaurar el estado de la fortaleza desde el manifiesto
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\integrity-check.ps1 -Restore -TargetDir C:\AdGuardHome
 ```
 
-回滚前，请先导出 `AdGuardHome.yaml` 和 `config\.env` 的副本；清单无法替代数据备份。
-
----
-
-## v2.2.9 更新
-
-本译文基于本地备份中的 2.2.3 版本。2.2.4–2.2.9 的新变化（安装程序校验 SHA-256/Authenticode、Snort 通知默认 fail-closed 仅走 Tor、更宽容的 DNS 故障保护、55 条 Snort 规则和 12 种语言）详见 [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md)。
+返回前,导出一份副本 `AdGuardHome.yaml` 和 `config\.env`.
+宣言不取代数据的备份。

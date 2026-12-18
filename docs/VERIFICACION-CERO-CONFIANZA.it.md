@@ -1,169 +1,163 @@
-# Verifica Zero-Trust: dimostrare che tutto è reale
+# Zero Trust check: Per controllare che nulla sia falso
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-Per avere la certezza al 100% che **La Fortezza** applichi la protezione sul traffico di rete reale anziché stampare segni di spunta verdi o servire risposte obsolete dalla cache, combina le suite del repository con questi **8 test indipendenti, empirici e distruttivi** da una finestra **PowerShell con privilegi elevati (Amministratore)**.
+Per avere certezza tecnica che **La Fortezza** Sta proteggendo i pacchetti effettivi e non sta solo mostrando messaggi verdi o rispondendo dalla cache, ma solo un controllo interno: combina una suite di repository automatizzata con **8 test empirici esterni e distruttivi** da **PowerShell come amministratore**.
 
 ---
 
-## 0. Baseline automatizzata + test dal vivo di ripristino dopo arresto anomalo
+## 0. Suite automatizzate + simulazione di caduta effettiva
 
-Esegui prima entrambe le suite di verifica integrate, passando `-TestRecovery` a `verify_snort.ps1` in modo che `SnortIDS` venga deliberatamente arrestato e cronometrato finché il Watchdog non lo riavvia:
+Prima eseguire le suite incluse, aggiungendo `-TestRecovery` al controllo di Snort per fermare `SnortIDS` deliberatamente e misurare il suo recupero automatico da Watchdog:
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 powershell.exe -ExecutionPolicy Bypass -File verify_snort.ps1 -TestRecovery
 ```
 
-Quindi esegui gli **8 controlli indipendenti** seguenti per verificare l'applicazione fisica senza fidarti solo delle asserzioni interne.
+Da qui, eseguire gli **8 test indipendenti** seguendo per convalidare la realtà fisica del sistema senza atti di fede.
 
 ---
 
-## 1. Prova negativa del firewall: tentare un leak DNS (deve fallire)
+## 1. Test negativo del firewall: forzare una perdita DNS (da perdere)
 
-Se le regole di Windows Filtering Platform (WFP) sono effettivamente attive, qualsiasi tentativo diretto in uscita su DNS, DoT o DoH pubblico **deve fallire**:
+Se il firewall WFP blocca davvero le perdite fuori AdGuard, qualsiasi tentativo diretto di DNS pubblico o DoT / DoH al di fuori di **deve perdere**:
 
 ```powershell
-# 1) Direct UDP DNS bypassing AdGuard -> MUST time out / fail
+# 1) Consulta DNS UDP directa saltandose AdGuard -> DEBE agotar tiempo o fallar
 Resolve-DnsName example.com -Server 8.8.8.8 -DnsOnly
 
-# 2) Direct outbound DNS-over-TLS (TCP 853) -> TcpTestSucceeded MUST be False
+# 2) DNS-over-TLS saliente directo (puerto 853 TCP) -> TcpTestSucceeded DEBE ser False
 Test-NetConnection -ComputerName 1.1.1.1 -Port 853
 
-# 3) Direct DoH request to a known public resolver IP (443) -> MUST fail / time out
+# 3) DoH directo hacia una IP publica conocida (443) -> DEBE fallar / expirar
 curl.exe -I --max-time 5 https://1.1.1.1/dns-query
 ```
 
-* **Cosa dimostra:** conferma che `AdGuard_Block_Outbound_DNS_UDP`, `AdGuard_Block_Outbound_DOT_853` e `AdGuard_Block_Outbound_DOH_IPs_TCP` sono applicate attivamente nel kernel. Se `8.8.8.8` restituisce un record A, è aperto un percorso di leak.
+* Ciò che **mostra:** conferma che `AdGuard_Block_Outbound_DNS_UDP`, `AdGuard_Block_Outbound_DOT_853` e `AdGuard_Block_Outbound_DOH_IPs_TCP` sono applicati al kernel e tagliare qualsiasi battitura. Se `8.8.8.8` ha risposto con un IP valido, c'era una perdita.
 
 ---
 
-## 2. Proprietà esclusiva della porta 53 e zero connessioni esterne dirette da AdGuardHome
+## 2. Esclusiva proprietà port 53 e zero collegamenti esterni diretti AdGuard
 
 ```powershell
-# Verify only AdGuardHome listens on UDP port 53 (127.0.0.1 / ::1 only)
+# Quien escucha en el puerto 53 UDP (solo debe aparecer AdGuardHome en 127.0.0.1 y ::1)
 Get-NetUDPEndpoint -LocalPort 53 |
   Select-Object LocalAddress, LocalPort, OwningProcess, @{N='Proc';E={(Get-Process -Id $_.OwningProcess).ProcessName}}
 
-# Check established TCP connections owned by AdGuardHome (NO external IPs on 53/443/853 allowed)
+# Conexiones TCP activas abiertas por AdGuardHome (NO debe haber IPs externas en 53, 443 ni 853)
 $aghPid = (Get-Process -Name AdGuardHome).Id
 Get-NetTCPConnection -OwningProcess $aghPid -State Established -ErrorAction SilentlyContinue |
   Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort
 ```
 
-* **Cosa dimostra:** esclude che `SharedAccess` (`svchost.exe`) dirotti la porta IPv4 `:53` e dimostra che `AdGuardHome.exe` invia le query esclusivamente su loopback (`127.0.0.1:5336` o `5350`), mai direttamente verso IP di terze parti.
+* Ciò che **mostra:** garantisce che `SharedAccess` (`svchost.exe`) non ha dirottato IPv4 `:53` e che `AdGuardHome.exe` non risolve direttamente su Internet (`9.9.9.9`, `1.1.1.1`, ecc) ma solo contro loopback (`127.0.0.1:5336` o `5350`).
 
 ---
 
-## 3. Prova cieca di uscita Tor, risoluzione `.onion` dal vivo e oracolo esterno di DNS-leak
+## 3. Tor, `.onion` effettivo e assenza di IPS DNS
 
 ```powershell
-# Compare your direct ISP IP against your Tor SOCKS5 exit IP (127.0.0.1:9050)
+# Comparar IP real de tu conexion frente a la IP de salida por Tor SOCKS5 (127.0.0.1:9050)
 curl.exe -s https://api.ipify.org
 curl.exe -s --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
 
-# Native .onion resolution via AdGuard -> Tor DNSPort 5350 (synthetic 10.192.0.0/10 mapping)
+# Resolucion .onion nativa a traves de AdGuard -> Tor DNSPort 5350 (IP sintetica 10.192.0.0/10)
 Resolve-DnsName 2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion -Server 127.0.0.1 -DnsOnly
 ```
 
-Apri anche **`https://dnsleaktest.com`** (*Extended test*) o **`https://ipleak.net`** nel browser:
-* **Cosa dimostra:** `check.torproject.org` deve restituire `"IsTor":true` con un IP di uscita diverso dall'IP del tuo ISP; la query `.onion` deve restituire un IP sintetico `10.192.x.x` (`AutomapHostsOnResolve`); e i siti esterni di test leak non devono mai mostrare il resolver DNS del tuo ISP né il tuo IP domestico.
+Inoltre, aprire un oracolo di perdita esterno come **`https://dnsleaktest.com`** (*Extended Test*) o **`https://ipleak.net`**:
+* **Cosa mostra:** `check.torproject.org` deve restituire `"IsTor":true` con un IP diverso dal dominio di connessione reale `.onion` deve restituire un IP sintetico all'interno di `10.192.0.0/10` (`AutomapHostsOnResolve`); e server DNS rilevati dal web esterno **mai** Possono appartenere al tuo IAPA domestico o al tuo indirizzo IP reale.
 
 ---
 
-## 4. Bypass della cache, fallimento della validazione DNSSEC dal vivo e blocco attivo delle regole
+## 4. Test senza cache (RAM memory bypass), DNSSEC effettivo e blocco attivo
 
-Poiché la cache RAM ottimistica risponde ai domini ripetuti in `0 ms`, esegui il test con query che non possono essere simulate dalla cache:
+Poiché una cache ottimistica risponde a `0 ms` per domini noti, utilizza domini che non possono essere distorti dalla cache:
 
 ```powershell
-# 1) Intentionally broken DNSSEC signature -> MUST fail (SERVFAIL, no IP returned)
+# 1) Dominio con firma DNSSEC deliberadamente corrupta -> DEBE fallar (SERVFAIL, sin IP)
 Resolve-DnsName dnssec-failed.org -Server 127.0.0.1 -DnsOnly
 
-# 2) Firefox DoH canary blocked by AdGuard rules -> MUST return NXDOMAIN
+# 2) Canario DoH bloqueado por reglas de AdGuard -> DEBE devolver NXDOMAIN
 Resolve-DnsName use-application-dns.net -Server 127.0.0.1 -DnsOnly
 
-# 3) Unseen random subdomain (impossible to be pre-cached)
+# 3) Subdominio aleatorio inedito (imposible que estuviera cacheado)
 Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -DnsOnly
 ```
 
-* Apri `http://127.0.0.1:3000` -> **Query log**: verifica che il sottodominio casuale sia stato appena risolto tramite `127.0.0.1:5336` e che `use-application-dns.net` sia stato bloccato. Se `dnssec-failed.org` restituisce un indirizzo IP, la validazione DNSSEC non è applicata.
+* Inserisci `http://127.0.0.1:3000` - > **Consultation Record**: vedrai che il dominio randomizzato appena generato viene percorso da `127.0.0.1:5336` e `use-application-dns.net` bloccato. Se `dnssec-failed.org` ha restituito IP, la validazione DNSSEC non sarebbe stata eseguita.
 
 ---
 
-## 5. Verifica che i browser non possano aggirare il DNS di Windows tramite DoH integrato
+## 5. Controllare che i browser non saltare nel sistema con il proprio DoH
 
-* In **Chrome / Edge / Brave**: apri `chrome://policy`, `edge://policy` o `brave://policy` e conferma che `DnsOverHttpsMode` mostri **`off`**.
-* In **Firefox**: apri `about:config` e verifica che `network.trr.mode` sia impostato su `0` o `5`.
+* A **Chrome / Bordo / Brave**: Aprire `chrome://policy`, `edge://policy` o `brave://policy` e confermare che `DnsOverHttpsMode` appare applicato con il valore **`off`**.
+* A **Firefox**: ha inserito `about:config` e verificato che `network.trr.mode` era valida per `0` o `5` (delegando la risoluzione AdGuard Home del sistema).
 
 ---
 
-## 6. Processi in background attivi, driver del kernel paralleli (`Npcap` + `WinDivert`) e log attivi
+## 6. Processi attivi, driver paralleli (`Npcap` + `WinDivert`) e registri viventi
 
 ```powershell
-# Active Node daemons (AI Sentinel, Decoy DNS and DoH/Tor Bridge)
+# Procesos Node vivos (Centinela AI, Decoy DNS y Puente DoH/Tor)
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
   Select-Object ProcessId, CommandLine
 
-# Kernel drivers coexisting without conflict
+# Coexistencia de drivers kernel sin conflicto
 Get-CimInstance Win32_SystemDriver |
   Where-Object { $_.Name -in @('npcap', 'WinDivert') } |
   Select-Object Name, State, Status
 
-# Fresh timestamps proving real ongoing execution
+# Comprobar actividad reciente real con marcas de tiempo actuales
 Get-Content C:\AdGuardHome\logs\decoy.log -Tail 5
 Get-Content C:\AdGuardHome\logs\ai_guard.log -Tail 5
 Get-Item C:\AdGuardHome\watchdog.heartbeat | Select-Object LastWriteTime
 ```
 
-* **Cosa dimostra:** sia `npcap` sia `WinDivert` devono mostrare `Running`; `decoy.log` deve registrare nuova attività ogni `20–55 s` e `watchdog.heartbeat` deve rimanere con un'età `< 120 s`.
+* **Cosa mostra:** `npcap` e `WinDivert` devono essere mostrati simultaneamente come `Running`; `decoy.log` dovrebbe mostrare il rumore recente con *jitter* di `20–55 s` e `watchdog.heartbeat` Upgrade ogni ~ `30 s` (`< 120 s`).
 
 ---
 
-## 7. Cattura pacchetti dal vivo di Snort IDS, crescita in byte di `alert.ids` e test push DPAPI/Tor
+## 7. Reactual Snort IRS cattura, crescita `alert.ids` e allarme DPAPI via Tor
 
-Non affidarti unicamente al fatto che `SnortIDS` mostri `Running`: genera nuovo traffico reale sulla rete e conferma la crescita esatta in byte insieme alla consegna push cifrata:
+Non solo controllare lo stato `Running` per `SnortIDS`: incendi un nuovo evento reale nella vostra rete fisica e verifica l'esatto aumento di byte e l'arrivo della notifica di cifrario:
 
 ```powershell
 $log = 'C:\Snort\log\alert.ids'
-$before = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
+$antes = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
 
-# Real ICMP ping to default gateway (triggers SID 1000010 on the physical adapter)
+# Ping ICMP real a tu router (dispara SID 1000010 en el adaptador fisico)
 $gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).NextHop
 ping.exe -n 2 $gw | Out-Null
 Start-Sleep -Seconds 2
 
-$after = (Get-Item $log).Length
-Write-Host "alert.ids: $before -> $after bytes"
+$despues = (Get-Item $log).Length
+Write-Host "alert.ids: $antes -> $despues bytes"
 Get-Content $log -Tail 5
 
-# Confirm DPAPI ciphertext inside notify.env (no plaintext secret) and trigger live ntfy push
+# Confirmar secreto DPAPI cifrado en notify.env (no en claro) y probar envio real ntfy
 Get-Content C:\Snort\etc\notify.env
 powershell.exe -ExecutionPolicy Bypass -File C:\Snort\snort-notify.ps1 -Test
 ```
 
-* **Cosa dimostra:** `alert.ids` cresce immediatamente su disco con timestamp aggiornati, `notify.env` memorizza testo cifrato con prefisso `DPAPI:` (`LocalMachine`) e il tuo telefono riceve l'avviso di test inviato tramite Tor SOCKS5.
+* Ciò che **mostra:** `alert.ids` aumenta le sue dimensioni contemporaneamente con il tempo delle attrezzature, `notify.env` memorizza l'URL crittografato con il prefisso `DPAPI:` (`LocalMachine`) e riceve al dispositivo la notifica inviata tramite Tor SOCKS5.
 
 ---
 
-## 8. Auto-riparazione distruttiva e test di integrità crittografica SHA-256
+## 8. Un test distruttivo di auto-recupero e integrità
 
 ```powershell
-# 1) Verify SHA-256 hashes of all deployed scripts/binaries against fortress.manifest.json
+# 1) Validar hashes SHA-256 de todos los scripts y binarios frente a fortress.manifest.json
 powershell.exe -ExecutionPolicy Bypass -File C:\AdGuardHome\integrity-check.ps1 -Verify -TargetDir C:\AdGuardHome
 
-# Compare AdGuardHome.exe hash against baseline record
+# Comparar hash del binario AdGuardHome.exe frente al registro base
 (Get-FileHash C:\AdGuardHome\AdGuardHome.exe -Algorithm SHA256).Hash
 Get-Content C:\AdGuardHome\data\adguard-home.sha256
 
-# 2) Manually kill SnortIDS and watch watchdog.log recover it automatically (< 40 s)
+# 2) Parar SnortIDS manualmente y observar la recuperacion automatica del Watchdog (< 40 s)
 Stop-Service SnortIDS -Force
 Get-Content C:\AdGuardHome\watchdog.log -Tail 10 -Wait
 ```
 
-* Entro **30–40 secondi**, `watchdog.log` deve registrare l'interruzione e riavviare `SnortIDS` automaticamente (`Ctrl+C` esce da `-Wait`). Puoi eseguire lo stesso test distruttivo con `Stop-Service tor -Force` e osservare `watchdog.ps1` ripristinarlo dopo due sonde `9050` fallite.
-
----
-
-## Aggiornamento v2.2.9
-
-Questa traduzione si basa sulla versione 2.2.3 conservata nel backup locale. Le novità 2.2.4–2.2.9 (installer verificato SHA-256/Authenticode, notifiche Snort fail-closed via Tor, failsafe DNS tollerante, 55 regole Snort e 12 lingue) sono in [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md).
+* In meno di **30-40 secondi**, `watchdog.log` dovrebbe registrare la caduta e riattivare `SnortIDS` stesso (`Ctrl+C` per lasciare `-Wait`). Inoltre è possibile testare `Stop-Service tor -Force` e confermare che `watchdog.ps1` lo solleva dopo aver rilevato 2 difetti consecutivi alla porta `9050`.

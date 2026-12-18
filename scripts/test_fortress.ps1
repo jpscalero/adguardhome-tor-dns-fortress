@@ -6,7 +6,8 @@
 
 param(
     [switch]$NoElevate,
-    [string]$RcFile = ''
+    [string]$RcFile = '',
+    [switch]$Pause
 )
 
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
@@ -26,8 +27,10 @@ if (-not $isAdmin) {
     Write-Host '[ADMIN] Este test necesita permisos de Administrador. Se abrira una ventana elevada...' -ForegroundColor Yellow
     $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { Join-Path $PSScriptRoot 'test_fortress.ps1' }
     $rcFile = Join-Path $env:TEMP ('fortress-test-rc-' + [guid]::NewGuid().ToString('N') + '.txt')
+    $interactiveRun = (-not $env:npm_lifecycle_event) -and [Environment]::UserInteractive -and (-not [Console]::IsInputRedirected) -and (-not [Console]::IsOutputRedirected)
     try {
-        $argLine = '-NoProfile -ExecutionPolicy Bypass -File "' + $scriptPath + '" -RcFile "' + $rcFile + '"'
+        $extraPause = if ($Pause -or $interactiveRun) { ' -Pause' } else { '' }
+        $argLine = '-NoProfile -ExecutionPolicy Bypass -File "' + $scriptPath + '" -RcFile "' + $rcFile + '"' + $extraPause
         $p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -WorkingDirectory (Split-Path -Parent $scriptPath) -ArgumentList $argLine -PassThru -Wait
         $code = 1
         if (Test-Path -LiteralPath $rcFile) {
@@ -797,4 +800,9 @@ Write-Host "==========================================================" -Foregro
 # El código de salida debe reflejar el resultado: los avisos tampoco son un OK.
 $finalCode = if ($passed -eq $total) { 0 } else { 1 }
 if ($RcFile) { try { Set-Content -LiteralPath $RcFile -Value $finalCode -Encoding ASCII } catch { $null = $_ } }
+$isInteractive = (-not $env:npm_lifecycle_event) -and [Environment]::UserInteractive -and (-not [Console]::IsInputRedirected) -and (-not [Console]::IsOutputRedirected)
+if ($Pause -or ((-not $NoElevate) -and (-not $RcFile) -and $isInteractive)) {
+    Write-Host ''
+    try { Read-Host 'Pulsa Enter para cerrar la ventana' | Out-Null } catch { $null = $_ }
+}
 exit $finalCode

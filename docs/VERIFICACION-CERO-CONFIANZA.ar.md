@@ -1,169 +1,163 @@
-# التحقق بانعدام الثقة: إثبات أن كل شيء حقيقي
+# تفقد الثقة صفر: للتأكد من أن لا شيء خاطئ
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-للتحقق بنسبة 100% من أن **الحصن (The Fortress)** يفرض الحماية على حركة مرور الشبكة الفعلية بدلًا من الاكتفاء بطباعة علامات نجاح خضراء أو تقديم إجابات مخزّنة مؤقتًا قديمة، اجمع بين مجموعات الاختبارات الموجودة في المستودع وهذه **الاختبارات الثمانية المستقلة والتجريبية والتدميرية** من نافذة **PowerShell مرتفعة الصلاحيات (Administrator)**.
+أن يكون لديك يقين تقني **الحصن** إنه يحمي الحزمة الفعلية ولا يظهر فقط رسائل خضراء أو يستجيب من المخبأ ولكن مجرد فحص داخلي **8 اختبارات تجريبية خارجية ومدمرة** من **PowerShell مدير البرنامج**.
 
 ---
 
-## 0. خط الأساس الآلي + اختبار التعافي المباشر من الأعطال
+## 0 البدلات الآلية + محاكاة السقوط الفعلي
 
-شغّل أولًا كلتا مجموعتي التحقق المدمجتين، مع تمرير `-TestRecovery` إلى `verify_snort.ps1` لإيقاف `SnortIDS` عمدًا وقياس الزمن حتى يعيد المراقب (Watchdog) تشغيله:
+أولاً، أُدرجت البدلات بإضافة `-TestRecovery` إلى شيك سنورت للتوقف `SnortIDS` عمدا وقياس استعادته التلقائي من قبل المراقب:
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 powershell.exe -ExecutionPolicy Bypass -File verify_snort.ps1 -TestRecovery
 ```
 
-ثم شغّل **الفحوصات الثمانية المستقلة** أدناه للتحقق من الفرض الفعلي دون الاعتماد على التأكيدات الداخلية وحدها.
+من هنا، اركض **8 اختبارات مستقلة** متابعة التحقق من الواقع المادي للنظام دون أي عمل من أعمال الإيمان.
 
 ---
 
-## 1. إثبات جدار الحماية السلبي: محاولة تسريب DNS (يجب أن تفشل)
+## 1 اختبار الجدار الناري السلبي: إكراه على تسرب الحمض النووي (يجب أن يفوت)
 
-إذا كانت قواعد Windows Filtering Platform (WFP) نشطة حقًا، فإن أي محاولة خروج مباشر لـ DNS أو DoT أو DoH عام **يجب أن تفشل**:
+إذا كان جدار الحماية التابع لبرنامج الأغذية العالمي يحجب التسربات خارج أدغارد، أي محاولة مباشرة لأجهزة الأمن النووي العامة أو DoT / DoH خارج **يجب أن تفوت**:
 
 ```powershell
-# 1) Direct UDP DNS bypassing AdGuard -> MUST time out / fail
+# 1) Consulta DNS UDP directa saltandose AdGuard -> DEBE agotar tiempo o fallar
 Resolve-DnsName example.com -Server 8.8.8.8 -DnsOnly
 
-# 2) Direct outbound DNS-over-TLS (TCP 853) -> TcpTestSucceeded MUST be False
+# 2) DNS-over-TLS saliente directo (puerto 853 TCP) -> TcpTestSucceeded DEBE ser False
 Test-NetConnection -ComputerName 1.1.1.1 -Port 853
 
-# 3) Direct DoH request to a known public resolver IP (443) -> MUST fail / time out
+# 3) DoH directo hacia una IP publica conocida (443) -> DEBE fallar / expirar
 curl.exe -I --max-time 5 https://1.1.1.1/dns-query
 ```
 
-* **ما يثبته هذا:** يؤكد أن قواعد `AdGuard_Block_Outbound_DNS_UDP` و`AdGuard_Block_Outbound_DOT_853` و`AdGuard_Block_Outbound_DOH_IPs_TCP` مفروضة فعليًا في النواة (kernel). إذا أعاد `8.8.8.8` سجل A، فهناك مسار تسريب مفتوح.
+* ماذا؟ **عروض:** يؤكد ذلك `AdGuard_Block_Outbound_DNS_UDP`, `AdGuard_Block_Outbound_DOT_853` و `AdGuard_Block_Outbound_DOH_IPs_TCP` تُطبق على الكينال وتقطع أي رطل `8.8.8.8` أُجيبت مع آي بي صحيح، كان هناك تسرب.
 
 ---
 
-## 2. الملكية الحصرية للمنفذ 53 وعدم وجود اتصالات خارجية مباشرة من AdGuardHome
+## 2. الملكية الحصرية للميناء 53 و صفر اتصالات (أدغارد) الخارجية المباشرة
 
 ```powershell
-# Verify only AdGuardHome listens on UDP port 53 (127.0.0.1 / ::1 only)
+# Quien escucha en el puerto 53 UDP (solo debe aparecer AdGuardHome en 127.0.0.1 y ::1)
 Get-NetUDPEndpoint -LocalPort 53 |
   Select-Object LocalAddress, LocalPort, OwningProcess, @{N='Proc';E={(Get-Process -Id $_.OwningProcess).ProcessName}}
 
-# Check established TCP connections owned by AdGuardHome (NO external IPs on 53/443/853 allowed)
+# Conexiones TCP activas abiertas por AdGuardHome (NO debe haber IPs externas en 53, 443 ni 853)
 $aghPid = (Get-Process -Name AdGuardHome).Id
 Get-NetTCPConnection -OwningProcess $aghPid -State Established -ErrorAction SilentlyContinue |
   Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort
 ```
 
-* **ما يثبته هذا:** يستبعد استحواذ `SharedAccess` (`svchost.exe`) على منفذ IPv4 `:53`، ويثبت أن `AdGuardHome.exe` يرسل الاستعلامات حصريًا عبر عنوان الاسترجاع المحلي (`127.0.0.1:5336` أو `5350`)، ولا يتصل مباشرةً أبدًا بعناوين IP لجهات خارجية.
+* ماذا؟ **عروض:** الضمانات `SharedAccess` (`svchost.exe`لم يختطف IPv4 `:53` و `AdGuardHome.exe` لا تحل مباشرة على شبكة الإنترنت`9.9.9.9`, `1.1.1.1`ولكن فقط ضد الثغرة`127.0.0.1:5336` أو `5350`).
 
 ---
 
-## 3. إثبات الخروج الأعمى عبر Tor، وتحليل `.onion` المباشر، ومختبر تسريب DNS الخارجي
+## 3 Tor, actual `.onion` and absence of IPS DNS
 
 ```powershell
-# Compare your direct ISP IP against your Tor SOCKS5 exit IP (127.0.0.1:9050)
+# Comparar IP real de tu conexion frente a la IP de salida por Tor SOCKS5 (127.0.0.1:9050)
 curl.exe -s https://api.ipify.org
 curl.exe -s --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
 
-# Native .onion resolution via AdGuard -> Tor DNSPort 5350 (synthetic 10.192.0.0/10 mapping)
+# Resolucion .onion nativa a traves de AdGuard -> Tor DNSPort 5350 (IP sintetica 10.192.0.0/10)
 Resolve-DnsName 2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion -Server 127.0.0.1 -DnsOnly
 ```
 
-افتح أيضًا **`https://dnsleaktest.com`** (*Extended test*) أو **`https://ipleak.net`** في متصفحك:
-* **ما يثبته هذا:** يجب أن يُرجع `check.torproject.org` القيمة `"IsTor":true` مع عنوان IP خروج مختلف عن عنوان مزود خدمة الإنترنت (ISP) الخاص بك؛ ويجب أن يُرجع استعلام `.onion` عنوان IP اصطناعيًا ضمن `10.192.x.x` (`AutomapHostsOnResolve`)؛ ويجب ألا تُظهر مواقع كشف التسريب الخارجية أبدًا محلل DNS الخاص بمزود الخدمة أو عنوان IP المنزلي.
+أيضاً، فتح أوراكل تسرب خارجي **`https://dnsleaktest.com`** (*الاختبار الموسع* أو **`https://ipleak.net`**:
+*  **ما يظهر:** `check.torproject.org` يجب أن تعود `"IsTor":true` مع أي بي غير مجال اتصالك الفعلي `.onion` يجب أن نعيد IP التركيبية إلى الداخل `10.192.0.0/10` (`AutomapHostsOnResolve` (د) وخواديم النظم الرقمية التي رصدتها الشبكة الخارجية **أبداً** قد تكون ملكاً لـ "أي بي أي" أو عنوانك الحقيقي
 
 ---
 
-## 4. تجاوز التخزين المؤقت، وفشل التحقق المباشر من DNSSEC، والحظر النشط بالقواعد
+## 4 - الاختبار دون مخبأ (التفاف على الذاكرة) DNSSEC والحصار النشط
 
-نظرًا لأن ذاكرة التخزين المؤقت المتفائلة في RAM تجيب على النطاقات المتكررة خلال `0 ms`، اختبر باستعلامات لا يمكن تزييفها من الذاكرة المؤقتة:
+بما أن المخبأ المتفائل يستجيب `0 ms` بالنسبة للمجالات المعروفة، إنها تستخدم مجالات لا يمكن تشويهها من قبل المخبأ:
 
 ```powershell
-# 1) Intentionally broken DNSSEC signature -> MUST fail (SERVFAIL, no IP returned)
+# 1) Dominio con firma DNSSEC deliberadamente corrupta -> DEBE fallar (SERVFAIL, sin IP)
 Resolve-DnsName dnssec-failed.org -Server 127.0.0.1 -DnsOnly
 
-# 2) Firefox DoH canary blocked by AdGuard rules -> MUST return NXDOMAIN
+# 2) Canario DoH bloqueado por reglas de AdGuard -> DEBE devolver NXDOMAIN
 Resolve-DnsName use-application-dns.net -Server 127.0.0.1 -DnsOnly
 
-# 3) Unseen random subdomain (impossible to be pre-cached)
+# 3) Subdominio aleatorio inedito (imposible que estuviera cacheado)
 Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -DnsOnly
 ```
 
-* افتح `http://127.0.0.1:3000` -> **Query log**: تحقّق من أن النطاق الفرعي العشوائي قد تم تحليله للتو عبر `127.0.0.1:5336` وأن `use-application-dns.net` قد تم حظره. إذا أعاد `dnssec-failed.org` عنوان IP، فإن التحقق من DNSSEC غير مفروض.
+* Enter `http://127.0.0.1:3000` - > **محضر المشاورات**: سترى أن المكان المجمد حديثاً يتم توجيهه `127.0.0.1:5336` و `use-application-dns.net` محاصرة `dnssec-failed.org` أعدّ (آي بي) DNSSEC ولن يؤدي التصديق.
 
 ---
 
-## 5. التحقق من عدم قدرة المتصفحات على تجاوز DNS الخاص بـ Windows عبر DoH المدمج
+## 5 - التحقق من أن المروجين لا يقفزون إلى النظام مع أنفسهم DoH
 
-* في **Chrome / Edge / Brave**: افتح `chrome://policy` أو `edge://policy` أو `brave://policy` وتأكد من أن `DnsOverHttpsMode` يظهر **`off`**.
-* في **Firefox**: افتح `about:config` وتحقّق من أن `network.trr.mode` مضبوط على `0` أو `5`.
+* At **Chrome / Edge / Brave**: `chrome://policy`, `edge://policy` أو `brave://policy` وتأكيد ذلك `DnsOverHttpsMode` يبدو مطبقا **`off`** قيمة
+* At **Firefox**: أدخل `about:config` وتحقق من ذلك `network.trr.mode` صحيح `0` أو `5` (تذليل النظام) AdGuard Home قرار).
 
 ---
 
-## 6. العمليات الخلفية الحية، ومشغلات النواة المتوازية (`Npcap` + `WinDivert`)، والسجلات النشطة
+## 6 - العمليات النشطة، والسائقون الموازيون`Npcap` + `WinDivert`وسجلات المعيشة
 
 ```powershell
-# Active Node daemons (AI Sentinel, Decoy DNS and DoH/Tor Bridge)
+# Procesos Node vivos (Centinela AI, Decoy DNS y Puente DoH/Tor)
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
   Select-Object ProcessId, CommandLine
 
-# Kernel drivers coexisting without conflict
+# Coexistencia de drivers kernel sin conflicto
 Get-CimInstance Win32_SystemDriver |
   Where-Object { $_.Name -in @('npcap', 'WinDivert') } |
   Select-Object Name, State, Status
 
-# Fresh timestamps proving real ongoing execution
+# Comprobar actividad reciente real con marcas de tiempo actuales
 Get-Content C:\AdGuardHome\logs\decoy.log -Tail 5
 Get-Content C:\AdGuardHome\logs\ai_guard.log -Tail 5
 Get-Item C:\AdGuardHome\watchdog.heartbeat | Select-Object LastWriteTime
 ```
 
-* **ما يثبته هذا:** يجب أن يُظهر كل من `npcap` و`WinDivert` الحالة `Running`؛ ويجب أن يسجّل `decoy.log` نشاطًا جديدًا كل `20–55 s` وأن يظل `watchdog.heartbeat` بعمر `< 120 s`.
+*  **ما يظهر:** `npcap` و `WinDivert` يجب أن يظهر في آن واحد `Running`; `decoy.log` يجب أن تظهر الضوضاء الأخيرة *جليس* of of `20–55 s` و `watchdog.heartbeat` أعلى كل `30 s` (`< 120 s`).
 
 ---
 
-## 7. التقاط الحزم المباشر في Snort IDS، ونمو بايتات `alert.ids`، واختبار دفع DPAPI/Tor
+## 7. Reactual Snort IRS capture, `alert.ids` النمو DPAPI تنبيه عن طريق تور
 
-لا تعتمد فقط على إظهار `SnortIDS` للحالة `Running`: ولّد حركة مرور شبكة حقيقية وجديدة وتأكد من النمو الدقيق للبايتات بالإضافة إلى التسليم المشفّر للإشعار الفوري:
+لا تدقق `Running` حالة `SnortIDS`: يشعل حدثاً حقيقياً جديداً في شبكتك الجسدية ويتحقق من الزيادة الدقيقة في البطاقات ووصول إخطار الشفرة
 
 ```powershell
 $log = 'C:\Snort\log\alert.ids'
-$before = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
+$antes = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
 
-# Real ICMP ping to default gateway (triggers SID 1000010 on the physical adapter)
+# Ping ICMP real a tu router (dispara SID 1000010 en el adaptador fisico)
 $gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).NextHop
 ping.exe -n 2 $gw | Out-Null
 Start-Sleep -Seconds 2
 
-$after = (Get-Item $log).Length
-Write-Host "alert.ids: $before -> $after bytes"
+$despues = (Get-Item $log).Length
+Write-Host "alert.ids: $antes -> $despues bytes"
 Get-Content $log -Tail 5
 
-# Confirm DPAPI ciphertext inside notify.env (no plaintext secret) and trigger live ntfy push
+# Confirmar secreto DPAPI cifrado en notify.env (no en claro) y probar envio real ntfy
 Get-Content C:\Snort\etc\notify.env
 powershell.exe -ExecutionPolicy Bypass -File C:\Snort\snort-notify.ps1 -Test
 ```
 
-* **ما يثبته هذا:** ينمو ملف `alert.ids` فورًا على القرص بطوابع زمنية حالية، ويخزّن `notify.env` نصًا مشفّرًا مسبوقًا بـ `DPAPI:` (`LocalMachine`)، ويتلقى هاتفك تنبيه الاختبار المرسل عبر Tor SOCKS5.
+* ماذا؟ **عروض:** `alert.ids` يزيد حجمها مرة واحدة مع وقت المعدات، `notify.env` يُخزنُ المُشفّرَ مَع `DPAPI:` (`LocalMachine`تمهيد وتسلم إلى جهازك الإخطار المرسلة من خلال تور SOCKS5.
 
 ---
 
-## 8. اختبار التعافي الذاتي التدميري وسلامة التشفير بـ SHA-256
+## 8 اختبار تدميري لاسترداد النفس والنزاهة
 
 ```powershell
-# 1) Verify SHA-256 hashes of all deployed scripts/binaries against fortress.manifest.json
+# 1) Validar hashes SHA-256 de todos los scripts y binarios frente a fortress.manifest.json
 powershell.exe -ExecutionPolicy Bypass -File C:\AdGuardHome\integrity-check.ps1 -Verify -TargetDir C:\AdGuardHome
 
-# Compare AdGuardHome.exe hash against baseline record
+# Comparar hash del binario AdGuardHome.exe frente al registro base
 (Get-FileHash C:\AdGuardHome\AdGuardHome.exe -Algorithm SHA256).Hash
 Get-Content C:\AdGuardHome\data\adguard-home.sha256
 
-# 2) Manually kill SnortIDS and watch watchdog.log recover it automatically (< 40 s)
+# 2) Parar SnortIDS manualmente y observar la recuperacion automatica del Watchdog (< 40 s)
 Stop-Service SnortIDS -Force
 Get-Content C:\AdGuardHome\watchdog.log -Tail 10 -Wait
 ```
 
-* خلال **30–40 ثانية**، يجب أن يسجّل `watchdog.log` الانقطاع ويعيد تشغيل `SnortIDS` تلقائيًا (`Ctrl+C` يخرج من `-Wait`). يمكنك إجراء الاختبار التدميري نفسه على `Stop-Service tor -Force` ومشاهدة `watchdog.ps1` يعيده بعد فشل مسبارين على المنفذ `9050`.
-
----
-
-## تحديث v2.2.9
-
-تعتمد هذه الترجمة على النسخة 2.2.3 المحفوظة في النسخة الاحتياطية المحلية. تغييرات 2.2.4–2.2.9 (مثبّت مع التحقق من SHA-256/Authenticode، إشعارات Snort fail-closed عبر Tor، failsafe DNS متسامح، 55 قاعدة Snort و12 لغة) موضحة في [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md).
+* في أقل من **30-40 ثانية**, `watchdog.log` يجب أن يسجل الخريف ويعيد تنشيطه `SnortIDS` نفسه`Ctrl+C` المغادرة `-Wait`أيضاً يمكنك الإختبار `Stop-Service tor -Force` وتأكيد ذلك `watchdog.ps1` ترفعها بعد اكتشاف خطأين متتاليين `9050` الميناء

@@ -1,136 +1,260 @@
-# Fortress DNS — 发布说明
+# DNS 堡垒 - 版本注释
 
 [English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md) · [Français](RELEASE-NOTES.fr.md) · [Deutsch](RELEASE-NOTES.de.md) · [Português](RELEASE-NOTES.pt.md) · [Italiano](RELEASE-NOTES.it.md) · [Polski](RELEASE-NOTES.pl.md) · [Русский](RELEASE-NOTES.ru.md) · [中文](RELEASE-NOTES.zh.md) · [العربية](RELEASE-NOTES.ar.md) · [Ελληνικά](RELEASE-NOTES.el.md) · [Svenska](RELEASE-NOTES.sv.md)
 
-> 本文件用于生成发布正文（`.github/workflows/release.yml` 中的 `body_path`）。
-> 它刻意**不保留版本号**：工作流会自动计算 `# Fortress DNS <tag>` 并将其添加到顶部，从而确保新版本永远不会沿用上一个版本号。
+> 此文件为发布对象提供了信息 (`body_path` 时间
+> `.github/workflows/release.yml`). **仍然没有**版本编号: 和
+> 工作流程计算 `# Fortaleza DNS <tag>` 并将其放得更早, 所以发布
+> 新建永远不会继承上一个的编号。
 
-基础版本 `2.2.2` 加补丁 **`2.2.3`**：原生被动 **Snort 2.9.x Win64 IDS** 集成（`scripts/setup-snort.ps1`、`config/local.rules` 中的 27 条规则、基于 DPAPI/Tor 的推送监听器 `snort-notify.ps1`、日志轮转 `snort-logrotate.ps1`、`watchdog.ps1` 监控、一键脚本 `COMPROBAR_SNORT.cmd` 以及回滚脚本 `revert_snort.ps1`）。
+基础 `2.2.2` 加补丁 **`2.2.3`** (鼻音标识), **`2.2.4`** (1级安装), **`2.2.5`** (如果输出失败,则使用实际的 DNS 探测器和 Tor 重置失败), **`2.2.6`** (统一的鼻音检查和规则), **`2.2.7`** (Snort扩展为55条规则和Snort的经理)和 **`2.2.8`** (自动操作 `test_fortress.ps1` 和结束没有署长的虚假判决)和 **`2.2.9`** (完成审计:未关闭的隐私、经核实的安装器、宽容的无保障语和12种语言): `INSTALAR-TODO.cmd` 下载 AdGuard Home 和 GoodbyeDPI,填写助理 AdGuard Home 由 API 检查结果。 Snort 仍然是可选的 。
 
-## 2.2.3 — Windows 11 上的原生 Snort 2.9.x Win64 IDS
+## 2.2.10 - 结束审计: 面板密码、临时ACL和完整的翻译
 
-- **自动化配置与参数化规则（`scripts/setup-snort.ps1`、`config/snort.conf.template`、`config/local.rules`）**：通过 Npcap 在物理局域网网卡上进行被动抓包，并与 `WinDivert`（GoodbyeDPI）共存；包含 27 条规则（`SID 1000001`–`1000081`），涵盖受监控域名、ICMP、Nmap 扫描（SYN/FIN/XMAS/NULL/Payload）、SSH/RDP、DNS/DoT 泄漏、mDNS/LLMNR/NBT-NS 以及 WPAD。
-- **持久化、告警与运维（`scripts/watchdog.ps1`、`scripts/snort-notify.ps1`、`scripts/snort-logrotate.ps1`、`COMPROBAR_SNORT.cmd`、`verify_snort.ps1`、`revert_snort.ps1`）**：NSSM `SnortIDS` 服务、经由 Tor SOCKS5 路由且带有速率限制和 IP 脱敏的 DPAPI 加密 `ntfy` 推送、`alert.ids` 自动轮转、一键验证以及干净回滚。
+- **`asistente-adguard.ps1`**: Q: `PANEL-CREDENCIALES.txt`已经写出了实际的密码(`$panelSecret`),清除内存,只有在经过核实的`icacls`发生ACL故障后才能写出,清除文件并中止.
+- **`snort-notify.ps1`**: Q: `.curlcfg` ACL 具有实际的ASI(`S-1-5-32-544` 而不是不存在的`S-1-5-32-519`),在写出证书前创建了空的,装甲的,并与`$LASTEXITCODE`进行核查的`notify.env` 也.
+- **`lint:ps`**: Q: 不包括 `.git`, `node_modules` 和 `dist` CI 将 parseus, BOM 和 PSSA 与相同的过滤器对齐.
+- **`test_fortress.ps1`**: Q: 使用交互式处决和`-Pause`参数进行最后暂停。
+- **i18N 真实**: `check-i18n.py` 块式摘要,要求各节、长度和版本对等。 12户全译为12种语言,维基语全译为12种语言.
+- **行动**: Hashes SHA-256 与 `C:\Snort`(`.gitattributes`-set EOL CRLF)100%相同 拒绝并记录了 `C:\Snort` `VER_SNORT.exe` `AdGuardHome.exe` v1.0.2 与 pin v1.0.0 重生宣言的签名.
 
-## 2.2.2 — 已验证的 AdGuard Home v1.0.0 与干净的故障保护检查
+## 2.2.9 - 全面审计: 未关闭的隐私、 已核实的安装器和12种语言
 
-- **官方 AdGuard Home `v1.0.0` 引导安装（`scripts/bootstrap-adguard-home.ps1`、`INSTALAR.cmd`、`docker/docker-compose.yml`）**：自动安装或升级 `AdGuardHome.exe` 至 `v1.0.0`，具备 SHA-256 校验、`--check-config` 验证以及在不触动 `AdGuardHome.yaml` 或 `.env` 情况下的回滚能力，并将 Docker 镜像更新至 `adguard/adguardhome:v1.0.0`。
-- **修复故障保护计划任务第 14 项检查**：注册 `-AtStartup` + `-RepetitionDuration`，在安装时运行 `AdGuardHome_Fortress_Failsafe`，并在 `scripts/test_fortress.ps1` 中处理 `267011`（`SCHED_S_TASK_HAS_NOT_RUN`），使全新安装能够通过 `28/28` 全部检查。
+- **Snort 通知失败 - 关闭**数字: Tor 活动时没有静默的退缩到 `https-direct` 刚刚 `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`。 。 。 。 重试中 `--max-time 8`旋转袜子证书,60's冷却和 `[WARN]` 总是画画。
+- **控制**安装器: SHA-256设定为AdGuard Home v1.0.0,Tor 16.0.4和GoodbyeDPI 6.2.2 强制Authenticode 从`AdGuardHome.exe`的签字人Fatal失效,编码为1.
+- **外边的秘密** CLI: 高尔夫球员: 带有独家文件密码的电子文件密码, 已销毁 ACL `finally` 立即限制ACL `PANEL-CREDENCIALES.txt` 和 `.env`.
+- **不安全 宽容**: 实际的UDP DNS探测器,在打开反逃逸规则之前,有6.5s的超时,重试和服务检查 / SOCKS.
+- **鼻音统一**数字: 55 调制规则,NSSM和 `snort-notify.log` 木质旋转, 哑巴表狗 / `Snort_Health`, `verify_snort.ps1` 和 `snort-manager.ps1` 与 `snort-fortress` v1.1.1.g. (中文(简体)).
+- **质量**: CI带有通用BOM,PSSA屏蔽,版本检查,链接和i18N 21 个纪录片家庭,使用12种语言并更新了Wiki.
 
-## 2.2.1 — 全面错误修复与 5.0.0 路线图
+## 2.2.8 - `test_fortress.ps1`提升自身并停止犯错误
 
-- **可用的 `privacy` / Unbound 配置文件**：在各 Windows 脚本（`setup-unbound.ps1`、`apply-dns-profile.ps1`、`failsafe-dns.ps1`、`watchdog-guard.ps1`、`fortress-analyzer.ps1`）之间实现按配置文件自动协调防火墙规则，并在 Linux（`nftables-fortress.sh`）上支持 `--unbound-uid`。
-- **AdGuard / Unbound / Tor / Brave 加固**：设置 `hostsfile_enabled: false`、`handle_ddr: false`、`statistics.interval: 24h`，Unbound 启用 `private-address:` 防 DNS 重绑定 + `deny-any: yes`，Tor 启用 `NumEntryGuards 1` + `MaxCircuitDirtiness 600`，以及 **Brave** 企业级 DoH/WebRTC 策略。
-- **AI 哨兵与诱饵（Decoy）**：带有 24 小时 TTL 的纯 HMAC `checked_domains.json`（零明文域名历史记录）、自动过期的隔离区（`ai_quarantine.json`、`--list-blocked`、`--unblock`）、`scripts/audit-filter-lists.ps1` 以及基于 `crypto.randomInt` 的诱饵定时机制。
-- **启动器与 Docker**：从 `.cmd`/`.vbs` 启动器中移除不安全的裸 `PATH` 回退；Docker 以 `USER tor` 身份运行，并配置 `cap_drop: ALL`、`read_only`、`no-new-privileges` 以及固定版本 `adguard/adguardhome:v0.107.80`。
-- **文档与路线图**：纯西班牙语 `SECURITY.md`、`.gitattributes`、移除 `ipnathlp.dll.disabled` 后的精简版 GitHub Wiki，以及取代旧版路线图文件的新版 [ROADMAP-5.0.0.en.md](ROADMAP-5.0.0.zh.md)。
+- **测试自动化(`scripts/test_fortress.ps1`)**: 如果在没有管理员许可的情况下运行,请检查角色(`WindowsPrincipal.IsInRole`),并用UAC(`Start-Process -Verb RunAs`,`-NoExit`以保存输出)重新发射到一个更高的窗口中. 如果取消UAC,请注明使用`COMPROBAR.cmd`或PowerShell作为管理员. 此前,`C:\AdGuardHome`的ACL在14号,16号,20号,21号和23号(21/28号)检查中,即使设备正常,也引发了"拒绝访问"和虚假的失误.
+- **检查16个更安全的**: 使用`$env:FORTRESS_DIR`(默认为`C:\AdGuardHome`)和`Test-Path -LiteralPath... -ErrorAction SilentlyContinue`避免经允许堕胎.
+- **审计和变更日志**数字: 发现 H8 在 `AUDITORIA.md` / `AUDITORIA.en.md` 和记录更正 `CHANGELOG.md` / `CHANGELOG.en.md`.
+- **检查**: `test_fortress.ps1` **28 / 28** 高,`integrity-check.ps1 -Verify` **49 不变的** 绿色与`integrity-check.ps1 -Create` CI和CodeQL重制的多版和底版.
 
-## 2.2.0 — 加密加固、DoH/Tor 隐私保护与供应链安全
+## 2.2.7 - 更强大的鼻涕虫和完整的管理者
 
-- **DoH/Tor 网桥（`scripts/doh-tor-bridge.js`）**：移除静态 `User-Agent`，添加 128 字节 RFC 8467 EDNS0 填充（`--padding-block`），并轮换 RFC 1929 凭据（`IsolateSOCKSAuth`、`--circuit-rotation-ms`）。
-- **受保护的 `ControlPort 9051`（`config/torrc.template`、`tor-bridges.ps1`、`watchdog.ps1`）**：默认启用 `CookieAuthentication 1`，并通过 `Get-FortressTorAuthCommand` 自动进行 Cookie/密码认证。
-- **防绕过 DoQ / DoH IP 封锁（`install_fortress.ps1`、`failsafe-dns.ps1`、`watchdog-guard.ps1`、`fortress-analyzer.ps1`、`uninstall_fortress.ps1`、`nftables-fortress.sh`）**：阻止 `853/UDP` 以及发往已知公共 DoH 解析器 IP 的直接 TCP/UDP `443` 流量。
-- **DPAPI `.env` 密钥保护（`scripts/protect-env-secrets.ps1`）与经 Tor 路由的 AI（`scripts/ai_dns_guard.js`）**：通过 `DPAPI:<base64>`（`LocalMachine`）实现静态密钥保护，并对 Gemini API 调用实施故障关闭的 `AI_USE_TOR=1` 隧道传输。
-- **Authenticode 完整性校验（`scripts/integrity-check.ps1`）与 CI 供应链**：针对关键二进制文件执行 SHA-256 + Authenticode 校验、锁定 SHA 的 GitHub Actions、**CodeQL** JS 分析、**SLSA Provenance** 发布认证以及 CI 中的 Mermaid 图表验证。
-- **28 项检查套件**：新增第 28 项检查（`ControlPort` 认证及 `DOQ_853` / `DOH_IPs` 规则）。
+-  **55项地方规则(`config/local.rules`, `extras/snort/local.rules`)** 数字: 23条新规则(`SID 1000090` – `1000112` 对于SSH/RDP总力,ICMP扫描和洪水,从局域网外远程接入,Telnet/FTP/SMB/RDP/VNC/SSDP进入互联网,后门端口/C2(`1337, 4444, 4445, 6667, 31337`),大型 ICMP 过滤,用户代理(`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`)和下载 `.exe` / `.ps1` / `.bat` 由HTTP编辑.
+- **减 Faked 阳性**: `HOME_NET`包括当地多播的`224.0.0.0/4`和LAN SSDP/UPnP(`239.255.255.250:1900`)停止标记`1000100`. 为所有 DII 新建 `event_filter` 过滤器.
+- **鼻音管理器(`GESTOR_SNORT.cmd`,`snort-manager.ps1`)**: 12个选项菜单(状态,提醒,规则和SID的搜索,配置,验证,服务,旋转,ntfy通知,完整性,完整报告,任务和详细帮助)和直接模式`-Opcion N`.
 
-## 2.1.0 — 网络与 Tor 加固
+## 2.2.6 - 采用第3修订版规则进行鼻涕监测
 
-- **辅助 Tor 网桥（`scripts/tor-bridges.ps1`）**：通过 `ControlPort 9051`（`-EnsureControl`）进行引导状态检查并持久化 `firstFailureAt`；仅在通过 `tor.exe --verify-config` 后应用 `snowflake` 或 `obfs4`，并支持 `-Undo` 回滚。
-- **经验证的上游轮换（`scripts/rotate-upstream.ps1`）**：可选开启（`UPSTREAM_ROTATION=1`，每日 04:00 运行计划任务 `AdGuardHome_Fortress_UpstreamRotate`），支持 DNSSEC（`AD`）探测、严格的 YAML 不变量检查、`--check-config` 验证以及 53 端口故障时自动回滚。
-- **可选外部告警（`scripts/fortress-alerts.ps1`）**：支持 `ntfy`（`https://` 或回环地址）和 Telegram（TLS 1.2+），仅发送主机/级别/状态码/UTC 时间，不包含查询数据，并受 `ALERT_MIN_INTERVAL` 速率限制。
-- **Linux 防泄漏（`scripts/linux/nftables-fortress.sh`）**：使用 Tor 数字 UID（`--tor-uid N`）的独立 `inet fortress` 表，支持 `--dry-run` 和 `--check`。
-- **27 项检查套件**：新增第 24–27 项检查（`privacy`、可选告警、Tor 网桥/出口节点以及无漂移轮换）。
+- **`verify_snort.ps1`**: Q: 在Loopback(`SID 1000040`)对`$LOCAL_IP:3389`进行RDP测试,将`Host: wpad`发送到`SID 1000071`,并检查`SID 1000072`(`/wpad.dat` at `http_uri`).
+- **统一规则(`config/local.rules`,`extras/snort/local.rules`)**: 32 Rev 3规则在ASCII与`$GATEWAY_IP`,而不是固定路由器IP.
 
-## 补丁 2.0.6 — 邮件通知脱离 DNS 服务器
+## 2.2.5 - Tor故障时不削减DNS
 
-- **移除邮件渠道**：移除 `alert-email.ps1`、SMTP 配置及 `.eml` 消息文件。邮件属于独立事务；分析器将其告警记录在 `data/analyzer-events.jsonl` 和 `analyzer.log` 中。
-- **分析器**：移除 `-NoEmail`；检查项、修复操作与 JSON 状态保持不变。
-- **测试套件**：仍为 23 项检查。
+- **故障安全 实际DNS探测器(`scripts/failsafe-dns.ps1`)**: 请检查access-date=中的日期值 (帮助) AdGuard Home不仅打开端口53,而且解决了真名(UDP 53到`127.0.0.1`). 如果响应但未解答(DoH / Tor bridge),激活了带有公共DNS(`1.1.1.1` / `1.0.0.1`)的紧急模式,禁用禁放规则. 独自返回`127.0.0.1`并重新启动规则.
+- **如果输出失败, 监视犬重新编程 Tor (Watchdog Rettarts Tor)`scripts/watchdog.ps1`)**数字: 在Tor Fall退出后进行了2次审计(即使港口9050仍未关闭),重新设置 `tor` 在重启之间等待5分钟的服务。
 
-## 补丁 2.0.5 — 分析器与私有邮件
+## 2.2.4 - 为初学者一步安装
 
-- **实时分析器**：每分钟执行一次 `AdGuardHome_Fortress_Analyzer` 任务；状态保存于 `data/analyzer-state.json`，事件保存于 `data/analyzer-events.jsonl`，日志保存于 `analyzer.log`。它负责修复服务、DNS、防火墙和上游；连续两次失败后重启 AdGuard，并为每次修复留下追踪记录。
-- **可选网桥 5336**：仅在 YAML 中声明时才要求运行。当前配置文件使用 Tor DNSPort `127.0.0.1:5350`；损坏的旧版网桥不再阻塞看门狗或第 23 项检查。
-- **私有邮件**：使用 DPAPI 密码的 SMTP TLS，以及带有私有 ACL 的本地 `.eml`。`config/alert-email.json` 不纳入 Git 跟踪；在没有 SMTP 服务器、发件人和收件人的情况下不会对外发送，仅生成本地消息。软件包内不包含任何凭据或账户。
-- **测试套件**：仍为 23 项检查；第 23 项检查会根据所配置的上游接受 5350 或该网桥。
+- **A单双击(`INSTALAR-TODO.cmd`,`scripts/instalar-todo.ps1`)**: 配属UAC的投手运行8步,从其官方页面下载AdGuard Home,Tor Expert Bundy和GoodbyeDPI,应用要塞,安装服务并检查结果. Snort是可选的 而且她最后还在想 如果缺少, 请显示向导, 不要错过 。
+- **自动组件和证书(`scripts/descargar-componentes.ps1`,`scripts/asistente-adguard.ps1`)**: 由`/control/install/configure`对组件(`-SoloLista`,`-Force`)进行独家下载和提取,用户创建和面板密码则不使用浏览器.
+- **外部密码** 日志: `instalar-todo.log` 不再包含小组的密码。 仅存 `C:\AdGuardHome\PANEL-CREDENCIALES.txt` 和 `config\.env`.
+- **`LEEME-PRIMERO.txt`**有4个安装步骤,`scripts/instalar-snort-opcional.ps1`有`extras/snort/`.
 
-## 补丁 2.0.4 — 验证与收尾
+## 2.2.3 - 鼻音2.9.x Win64 Windows 11 的 IDS 原产地
 
-完整测试套件在 Windows 11 上恢复至 **23/23** 全部通过。修复了看门狗心跳与 ACL、清单访问权限、待处理的 NetBIOS 项目以及可能产生误报的测试。所有验证证据均记录在 [`docs/VERIFICACION-2026-11-28.en.md`](VERIFICACION-2026-11-28.zh.md) 中。
+-  **参数部署和规则 `scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)** 数字: 通过物理NIC进行被动检测 Npcap 与 `WinDivert` (GoodbyeDPI)有27条规则(. `SID 1000001` – `1000081` 对于被监测域,ICMP,Nmap(SYN / FIN / XMas / NULL / 有效载荷),SSH / RDP, DNS / DoT, mDNS / LLMNR / NBT-NS 和 WPAD.
+- **持久性、通知和操作性`scripts/watchdog.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`)**数字: NSM 系统 `SnortIDS` 服务, `ntfy` 信息为 DPAPI 使用 Tor 的密码 SOCKS5 与 *费率限制* 和IP消毒, `alert.ids` 旋转, 1 点击套件并完成还原 。
 
-- **最终 DNS**：`127.0.0.1`。在开放防泄漏规则的情况下测试了 DHCP，`192.168.0.1` 路由器拒绝了查询；故障保护保留 `127.0.0.1` 以免中断互联网连接。
-- **脚本**：将一次性补丁整合进 `repair-system.ps1`；`test-dhcp-mode.ps1` 保留作为支持自动恢复的诊断工具。
-- **测试**：测试套件在出现任何失败或警告时返回退出码 1；加固了对外部绑定、Tor 出口、已激活故障保护、哈希及清单的检查。
+## 2.2.2 - AdGuard Home v1.0.0 未经虚假通知而核实的安全性任务
 
-## 核心亮点
+- **靴子官员AdGuard Home `v1.0.0`(`scripts/bootstrap-adguard-home.ps1`,`INSTALAR.cmd`,`docker/docker-compose.yml`)**: 自动下载或更新`AdGuardHome.exe`到`v1.0.0`,方法是检查他的官方SHA-256(带有回滚和`--check-config`而不触碰`AdGuardHome.yaml`和`.env`),并将多克的图像更新到`adguard/adguardhome:v1.0.0`.
+- **检查14(`AdGuardHome_Fortress_Failsafe`)**更正: 增加`-AtStartup` + `-RepetitionDuration`扳机,安装时首先发射火力,并在`scripts/test_fortress.ps1`管理`267011`(`SCHED_S_TASK_HAS_NOT_RUN`),在首次安装时实现`28/28`.
 
-- **自有递归解析器（Unbound）**：`privacy` 配置文件直接从根服务器进行本地 DNSSEC 解析，不经过 Quad9 或 Cloudflare，没有任何第三方能看到查询模式。需要自行下载官方 Unbound ZIP 并校验其 SHA256；安装程序不会盲目下载二进制文件。
-- **DoH/Tor 网桥**：AdGuard Home 与 `127.0.0.1:5336` 通信；网桥（`doh-tor-bridge.js`）经由 `127.0.0.1:9050` 访问 Quad9 DoH。这修复了 `http_proxy` 未覆盖 dnsproxy DNS 流量所导致的泄漏。无直连备用；如果网桥中断，DNS 将故障关闭。
-- **可切换的 DNS 配置文件**：`tor`（默认）、`speed`、`censorship` 和 `privacy`。重写 `FORTRESS-UPSTREAM` 块时会进行备份、`--check-config` 验证并在失败时自动回滚。不含标记的旧 YAML 文件在迁移时会保留过滤规则、用户及其他键。
-- **防篡改层**：只读 ACL、服务自动恢复、每 5 分钟运行一次的看门狗、每 10 分钟运行一次的守护任务、针对面板/SOCKS/控制端口/DNSPort/Unbound 的入站规则，以及支持脚本恢复的 SHA256 清单。
-- **浏览器隐私保护**：Firefox 采用统一指纹（UTC 时区、en-US 区域设置）、隔离 Cookie 并禁用 WebRTC；Chrome/Edge 禁用第三方 Cookie 与直连 WebRTC。所有更改均可逆。
-- **加固本地协议**：禁用 LLMNR、基于 TCP/IP 的 NetBIOS、WPAD 以及 SMBv1（服务端和客户端），状态可逆并支持 `-Undo`。此举可阻断局域网内的名称投毒与 NTLM 中继攻击。
-- **可靠的 2.0.2 发布流程**：`workflow_dispatch` 要求使用已存在的标签（tag），精确检出该标签，拒绝分支触发，自动生成标题并验证 ZIP 归档中包含每一个受版本控制的文件。CI 作业会在每次 push 时重复执行该比对检查。
-- **23 项检查套件**：涵盖网桥检查以及确认 AdGuard 不存在直接 DNS 连接。
+## 2.2.1 - 全面纠正错误和路线图 5.0.0
+
+- **简介 `privacy`非冲突防火墙操作**: Windows中的自动配置设置(`setup-unbound.ps1`,`apply-dns-profile.ps1`,`failsafe-dns.ps1`,`watchdog-guard.ps1`,`fortress-analyzer.ps1`),并在Linux(`nftables-fortress.sh`)中支持`--unbound-uid`.
+- **担保/ Unbound / 托尔 /** 亮点: `hostsfile_enabled: false`, `handle_ddr: false`, `statistics.interval: 24h`, `private-address:` 反螺旋和 `deny-any: yes` 规则 Unbound, `NumEntryGuards 1` 和 `MaxCircuitDirtiness 600` 在Tor和反DoH / WebRTC 策略中 **勇敢点** 与 Chrome / 边缘 / Firefox 。
+- **Sentinel AI和** 见者: `data/checked_domains.json`以24小时TTL(带清晰域)保持HMAC散列,临时隔离(`data/ai_quarantine.json`,`--list-blocked`,`--unblock`),新的`scripts/audit-filter-lists.ps1`和`decoy_dns.js`与`crypto.randomInt`.
+- **发射装置和多克**数字: 被拒绝 `PATH` 盲目搜索 `.cmd` / `.vbs` 投筒容器 `USER tor`, `cap_drop: ALL`, `read_only`, `no-new-privileges` 和 `adguard/adguardhome:v0.107.80`.
+- **文件和路线图**数字: 统一西班牙语 `SECURITY.md`, `.gitattributes`GitHub 的维基百科,没有 `ipnathlp.dll.disabled` 新建 [ROADMAP-5.0.0.md](ROADMAP-5.0.0.zh.md) 以替换旧的路线图。
+
+## 2.0.0 - 加密涂层, DoH /托尔隐私和供应链
+
+- **桥 DoH / Tor(`scripts/doh-tor-bridge.js`)**: 没有`User-Agent`头,
+*EDNS0 铺设* 128字节区块(`--padding-block`(见RFC 8467)和
+RFC 1929定期轮换(`IsolateSOCKSAuth`,`--circuit-rotation-ms`).
+- * `ControlPort 9051`保护(`config/torrc.template`,`tor-bridges.ps1`,
+`watchdog.ps1`) * *: `CookieAuthentication 1` 默认带有支持
+使用 `Get-FortressTorAuthCommand` 自动 cookie / 密码.
+- * 反通道封锁 DoH (`install_fortress.ps1`,
+`failsafe-dns.ps1`, `watchdog-guard.ps1`, `fortress-analyzer.ps1`,
+`uninstall_fortress.ps1`, `nftables-fortress.sh`) * *: `853/UDP` 和
+`443` TCP / UDP 直接提供给已知公众 DoH 决议。
+- * * `.env` 与 DPAPI (`scripts/protect-env-secrets.ps1`双子座通过
+托尔(Tor)`scripts/ai_dns_guard.js`* * *: 休息保护 `DPAPI:<base64>`
+(`LocalMachine`)和`AI_USE_TOR=1` *未能为双子座API呼叫关闭*.
+- **完整性 Authenticode(`scripts/integrity-check.ps1`)和供应链 CI**:
+SHA-256 向有检查的二进制批量
+Authenticode, GitHub Actions 由不可改变的SHA设定, **CodeQL** 分析,
+**SLSA 验证** 在释放站和人工智能美人鱼验证器。
+- **28号套房** 检查: 增加第28项`ControlPort` 认证和
+`DOQ_853` / `DOH_IPs` 规则)。
+
+## 2.0.0 - 网络和托尔连接
+
+- **协助Puente Tor(`scripts/tor-bridges.ps1`)**数字: 靴子夹读取
+由 `ControlPort 9051` (`-EnsureControl`和通过 `firstFailureAt` 持久性
+应用 `snowflake` 或 `obfs4` 通过更早与 `tor.exe --verify-config` 和
+与还原 `-Undo`.
+- **上游退休(`scripts/rotate-upstream.ps1`)**核实: 选入
+(`UPSTREAM_ROTATION=1`,每日任务 `AdGuardHome_Fortress_UpstreamRotate` 改为
+04点: 00),DNSSEC(`AD`),严格的YAML变体,`--check-config`
+在53号口自动回滚
+- **外部选择(E)`scripts/fortress-alerts.ps1`)**: `ntfy`
+(`https://`或回环)和Telegram(TLS 1.2 +)只使用设备/级别/代码/小时
+UTC时没有查询和`ALERT_MIN_INTERVAL`冷却数据.
+- **AntiLinux(`scripts/linux/nftables-fortress.sh`)**泄漏: 表格
+堡垒` por UID numérico de Tor (`-tor-uid N `), `-干燥运行的` y `-检查 '.
+- **27号套房** 检查: 增加24-27张支票(`privacy`,选择进入警报,
+bridge / 输出 Tor和非驱动旋转).
+
+## Plate 2. 0.6 - 电子邮件从 DNS 服务器中退出
+
+- **退休邮轮:** 已删除 `alert-email.ps1`, 配置
+SMTP和 `.eml` 留言。 邮件是另外一回事 分析师
+记录他在`data/analyzer-events.jsonl`和`analyzer.log`的警报.
+- **分析器:** 失踪 `-NoEmail` 和
+JSON的地位依然不变.
+- **套房:**仍为23张支票。
+
+## 2.0.5页 - 分析器和私人邮件
+
+- **实时分析器:** 任务 `AdGuardHome_Fortress_Analyzer` 每一次
+分钟 `data/analyzer-state.json`状态, `data/analyzer-events.jsonl`事件
+日志 `analyzer.log`。 。 。 。 改革服务、DNS、防火墙和上游重启
+两次故障后护卫,并留下每次修复的痕迹.
+- 可选 **大桥 5336:**只有在YAML声明的情况下才需要. 简介
+目前使用 Tor DNSPort 软件 `127.0.0.1:5350` 一座断裂的遗迹桥不再有障碍
+监视者检查23号
+- **私人邮件:** SMTP 带DPAPI的TLS 带ACL的当地`.eml`
+兵马. `config/alert-email.json`在Git外面,没有SMTP服务器,
+发件人和收件人没有外部发送,只有本地消息. 我不知道,你觉得呢?
+包件中不包括任何信贷或账户。
+- **套房:**仍为23张支票. 23号接受5350或桥
+根据上游设置.
+
+## 2.0.4板块 -- -- 核查和关闭
+
+完整套房返回Windows 11上的**23 / 23**. 心跳被纠正了
+监督、获得宣言、杰出的网络BIOS和测试
+他们可以给假阳性。 整个证据在
+[`docs/VERIFICACION-2026-11-28.md`](VERIFICACION-2026-11-28.zh.md) (英语).
+
+- **DNS 最终:** `127.0.0.1`。 。 。 。 DHCP测试了反逃逸规则,
+`192.168.0.1`路由器拒绝了协商。 失败安全保留 `127.0.0.1`
+以免破坏互联网
+- **脚本:** 单用途补丁已合并为
+`repair-system.ps1` `test-dhcp-mode.ps1`作为诊断
+自动恢复。
+- **试验:** 套件改革 1号出口,任何缺陷或警告t
+加紧检查外部束缚, Tor输出, Faisafe激活,
+并显示。
+
+## 最重要的东西
+
+- **自己的复发器(Unbound)**: `privacy` 配置文件从
+根与本地的DNSSEC,没有Quad9或Cloudflare. 没有第三个看到模式
+咨询。 需要下载 ZIP 的官方 Unbound 并验证其
+SHA256 安装器不以盲脸下载二进制.
+- **大桥 DoH / Tor**: AdGuard Home与`127.0.0.1:5336`会谈 桥梁
+(`doh-tor-bridge.js`)升格为`127.0.0.1:9050`到Quad9DoH. 改革
+生产`http_proxy`,但不包括Dnsproxy DNS。 无
+如果桥塌了 DNS就关门了
+- **可切换 DNS 配置文件**: `tor`(默认情况下)、`speed`、`censorship`和
+(原始内容存档于2017-09-21). `privacy`. `FORTRESS-UPSTREAM`区块被重写为背心,
+`--check-config`和自动回滚验证. 旧的YAML没有
+通过保存过滤器、用户和其他密钥来迁移标记。
+- **防排板**: 未读 ACL, 从
+服务,每5分钟看狗 每隔10分钟看狗
+即将出台的小组/SOCKS/控制/DNSPort规则 Unbound 和SHA256 多种
+与脚本修复。
+- **浏览器隐私**数字: 带有统一指纹的火狐(时区)
+UTC, 语言在 -US), 隔热饼干和已禁用的 WebRTC Chrome / Edge 无
+第三方饼干和直接WebRTC。 不可逆转.
+- **Harden 本地协议**: LLMNR, NetBIOS 关于 TCP / IP, WPAD 和
+SMBv1(服务器和客户端)具有可逆状态和`-Undo`的禁用.
+关闭名称中毒和NTLM回到局域网.
+- **发布2.0.2 可靠**: `workflow_dispatch` 需要一个已有的标签, 是否
+精确的退出、 拒绝分支、 计算标题并验证 ZIP
+包含所有版本文件。 一个CI工作重复了这个比较
+在每一个推。
+- **23号套房** 检查: 包括桥梁和无桥梁
+AdGuard DNS直接连接.
 
 ## 安装
 
 ```powershell
-# From an administrator PowerShell
+# Desde una PowerShell de administrador
 powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1 -DryRun
 powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1
 powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 ```
 
-递归配置文件（可选，若隐私是您的首要目标则推荐启用）：
+动作配置文件(可选的, 如果您的优先权是隐私, 建议):
 
 ```powershell
-# 1. Download the official Unbound ZIP for Windows and compute its hash
+# 1. Descarga el ZIP oficial de Unbound para Windows y calcula su hash
 Get-FileHash .\unbound-X.Y.Z.zip -Algorithm SHA256
 
-# 2. Deploy the resolver (loopback only, DNSSEC)
+# 2. Despliega el resolutor (solo loopback, DNSSEC)
 powershell -ExecutionPolicy Bypass -File scripts\setup-unbound.ps1 `
     -PackagePath .\unbound-X.Y.Z.zip
 
-# 3. Enable the profile and restart AdGuard
+# 3. Activa el perfil y reinicia AdGuard
 powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 `
     -Profile privacy -Restart
 ```
 
-如需切回基于 Tor 的 DoH 配置文件：`apply-dns-profile.ps1 -Profile tor -Restart`。
+要回到Tor的 DoH 简介: `apply-dns-profile.ps1 -Profile tor -Restart` (英语).
 
-## 从 2.0.1 / 2.0.2 / 2.0.3 升级
+## 从2.0.1/2.0.2/2.0.3更新
 
-1. 备份 `config/.env`（切勿丢失）。
-2. 运行安装程序；除非指定 `-Force`，否则会保留现有的 `AdGuardHome.yaml`。
-3. 在 `.env` 中添加 `DNS_PROFILE=tor`（或由配置文件脚本自动写入）。安装程序会自动迁移 DNS 配置块并注册网桥。
-4. 运行 `scripts\protect-fortress.ps1` 以应用 ACL、守护任务和完整性清单。
-5. 重启并使用 23 项检查套件进行验证。
-6. 若从 2.0.2 或 2.0.3 升级，请运行 `scripts\harden-network-protocols.ps1` 和 `scripts\repair-system.ps1`（安装程序已自动复制并应用相关加固）。
-7. 重启以完成 NetBIOS/SMBv1 配置生效；再次运行测试套件，要求以退出码 0 通过 `23/23` 检查。
+1. 复制 `config/.env`(不丢失) 。
+2. 执行安装器; 保留已有 `AdGuardHome.yaml` 不过 `-Force`.
+3. 将 `DNS_PROFILE=tor` 添加到您的 `.env` (或让配置文件写入) 。 该
+安装者迁移 DNS 块并自动登录桥.
+4. 运行 `scripts\protect-fortress.ps1` 应用 ACL, 守护者和
+正直宣言.
+5. 重启23点的套房
+6. 如果从2.0.2或2.0.3升级,请运行
+`scripts\harden-network-protocols.ps1`和`scripts\repair-system.ps1`
+(安装器目前复制并应用硬化).
+7. 重启以完成 NetBIOS / SMBv1 重运行套件和需求
+0号出口 23 / 23.
 
 ## 软件包验证
 
-ZIP 归档通过 `git archive` 生成，工作流会将其与 `git ls-tree -r --name-only <tag>` 进行比对：若缺少或多余任何文件，发布流程将失败。验证其完整性：
+ZIP与 `git archive` 生成,工作流程与
+`git ls-tree -r --name-only <tag>`数字: 如果文件缺少或保留,请释放
+失败。 检查他的正直:
 
 ```powershell
 Get-FileHash .\fortress-<version>.zip -Algorithm SHA256
 Get-Content .\SHA256SUMS
 ```
 
-## 打包历史
+## 包装历史
 
-- **2.0.6** — 从 DNS 项目中移除私有邮件功能；分析器与 23/23 测试套件在功能上无其他变化。
-- **2.0.5** — 引入实时分析器、带本地 `.eml` 的私有 SMTP/DPAPI 邮件、可选网桥 5336，以及适配 5350 上游的第 23 项检查。
-- **2.0.4** — 完整通过 23/23 项验证，修复 ACL/心跳、清单、NetBIOS 与严格测试；整合修复脚本。在确认路由器拒绝 DHCP-DNS 后，批准将最终 DNS 设为 `127.0.0.1`。
-- **2.0.3** — 针对本地协议（LLMNR、NetBIOS、WPAD 和 SMBv1）的安全补丁以及用于封堵 dnsproxy DNS 泄漏的 DoH/Tor 网桥，测试套件新增第 22 和第 23 项检查。
-- **2.0.2** — 按标签校验的手动发布、自动生成发布正文、将 ZIP 与版本控制文件树比对，并清偿 2.0.1 遗留问题（除删除 `v2.0.0` 外，该操作需要仓库管理权限）。
-- **2.0.1** — 2.0.0 的 ZIP 包存在文件缺失（62 个文件中仅包含 50 个），因为此前工作流通过手动列表复制目录。现已改用 `git archive`。
-- **2.0.0** — 首个包含故障保护、`AI_MODE` 以及 Docker 配置文件的发布版本。
-
----
-
-## v2.2.9 更新
-
-本译文基于本地备份中的 2.2.3 版本。2.2.4–2.2.9 的新变化（安装程序校验 SHA-256/Authenticode、Snort 通知默认 fail-closed 仅走 Tor、更宽容的 DNS 故障保护、55 条 Snort 规则和 12 种语言）详见 [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md)。
+- **2.0.6** - 从DNS项目分析器和套件中提取私人邮件
+无功能变化.
+- **2.0.5** - 实时分析器,SMTP / DPAPI 带有`.eml`的私人邮件.
+当地,可选 5336座桥和23座经上游5350改造的检查.
+- **2.0.4** - 全面核查 23 / 23, ACL / 心跳, 多元, NetBIOS和
+严格测试 退休。 DNS 最终 `127.0.0.1` 于
+检查路由器是否拒绝 DHCP- DNS 。
+- **2.0.3** - 本地协议安全补丁(LLMNR,NetBIOS,WPAD)
+和 SMBv1 及 DoH / Tor 桥 关闭 dnsproxy DNS 泄漏
+检查22和23套房。
+- **2.0.2** - 通过标记验证的释放手册,计算体,ZIP比较
+带有版本树和2.0.1的关闭债务(除清除外) `v2.0.0`,
+需要存储权限)。
+- **2.0.1** - 2.0.0 ZIP不完整(62个文件中的50个),因为
+工作流程复制带有手动列表的文件夹 。 现在使用 `git archive`.
+- **2.0.0** - 首次发行,配有Failsecurity,`AI_MODE`和Docker profile.

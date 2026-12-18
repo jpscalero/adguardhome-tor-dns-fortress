@@ -1,22 +1,21 @@
-# 🔍 完整技术审计 — adguardhome-tor-dns-fortress
+# 🔍 完成技术审计 -- -- 护卫堡垒
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
+> 日期:30/09/2026 最新修订:18/12/2026(v2.2.10) 校对:Buffy (Codebuff) 退休:抗重力DevOps Team 情况: **100%校正和检查**
 
-> 日期：30/09/2026 · 审查人：Buffy (Codebuff) · 修复：Antigravity DevOps 团队 · 状态：**100% 已修复并验证**
-
-## 总体结论
-所有严重问题（C1 至 C7）与改进项（M1 至 M20）均已完全解决。PowerShell 脚本均采用 UTF-8 with BOM 编码，并在 PowerShell 5.1 与 7 中通过语法验证且 0 错误；主模板将 100% 的上游 DNS 流量通过 Tor 的 SOCKS5 代理路由；53 端口仲裁采用严格的白名单机制；Node.js 客户端实现了专用 HTTP 代理（Agent）、信号处理与退避重试；文档中也已包含安全策略、运行风险与正式变更日志。
+## 总判决
+所有关键结论(C1至C7)和改进(M1至M20)都已完全纠正。 PowerShell脚本有UTF-8,带有BOM编码,并通过语法监测,在PowerShell 5.1和7中误差为0. 主模板通过Tor的SOCKS5代理,100%形成DNS上游流量. 港口仲裁53的运作严格采用白色清单。 节点.js客户实施专用的HTTP代理,信号管理和备份; 3. 文件包括安全政策、业务风险和正式变更记录。
 
 ---
 
-## 🔴 严重问题（会破坏安装或安全性）
+## 🔴 遥控飞行器(故障安装或安全)
 
-### C1. `install_fortress.ps1` 无法运行 — 缺少 BOM 导致 PowerShell 5.1 报错 — `[已修复]`
-- **已实施解决方案：** 所有 PowerShell 脚本（`scripts/install_fortress.ps1`、`scripts/watchdog.ps1`、`scripts/test_fortress.ps1`）均已转换为 **UTF-8 with BOM**（`0xEF, 0xBB, 0xBF`）。同时在 GitHub Actions 的 `scripts` 作业中添加了 `bom-check` 步骤，在每次提交时自动校验该文件头是否存在。
-- **验证结果：** 在 PowerShell 5.1 和 PS 7 下成功运行 `[System.Management.Automation.Language.Parser]::ParseFile()`，无任何警告或错误（0 错误）。
+### C1 (英语). `install_fortress.ps1`不能运行 - 没有BOM,PowerShell 5.1打破 - `[CORREGIDO]`
+- **解决方案已执行:**全部PowerShell(`scripts/install_fortress.ps1`,`scripts/watchdog.ps1`,`scripts/test_fortress.ps1`)脚本被转换为**UTF-8,配有BOM**(`0xEF, 0xBB, 0xBF`). 在 `scripts` 的 GitHub Actions 任务中增加了一个 `bom-check` 步骤,该步骤会自动地值出每个承诺中信头的存在.
+- **核查:** `[System.Management.Automation.Language.Parser]::ParseFile()` 成功运行在 PowerShell 5.1和PS 7没有警告和错误(0个错误)。
 
-### C2. 主模板声称使用 Tor，但 DNS 流量并未经由 Tor 传输 — `[已修复]`
-- **已实施解决方案：** 在 `config/AdGuardHome.template.yaml` 中，所有 `upstream_dns` 指令均已更新为显式代理格式：
+### C2. 主模板承诺Tor,但DNS不会通过Tor - `[CORREGIDO]`
+- **解决方案已执行:** At `config/AdGuardHome.template.yaml`,所有`upstream_dns`指令都更新为明确的代理格式:
   ```yaml
   upstream_dns:
     - '[https://dns.digitale-gesellschaft.ch/dns-query] socks5://127.0.0.1:9050'
@@ -26,99 +25,199 @@
     - '[https://dns.quad9.net/dns-query] socks5://127.0.0.1:9050'
     - '[/onion/]127.0.0.1:5350'
   ```
-  `bootstrap_dns` 中保留了纯字面量 IP（`9.9.9.9`、`1.1.1.2`、`149.112.112.112`），并在 YAML 注释中清晰说明了 `http_proxy`（用于更新与规则列表）和 `upstream_dns socks5://`（实际 DNS 流量）之间的区别。
+纯文字图片在`bootstrap_dns`(`9.9.9.9`,`1.1.1.2`,`149.112.112.112`)举行,`http_proxy`(更新和列表)和`upstream_dns socks5://`(实际DNS流量)之间的区别在YAML的评论中明确记载.
 
-### C3. `docs/WINDOWS_PORT_53_FIX.md` 建议禁用 SharedAccess 的 `ServiceDll` — 会破坏 Windows 功能 — `[已修复]`
-- **已实施解决方案：** 已从 `scripts/install_fortress.ps1` 中完全移除 `ServiceDll = ipnathlp.dll.disabled` 的修改操作。在 `docs/WINDOWS_PORT_53_FIX.md` 中移除了破坏性停用相关章节，并编写了正式的**可逆性与恢复**章节，详细记录如何在 Windows 注册表中恢复默认值（`%SystemRoot%\System32\ipnathlp.dll`），以及为何将 `IcsDnsEnabled=0` 与移除触发器结合使用才是干净且非侵入式的方案。
+### C3号线 `docs/WINDOWS_PORT_53_FIX.md`建议解除`ServiceDll`的共享访问 - 断开Windows功能 - `[CORREGIDO]`
+- **解决方案已执行:** `ServiceDll = ipnathlp.dll.disabled`在`scripts/install_fortress.ps1`的变异被完全消灭. 在`docs/WINDOWS_PORT_53_FIX.md`,破坏性中性部分被删除,并起草了正式的**逆转和还原**部分,记录了Windows注册(`%SystemRoot%\System32\ipnathlp.dll`)中如何反转值,以及为什么使用老虎处理的`IcsDnsEnabled=0`是明确且非入侵的方法.
 
-### C4. `watchdog.ps1` 会终止除 AdGuardHome 外占用 53 端口的任意进程 — `[已修复]`
-- **已实施解决方案：** 在 `scripts/watchdog.ps1`（第 2.5 节）中实现了安全的系统进程白名单（`AdGuardHome`、`dnscache`、`dnsched`、`wslhost`、`wslrelay`）。仅当明确验证该进程属于 `SharedAccess`（ICS）或关联到 `ipnathlp.dll` 文件时，看门狗才会强制终止它（`Stop-Process -Force`）。在其他任何情况下，仅记录日志而不中断系统进程。
+### 第4类。 `watchdog.ps1`杀死任何港口 53(AdGuardHome除外) - `[CORREGIDO]`
+- **解决方案已执行:** In `scripts/watchdog.ps1`(第2.5节),执行了安全的系统过程白色清单(`AdGuardHome`,`dnscache`,`dnsched`,`wslhost`,`wslrelay`). 监督员只有在程序显然属于`SharedAccess`(ICS)或与`ipnathlp.dll`文件有关的情况下才强制拘留(`Stop-Process -Force`)。 在任何其他情况下,在不中断系统进程的情况下发布输入日志。
 
-### C5. `ai_dns_guard.js` 如果响应始终未到达 `end`，不会关闭 HTTP 连接 — `[已修复]`
-- **已实施解决方案：** 在 `scripts/ai_dns_guard.js` 中，重构了 `aghRequest` 和 `askGemini`，使其使用配置了 `keepAlive: false` 和 `maxSockets: 4` 的专用 `http.Agent` 与 `https.Agent`。新增了对 `'aborted'` 事件的监听，并在所有错误/超时路径中通过 `req.destroy()` 强制销毁套接字，同时为 `SIGINT` 和 `SIGTERM` 添加了优雅退出处理程序。
+### C5级. `ai_dns_guard.js` 如果响应无法到达`end` - `[CORREGIDO]`,则不关闭HTTP连接
+- **解决方案已执行:** 在`scripts/ai_dns_guard.js`中,`aghRequest`和`askGemini`都进行了重构,以使用专用的`http.Agent`和`https.Agent`代理,配有`keepAlive: false`和`maxSockets: 4`. `'aborted'`事件增加了读者,在所有错误/超时路径上强制销毁使用`req.destroy()`的套接字,并用`SIGINT`和`SIGTERM`标志清除处理器.
 
-### C6. `ai_dns_guard.js` 将 AdGuard 凭据以明文保存在 `.env` 中 — `[已修复]`
-- **已实施解决方案：** 实现了更严格的环境变量解析器，忽略注释行（`#` 和 `;`）并清理两端的引号。安全最佳实践已记录在 `SECURITY.md` 中，并在 `config/.env.example` 中添加了相应的警告。
+### C6型导弹。 `ai_dns_guard.js`仍持有AdGuard在`.env`-`[CORREGIDO]`的平面文字证书.
+- **解决方案已执行:** A 解析更严格的环境变量,这些变量忽略了评论行(`#`和`;`),并欢呼周围的匹配. `SECURITY.md`记录了最佳安全做法,`config/.env.example`增加了相关的警告.
 
-### C7. `torrc.template` 包含无实际效果的指令及危险配置值 — `[已修复]`
-- **已实施解决方案：** 在 `config/torrc.template` 中设置了 `MaxCircuitDirtiness 1800`（避免电路频繁剧烈轮换），启用了 `ControlPort 127.0.0.1:9051`，记录了使用 `HashedControlPassword` 的身份验证流程，为每个参数补充了详尽注释，并在 `scripts/watchdog.ps1`（`Invoke-TorNewNym`）中添加了支持，以便在配置了 `TOR_CONTROL_PASSWORD` 时以受控方式轮换电路。
-
----
-
-## 🟡 重要改进项（质量、可靠性、可维护性）
-
-### M1. CI 工作流仅存在于本地磁盘而未提交到 GitHub — `[已修复]`
-- **已实施解决方案：** 已在 `.github/workflows/main.yml` 中编写并验证了完整工作流，包含 PowerShell（5.1 与 7）交叉验证、BOM 检查、使用 `node --check` 的 JavaScript 语法检查、静态安全分析以及模板的 YAML 验证。
-
-### M2. CI 仅在 HEAD 中扫描机密信息，未扫描提交历史 — `[已修复]`
-- **已实施解决方案：** 在 CI 工作流中集成了官方 `gitleaks/gitleaks-action@v2` 操作并配置 `fetch-depth: 0`，以审计整个提交历史中是否存在泄露的机密或密钥。
-
-### M3. `README.md` 承诺的 10/10 测试在全新安装上会失败 — `[已修复]`
-- **已实施解决方案：** 已更新 `scripts/test_fortress.ps1`，将可选的 Node.js 模块（`ai_dns_guard.js` 和 `decoy_dns.js`）归类为提示性的黄色警告（`WARNING`），并在 8 项核心服务均正常运行时显示 `"CRITICAL CORE PROTECTED"`。
-
-### M4. `watchdog.ps1` 缺乏运行时长限制或致命错误处理 — `[已修复]`
-- **已实施解决方案：** 将 `scripts/watchdog.ps1` 主循环体包裹在全局 `try/catch` 块中，以避免静默崩溃。新增了向 `watchdog.heartbeat` 的持续日志写入，以及在启动期间对错过周期（> 10 分钟）的检测。
-
-### M5. `test_fortress.ps1` 未区分“服务已停止”与“端口被其他进程占用” — `[已修复]`
-- **已实施解决方案：** 对 53、9050、5350 端口以及 SharedAccess 状态的检查现在会输出具体诊断信息，详细列出 PID、冲突进程名称以及建议的修复操作。
-
-### M6. `decoy_dns.js` 始终向 `127.0.0.1` 解析，未验证 AdGuard Home 是否存活 — `[已修复]`
-- **已实施解决方案：** 在 `scripts/decoy_dns.js` 中新增了 `verifyConnectivity()` 函数，在开始发送诱饵请求前最多进行 5 次带指数退避（5s 至 30s）的重试；若 AdGuard Home 不可用，则进入降级模式而不会刷爆日志。
-
-### M7. `decoy_dns.js` 的域名变化不足（容易产生自身指纹特征） — `[已修复]`
-- **已实施解决方案：** 生成器已扩展了第二组热门网站域名（`POPULAR_DOMAINS`，涵盖新闻、电商、流媒体与科技领域），按 70% 学术/科研流量与 30% 常规网页流量的比例分配查询，并带有动态抖动延迟（20-55s）。
-
-### M8. `build_master_fortress.js` 与 `generate_config.js` 硬编码了 `C:\AdGuardHome` 路径 — `[已修复]`
-- **已实施解决方案：** `tools/*.js` 中的所有工具均已参数化，支持读取 `process.env.FORTRESS_DIR || 'C:\\AdGuardHome'`、命令行参数、动态检测 `user_rules` 之后的段落（避免死板的行号截断），以及校验源文件是否存在。
-
-### M9. `config/.env.example` 使用了 `ai_dns_guard.js` 无法识别的 INI 格式（`[TEMPLATE]`） — `[已修复]`
-- **已实施解决方案：** 已将 `config/.env.example` 标准化为 `KEY=VALUE` 语法，并改进了 `scripts/ai_dns_guard.js` 中的读取正则表达式以丢弃注释并去除引号。
-
-### M10. `launchers/*.vbs` 硬编码指向 `C:\AdGuardHome\` — `[已修复]`
-- **已实施解决方案：** 三个 VBScript 文件（`start_ai_guard.vbs`、`start_decoy.vbs`、`start_watchdog.vbs`）现在使用 `WScript.ScriptFullName` 和 `Scripting.FileSystemObject` 动态计算待运行脚本的路径，同时在当前目录和同级目录（`../scripts/`）中查找。
-
-### M11. `package.json` 缺少 `engines`、清晰可见的 `license` 以及安装脚本 — `[已修复]`
-- **已实施解决方案：** 更新了 `package.json` 中的元数据，新增 `"engines": { "node": ">=18" }`、`test` 和 `test:health` 脚本、提示性的 `postinstall` 钩子、`repository`、`bugs`、`homepage` 字段以及 MIT 许可证。
-
-### M12. 缺少 `CONTRIBUTING.md`、`SECURITY.md` 或议题模板 — `[已修复]`
-- **已实施解决方案：** 已创建 `SECURITY.md`（协调漏洞披露政策与私密报告渠道）和 `CONTRIBUTING.md`（编码规范、UTF-8 BOM 要求与提交约定）。
-
-### M13. Wiki 以手动子目录形式存在，但未注册为 git 子模块 — `[已修复]`
-- **已实施解决方案：** Wiki 现托管于其官方专用的 GitHub Wiki 仓库（`adguardhome-tor-dns-fortress.wiki.git`），保持同步并从 `README.md` 进行规范链接。
-
-### M14. `.gitignore` 排除了 `wiki/`，但零散文件仍被跟踪 — `[已修复]`
-- **已实施解决方案：** `.gitignore` 已精确记录对本地 Wiki 副本的排除规则，并防止任何凭据、缓存文件或日志泄露。
-
-### M15. 文档存在重复且缺少单一事实来源 — `[已修复]`
-- **已实施解决方案：** 已将架构图和正式模型整合至 `docs/ARCHITECTURE.md` 与官方 Wiki 中，并从 `README.md` 建立直接的规范引用。
-
-### M16. 缺少版本号与变更日志 — `[已修复]`
-- **已实施解决方案：** 已遵循 *Keep a Changelog* 和 *Semantic Versioning* 规范创建 `CHANGELOG.md` 文件，详尽列出 1.0.0 版本中引入的每一项变更。
-
-### M17. README 未提及 GoodbyeDPI 的风险 — `[已修复]`
-- **已实施解决方案：** 已在 `README.md` 中新增 **“⚠️ 已知风险与运行限制”** 章节，说明 WinDivert 驱动对反作弊系统（Vanguard、BattlEye）的影响、Tor DNS 查询的初始延迟以及对高风险顶级域（TLD）的预防性过滤。
-
-### M18. `torrc.template` 缺少显式的 `UseBridges 0` + `ClientTransportPlugin` — `[已修复]`
-- **已实施解决方案：** 已在 `config/torrc.template` 中添加相关指令与解释性注释，说明如何在存在国家级 Tor 网络审查的环境中启用 `obfs4` 网桥与可插拔传输（pluggable transports）。
-
-### M19. `torrc.template` 中的注释未说明各参数取值的缘由 — `[已修复]`
-- **已实施解决方案：** 每个参数（`NumEntryGuards`、`ConnectionPadding`、`EnforceDistinctSubnets`、`AvoidDiskWrites`、`SafeLogging`）现在都配有技术注释，详述其密码学与运行用途。
-
-### M20. `test_fortress.ps1` 未测量通过 Tor 的实际延迟 — `[已修复]`
-- **已实施解决方案：** 已在 `scripts/test_fortress.ps1` 的第 2 项检查中集成通过 SOCKS5 访问 `https://check.torproject.org/api/ip` 端点的主动测试，实时验证查询是否由官方 Tor 出口节点（`IsTor: true`）提供服务。
-
-
-## 附录 — 按 Windows 版本进行的加固（2026-11-25）
-
-- **目标：** 在不重复或削弱 DNS/Tor 核心的前提下，使原生加固适配 Windows Home、Pro、Education 和 Enterprise 版本。
-- **设计：** `scripts/windows-edition.ps1` 从注册表检测实际版本并计算分级（tier）；`scripts/apply-edition-hardening.ps1` 仅应用允许的模块，并保存原始状态以便回滚。
-- **安全控制：** AppLocker、App Control/WDAC、Credential Guard、BitLocker、Hyper-V/Sandbox 与 Application Guard 均为**只读**状态。不会拦截任何应用程序，也不会启用可能导致机器无法启动的功能。Defender 配置为审核模式（audit mode），绝不设为拦截模式（block mode）。
-- **可逆性：** 防火墙、DNS 客户端注册表和 Defender 首选项均可通过 `-Undo` 恢复；卸载程序会自动执行该操作。如果回滚失败，将保留状态以便重试。
-- **本地验证：** Home、Pro、Education 和 Enterprise 配置文件均已在 `-DryRun` 模式下完成测试；在 Windows 11 Pro 上应用并回滚了 Pro 配置文件以及强制启用的 Enterprise 配置文件，确认防火墙、DNS 注册表、Network Protection、Controlled Folder Access 以及 ASR 规则均恢复至其原始值。
-- **局限性：** 在 Home 版本上没有可应用的原生模块；在 Education 和 Enterprise 版本上，AppLocker/Credential Guard 检查取决于系统是否具备相应功能。该加固不能替代企业级 Intune/GPO 策略。
+### C7. (法语). `torrc.template`有一个指令,没有实际效果+危险值 - `[CORREGIDO]`
+- **解决方案已执行:** In `config/torrc.template`,`MaxCircuitDirtiness 1800`被更新(防止大规模电路churn),`ControlPort 127.0.0.1:9051`被激活,使用`HashedControlPassword`记录认证程序,为每个参数添加详细评论,如果`TOR_CONTROL_PASSWORD`建立,则`scripts/watchdog.ps1`(`Invoke-TorNewNym`)支持被添加到一个控制形式的旋转电路中.
 
 ---
 
-## v2.2.9 更新
+## 🟡 重要性(质量、可靠性、维护)
 
-本译文基于本地备份中的 2.2.3 版本。2.2.4–2.2.9 的新变化（安装程序校验 SHA-256/Authenticode、Snort 通知默认 fail-closed 仅走 Tor、更宽容的 DNS 故障保护、55 条 Snort 规则和 12 种语言）详见 [CHANGELOG.en.md](CHANGELOG.en.md) / [CHANGELOG.md](CHANGELOG.md)。
+### M1. 工作流程 CI 存在于您的磁盘上, 但不存在于 GitHub - `[CORREGIDO]` 
+- **解决方案已执行:** 完整的工作流程在`.github/workflows/main.yml`起草和验证,包括交叉验证PowerShell(5.1和7),BOM检查,JavaScript语法与`node --check`,静态安全分析和验证YAML模板.
+
+### M2. 智商只扫描总部的秘密,而不是历史性的 `[CORREGIDO]`
+- **解决方案已执行:** 官方`gitleaks/gitleaks-action@v2`与`fetch-depth: 0`合并为CI工作流程,对寻找挑战或挑战的承诺的全部历史进行审核.
+
+### M3型车 `README.md` 承诺 A 10/ 10 在一个清洁安装中失败的测试 - `[CORREGIDO]`
+- **解决方案已执行:** `scripts/test_fortress.ps1`经过更新,将基于Js的可选节点模块(`ai_dns_guard.js`和`decoy_dns.js`)与信息黄色斑点(`AVISO`)分类,在8个基本服务运行时表示"DIY CRITICAL NUCLEO".
+
+### M4. (英语). M4. `watchdog.ps1`没有时间限制或致命错误管理 - `[CORREGIDO]`
+- **已执行的解决方案:** 身体状况 `scripts/watchdog.ps1`其主循环被封装为全局 `try/catch` 块来避免无声的坠落。 持续登记机制 `watchdog.heartbeat` 在启动时增加了丢失周期(> 10分钟)。
+
+### M5. (英语). `test_fortress.ps1`不区分"停止服务"和"被他人占用的港口"——`[CORREGIDO]`
+- **解决方案已执行:** 端口检查 53、9050、5350和共享准入状态现在打印出具体诊断材料,详细介绍FIP、冲突进程名称和建议的纠正行动。
+
+### M6. (英语). M6. `decoy_dns.js`总是在不核实AdGuard Home还活着的情况下解决`127.0.0.1`问题——`[CORREGIDO]`
+- **解决方案已执行:** 该`verifyConnectivity()`特性在开始发送苗苗前,被并入`scripts/decoy_dns.js`,最多5次重试和指数退缩(5至30秒),在没有AdGuard Home的情况下进入退化模式,不饱和日志.
+
+### M7. (英语). `decoy_dns.js`没有足够多的域(他自己的指纹) - `[CORREGIDO]`
+- **解决方案已执行:** 生成器被扩展为第二组流行的网络域(`POPULAR_DOMAINS`新闻,电子商务,流媒体和技术),以70%的学术和科学流量和30%的一般网络流量与动态热量(20-55s)的比例分发咨询.
+
+### M8. (英语). `build_master_fortress.js`和`generate_config.js`有通往`C:\AdGuardHome`-`[CORREGIDO]`的硬核路线.
+- **解决方案已执行:** 在`tools/*.js`的所有工具都进行了参数化,以支持`process.env.FORTRESS_DIR || 'C:\\AdGuardHome'`,命令行参数支持,在`user_rules`后动态段检测(避免按行号进行刚性剪切)以及验证源文件的存在.
+
+### M9. (英语). `config/.env.example`使用`ai_dns_guard.js`不明白的INI(`[TEMPLATE]`)格式 - `[CORREGIDO]`
+- **解决方案已执行:** `config/.env.example`被与`CLAVE=VALOR`标准语法同化,`scripts/ai_dns_guard.js`的正则读音被改进以排除注释和剪切comks.
+
+### M10 (英语). `launchers/*.vbs` 目标为硬核 `C:\AdGuardHome\` - `[CORREGIDO]`
+- **解决方案已执行:** 三个VBScript文件(`start_ai_guard.vbs`,`start_decoy.vbs`,`start_watchdog.vbs`)现在使用`WScript.ScriptFullName`和`Scripting.FileSystemObject`来动态计算要运行的脚本路径,同时搜索当前目录和姐妹文件夹(`../scripts/`).
+
+### M11 (英语). `package.json`没有`engines`,也没有能见度良好的`license`,或者安装脚本 - `[CORREGIDO]`
+- **解决方案已执行:** 元数据在`package.json`更新,增加了`"engines": { "node": ">=18" }`,`test`和`test:health`脚本,`postinstall`信息钩,`repository`字段,`bugs`,`homepage`和MIT许可证.
+
+### M12 (英语). 无 `CONTRIBUTING.md`, `SECURITY.md`和发行模板 - `[CORREGIDO]`
+- **解决方案已执行: 制定了** `SECURITY.md`(协调外联和私人报告政策)和`CONTRIBUTING.md`(编码标准、UTF-8 BOM要求和承诺公约)。
+
+### M13. 维基人作为一个手动的子模块生活,但没有注册为git子模块 - `[CORREGIDO]`
+- **解决方案已执行:** 维基居住于其专用的官方库GitHub Wiki(`adguardhome-tor-dns-fortress.wiki.git`)中,并且与`README.md`保持同步和神通联系.
+
+### M14 (英语). `.gitignore`不包括`wiki/`,但他们也追踪松散的文件 - `[CORREGIDO]`
+- **解决方案已执行:** `.gitignore`文档精确地排除了维基的本地拷贝,并防止任何证书,缓存文件或登录的泄露.
+
+### M15. 双重和没有独特的真相来源 `[CORREGIDO]`
+- **解决方案已执行:** 建筑和正式模型图在`docs/ARCHITECTURE.md`和官方维基上建立,并建立了来自`README.md`的直接教条参考.
+
+### M16 (英语). 缺少版本和更改日志 - `[CORREGIDO]`
+- **解决方案已执行:** `CHANGELOG.md`文件是在*Keep to Changelog*和*语义版本*规格之后创建的,并详细列出了对1.0.0版本的所有修改.
+
+### M17. 研究中未提及下列风险: GoodbyeDPI - `[CORREGIDO]`
+- **解决方案已执行:** **部分"⚠️已知风险和操作极限"**被并入`README.md`,解释WinDivert驱动程序对反热系统(万卫,BattleEye)的影响,Tor进行DNS咨询的初始间隔,以及高风险TLDS的预防性过滤.
+
+### M18 (英语). `torrc.template` 缺少 `UseBridges 0` 明确 + `ClientTransportPlugin` - `[CORREGIDO]`
+- **解决方案已执行: 在`config/torrc.template`增加了**准则和解释性评论,说明如何启动`obfs4`桥梁和可连接的交通,以适应国家审查Tor网络的环境.
+
+### M19 (英语). `torrc.template` 注释没有解释为什么每个值 - `[CORREGIDO]`
+- **解决方案已执行:** 每个参数(`NumEntryGuards`,`ConnectionPadding`,`EnforceDistinctSubnets`,`AvoidDiskWrites`,`SafeLogging`)现在都有技术评论,详细说明其密码学和操作目的.
+
+### M20 (英语). `test_fortress.ps1`不通过Tor-`[CORREGIDO]`测量实际延迟.
+-  **被拒绝的解决方案:** 它被整合到 `scripts/test_fortress.ps1` 活动终点测试 `https://check.torproject.org/api/ip` 结束 SOCKS5,实时检查是否有正式Tor输出节点参加咨询(`IsTor: true`).
+
+
+## 附件 - 按Windows(2026-11-25)发行的硬化版本
+
+- **目标:** 将本地硬化适应于 Windows Home, Pro, Education and
+企业不加倍或削弱DNS / Tor核心.
+- **设计:** `scripts/windows-edition.ps1` 通过登记发现实际编辑
+并计算一个等级; `scripts/apply-edition-hardening.ps1` 仅适用于
+并保存原始状态以将它们反转。
+- **安全控制:** AppLocker, App Control / WDAC, 创意卫士,
+BitLocker,Hyper-V / Sandbox和应用程序守护器来自**只读**. 我不知道,你觉得呢?
+屏蔽可留下设备的应用程序和功能
+没有开始。 防守被设定为审计模式 绝不是封锁
+- **可逆转性:** 防火墙、DNS客户注册和捍卫偏好
+用 `-Undo` 恢复 desinstaller 自动运行。 那个
+如果重置失败, 状态仍然不变, 以便重新测试 。
+- **当地监测:**简介 家庭、职业、教育和企业
+应用了Windows 11 Pro 的 `-DryRun` 模式测试,并反转了配置文件
+Pro和强制企业简介,检查防火墙,DNS注册,
+网络保护、受控文件夹访问和 ASR 规则返回到它们
+原始价值。
+- **限制: 家中的**没有本地模块可以应用. 教育和教育
+企业的ImpLocker / Creative Guard 检查取决于
+系统具有这些特性。 硬化不会取代政策
+腾讯/GPO公司.
+
+## 附件 - 订正2.2.5: DNS的可用性和核查(2026-12-18)
+
+18 / 12 / 2026事件回顾(或11间无端: 第42和11条: 52 UTC用直播的AdGuard Home)和2.2.5版本发布的更正.
+
+### H1. (英语). Failsafe没有检测到"AdGuard活着但还没有解决" - `[CORREGIDO]`
+- **原因:** `scripts/failsafe-dns.ps1` 只发现端口 53 / TCP 已打开 。 与 DoH 托尔桥下, AdGuard Home 接受连接,但没有解析名称。 这些设备没有互联网,也没有启动紧急模式。
+- **解决方案已执行:** Failsecurity对已知名称进行了真正的DNS(UDP 53至`127.0.0.1`)咨询. 如果AdGuard回应但不解答,则通过**紧急模式**(公共DNS `1.1.1.1` / `1.0.0.1`和反逃逸规则已禁用). 再次解决,只恢复要塞模式(`127.0.0.1` + rules).
+- **核查:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running` 活动 DNS 配置 `tor` (DoH 127.0.0.1桥: 页:1
+
+### H2. 如果出口失败, 端口9050 打开, 监视犬没有重设 Tor - `[CORREGIDO]` 
+- **原因:** `scripts/watchdog.ps1` 只重设 `tor` 服务一次 SOCKS5 9050港口关闭. 带有开放端口的秋季 Tor(`Timeout SOCKS5` 时间 `doh-bridge.log`)保持不变。
+- **解决方案已执行:** 如果一个端到端的审计在连续2次审计中检测到Tor的输出,守望犬会在重启之间以5分钟的等待重启`tor`服务.
+- **核查:** 狗表记录 `[PIPELINE HEALTHY] Tor exit + puente + AdGuard + DNS OK` 每5分钟; `tor` 和 `AdGuardHome` 作为 `Running`.
+
+### H3. 未更新和多种老式廉政高级脚本 -- `[CORREGIDO]`
+- **原因:** `C:\AdGuardHome` 有过 `install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1` 和 `integrity-check.ps1` 在2.2.5之前的版本中,SHA-256宣言是14/12。 该 `scripts/test_fortress.ps1` 套房给予26/28: 检查 16 (二元散列) 和检查 21 (字迹散列) 丢失 。
+- **解决方案已执行:**更新到寄存器版本(`.bak-20261218-1345`复制件),重新生成带有`integrity-check.ps1 -Create`(49个文件,2.2.5)的宣言,并将`data\adguard-home.sha256`更新到签名的二进制**AdGuard Home v1.0.2**(Hash SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`). Authenticode签名有效来自Adcare软件有限责任公司,`32C54BF90362116E5EFE7219DABD1A5FCA64C7B9`打印).
+- **核查:** `integrity-check.ps1 -Verify` → "纠正廉洁: 49个未更改的文件" `scripts/test_fortress.ps1` 套房达 **28 / 28** 于 Windows 11 Pro DNS 访问 `127.0.0.1`, `example.com`, `www.wikipedia.org` 和 `www.cloudflare.com` 决议, `example.com` HTTPS 编码为 200 和 DoH 5336号行动桥
+
+### 2.2.5版本的证据
+- 发布`v2.2.5`与`fortress-v2.2.5.zip`,`SHA256SUMS`和SLSA的关照.
+- 提交 `01ba1b2` 更正(补正) `v2.2.5`) 和承诺 `5ca42c1` 核查说明 `main` CI 和 CodeQL 在绿色。
+- 最后套房: 关于实际设备的**28 / 28**.
+
+## 附件 - 订正2.2.6: Snort IDS监测(2026-12-18)
+
+审查ODS Snort 2.9.20的生产情况,并更正钓鱼机的核查、规则和许可证。
+
+### H4. Snort的核查与Rev 3规则不相吻合 -- `[CORREGIDO]`
+- **原因:** 服务 `SnortIDS`,警报和监视狗工作(0) `verify_snort.ps1` 但两次检查给了AVSO: RDP规则(`1000040`, Rev 3)只提醒流量 `$LOCAL_IP:3389` 测试把他们送到了连接门 该 WPAD TCP (`1000071`, Rev 3) 规则寻找 `wpad` 时间 `http_header` 并发送测试 `Host: facebook.com` (`/wpad.dat` 覆盖范围 `1000072` (原始内容存档于2018-09-21). SID. 还有, `config/local.rules` 保留在Rev 2(27条带口音的规则),而 `extras/snort/local.rules` 有 Rev 3(32 条带固定路由器 IP) 。
+-  **被拒绝的解决方案:** `verify_snort.ps1` 向您发送请求 `Host: wpad` (自定义) `1000071`),检查SID `1000072` 与RDP相对 `$LOCAL_IP:3389` 输入 `\Device\NPF_Loopback` (自定义) `1000040`). `config/local.rules` 和 `extras/snort/local.rules` 相同之处: 32 Rev 3 规则,ASCII和 `$GATEWAY_IP` 输入 `1000050` / `1000051` 已部署副本 `C:\Snort\rules\local.rules` (退后一点, `snort -T` 有32条规则可以重新启动 `SnortIDS`).
+
+### H5 (英语). `C:\Snort\snort-notify.ps1` 未经管理员和系统许可 `[CORREGIDO]`
+- **原因:** 文件有明确的 ACL 只用于 `SERVICIO LOCAL:(RX)`。 。 。 。 值班员工作(作为 `SERVICIO LOCAL`不过 `snort-notify.ps1 -Test` 手动测试以“ 拒绝访问” 失败, `verify_snort.ps1`6张支票给了FAIL.
+- **解决方案已执行:** `icacls C:\Snort\snort-notify.ps1 /reset`从`C:\Snort`(RX用户,LOCAL RX服务,F管理员,System F)手中重新获得了继承的许可证. 其他`C:\Snort`文件已经有正确的ACL.
+- **核查:** 手动驱动测试返回 `OK: Notificacion manual enviada via tor-socks5`.
+
+### 重复说明(`threshold.conf`)
+- `extras/snort/threshold.append`按原产地将每个SID限制在60至300s之间. 在那个窗口内运行两次 `verify_snort.ps1` 会导致SID AVIDOS(不是 IRS 错误) 。 在重新启动`SnortIDS`或等待5分钟后,与**28 / 28 OK**完成通过.
+
+### 2.2.6版本的证据
+-  `SnortIDS` `Running`, `snort.exe` 资产, `alert.ids` 增长、就业 `Snort_Health`, `Snort_LogRotate` 和 `Snort_Notify_Watcher` 没错 `integrity-check.ps1 -Verify` 好(49个文件), `test_fortress.ps1` **28/28** 和 `verify_snort.ps1` **28 / 28 问好** (包括推力测试). `ntfy`).
+- 于 `main` CI 和 CodeQL 在绿色。
+
+## 附件 - 订正2.2.7: 扩展和管理(2026-12-18)
+
+### H6. H. 有限和虚假的SSDP正面报道----`[CORREGIDO]`
+- **原因:** 国税局只有32条地方规则(SID) `1000001` - `1000081`),没有检测SSH / RDP毛力,慢扫描,洪水ICMP,远程访问,不安全协议,后门端口,ICMP过滤,用户代理和HTTP下载. 该 `1000100` (SSDP/UPnP)规则也标记了合法的本地多播到 `239.255.255.250:1900`,作为 `!$HOME_NET` 不包括多播范围。
+-  **被拒绝的解决方案:** 23条新规则(SID) `1000090` – `1000112` 第1次修订本 `config/local.rules` 和 `extras/snort/local.rules` (共计55个) `event_filter` 按来源分列 `extras/snort/threshold.append` 和 `C:\Snort\etc\threshold.conf` (60秒或120秒)和 `HOME_NET` 随 `224.0.0.0/4` 输入 `config/snort.conf.template` 和 `snort.conf` 已部署。 `snort -T` 与 **55条**.
+- **核查:** 实际发射 `1000090` (6 + SYN 改为 `$LOCAL_IP:22` 在圆环, `1000101` (SYN改为第4444号港口), `1000105` (用户-代理卷轴)和 `1000110` (乌拉圭) `.exe`当地SSDP不再生成 `1000100` 警报
+
+### H7. (英语). 没有统一管理方案-`[AÑADIDO]`
+-  **被拒绝的解决方案:** `GESTOR_SNORT.cmd` (pitcher with UAC)和 (英语). `snort-manager.ps1` (主机、ASCII、菜单和直接模式) `-Opcion N` 与 `-Lineas`, `-Sid` 和 `-VerifyArgs` 有12个选项: 一般状态、警报和SID摘要、规则和过滤器,包括SID搜索、配置、完整核查、服务监测、旋转、通知 ntfy 完整和完整的报告 `C:\Snort\log` 和详细的援助。
+- **核查:** 选项1-4、10-12 直接互动菜单(12) → 0) 输出正确; `verify_snort.ps1` **28 / 28 问好**.
+
+### 2.2.7版本的证据
+- `snort -T` 可以吗 **55条** `SnortIDS` `Running` `alert.ids` 生成的不断增长的测试管理器报告 `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 问好**.
+- 开始 `main` CI 和 CodeQL 在绿色。
+
+## 附件 - 订正2.2.8: 没有管理员的`test_fortress.ps1`(2026-12-18)
+
+### H8. 套房在无特权运行时犯了错误 -- `[CORREGIDO]`
+- **原因:** `scripts/test_fortress.ps1` 未检查会议是否为署长。 该 `C:\AdGuardHome` ACL 拒绝阅读 `AdGuardHome.exe`, `Get-Acl` 和 `integrity-check.ps1` 页:1 DoH (SYSTEM)桥梁过程没有作为未连接的显示 PowerShell (例如, `...\adguard dns\scripts\test_fortress.ps1`) (中文(简体)). 套房给了 **21 / 28** 在支票14中存在错误或警告(失窃的"无注册"任务),16(`Test-Path` 与“拒绝访问”放在 `AdGuardHome.exe`), 20 (`Get-Acl` / 以"无效操作"恢复,21("修改的散列车")和23("停桥"). 服务、任务、桥梁和宣言实际上是正确的。
+- **解决方案已执行:**管理器在一开始的检查(`WindowsPrincipal.IsInRole`)如果不高,脚本将重新放入一个带有UAC(`Start-Process -Verb RunAs`,`-NoExit`,`-File $PSCommandPath`)的提升窗口,并返回代码1. 如果取消UAC,请注明使用`COMPROBAR.cmd`或PowerShell作为管理员. 请检查access-date=中的日期值 (帮助) 16 默认使用 `$env:FORTRESS_DIR`与 `C:\AdGuardHome`,默认使用 `Test-Path -LiteralPath... -ErrorAction SilentlyContinue`. 其他支票和`COMPROBAR.cmd`没有变化。
+- **部署:** `scripts/test_fortress.ps1` 更新到 `main` (承诺) `e3487c3`,复制到 `C:\AdGuardHome\test_fortress.ps1` 并与本地工作副本同步。 `integrity-check.ps1 -Create` 重生成 `fortress.manifest.json` 和 `config\baseline` (49个档案).
+- **核查:** `test_fortress.ps1` **28 / 28** 高档 `integrity-check.ps1 -Verify` **49 不变** 文件 `snort -T` 和 `verify_snort.ps1` 无改动的CI和 CodeQL 绿色在 `e3487c3`。 。 。 。 没有管理员的路径(UAC和高窗口)没有交互启动,以避免在用户会话中打开UAC. 0错误和性能高的语法得到了验证.
+
+### 2.2.8版本的证据
+- 更换后设备的状况: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` 和 `npcap` `Running` `AdGuardHome_Fortress_Failsafe` `Ready` (最后结果0)和 `AdGuardHome_Fortress_DoHBridge` `Running` 任务 `test_fortress.ps1` **28 / 28** **49 / 49** 完整性 CI 和 CodeQL 绿色在 `main` (`e3487c3`).
+
+## 审计终结 v2.2.9 (2026-12-18)
+
+- **未关闭** 隐私: `scripts/snort-notify.ps1` 没有沉默的退缩者 `https-direct` 仅使用活动托尔 `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`。 。 。 。 60号后退 `--max-time 8`旋转袜子并建造 `[WARN]`.
+- **供应链**: `scripts/descargar-componentes.ps1` 套装版本和SHA-256(AdGuard Home v1.0.0, Tor 16.0.4, (英语). GoodbyeDPI 2.2.2和0.2.2. 运输 Authenticode 有效的从 `AdGuardHome.exe`.
+- **秘诀**数字: 带有独家 ACL (没有 CLI 参数) 、 即时 ACL 的有用文件密码 `PANEL-CREDENCIALES.txt` 和 `.env`,没有 `-SkipEnvAcl`.
+- **可用性**: `failsafe-dns.ps1` 使用实际UDP(`TimeoutMs=6500`探测器 重试 服务检查 / SOCKS 9050 在紧急情况前
+- **刺激和质量**数字: 调制规则,旋转NSSM日志,mutex表狗 / `Snort_Health`,CI有通用BOM,PSSA阻塞器,链接,版本以及12种语言的i18N 21个家庭.
+
+## 审计结束v2.2.10(2026-12-18)
+
+- **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` 包含 `Password:` 剩余引用为空 `$Password`。 。 。 。 即将退休 `$panelSecret`记忆清理和监测 `$LASTEXITCODE` 之后 `icacls` 在写密码之前。
+- **`snort-notify.ps1`**: Q: `S-1-5-32-519` SID在Windows上并不存在. `.curlcfg`的ACL现在使用`S-1-5-18:F`(SYSTEM),`S-1-5-32-544:F`(管理者)和`S-1-5-19:R`(LOCAL SERVICE). 该文件将被创建为空和软,只有在 `icacls` 返回 0 时才写 URL/ 令牌. 失手则除而堕胎.
+- **秘密和反腐败法**: `instalar-todo.ps1` 和 `preparar-config-inicial.ps1` 检查 `$LASTEXITCODE` 在写秘密之前 `Save-NotifyEnv` 应用相同的模式。
+- **林特语Name**: `tools/check-ps-syntax.ps1` 和 `tools/check-ps-param-collisions.ps1` 排除 `.git`, `node_modules` 和 `dist`. `npm run lint:ps` 出来与0与 `node_modules` 现在。 PSSA和CI使用相同的过滤器.
+- **UX**: (中文(简体)). `test_fortress.ps1`增加`-Pause`,互动处决自动暂停.
+- **i18n (韩语)**: `check-i18n.py` 禁止摘要, 要求分区等值 80%, 长度比 / 段落和当前版本 `README`, `AUDITORIA`, `CHANGELOG` 和 `RELEASE-NOTES`。 。 。 。 21 / 21个家庭全译为12种语言,维基语录为12种语言.
+- **现场操作(核实)**: `C:\AdGuardHome\AdGuardHome.exe` 对 **页:1** (`--version`页:1 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`固态 `Valid` 页:1 `Adguard Software Limited` AdGuard Home **页:1** (沙特阿拉伯-256) `538f3863...`)为可还原释放针. 不同之处有记载: 磁盘上有签名的 v1.0.2 新安装使用已验证的 v1.0.0.
+- **`VER_SNORT.exe`**编号: 未签名的 WinForms (`FileVersion 0.0.0.0`, SHA-256 (英语). `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`从。 `jpscalero/snort-fortress` 页:1 他从这里退出了 `C:\Snort` 在他的后背后, `COMPROBAR_SNORT.cmd` 和 `GESTOR_SNORT.cmd` 用于联合部署。
+- **网络警报**: `1000060` / `1000061` / `1000062` / `1000070` 观测到 `alert.ids` 是人工合成的 `verify_snort.ps1` 和 mDNS 来自局域网邻国的`192.168.0.93/.108/.115` 和链接本地IPv6 `fe80::...` 其他设备)。 主机没有IPv6 Link-local). `1000105` (用户代理) `curl`与测试对应 `curl`。 。 。 。 应用本地硬化: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` 在活动适配器和 `Dnscache\Parameters\EnableMDNS=0`.
+- **EOL和哈谢斯**: `.gitattributes` 设定 CRLF 用于 `*.ps1`, `*.cmd` 和 `*.rules` 共享的9份文件 `C:\Snort` 具有相同的SHA-256(`match=True`).

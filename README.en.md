@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.9** — full audit: installer with mandatory SHA-256 and Authenticode verification and no CLI secrets, Snort notifications fail-closed over Tor by default (no silent IP leak to `ntfy`), DNS failsafe with a real UDP probe tolerant of slow Tor circuits, tuned Snort rules (55 rules), NSSM log rotation and shared watchdog/`Snort_Health` mutex, documentation in **12 languages** and CI with BOM, PSSA, links and i18n. Keeps 2.2.8 (`test_fortress.ps1` self-elevation), 2.2.7 (**55 local rules** and the 12-option **Snort manager**) and the one-step install with **`INSTALAR-TODO.cmd`**. Built on `2.2.2` and the [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.en.md).
+> **Current version: 2.2.10** — audit close-out: fixes `asistente-adguard.ps1` (the panel password was written empty into `PANEL-CREDENCIALES.txt` and is now cleared from memory after a verified `icacls`), validates the `.curlcfg` temporary file ACL in `snort-notify.ps1` with real SIDs (`S-1-5-32-544` and `S-1-5-18`/`S-1-5-19`), excludes `node_modules`/`dist` from `lint:ps` and PSSA, adds an interactive pause to `test_fortress.ps1`, hardens `check-i18n.py` against stubs and fully translates the documentation and Wiki into **12 languages**. Keeps 2.2.9 (fail-closed notify, SHA-256/Authenticode installer, tolerant failsafe, 55 rules and Snort mutex).
 
 [English](README.en.md) · [Español](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md) · [Ελληνικά](README.el.md) · [Svenska](README.sv.md)
 
@@ -24,7 +24,7 @@
 >
 > Follow the **[easy installation guide for beginners](docs/INSTALACION-FACIL.en.md)**.
 > It tells you what to download, where to unpack it and which button to press at
-> every step; at the end you only have to double-click `INSTALAR.cmd`. No
+> every step; at the end you only have to double-click `INSTALAR-TODO.cmd`. No
 > programming knowledge required.
 
 ---

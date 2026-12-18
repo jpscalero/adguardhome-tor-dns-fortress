@@ -1,92 +1,100 @@
-# Natywna integracja Snort 2.9.x IDS w systemie Windows 11 („The Fortress”)
+# Naturalna integracja Snort 2.9.x id do systemu Windows 11 ("Twierdza")
 
 [English](SNORT_WINDOWS_INTEGRATION.en.md) · [Español](SNORT_WINDOWS_INTEGRATION.md) · [Français](SNORT_WINDOWS_INTEGRATION.fr.md) · [Deutsch](SNORT_WINDOWS_INTEGRATION.de.md) · [Português](SNORT_WINDOWS_INTEGRATION.pt.md) · [Italiano](SNORT_WINDOWS_INTEGRATION.it.md) · [Polski](SNORT_WINDOWS_INTEGRATION.pl.md) · [Русский](SNORT_WINDOWS_INTEGRATION.ru.md) · [中文](SNORT_WINDOWS_INTEGRATION.zh.md) · [العربية](SNORT_WINDOWS_INTEGRATION.ar.md) · [Ελληνικά](SNORT_WINDOWS_INTEGRATION.el.md) · [Svenska](SNORT_WINDOWS_INTEGRATION.sv.md)
 
-> **Status:** Zweryfikowana i działająca integracja w pasywnym trybie IDS w systemie Windows 11 Pro, bez zakłócania pracy AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`) ani GoodbyeDPI (`WinDivert64.sys`).
+> **Status:** Sterowana i operacyjna integracja w trybie pasywnego IDS do systemu Windows 11 Pro bez ingerencji AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`) oraz GoodbyeDPI (`WinDivert64.sys`).
+
+> **Repozytorium i ponowne wydanie dedykowane Snort:** [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress) (zwolnienie `v1.0.0`, `snort-fortress-v1.0.0.zip` Paczka). Twój `INSTALAR_SNORT.cmd` Instalator działa na dwa sposoby, które są automatycznie wykrywalne:
+>
+> - Autonomiczny **(tylko Snort):** nie wymaga AdGuard Home, Tor i GoodbyeDPI. ntfy powiadomień przez HTTPS i 23 kontroli (`verify_snort.ps1 -Standalone`) monitorowania.
+> - **Joint (z twierdzą):** ntfy przez Tor z bezpośrednim backup HTTPS, backup datchdog / `C:\AdGuardHome\backup-pre-snort` kolektor i 28 sprawdzonych.
+>
+> Niniejszy dokument opisuje integrację z The Fortress The Snort Fortress repozytorium zawiera kompletny przewodnik w obie strony.
 
 ---
 
-## 1. Wdrożone wersje i komponenty
+## 1. Wizyty i elementy rozłożone
 
-| Komponent | Zweryfikowana wersja / kompilacja | Ścieżka / usługa |
+| Składnik | Kontrola wersji / budowy | Trasa / Serwis |
 | :--- | :--- | :--- |
-| **System operacyjny** | Microsoft Windows 11 Pro `10.0.26300` (64-bit) | Host Windows |
-| **Snort IDS** | `2.9.20-WIN64 GRE (Build 82)` (`PCRE 8.10`, `ZLIB 1.2.11`) | `C:\Snort\bin\snort.exe` |
+| **System operacyjny** | Microsoft Windows 11 Pro `10.0.26300` (64- bit) | Host Windows |
+| **Idy chrupkie** | `2.9.20-WIN64 GRE (Build 82)` (`PCRE 8.10`, `ZLIB 1.2.11`) | `C:\Snort\bin\snort.exe` |
 | **Npcap** | `1.89` (`npcap.sys 1.89`, `wpcap.dll 1.10.7`) | `C:\Windows\System32\Npcap\` · `LoopbackSupport=1`, `WinPcapCompatible=0` |
-| **NSSM** | `2.24-101-g897c7ad` (64-bit) | `C:\Snort\tools\nssm.exe` |
+| **NSSM** | `2.24-101-g897c7ad` (64- bit) | `C:\Snort\tools\nssm.exe` |
 | **WinDivert / GoodbyeDPI** | `WinDivert64.sys 2.2` · `goodbyedpi.exe` | Usługa `GoodbyeDPI` (`Running`, współistnieje z `npcap`) |
-| **AdGuard Home** | Nasłuchuje wyłącznie na `127.0.0.1:53` oraz `::1:53` (TCP/UDP) | Usługa `AdGuardHome` (`Running`) |
-| **Tor** | SOCKS5 `127.0.0.1:9050` · Control `9051` · DNSPort `5350` | Usługa `tor` (`Running`) |
+| **AdGuard Home** | Słuchać wyłącznie `127.0.0.1:53` i `::1:53` (TCP / UDP) | Usługa `AdGuardHome` (`Running`) |
+| **Tor** | SOCKS5 `127.0.0.1:9050` · `9051` Control · DNSPort `5350` | Usługa `tor` (`Running`) |
 
 ---
 
-## 2. Mapa ścieżek, usług i zaplanowanych zadań
+## 2. Plan działania, usługi i zaplanowane zadania
 
-### Pliki repozytorium
+### Pliki w repozytorium
 
-- **Instalator i integrator Snort:** `scripts/setup-snort.ps1` (automatycznie wykrywa aktywny adapter LAN, podsieć, lokalny adres IP, bramę oraz ścieżkę NPF; obsługuje `-DryRun` i `-Undo`).
-- **Szablon konfiguracji:** `config/snort.conf.template` (generuje `C:\Snort\etc\snort.conf`).
-- **Wersjonowane reguły lokalne:** `config/local.rules` (27 aktywnych jednoliniowych reguł, SID `1000001`–`1000081`, wykorzystujących zmienne `$HOME_NET`, `$LOCAL_IP` i `$GATEWAY_IP`).
-- **Bezpieczny obserwator powiadomień push (`ntfy`):** `scripts/snort-notify.ps1` (wdrażany do `C:\Snort\snort-notify.ps1`).
-- **Rotacja logów:** `scripts/snort-logrotate.ps1` (wdrażany do `C:\Snort\snort-logrotate.ps1`).
-- **Watchdog The Fortress:** `scripts/watchdog.ps1` (wdrażany do `C:\AdGuardHome\watchdog.ps1`).
-- **Weryfikacja jednym kliknięciem:** `COMPROBAR_SNORT.cmd` + `verify_snort.ps1`.
-- **Pełne wycofanie zmian:** `revert_snort.ps1`.
+- Instalator i integrator **Snort:** `scripts/setup-snort.ps1` (autodetect active LAN adapter, podsieć, lokalny IP, brama i ścieżka NPF) obsługuje `-DryRun` i `-Undo`).
+- **Konfiguracja szablonu:** `config/snort.conf.template` (generuje `C:\Snort\etc\snort.conf`).
+- **Zasady lokalne** `config/local.rules` oraz `extras/snort/local.rules` (taki sam zestaw jak **55 zasad** w języku ASCII, SID `1000001` - `1000112` z `$HOME_NET`, `$LOCAL_IP` oraz `$GATEWAY_IP` zmienne) zawiera `1000072` zamiast `/wpad.dat` oraz 23 nowe przepisy z 2.2.7).
+- **Watcher push bezpieczne (`ntfy`):** `scripts/snort-notify.ps1` (rozmieszczona w `C:\Snort\snort-notify.ps1`).
+- **Rotacja dziennika:** `scripts/snort-logrotate.ps1` (rozmieszczona w `C:\Snort\snort-logrotate.ps1`).
+- **Watchdog z Fortecy:** `scripts/watchdog.ps1` (rozmieszczona w `C:\AdGuardHome\watchdog.ps1`).
+- **1-kliknięcie sprawdzone:** `COMPROBAR_SNORT.cmd` + `verify_snort.ps1`.
+- **Snort Manager:** `GESTOR_SNORT.cmd` + `snort-manager.ps1` (12 opcji: status, wpisy, zasady, konfigurację, weryfikację, obsługę, rotację, powiadomienia, integralność, sprawozdanie, zadania i pomoc).
+- Kompletne odwrócenie **:** `revert_snort.ps1`.
 
-### Pliki produkcyjne (`C:\Snort` oraz `C:\AdGuardHome`)
+### Pliki w produkcji (`C:\Snort` i `C:\AdGuardHome`)
 
-- **Plik binarny Snort:** `C:\Snort\bin\snort.exe` (32-bitowe biblioteki DLL WinPcap dołączone przez instalator Snorta zostały przeniesione do `C:\Snort\bin\legacy-x86-winpcap-bak\`, aby zamiast nich ładowane były 64-bitowe biblioteki DLL Npcap).
-- **Konfiguracja:** `C:\Snort\etc\snort.conf` (oryginalna kopia zapasowa w `C:\Snort\etc\snort.conf.orig`).
-- **Reguły lokalne:** `C:\Snort\rules\local.rules`.
-- **Preprocesory:** `C:\Snort\lib\snort_dynamicengine\sf_engine.dll` oraz `C:\Snort\lib\snort_dynamicpreprocessor\sf_*.dll`.
-- **Dziennik alertów (źródło prawdy):** `C:\Snort\log\alert.ids`.
-- **Zrotowane archiwa:** `C:\Snort\log\archive\alert-*.ids.zip`.
-- **Konfiguracja ntfy zaszyfrowana przez DPAPI:** `C:\Snort\etc\notify.env` (lista ACL ograniczona do `SYSTEM`, `Administrators` oraz `LOCAL SERVICE` / `S-1-5-19` tylko do odczytu).
+- **binarny Snort:** `C:\Snort\bin\snort.exe` (Winphood x86 DLS zawarte w pakiecie Snort zostały przeniesione do `C:\Snort\bin\legacy-x86-winpcap-bak\` do załadowania Npcap'S DLS x64).
+- Konfiguracja **:** `C:\Snort\etc\snort.conf` (oryginalne oparcie w `C:\Snort\etc\snort.conf.orig`).
+- Zasady lokalne **:** `C:\Snort\rules\local.rules`.
+- Preprocesory **:** `C:\Snort\lib\snort_dynamicengine\sf_engine.dll` i `C:\Snort\lib\snort_dynamicpreprocessor\sf_*.dll`.
+- **Dziennik wpisów (źródło prawdy):** `C:\Snort\log\alert.ids`.
+- Plik kompresji rotacji **:** `C:\Snort\log\archive\alert-*.ids.zip`.
+- **Szyfrowanie DPAPI ntfy:** `C:\Snort\etc\notify.env` (ACL ograniczone do `SYSTEM`, `Administradores` i `SERVICIO LOCAL` / `S-1-5-19`).
 - **Dziennik obserwatora:** `C:\Snort\log\notify\snort-notify.log`.
-- **Kopia zapasowa przed Snort i manifest:** `C:\AdGuardHome\backup-pre-snort\` oraz `C:\AdGuardHome\fortress.manifest.json`.
+- **Emerytura i kolekcja:** `C:\AdGuardHome\backup-pre-snort\` oraz `C:\AdGuardHome\fortress.manifest.json`.
 
-### Usługi i zaplanowane zadania
+### Zaplanowane usługi i zadania
 
-- **Usługa systemu Windows `SnortIDS`** (NSSM, `Automatic`, zależność `npcap`, `AppDirectory=C:\Snort\bin`):
+- **Usługa Windows `SnortIDS`** (NSSM, `Automatic`, `npcap`, `AppDirectory=C:\Snort\bin`):
 
   ```text
   "C:\Snort\bin\snort.exe" -c C:\Snort\etc\snort.conf -A fast -i \Device\NPF_{<INTERFACE_GUID>} -l C:\Snort\log
   ```
 
-- **Zadanie `Snort_Notify_Watcher`**: uruchamia `C:\Snort\snort-notify.ps1` przy starcie systemu na koncie o najmniejszych uprawnieniach `S-1-5-19` (`LOCAL SERVICE`, automatyczny restart po awarii, odczyt przez `FileShare.ReadWrite | Delete`, deduplikacja ogólna `20 s` / wykrywania `60 s`, limit serii 6 powiadomień push na `15 s` z grupowaniem zdarzeń).
-- **Zadanie `Snort_LogRotate`**: uruchamia `C:\Snort\snort-logrotate.ps1` codziennie o `03:30` oraz co `6 h` (rotuje i kompresuje do zip plik `alert.ids`, gdy przekroczy `10 MB` lub przy użyciu `-Force`, przechowuje 14 archiwów `.zip`, usuwa przechwyty pakietów `snort.log.*` starsze niż `24 h`).
-- **Zadanie `AdGuardHome_Fortress_Watchdog`**: monitoruje usługę `SnortIDS`, proces `snort.exe`, istnienie/przyrost pliku `C:\Snort\log\alert.ids` oraz proces `snort-notify.ps1` (`Snort_Notify_Watcher`).
+- **`Snort_Notify_Watcher`**: uruchom `C:\Snort\snort-notify.ps1` przy starcie z minimalnymi uprawnieniami `S-1-5-19` (`LOCAL SERVICE` / `SERVICIO LOCAL`, automatyczny reset z wadą, czytanie z `FileShare.ReadWrite | Delete`, powielanie `20 s` General `60 s` 6 wysyłek w `15 s` z grupowaniem zdarzeń).
+- **Badanie `Snort_LogRotate`**: uruchomić `C:\Snort\snort-logrotate.ps1` do `03:30` i co `6 h` (złamanie i kompres `alert.ids` As it surpasses `10 MB` lub `-Force`, zachowuje 14 `.zip` pliki i czystki `snort.log.*` > `24 h` połowy).
+- **Badanie `AdGuardHome_Fortress_Watchdog`**: monitorowanie `SnortIDS`, `snort.exe` proces, `C:\Snort\log\alert.ids` istnienie / wzrost oraz `snort-notify.ps1` (`Snort_Notify_Watcher`) proces.
 
 ---
 
-## 3. Wdrażanie na nowej maszynie
+## 3. Umieszczenie w nowym zespole
 
-1. Zainstaluj **Npcap** (z włączoną opcją *Loopback Support*, pozostawiając `WinDivert` bez zmian) oraz **Snort 2.9.x Win64** w katalogu `C:\Snort` (możesz przekazać lokalne ścieżki instalatorów przez parametry, jeśli nie są jeszcze obecne).
-2. Uruchom jako administrator:
+1. Zainstaluj **Npcap** (z *Loopback Support* aktywowane bez `WinDivert`) i **Snort 2.9.x Win64** w `C:\Snort` (możesz przekazać lokalnych instalatorów za pomocą parametru, jeśli są obecnie nieobecne).
+2. Jest administratorem:
 
    ```powershell
    powershell.exe -ExecutionPolicy Bypass -File scripts\setup-snort.ps1 -DryRun
    powershell.exe -ExecutionPolicy Bypass -File scripts\setup-snort.ps1
    ```
 
-3. Zweryfikuj wszystko, klikając dwukrotnie **`COMPROBAR_SNORT.cmd`** (lub uruchamiając `verify_snort.ps1`).
+3. Sprawdź wszystkie za pomocą podwójnego kliknięcia **`COMPROBAR_SNORT.cmd`** (lub uruchom `verify_snort.ps1`).
 
 ---
 
-## 4. Interfejsy NPF i ograniczenia systemu Windows 11
+## 4. Interfejsy NPF i ograniczenia dotyczące systemu Windows 11
 
-Istotne wyniki polecenia `snort -W` (wymaga obecności `C:\Windows\System32\Npcap` oraz `C:\Snort\bin` w zmiennej systemowej `PATH`):
+Ważna lista `snort -W` (wymaga `C:\Windows\System32\Npcap` i `C:\Snort\bin` w systemie `PATH`):
 
-| Rola | Typowy interfejs | Ścieżka NPF | Przeznaczenie |
+| Rola | Typowy interfejs | Trasa NPF | Stosowanie |
 | :---: | :--- | :--- | :--- |
-| **Główny** | Aktywny adapter fizyczny (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **Usługa `SnortIDS`**: podsieć `<SUBRED_LAN>`, ruch wychodzący, wycieki DNS/DoT, wykrywanie w sieci LAN |
-| **Opcjonalny** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **Na żądanie**: ruch `127.0.0.1` (AdGuard `127.0.0.1:53`, Tor `9050`, testy lokalne wobec `<IP_LOCAL>`) |
+| **Main** | Aktywny adapter fizyczny (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **Usługa `SnortIDS`**: `<SUBRED_LAN>` podsieć, ruch zlecony na zewnątrz, DNS / DoT przecieki, odkrycie sieci LAN |
+| **Opcjonalne** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **Zapotrzebowanie**: `127.0.0.1` ruch (AdGuard `127.0.0.1:53`, Tor `9050`, lokalne testy przeciw `<IP_LOCAL>`) |
 
-### Uwagi techniczne i udokumentowane ograniczenia
+### Dokumentowane uwagi i ograniczenia techniczne
 
-1. **32-bitowe biblioteki DLL w oficjalnym instalatorze Snort 2.9.20 Win64:** `Snort_2_9_20_Installer.x64.exe` instaluje 64-bitowe pliki `snort.exe` i `lib\`, jednak umieszcza 32-bitowe biblioteki `wpcap.dll`, `Packet.dll`, `WanPacket.dll` i `npptools.dll` w `C:\Snort\bin\`. Przeniesienie ich do `legacy-x86-winpcap-bak\` oraz umieszczenie `C:\Windows\System32\Npcap` na początku zmiennej `PATH` i w `AppEnvironmentExtra` zapewnia, że Snort ładuje właściwe 64-bitowe biblioteki DLL Npcap (`1.89`) bez naruszania `WinDivert`.
-2. **Odciążanie sum kontrolnych na kartach sieciowych Windows:** Szablon `snort.conf.template` ustawia `config checksum_mode: none`, aby pakiety wychodzące przechwycone przez Npcap przed sprzętowym wyliczeniem sum kontrolnych nie były po cichu odrzucane przez Snorta.
-3. **Ruch pętli zwrotnej (`127.0.0.1`) oraz połączenia własne do `<IP_LOCAL>`:** W systemie Windows połączenia z samego hosta na adres `127.0.0.1` lub jego własny adres IP przechodzą przez `\Device\NPF_Loopback`, a nie przez fizyczną kartę sieciową. Usługa działająca w tle obserwuje adapter fizyczny, aby uniknąć ciągłego szumu z `decoy_dns.js` / `doh-tor-bridge.js` oraz rywalizacji o dostęp do `alert.ids`. Aby zbadać ruch loopback na żądanie:
+1.  **32- bitowe DLL na oficjalnym instalatorze Snort 2.9.20 Win64:** `Snort_2_9_20_Installer.x64.exe` plama `snort.exe` oraz `lib\` 64 bity, ale łącznie `wpcap.dll`, `Packet.dll`, `WanPacket.dll` oraz `npptools.dll` w 32 bitach wewnątrz `C:\Snort\bin\`. Aby umieścić je z powrotem na `legacy-x86-winpcap-bak\` i umieścić przed `C:\Windows\System32\Npcap` w `PATH` oraz `AppEnvironmentExtra`, Snort ładuje prawdziwe dls x64 z Npcap (`1.89`) bez zmian `WinDivert`.
+2.  **Suma kontrolna offload w NIC Windows:** W `snort.conf.template` liczba `config checksum_mode: none` tak, że wychodzące pakiety złowione przez Npcap przed pobraniem sumy kontrolnej przez sprzęt nie są wykluczone przez Snort.
+3. **Loopback Traffic (`127.0.0.1`) i auto- połączenia z `<IP_LOCAL>`:** Na Windows, połączenia z własnego hosta do `127.0.0.1` lub jego własny IP krążą przez `\Device\NPF_Loopback` i nie przechodzą przez fizycznego NIC. Fizyczny adapter jest priorytetowo traktowany w ciągłej obsłudze, aby uniknąć ciągłego hałasu z `decoy_dns.js` / `doh-tor-bridge.js` i uniknąć ograniczenia z `alert.ids`. Aby natychmiast sprawdzić lukę:
 
    ```powershell
    Push-Location C:\Snort\bin
@@ -94,60 +102,69 @@ Istotne wyniki polecenia `snort -W` (wymaga obecności `C:\Windows\System32\Npca
    Pop-Location
    ```
 
-4. **Tryb promiscuous w sieci Wi-Fi (tryb zarządzany 802.11):** Z użyciem Npcap na karcie Wi-Fi (`Dot11Support=0`) Snort pasywnie przechwytuje rzeczywisty ruch **multicast/broadcast/warstwy 2** innych urządzeń w sieci LAN (zweryfikowane na podstawie ramek mDNS IPv4/IPv6 innych urządzeń kierowanych na `224.0.0.251:5353` / `ff02::fb:5353`). W trybie infrastruktury 802.11 bez trybu Monitor Mode lub przewodowego połączenia Ethernet oprogramowanie układowe Wi-Fi odrzuca ruch unicast zaadresowany wyłącznie do innych adresów MAC w sieci LAN.
-5. **Interakcja z Zaporą systemu Windows (WFP) oraz AdGuard Home:**
-   - Reguły `AdGuard_Block_Outbound_DNS_UDP/TCP` blokują wychodzący ruch DNS na warstwie WFP, zanim dotrze on do sterownika LWF Npcap; Snort służy jako druga warstwa wykrywania na wypadek wyłączenia lub obejścia zapory.
-   - AdGuard Home blokuje skonfigurowane domeny, zwracając `0.0.0.0` na poziomie DNS (`127.0.0.1:53`); jeśli klient spróbuje nawiązać bezpośrednie połączenia HTTP/HTTPS po adresie IP z monitorowanym nagłówkiem `Host` lub SNI, Snort nadal je wykryje, nawet przy aktywnym `GoodbyeDPI`.
+4. Tryb **Promiscuo w WiFi (802.11 Tryb zarządzany):** z Npcap o Wi- Fi (`Dot11Support=0`), Snort łapie faktyczny ruch ze stron trzecich w **multicast / Roadcast / peleryna 2** z LAN (sprawdzone z modelami) mDNS IPv4 / IPv6 z innych urządzeń sieci lokalnej do `224.0.0.251:5353` / `ff02::fb:5353`). W trybie Wi- Fi w trybie infrastrukturalnym bez monitora trybu ** lub kabla Ethernet, oprogramowanie firmowe 802.11 wyrzuca unikast przeznaczony wyłącznie do innych LAN MAC.
+5. **Interakcje z systemem Windows Firewall (WFP) i AdGuard Home:**
+   - Reguły `AdGuard_Block_Outbound_DNS_UDP/TCP` blokują konsultacje wychodzące WFP DNS przed dotarciem do sterownika Npcap LWF. Snort działa jako drugi czujnik, jeśli firewall został wyłączony lub uniknięty.
+   - AdGuard Home blokuje ustanowione domeny zwracając `0.0.0.0` do DNS (`127.0.0.1:53`); Jeśli klient próbuje IP- bezpośrednio HTTP / HTTPS z monitorowaniem `Host` lub SNI, Snort wykrywa go nawet z aktywnym `GoodbyeDPI`.
+
+
+6. **Multicast local at `HOME_NET` (2.2.7):** `HOME_NET` obejmuje `224.0.0.0/4` oraz LAN i `127.0.0.1/32`. W ten sposób SSDP / UPnP i mDNS sieci LAN nie pokrywają się z `!$HOME_NET` i przestają oznaczać ostrzeżenia "do Internetu" (zasada `1000100`). podejrzane wielonarodowe natężenie ruchu nadal podlega szczególnym zasadom.
 
 ---
 
-## 5. Podsumowanie reguł w `config/local.rules`
+## 5. Abstrakt zasad w `config/local.rules` (55 zasad)
 
-| SID | Protokół / przepływ | Opis / komunikat |
+| SID | Protokół / Przepływ | Opis / komunikat |
 | :--- | :--- | :--- |
-| `1000001`–`1000005` | TCP/UDP (`any`, `53`, `80,443,8080`) | Dostęp do `facebook` (HTTP/SNI/DNS) oraz monitorowanych domen (`instagram`, `tiktok`, `pastebin.com`) |
-| `1000010`–`1000011` | ICMP (`itype:8`) | `"Haciendo ping entre equipos de la red"` (`$HOME_NET -> $HOME_NET`) oraz zewnętrzne żądania ping |
-| `1000020`–`1000028` | TCP -> `[$LOCAL_IP,127.0.0.1] [53,80]` / `$HOME_NET` | `"Escaneo Nmap detectado contra el servidor DNS"` (SYN, FIN, XMAS, NULL, ładunek `Nmap`) oraz skanowania sieci LAN |
-| `1000030` | TCP -> `[$LOCAL_IP,127.0.0.1] 22` | `"Intento de conexión SSH a máquina protegida"` |
-| `1000040` | TCP -> `$HOME_NET 3389` | `"Intento de conexión RDP"` |
-| `1000050`–`1000051` | UDP/TCP `$HOME_NET -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53` | `"Posible fuga DNS fuera de AdGuard"` |
+| `1000001`–`1000009` | TCP `[80,8080]` (`http_header`), UDP `53` i TLS SNI `443` (`1000006` - `1000009`) | Dostęp do `facebook` (HTTP / SNI / DNS) i domen monitoringu (`instagram`, `tiktok`, `pastebin.com`) |
+| `1000010`–`1000011` | ICMP (`itype:8`) | `"Haciendo ping entre equipos de la red"` (`$HOME_NET -> $HOME_NET`) i na zewnątrz |
+| `1000020`–`1000028` | TCP - > `[$LOCAL_IP,127.0.0.1] [53,80]` / `$HOME_NET` | `"Escaneo Nmap detectado contra el servidor DNS"` (SYN, FIN, XMAS, NULL, Payload `Nmap`) i zamiatanie sieci LAN |
+| `1000030` | TCP - > `[$LOCAL_IP,127.0.0.1] 22` | `"Intento de conexión SSH a máquina protegida"` |
+| `1000040` | TCP - > `$LOCAL_IP 3389` | `"Intento de conexión RDP"` (tylko do maszyny chronionej) |
+| `1000050`–`1000051` | UDP / TCP `$HOME_NET ->![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53` | `"Posible fuga DNS fuera de AdGuard"` |
 | `1000060`–`1000062` | UDP `5353`, `5355`, `[137,138]` | `"Tráfico de descubrimiento local detectado"` (mDNS, LLMNR, NBT-NS) |
-| `1000070`–`1000071` | UDP `[53,5353,5355,137]` / TCP `[53,80,8080]` | `"Posible ataque WPAD"` (`content:"wpad"; nocase;`) |
-| `1000080`–`1000081` | TCP | Wycieki DoT (`853`) poza siecią Tor oraz zewnętrzne skanowania wewnętrznych portów Fortress (`3000,5335,5336,5350,9050,9051`) |
+| `1000070`–`1000072` | UDP `[53,5353,5355,137]` / TCP `[80,8080]` | `"Posible ataque WPAD"`: `1000070` `content:"wpad"` (UDP), `1000071` `content:"wpad"; http_header` (TCP) oraz `1000072` `content:"/wpad.dat"; http_uri` (TCP) |
+| `1000080`–`1000081` | TCP | Fuga DoT (`853`) poza Tor i próba na zewnątrz portów wewnętrznych Forteca (`3000,5335,5336,5350,9050,9051`) |
+| `1000090`–`1000094` | TCP / ICMP - > `$LOCAL_IP` | Gist force SSH (`22`) i RDP (`3389`) z 6 SYN / 60 s, wspólne skanowanie portów (8 / 5 s), SYN sweep (25 / 10 s) i ICMP powódź (20 / 5 s) z `detection_filter` |
+| `1000095`–`1000099`, `1000104` | TCP `!$HOME_NET -> $LOCAL_IP` i `$HOME_NET ->!$HOME_NET` | Zdalny dostęp z zewnątrz sieci LAN (`21,22,23,445,3389`) i Telnet (`23`), FTP (`21`), SMB (`445`), RDP (`3389`) i VNC (`5900`) do Internetu |
+| `1000100`–`1000103` | UDP `1900`, TCP back door, ICMP | SSDP / UPnP do Internetu (wyłączając lokalny multicast), połączenia do portów typu back-door / C2 (`1337,4444,4445,6667,31337`), dostęp do Internetu do tych portów oraz eksfiltrację ICMP (`dsize:>100`) |
+| `1000105`–`1000112` | TCP `[80,8080]` (`http_header` / `http_uri`) | Agenci User- `curl`, `wget`, PowerShell, `python-requests` i `Go-http-client` `.exe`, `.ps1` i `.bat` pobierają pliki HTTP |
 
 ---
 
 ## 6. Wyniki walidacji
 
-| # | Wymagany test | Wynik | Zaobserwowany dowód |
+| # | Badanie obowiązkowe | Wynik | Dowody |
 | :-: | :--- | :---: | :--- |
-| 1 | `snort -V` oraz `snort -W` | **PASS** | `Version 2.9.20-WIN64 GRE (Build 82)` · wylistowano 10 interfejsów NPF (adapter fizyczny + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `27 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
-| 3a | Reguła ICMP (`ping` do bramy) | **PASS** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` zapisane w `C:\Snort\log\alert.ids` |
-| 3b | Reguły Nmap (SYN, FIN, XMAS, NULL, Payload) i SSH `:22` | **PASS** | `SID 1000020`, `1000030` wyzwolone przez gniazdo TCP na `\Device\NPF_Loopback`; `SID 1000020`–`1000027`, `1000030`, `1000081` wyzwolone na adapterze fizycznym (`alert.ids`) poprzez ramki L2 `wpcap.dll` |
-| 3c | Reguła RDP (`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"` wyzwolone przez gniazdo TCP na adapterze fizycznym i Loopback |
-| 3d | Monitorowane domeny (`facebook`, `instagram`, `tiktok`, `pastebin.com`) | **PASS** | `SID 1000001`, `1000003`, `1000004`, `1000005` wyzwolone przez HTTP TCP `:80` oraz `SID 1000002` (DNS UDP `:53`) na Loopback |
-| 3e | Wycieki DNS (`:53`) i DoT (`:853`) | **PASS** | Zapora WFP blokuje wychodzące gniazdo UDP `:53` przed dotarciem do adaptera fizycznego; `SID 1000050`, `1000051` i `1000080` zweryfikowane w `alert.ids` przez `wpcap.dll` |
-| 3f | Wykrywanie lokalne i WPAD | **PASS** | `SID 1000060` (pasywny mDNS w sieci LAN), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` oraz `SID 1000071` (WPAD UDP/TCP) zapisane w `alert.ids` |
-| 4 | Tryb promiscuous / ruch LAN innych urządzeń | **PASS (limit 802.11)** | Ramki multicast mDNS IPv4/IPv6 innych urządzeń przechwycone pasywnie; ruch unicast 802.11 innych urządzeń ograniczony przez firmware Wi-Fi bez trybu Monitor Mode |
-| 5 | `C:\Snort\log\alert.ids` i rotacja | **PASS** | Plik `alert.ids` aktywny i rosnący podczas testów; zweryfikowano `snort-logrotate.ps1` (`ExitCode: 0`) oraz archiwum zip `C:\Snort\log\archive\alert-*.ids.zip` |
-| 6 | Trwała usługa Windows i Watchdog | **PASS** | `SnortIDS` (`Automatic`, `Running`); po wykonaniu `Stop-Service SnortIDS -Force`, `watchdog.ps1` przywrócił ją w **4 s** i zapisał `SNORT_RESTART`; `integrity-check.ps1 -Verify` OK (`49` plików) |
-| 7 | Bezpieczne powiadomienia push (`ntfy`) | **PASS** | Test ręczny (`snort-notify.ps1 -Test`) oraz rzeczywiste alerty dostarczone przez `tor-socks5` (z zapasowym bezpośrednim HTTPS); limit serii 6 wysłań/`15 s` i `20 s`/`60 s` na SID; wewnętrzne adresy IP zanonimizowane (`LAN(.xxx)`, `LAN-IPv6`) |
-| 8 | Współistnienie z The Fortress i opóźnienia | **PASS** | `test_fortress.ps1` **28/28 OK** oraz `verify_snort.ps1` **28/28 OK**; `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` w stanie `Running`; lokalny DNS `40 ms` (bez pamięci podręcznej) / `1 ms` (z pamięci podręcznej); wyjście Tor `223 ms` |
+| 1 | `snort -V` i `snort -W` | **PASS** | `Version 2.9.20-WIN64 GRE (Build 82)` · 10 wymienione interfejsy NPF (adapter fizyczny + `NPF_Loopback`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `55 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 3a | Zasada ICMP (`ping` przy drzwiach) | **PASS** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` zarejestrowany w `C:\Snort\log\alert.ids` |
+| 3b | Zasady Nmap (SYN, FIN, XMAS, NULL, Payload) i SSH `:22` | **PASS** | `SID 1000020`, `1000030` zwolniony przez gniazdo TCP przy `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081` wystrzelony do adaptera fizycznego (`alert.ids`) przy użyciu L2 z `wpcap.dll` |
+| 3c | Zasada PROW (`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"` zwolniony przez gniazdo TCP do `$LOCAL_IP:3389` przechwytywane w `\Device\NPF_Loopback` (połączenia z samym gospodarzem nie przekraczają fizycznego NIC) |
+| 3d | Domeny monitorowania (`facebook`, `instagram`, `tiktok`, `pastebin.com`) | **PASS** | `SID 1000001`, `1000003`, `1000004`, `1000005` wystrzelone przy użyciu HTTP TCP `:80` i `SID 1000002` (DNS UDP `:53`) w Loopback |
+| 3e | Fuga DNS (`:53`) i DoT (`:853`) | **PASS** | Firewall WFP blokuje oczyszczenie gniazda UDP `:53` przed osiągnięciem fizycznego adaptera. `SID 1000050`, `1000051` i `1000080` zweryfikowane w `alert.ids` przy użyciu `wpcap.dll` |
+| 3f | Lokalne odkrycie i WPAD | **PASS** |  `SID 1000060` (mDNS odpowiedzialność), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD UDP), `SID 1000071` (WPAD `Host: wpad` w `http_header`) oraz `SID 1000072` (WPAD `/wpad.dat` w `http_uri`) `alert.ids`  |
+| 4 | Tryb prawdopodobny / ruch inny niż LAN | **PASS (granica 802.11)** | Multicast pits mDNS IPv4 / IPv6 od pasywnie złowionych osób trzecich Unicast 802.11 wśród osób trzecich ograniczonych przez oprogramowanie firmowe autoFi bez trybu monitora |
+| 5 | `C:\Snort\log\alert.ids` i rotacja | **PASS** | `alert.ids` aktywowany i rosnący podczas testowania `snort-logrotate.ps1` (`ExitCode: 0`) i zweryfikowany skompresowany plik `C:\Snort\log\archive\alert-*.ids.zip` |
+| 6 | Serwis Windows stały i Watchdog | **PASS** | `SnortIDS` (`Automatic`, `Running`) po tym jak `Stop-Service SnortIDS -Force`, `watchdog.ps1` odzyskał go w **4 s** i zarejestrował `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (pliki `49`) |
+| 7 | Bezpieczne powiadomienia (`ntfy`) | **PASS** | ręczny test (`snort-notify.ps1 -Test`) i rzeczywiste wpisy dostarczone przy użyciu `tor-socks5` (z bezpośrednim backup HTTPS) Farmy ograniczone do 6 przesyłek / `15 s` i `20 s` / `60 s` przez SID; Retiered internal pics (`LAN(.xxx)`, `LAN-IPv6`) |
+| 8 | Współistnienie z twierdzą i opóźnieniem | **PASS** | `test_fortress.ps1` **28 / 28 OK** i `verify_snort.ps1` **28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS lokalne `40 ms` (bez pamięci podręcznej) / `1 ms` (pamięci podręcznej) Tor `223 ms` wyjście |
+
+> **Nota powtarzająca:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`) ogranicza każdy SID według pochodzenia z 60 do 300 g. Jeśli `verify_snort.ps1` jest uruchomiony ponownie wewnątrz tego okna, niektóre SID nie są zarejestrowane, a czek pokazuje AVSO. Odczekać 5 minut lub zresetować `SnortIDS` dla jasnego przejścia.
 
 ---
 
-## 7. Zarządzanie bezpiecznym kanałem ntfy i rotacja tematu
+## 7. ntfy Secure Channel Management and Topic Rotation
 
-Losowy temat o wysokiej entropii (`fortress-snort-<32 hex>`) jest szyfrowany przy użyciu **DPAPI (`LocalMachine`)** w pliku `C:\Snort\etc\notify.env` i nigdy nie jest zapisywany w logach ani w kodzie źródłowym.
+Wysoka entropia randomizowana (`fortress-snort-<32 hex>`) jest zaszyfrowana **DPAPI (`LocalMachine`)** w `C:\Snort\etc\notify.env` i nigdy nie jest zapisywana w logowaniu lub kodzie źródłowym.
 
-- **Wyświetlenie bieżącego adresu URL subskrypcji** (tylko administrator, w celu subskrypcji w aplikacji mobilnej `ntfy`):
+- **Sprawdź obecny URL subskrypcji** (tylko administrator, aby dodać kanał do aplikacji mobilnej `ntfy`):
 
   ```powershell
   powershell.exe -ExecutionPolicy Bypass -File C:\Snort\snort-notify.ps1 -ShowTopic
   ```
 
-- **Kryptograficzna rotacja tematu** (generuje nowy 128-bitowy temat, ponownie szyfruje `notify.env` i restartuje obserwatora):
+- **Obróć temat kryptycznie** (generuje nową 128- bitową refigurę `notify.env` i ponownie uruchamia obserwatora):
 
   ```powershell
   powershell.exe -ExecutionPolicy Bypass -File C:\Snort\snort-notify.ps1 -RotateTopic
@@ -155,7 +172,7 @@ Losowy temat o wysokiej entropii (`fortress-snort-<32 hex>`) jest szyfrowany prz
   Start-ScheduledTask -TaskName Snort_Notify_Watcher
   ```
 
-- **Wysłanie ręcznego testowego powiadomienia push:**
+- **Wyślij ręcznie Test:**
 
   ```powershell
   powershell.exe -ExecutionPolicy Bypass -File C:\Snort\snort-notify.ps1 -Test
@@ -163,16 +180,53 @@ Losowy temat o wysokiej entropii (`fortress-snort-<32 hex>`) jest szyfrowany prz
 
 ---
 
-## 8. Pełne wycofanie zmian
+## 8. Kierownik Snort (`GESTOR_SNORT.cmd` / `snort-manager.ps1`)
 
-Aby czysto usunąć integrację Snort (usługi, zaplanowane zadania, proces obserwatora, dodane wpisy w `PATH`, folder `C:\Snort` oraz przywrócić oryginalne pliki `watchdog.ps1` + `fortress.manifest.json`) bez naruszania `AdGuardHome`, `tor`, `GoodbyeDPI`, `WinDivert` ani `Npcap`:
+program konsoli z menu do obsługi Snort bez przypominania komend. W `GESTOR_SNORT.cmd` wzniesienie zamówień miotacza (UAC) i otwiera `snort-manager.ps1`. Obsługuje również tryb automatyzacji bezpośredniej:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 1
+powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 2 -Lineas 30
+powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 3 -Sid 1000090
+powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
+```
+
+| Opcja | Funkcja | Szczegóły |
+| :---: | :--- | :--- |
+| 1 | Ogólne | Usługi, proces `snort.exe` (PID, uptime, CPU, pamięć), `alert.ids`, 24-godzinne alarmy, zadania, zegarek, powiadomienia, rotacja i konfiguracja |
+| 2 | wpisy | SID (top 15) i ostatnie ostrzeżenia N z godziną, SID, protokołem i pochodzeniem → filtr docelowy `-Sid` i `-Lineas` |
+| 3 | Zasady i filtry | 55 zasad (SID, przegląd, protokół, wiadomość), 41 `event_filter` i szukać zasady SID |
+| 4 | Konfiguracja | Zmienne sieciowe, `checksum_mode`, `logdir`, `detection`, zawiera, 17 preprocesorów, pliki serwisowe i kluczowe |
+| 5 | Weryfikacja | Uruchom `verify_snort.ps1` (kompletny, bez ntfy, bez Loopbacka lub z `-TestRecovery`) |
+| 6 | Usługa | Zobacz status, start, stop lub reset `SnortIDS` |
+| 7 | Obrót | `alert.ids` status, `log\archive` archiwa i `snort.log.*` połowy `snort-logrotate.ps1 -Force` |
+| 8 | Powiadomienia | Status obserwatora, ostatnie linie rejestracji, test push, zobacz temat lub obróć temat |
+| 9 | Integralność | `integrity-check.ps1 -Verify` lub `test_fortress.ps1` |
+| 10 | Sprawozdanie | Genera `C:\Snort\log\informe-snort-<fecha>.txt` ze statusem, alarmami, przepisami, filtrami, konfiguracją, zadaniami i powiadomieniami |
+| 11 | Zadania | `Snort_*` i `AdGuardHome_Fortress_*` ze statusem, wydajnością końcową, wynikami i kolejną wydajnością |
+| 12 | Pomoc | Szczegółowy przewodnik po opcjach, plikach, zasadach, filtrach i rozwiązywaniu problemów |
+
+> Menedżer odczytuje tylko status i wpisy w opcjach informacyjnych. Opcje 5- 10 uruchamiają rzeczywiste działania (sprawdzanie, obsługa, rotacja, pchnięcie ntfy, integralność i raport). W przypadku powtórzenia kontroli w ciągu 5 minut, `event_filter` może podać AVIDOS.
+
+---
+
+## 9. Pełne cofnięcie
+
+Aby odinstalować integrację Snorta (usługi, zadania, proces obserwatora, dodane wejścia `PATH`, folder `C:\Snort` i przywrócić `watchdog.ps1` + `fortress.manifest.json`) bez dotykania `AdGuardHome`, `tor`, `GoodbyeDPI`, `WinDivert` i `Npcap`:
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 ```
 
----
-
 ## Aktualizacja v2.2.9
 
-To tłumaczenie opiera się na wersji 2.2.3 z lokalnej kopii zapasowej. Zmiany 2.2.4–2.2.9 (instalator z weryfikacją SHA-256/Authenticode, powiadomienia Snort fail-closed przez Tor, tolerancyjny failsafe DNS, 55 reguł Snort i 12 języków) opisano w [CHANGELOG.en.md](CHANGELOG.en.md) / [CHANGELOG.md](CHANGELOG.md).
+- `scripts/snort-notify.ps1` jest zamknięty `SNORT_NTFY_VIA_TOR=1` (bez bezpośredniego awaryjnego, ale `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`) z retard przez Tor, obrotowe SOCKS i backoff 60 s.
+- `scripts/snort-logrotate.ps1` purga login NSSM (zachowuje 10) i uszkodzony `snort-notify.log` `scripts/snort-health.ps1` i `scripts/watchdog.ps1` współdzielą `Global\FortressSnortService` mutax.
+- `1000103` (`dsize:>512`) oraz `1000110` - `1000112` (`pcre` dołączone do rzeczywistego rozszerzenia) normy zatwierdzone `snort -T`; `extras/snort/*.ps1` są `scripts/` opakowania `verify_snort.ps1` oraz `snort-manager.ps1` dopasowanie `jpscalero/snort-fortress` v1.1.1.0.
+
+## Aktualizacja v2.2.10
+
+- **`snort-notify.ps1`**: ACL `.curlcfg` plik tymczasowy z poprawnymi ASI (`S-1-5-18`, `S-1-5-32-544` oraz `S-1-5-19`) Jest stworzony pusty i oczyszczony `icacls` zweryfikowane przez `$LASTEXITCODE` i tylko wtedy są napisane URL / token. Plik zostaje usunięty z `finally`.
+- **`VER_SNORT.exe`**: Wizor WINforms `jpscalero/snort-fortress` v1.1.0 (bez Authenticode oraz `FileVersion 0.0.0.0`) nie są wspólnie rozmieszczane w `C:\Snort`. Emerytura i retencja z zewnętrznym oparciem. Stosowanie `COMPROBAR_SNORT.cmd` lub `GESTOR_SNORT.cmd` Jeśli chcesz dostać Visor, dostać go od `snort-fortress` Wypuścić.
+- **Legitymacyjne ostrzeżenia**: `1000060` (mDNS Irev4 / Irev6 od sąsiadów, takich jak `.93`, `.108`, `.115` lub miejscowe `fe80::...`), `1000061` / `1000062` / `1000070` podczas `verify_snort.ps1` (sondy testowe `.247`) i `1000105` (User- Agent) `curl` w testach) są oczekiwanymi wykrywaniami i nieprawidłowościami IRS. Host nie emituje LLMNR / NBT-NS / mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` in active i `Dnscache\Parameters\EnableMDNS=0`.
+-  **Parity**: `.gitattributes` Naprawiono `*.ps1`, `*.cmd` oraz `*.rules` w CRLF, `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` oraz `rules\local.rules` mają SHA- 256 identyczne z repozytorium.

@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $failed = 0
 $count = 0
-$files = @(Get-ChildItem -Path $root -Recurse -Filter '*.ps1' -File | Where-Object { $_.FullName -notmatch '\\\.git\\' })
+$files = @(Get-ChildItem -Path $root -Recurse -Filter '*.ps1' -File | Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|dist)[\\/]' })
 foreach ($f in $files) {
     $count++
     $tokens = $null

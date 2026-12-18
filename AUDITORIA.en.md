@@ -1,5 +1,5 @@
 # 🔍 Full Technical Audit — adguardhome-tor-dns-fortress
-> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.8) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
+> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.10) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
@@ -214,3 +214,16 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 - **Secrets**: passwords through an ephemeral file with exclusive ACL (no CLI arguments), immediate ACL on `PANEL-CREDENCIALES.txt` and `.env`, `-SkipEnvAcl` removed.
 - **Availability**: `failsafe-dns.ps1` uses a real UDP probe (`TimeoutMs=6500`), retries and service/SOCKS 9050 checks before emergency mode.
 - **Snort and quality**: tuned rules, rotated NSSM logs, watchdog/`Snort_Health` mutex, CI with universal BOM, blocking PSSA, links, version and i18n; 21 families in 12 languages.
+
+## Audit close-out v2.2.10 (2026-12-18)
+
+- **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` had an empty `Password:` due to a leftover `$Password` reference. Fixed with `$panelSecret`, memory clearing and `$LASTEXITCODE` verification after `icacls` before writing the password.
+- **`snort-notify.ps1`**: SID `S-1-5-32-519` does not exist on Windows; the `.curlcfg` ACL now uses `S-1-5-18:F` (SYSTEM), `S-1-5-32-544:F` (Administrators) and `S-1-5-19:R` (LOCAL SERVICE). The file is created empty, locked down and URL/token are written only if `icacls` returns 0; otherwise the file is removed and the send is aborted.
+- **Secrets and ACL**: `instalar-todo.ps1` and `preparar-config-inicial.ps1` check `$LASTEXITCODE` before writing secrets; `Save-NotifyEnv` follows the same pattern.
+- **Lint**: `tools/check-ps-syntax.ps1` and `tools/check-ps-param-collisions.ps1` exclude `.git`, `node_modules` and `dist`; `npm run lint:ps` exits 0 with `node_modules` present. PSSA and CI use the same filter.
+- **UX**: `test_fortress.ps1` adds `-Pause` and an automatic pause in interactive runs.
+- **i18n**: `check-i18n.py` forbids summaries, requires ≥80 % heading parity, length/paragraph ratio and current version in `README`, `AUDITORIA`, `CHANGELOG` and `RELEASE-NOTES`; 21/21 families fully translated into 12 languages and 12-language Wiki.
+- **Live operations (verified)**: `C:\AdGuardHome\AdGuardHome.exe` is **v1.0.2** (`--version`), SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`, `Valid` signature by `Adguard Software Limited`; the installer pins AdGuard Home **v1.0.0** (SHA-256 `538f3863...`) for reproducible releases. The difference is documented: the live disk has signed v1.0.2; a fresh install uses verified v1.0.0.
+- **`VER_SNORT.exe`**: unsigned WinForms viewer (`FileVersion 0.0.0.0`, SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`) from `jpscalero/snort-fortress` v1.1.0. Removed from `C:\Snort` after backup; the combined deployment uses `COMPROBAR_SNORT.cmd` and `GESTOR_SNORT.cmd`.
+- **Network alerts**: `1000060`/`1000061`/`1000062`/`1000070` in `alert.ids` are synthetic probes from `verify_snort.ps1` and mDNS from LAN neighbours (`192.168.0.93/.108/.115` and link-local IPv6 `fe80::...` from other hosts; this host has no link-local IPv6). `1000105` (curl User-Agent) comes from curl tests. Local hardening is applied: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` on active adapters and `Dnscache\Parameters\EnableMDNS=0`.
+- **EOL and hashes**: `.gitattributes` pins CRLF for `*.ps1`, `*.cmd` and `*.rules`; the 9 shared files in `C:\Snort` have identical SHA-256 (`match=True`).

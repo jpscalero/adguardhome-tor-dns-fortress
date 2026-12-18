@@ -1,212 +1,255 @@
-# Compatibilité par édition de Windows et par Ethernet
+# Compatibilité d'édition Windows et Ethernet
 
 [English](EDICIONES-WINDOWS.en.md) · [Español](EDICIONES-WINDOWS.md) · [Français](EDICIONES-WINDOWS.fr.md) · [Deutsch](EDICIONES-WINDOWS.de.md) · [Português](EDICIONES-WINDOWS.pt.md) · [Italiano](EDICIONES-WINDOWS.it.md) · [Polski](EDICIONES-WINDOWS.pl.md) · [Русский](EDICIONES-WINDOWS.ru.md) · [中文](EDICIONES-WINDOWS.zh.md) · [العربية](EDICIONES-WINDOWS.ar.md) · [Ελληνικά](EDICIONES-WINDOWS.el.md) · [Svenska](EDICIONES-WINDOWS.sv.md)
 
-Ce document explique quels modules de la forteresse sont activés sous **Windows Home, Pro, Education et Enterprise**, ce qui est ignoré sur chacune d'elles et si tout fonctionne lorsque la machine est connectée par **câble Ethernet** plutôt qu'en Wi-Fi.
+Ce document explique quels modules de forteresse sont activés dans * * Windows Home,
+Pro, éducation et entreprise
+L'ordinateur est connecté par câble **Ethernet** au lieu du WiFi.
 
-> **Résumé :** le cœur DNS/Tor/pare-feu/failsafe/watchdog est identique sur toutes les éditions. Ce qui change, c'est le durcissement natif de Windows pouvant être ajouté par-dessus. Home reste sur le profil de base ; Pro, Education et Enterprise ajoutent des modules d'audit et des vérifications, jamais le blocage automatique d'applications.
+> **Sommaire:** le noyau de chien DNS / Tor / pare-feu / panne / montre est identique du tout
+> éditions. Ce qui change est le dashing natif de Windows qui peut être
+> ajouter ci-dessus. La maison reste dans le profil de base Pro, Education et Entreprise
+> ajouter des modules d'audit et de vérification, jamais automatique
+> demandes.
 
 ---
 
-## 1. Comment l'édition est détectée
+## 1. Comment détecter un problème
 
-L'installateur lit l'édition réelle dans le registre Windows et calcule un profil :
+L'installateur lit le problème réel du registre Windows et calcule un profil:
 
 ```powershell
-# See the profile without changing anything
+# Ver el perfil sin cambiar nada
 powershell -ExecutionPolicy Bypass -File scripts\windows-edition.ps1
 ```
 
-La détection utilise :
+La détection utilise:
 
 - `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\EditionID`
 - `ProductName`, `DisplayVersion`, `CurrentBuildNumber` et `UBR`
 - `[Environment]::Is64BitOperatingSystem`
 
-Éditions reconnues :
+Publications signalées:
 
-| Édition de Windows | EditionID habituel | Profil | Niveau (Tier) |
+| Édition Windows | Édition régulière | Profil | Niveau |
 |---|---|---|---|
-| Home / Core / Single Language | `Core`, `CoreN`, `CoreSingleLanguage`, `CoreCountrySpecific` | Home | 1 |
-| Pro | `Professional`, `ProfessionalN` | Pro | 2 |
-| Pro for Workstations | `ProfessionalWorkstation` | Pro | 2 |
-| Pro Education | `ProfessionalEducation` | Pro | 2 |
-| Education | `Education`, `EducationN` | Education | 3 |
-| Enterprise | `Enterprise`, `EnterpriseN` | Enterprise | 4 |
-| Enterprise LTSC | `EnterpriseS`, `EnterpriseSN` | Enterprise | 4 |
-| IoT Enterprise | `IoTEnterprise`, `IoTEnterpriseS` | Enterprise | 4 |
-| Windows Server | `ServerStandard`, `ServerDatacenter`, etc. | Enterprise | 4 (non pris en charge officiellement) |
-| Édition inconnue | — | Home (minimum) | 1 |
+| Accueil / Core / Langue unique | `Core`, `CoreN`, `CoreSingleLanguage`, `CoreCountrySpecific` | Sommaire | 1 |
+| Pour | `Professional`, `ProfessionalN` | Pour | 2 |
+| Pro pour les postes de travail | `ProfessionalWorkstation` | Pour | 2 |
+| Éducation pro | `ProfessionalEducation` | Pour | 2 |
+| Éducation | `Education`, `EducationN` | Éducation | 3 |
+| Entreprise | `Enterprise`, `EnterpriseN` | Entreprise | 4 |
+| Entreprise LTSC | `EnterpriseS`, `EnterpriseSN` | Entreprise | 4 |
+| IdO Entreprise | `IoTEnterprise`, `IoTEnterpriseS` | Entreprise | 4 |
+| Serveur Windows | `ServerStandard`, `ServerDatacenter`, etc. | Entreprise | 4 (non officiellement soutenu) |
+| Édition inconnue | — | Accueil (minimum) | 1 |
 
-`Windows 10` et `Windows 11` sont distingués par le numéro de build (`22000` ou supérieur correspond à Windows 11). La version (`22H2`, `23H2`, `24H2`, `26H2`...) est affichée mais ne modifie pas le profil : ce qui fait foi, c'est l'édition et les capacités réelles du système.
+`Windows 10` et `Windows 11` se distinguent par une construction (`22000` ou plus)
+Windows 11). La version (`22H2`, `23H2`, `24H2`, `26H2`...) est affichée mais ne le fait pas
+modifier le profil: Ce qu'il commande est l'édition réelle et les capacités du système.
 
-### Forcer un profil
+### Construire un profil
 
-Un profil spécifique peut être demandé pour des tests ou une installation contrôlée :
+Un profil en béton peut être demandé pour tester ou pour une installation contrôlée:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1 -EditionProfile Home
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Edition Enterprise
 ```
 
-Le forçage **n'invente pas de capacités** : si un Windows Home est forcé en Enterprise, les modules que Home ne prend pas en charge sont toujours ignorés. Le profil forcé décide uniquement quels modules disponibles sont tentés.
+Forzar **n'invente pas de capacités**: si une maison Windows est forcée à Enterprise,
+les modules que Home ne supporte pas sont toujours omis. Le profil forcé décide seulement
+ce que les modules disponibles sont destinés.
 
-De plus, un profil demandé **ne dépasse jamais l'édition réelle** : le `Tier` effectif est plafonné au niveau détecté et le profil s'affiche sous la forme `Enterprise (forced, limited to Advanced)`. De cette façon, chaque machine bloque les profils qui ne lui correspondent pas, même si l'option est passée manuellement :
+De plus, un profil **demandé n'excède jamais le problème réel de**: `Tier` efficace
+les coupes au niveau et au profil détectés apparaissent sous le nom d'Enterprise
+limité à avancé) C'est comme ça que chaque ordinateur bloque ses profils.
+ont été remplacés par le texte suivant:
 
-| Édition réelle | Profils exécutables | Profils plafonnés |
+| Édition actuelle | Profils que vous pouvez exécuter | Profilés coupés |
 |---|---|---|
-| Home | Home (Basique) | Pro, Education et Enterprise |
-| Pro | Home et Pro (jusqu'à Avancé) | Education et Enterprise |
-| Education | Home, Pro et Education (jusqu'à Education) | Enterprise |
-| Enterprise | Tous (jusqu'à Enterprise) | — |
+| Sommaire | Accueil (Basique) | Pro, éducation et entreprise |
+| Pour | Accueil et Pro (jusqu'à avancé) | Éducation et entreprises |
+| Éducation | Accueil, pro et éducation (jusqu'à l'éducation) | Entreprise |
+| Entreprise | Tous (jusqu'à la Société) | — |
 
-Pour le vérifier sans rien modifier :
+Pour vérifier sans rien changer:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Edition Enterprise -DryRun
 ```
 
-Sur une machine Home, Pro ou Education, la sortie affichera `EnterpriseReport: Not available on this Windows edition` ainsi qu'un `Tier` plafonné dans l'en-tête du profil.
+Sur un ordinateur Home, Pro ou Education la sortie affichera 'EntrepriseRapport: Numéro
+disponible dans ce numéro de Windows ` y ` Tier 'coup en haut de
+profil.
 
 ---
 
-## 2. Matrice des modules
+## 2. Matrice de modules
 
-Légende : ✅ appliqué ou vérifié ; — ignoré.
+Légende: ✅ est appliqué ou vérifié; - Ça a été omis.
 
-| Module | Home | Pro | Education | Enterprise | Ce qu'il fait |
+| Module | Sommaire | Pour | Éducation | Entreprise | Que fait-elle? |
 |---|:---:|:---:|:---:|:---:|---|
-| **Cœur DNS/Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, `.onion` DNSPort, filtres, cache, pare-feu antifuite, failsafe, watchdog, DoH du navigateur et ACL de `.env`. |
-| **Journalisation du pare-feu** | — | ✅ | ✅ | ✅ | Active la journalisation des paquets bloqués sur les profils Domaine/Privé/Public. |
-| **Journalisation du client DNS** | — | ✅ | ✅ | ✅ | Active le canal `Microsoft-Windows-DNS-Client/Operational` pour les diagnostics. |
-| **Defender en audit** | — | ✅ | ✅ | ✅ | ASR, Network Protection et Controlled Folder Access en mode **audit**, sans bloquer d'applications. |
-| **App Control/WDAC** | — | ✅ | ✅ | ✅ | Vérifie la présence de stratégies `.cip` actives ; ne les modifie pas. |
-| **BitLocker** | — | ✅ | ✅ | ✅ | Vérifie l'état du chiffrement ; n'active pas BitLocker et ne génère pas de clés. |
-| **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | Vérifie si les fonctionnalités sont disponibles ; ne les installe pas. |
-| **AppLocker** | — | — | ✅ | ✅ | Vérifie le service et les stratégies ; ne bloque pas d'applications. |
-| **Credential Guard** | — | — | ✅ | ✅ | Vérifie VBS/Credential Guard ; ne modifie pas le démarrage. |
-| **Application Guard** | — | — | ✅ | ✅ | Vérifie si la fonctionnalité est installée ; ne l'active pas. |
-| **Rapport Enterprise** | — | — | — | ✅ | Génère `edition-hardening.report.json` avec tous les états et l'audit. |
+| **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, filtres, cache, pare-feu anti-évasion, Failsafe, chien de montre, navigateur DoH et ACL `.env`. |
+| **Fiche pare-feu** | — | ✅ | ✅ | ✅ | Il active l'enregistrement des paquets bloqués dans les profils Domain / Private / Public. |
+| **enregistrement client DNS** | — | ✅ | ✅ | ✅ | Il active le canal `Microsoft-Windows-DNS-Client/Operational` pour le diagnostic. |
+| **Défendre dans** Audit | — | ✅ | ✅ | ✅ | ASR, Protection réseau et accès contrôlé au dossier en mode audit ****, sans bloquer les applications. |
+| Contrôle de l'application **/ WDAC** | — | ✅ | ✅ | ✅ | Vérifiez les politiques actives de `.cip` Ne les modifiez pas. |
+| **BitLocker** | — | ✅ | ✅ | ✅ | Vérifiez que l'état du chiffre n'active pas BitLocker ou ne génère pas de clés. |
+| **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | Vérifiez si les caractéristiques sont disponibles Ne les mettez pas en place. |
+| **AppLocker** | — | — | ✅ | ✅ | Vérifier le service et les politiques ne bloque pas les applications. |
+| **Protection créative** | — | — | ✅ | ✅ | VBS / Crète Guard vérifier Il ne change pas son départ. |
+| **Application Guard** | — | — | ✅ | ✅ | Vérifiez si la fonctionnalité est installée Ne l'allumez pas. |
+| **Rapport sur les entreprises** | — | — | — | ✅ | Génére `edition-hardening.report.json` avec tous les états et audit. |
 
-### Pourquoi Home n'embarque pas les modules de Pro
+### Pourquoi Home ne porte pas les modules de Pro
 
-Ce n'est pas une limitation artificielle : Windows Home n'inclut pas l'éditeur de stratégie de groupe locale (`gpedit.msc`), AppLocker, Credential Guard, BitLocker complet, Hyper-V ni Windows Sandbox. Il ne prend pas non plus en charge les règles ASR de Defender avec la même couverture que Pro/Enterprise. Le cœur de la forteresse ne dépend d'aucun de ces éléments, donc Home fonctionne parfaitement avec le profil de base.
+Ce n'est pas une limitation artificielle. Windows Home n'inclut pas l'éditeur de directive
+local (`gpedit.msc`), AppLocker, Creative Guard, BitLocker complet, Hyper-V
+Ou Windows Sandbox. Elle n'accepte pas non plus les règles de défense de l'ASR avec les mêmes
+couvrir ce Pro / Enterprise. Le noyau de la forteresse ne dépend de rien de tout
+Cela, donc Home fonctionne parfaitement avec le profil de base.
 
-### Pourquoi Pro n'embarque pas AppLocker ni Credential Guard
+### Pourquoi Pro n'a pas d'AppLocker et une Garde Crétale
 
-Microsoft réserve AppLocker et Credential Guard à **Education et Enterprise**. Pro dispose bien d'App Control/WDAC, BitLocker, Hyper-V, Sandbox et des règles ASR/NP/CFA en audit ; c'est pourquoi son profil est « Avancé », et non « Enterprise ».
+Microsoft Reserve AppLocker et Creative Guard pour **Éducation et Entreprise**.
+Pro a des règles de contrôle de l'application / WDCA, BitLocker, Hyper-V, Sandbox et ASR / NP / FCA
+C'est pourquoi son profil est « avancé », pas « entreprise ».
 
-Controlled Folder Access existe également sous Home, mais le module d'audit est activé à partir de Pro afin de ne pas modifier le profil de base de Home. Il n'est activé en mode blocage sur aucune édition.
+L'accès au dossier contrôlé existe également à la maison, mais le module de vérification
+activé de Pro pour éviter de changer le profil de base de Home. Pas activé
+bloquant le mode sans problème.
 
-### Ce qui est réellement appliqué
+### Ce qui s'applique vraiment
 
-- **Journalisation du pare-feu** : modifie `LogBlocked` et la taille maximale du journal. La valeur précédente est enregistrée pour `-Undo`.
-- **Journalisation du client DNS** : active un canal d'événements. Le fait qu'il était actif ou non est enregistré pour `-Undo`.
-- **Defender en audit** : si Defender est actif, ajoute des règles ASR en `AuditMode`, active Network Protection en mode audit (`2`) et Controlled Folder Access en mode audit (`2`). Il ne passe **rien** en mode blocage.
-- **AppLocker, App Control/WDAC, Credential Guard, BitLocker, Hyper-V, Sandbox et Application Guard** : lecture seule. Leur état est signalé et n'est pas modifié.
-- **Rapport Enterprise** : JSON contenant le profil, les modules appliqués, les modules ignorés, les relevés et les avertissements.
+- **Registre des pare-feu**: changements `LogBlocked` et taille maximale du log. Être
+enregistrer la valeur ci-dessus pour `-Undo`.
+- Enregistrement **DNS Client**: active un canal événementiel. Il garde sa place s'il était
+pour `-Undo`.
+- **Défendre dans la vérification**: Si Defender est actif, ajoutez des règles ASR à
+`AuditMode`, protection réseau activée en mode audit (`2`) et contrôlée
+Accès au dossier en mode audit (`2`). **Aucun** ne met rien en bloc.
+- * * AppLocker, contrôle d'application / WDCA, Protection créative, BitLocker, Hyper-V, Sandbox et
+Protection des demandes * *: Je lis juste. Il a été signalé et son statut est inchangé.
+- **Rapport sur les entreprises**: JSON avec profil, modules appliqués, modules
+et les avertissements.
 
 ---
 
-## 3. Ce qui change sur chaque édition
+## 3. Ce qui change à chaque problème
 
-### Windows Home — Profil de base
+### Maison Windows - Profil de base
 
-- Cœur complet : DNS local, Tor, DoH, `.onion`, filtres, pare-feu, failsafe, watchdog, DoH du navigateur et ACL des identifiants.
-- Aucun module d'audit Windows.
-- C'est le profil recommandé pour les machines personnelles : moins de surface de modification et les mêmes garanties DNS.
+- Noyau complet: DNS local, Tor, DoH, `.onion`, filtres, pare-feu, défaillance,
+regarder chien, navigateur DoH et les identifiants ACL.
+- Pas de modules d'audit Windows.
+- C'est le meilleur profil pour l'équipement domestique: moins de zone de changement et
+les mêmes garanties DNS.
 
-### Windows Pro — Profil avancé
+### Windows Pro - Profil avancé
 
-- Tout ce qui est dans Home.
-- Journalisation du pare-feu et du client DNS pour diagnostiquer les blocages.
-- Audit Defender (ASR/NP/CFA) sans blocage.
-- Vérifications App Control/WDAC, BitLocker et Hyper-V/Sandbox.
+- Tout le truc de la maison.
+- Enregistrement des clients Firewall et DNS pour diagnostiquer les blocs.
+- Vérification de la défense non verrouillée (ASR / NP / FCA).
+- Contrôle App / WDAC, BitLocker et Hyper-V / Sandbox vérifications.
 
-### Windows Education — Profil Education
+### Windows Education - Profil de l'éducation
 
-- Tout ce qui est dans Pro.
-- Vérifications AppLocker, Credential Guard et Application Guard.
-- Utile sur les machines éducatives qui disposent déjà de stratégies d'applications.
+- Tout ce truc de Pro.
+- Vérifications d'AppLocker, Creative Guard et Application Guard.
+- Utile dans les équipes éducatives où des politiques d'application existent déjà.
 
-### Windows Enterprise — Profil Enterprise
+### Windows Enterprise - Profil d'entreprise
 
-- Tout ce qui est dans Education.
-- Rapport consolidé `edition-hardening.report.json`.
-- Affiche l'état de l'audit avancé et de chaque fonctionnalité.
-- N'active pas AppLocker/WDAC/Credential Guard automatiquement : en entreprise, ces stratégies doivent être déployées via Intune/GPO et testées au préalable.
+- Toute l'histoire de l'éducation.
+- Rapport de synthèse `edition-hardening.report.json`.
+- Il montre l'état d'avancement de la vérification et toutes les capacités.
+- Ne pas activer automatiquement AppLocker / WDCA / Creative Guard: avec une entreprise qui
+les politiques doivent être déployées avec Intune / GPO et testées plus tôt.
 
 ### Éditions spéciales
 
-- **Pro for Workstations** : mêmes capacités que Pro pour la forteresse.
-- **Pro Education** : traitée comme Pro ; AppLocker/Credential Guard ne sont pas garantis.
-- **Enterprise LTSC / IoT Enterprise** : profil Enterprise ; certaines fonctionnalités facultatives (Application Guard, Store) peuvent ne pas être installées. Le rapport l'indique comme `not found`.
-- **Windows Server** : détectée comme Enterprise, mais le projet est conçu pour Windows 10/11 de bureau. GoodbyeDPI et les modules de bureau ne sont pas garantis.
+- **Pro pour les postes de travail**: les mêmes compétences que Pro pour la forteresse.
+- **Pro Education**: Il est traité comme Pro. AppLocker / Creative Guard sont manquants
+garantie.
+- **Entreprise LTSC / IoT Entreprise**: Profil de l'entreprise
+En option (Application Guard, Store) ne peut pas être installé. Le rapport
+Des réformes comme `no encontrado`.
+- **Serveur Windows**: a été détecté comme Enterprise mais le projet a été pensé
+pour Windows 10 / 11 bureau. GoodbyeDPI et ses modules ne sont pas garantis
+Bureau.
 
 ---
 
-## 4. Comment c'est appliqué et annulé
+## 4. Comment il est appliqué et inversé
 
-L'installateur appelle automatiquement :
+L'installateur appelle automatiquement:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Edition Auto
 ```
 
-Pour voir ce qu'il ferait sans rien modifier :
+Pour voir ce que je ferais sans rien changer:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -DryRun
 ```
 
-Si vous préférez installer uniquement le cœur sans toucher au durcissement natif, utilisez `install_fortress.ps1 -SkipEditionHardening`. L'installateur simplifié ne le fait pas par défaut : sous Home il n'y a pas de modules supplémentaires et sous Pro/Enterprise ils sont appliqués en mode audit.
+Si vous préférez installer seulement le noyau et ne pas toucher le durcissement natif, utilisez
+`install_fortress.ps1 -SkipEditionHardening`. L'installateur facile ne se fait pas par
+défaut: Chez Home il n'y a pas de modules supplémentaires et chez Pro / Enterprise ils sont appliqués à
+Vérification.
 
-Pour annuler les modifications du pare-feu, du client DNS et de Defender :
+Pour inverser les défis du pare-feu, DNS Client et Defender:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Undo
 ```
 
-L'état d'origine est enregistré dans :
+L'état original est enregistré à:
 
 ```text
 C:\AdGuardHome\edition-hardening.state.json
 ```
 
-Le rapport lisible par machine est enregistré dans :
+Le rapport lisible par machine est enregistré à:
 
 ```text
 C:\AdGuardHome\edition-hardening.report.json
 ```
 
-`DESINSTALAR.cmd` exécute également `-Undo` automatiquement. Si une modification ne peut pas être annulée, il conserve le fichier d'état pour réessayer et avertit l'utilisateur.
+`DESINSTALAR.cmd` exécute également le `-Undo` automatiquement. Si quelque chose ne change pas
+Il peut être inversé, conserve le fichier d'état pour réessayer et avertit.
 
 ---
 
-## 5. Est-ce que tout fonctionne par Ethernet ?
+## 5. Tout fonctionne pour Ethernet?
 
-**Oui.** Le cœur de la forteresse fonctionne de la même manière par câble Ethernet qu'en Wi-Fi. Aucune fonctionnalité ne dépend de l'adaptateur sans fil :
+**Oui.** Le noyau de forteresse fonctionne aussi bien avec le câble Ethernet qu'avec
+WiFi. Aucune fonction dépendant de l'adaptateur sans fil:
 
-| Composant | Dépendance à Ethernet |
+| Composante | Unité Ethernet |
 |---|---|
-| AdGuard Home | Écoute sur `127.0.0.1:53` et `::1:53` ; ne dépend pas de l'interface physique. |
-| Tor SOCKS5 | Écoute sur `127.0.0.1:9050` ; le trafic sort par la connexion active, qu'elle soit Ethernet ou Wi-Fi. |
-| Tor DNSPort | Écoute sur `127.0.0.1:5350` ; résout `.onion` sans dépendre de l'interface. |
-| Pare-feu antifuite | Bloque les ports sortants 53/UDP, 53/TCP, 853/TCP et 5353/UDP ; s'applique à toutes les interfaces. |
-| Failsafe | Configure les adaptateurs physiques actifs, Ethernet inclus. |
-| Watchdog | Inclut `Ethernet` dans la synchronisation d'IP locale si le service LAN est activé. |
-| GoodbyeDPI | Fonctionne au niveau de WinDivert ; ne distingue pas Ethernet du Wi-Fi. |
-| DoH du navigateur | C'est une stratégie du navigateur ; elle ne dépend pas du réseau. |
+| AdGuard Home | Écouter à `127.0.0.1:53` et `::1:53` Cela ne dépend pas de l'interface physique. |
+| Tor SOCKS5 | Écouter le trafic `127.0.0.1:9050` passe par une connexion active, que ce soit Ethernet ou WiFi. |
+| Tor DNSPort | Écouter à `127.0.0.1:5350` Solves `.onion` sans dépendre de l'interface. |
+| Pare-feu anti-évasion | Il bloque les ports sortants 53 / UDP, 53 / TCP, 853 / TCP et 5353 / UDP. application à toutes les interfaces. |
+| Échec | Configurez des adaptateurs physiques actifs incluant Ethernet. |
+| chien de garde | Inclure `Ethernet` dans la synchronisation IP locale si le service LAN est activé. |
+| GoodbyeDPI | Il fonctionne au niveau WinDivert. ne distingue pas Ethernet du WiFi. |
+| Navigateur DoH | C'est une directive du navigateur. Ça ne dépend pas du réseau. |
 
-### Comment l'installateur configure Ethernet
+### Comment configurer l'installateur Ethernet
 
-1. Énumère les adaptateurs via `Get-NetAdapter` dont l'état est `Up`.
-2. Exclut ceux qui semblent être virtuels/Hyper-V.
-3. Définit `127.0.0.1` comme DNS IPv4 sur chaque adaptateur physique actif.
-4. Vide le cache DNS.
-5. Le failsafe vérifie toutes les deux minutes et rétablit `127.0.0.1` si le DHCP ou un VPN l'a modifié.
+1. Nommé avec `Get-NetAdapter` avec le statut `Up`.
+2. Exclut ceux qui semblent virtuels / Hyper-V.
+3. Il place `127.0.0.1` comme IPv4 DNS dans chaque adaptateur physique actif.
+4. Purger le cache DNS.
+5. Failsafe vérifie toutes les deux minutes et remet `127.0.0.1` si DHCP ou
+Un VPN a été transformé.
 
-Vérification manuelle :
+Contrôle manuel:
 
 ```powershell
 Get-NetAdapter | Format-Table Name, Status, InterfaceDescription
@@ -217,37 +260,56 @@ Resolve-DnsName github.com -Server 127.0.0.1
 Test-NetConnection 127.0.0.1 -Port 9050
 ```
 
-Si l'adaptateur Ethernet apparaît avec `127.0.0.1`, le DNS passe bien par la forteresse.
+Si l'adaptateur Ethernet apparaît avec `127.0.0.1`, le DNS passe
+force.
 
-### Cas particuliers à connaître
+### Cas particuliers que vous devez connaître
 
-1. **Seul un adaptateur virtuel est actif** (Hyper-V, VPN, Docker, WSL) : l'installateur exclut les adaptateurs virtuels. S'il n'y a aucun adaptateur physique `Up`, le DNS n'est pas configuré automatiquement. Branchez le câble ou configurez le DNS manuellement.
-2. **Ethernet avec portail captif ou 802.1X** : le DNS peut être défini sur `127.0.0.1` avant votre authentification. Si le portail ne se charge pas, déconnectez-vous puis reconnectez-vous ; le failsafe rétablira la configuration. Vous pouvez aussi exécuter `COMPROBAR.cmd` pour voir l'état.
-3. **IPv6** : l'installateur configure le DNS IPv4 (`127.0.0.1`). AdGuard écoute sur `::1`, mais Windows ne reçoit pas automatiquement `::1` comme DNS IPv6. Sur un réseau **IPv6 uniquement**, vous devez l'ajouter manuellement :
+1. **Il n'y a qu'un seul adaptateur virtuel activé** (Hyper-V, VPN, Docker, WSL): et
+installateur exclut les virtuels. S'il n'y a pas d'adaptateur physique `Up`, nous ne
+Configuration DNS automatiquement. Connectez le câble ou configurez le DNS à la main.
+2. **Ethernet avec portail captif ou 802.1X**: DNS peut rester avec `127.0.0.1`
+avant que je vous authentifie. Si le portail ne se charge pas, déconnecter et se reconnecter
+Failsecure restaurera la configuration. Vous pouvez aussi courir
+`COMPROBAR.cmd` pour le statut.
+3. **IPv6**: L'installateur met en place DNS IPv4 (`127.0.0.1`). AdGuard écoute à
+`::1` mais Windows ne reçoit pas `::1` comme DNS IPv6 automatiquement. Un réseau
+**IPv6 -seulement** doit être ajouté à la main:
    ```powershell
    Set-DnsClientServerAddress -InterfaceAlias "Ethernet" -AddressFamily IPv6 -ServerAddresses "::1"
    ```
-   Sur les réseaux double pile (dual-stack) normaux, IPv4 fonctionne et les règles de pare-feu bloquent le DNS IPv6 direct afin qu'il n'y ait aucune fuite.
-4. **Routeur distribuant son propre DNS** : l'installateur modifie le DNS **de ce PC**, pas celui du routeur. Les autres appareils du réseau local continueront d'utiliser le DNS du routeur. Pour protéger tout le réseau local, le routeur doit pointer vers AdGuard Home ; cela sort du cadre de ce dépôt.
-5. **Plusieurs cartes à la fois** (Ethernet + Wi-Fi) : le DNS est configuré sur toutes les cartes physiques actives. Il n'y a aucun conflit : elles pointent toutes vers le même AdGuard local.
-6. **VPN tiers** : le failsafe agit sur les adaptateurs physiques ; les adaptateurs virtuels du VPN sont laissés de côté. Si le VPN modifie le DNS de l'adaptateur physique et qu'AdGuard répond, le failsafe le remet à `127.0.0.1` car les règles antifuite bloquent le DNS externe. Si vous voulez que le VPN utilise AdGuard, configurez également le DNS du VPN sur `127.0.0.1`.
+Sur les réseaux dual-stop réguliers, IPv4 fonctionne et bloque les règles pare-feu
+DNS IPv6 directement pour qu'il n'y ait pas de fuite.
+4. Routeur **avec son propre DNS**: L'installateur modifie le DNS * * de ceci
+PC * *, pas celui du routeur. D'autres périphériques LAN continueront d'utiliser DNS
+Le routeur. Pour protéger l'ensemble du réseau local, le routeur doit cibler AdGuard Home.
+C'est en dehors de ce dépôt.
+5. **Plusieurs cartes à la fois** (Ethernet + WiFi): DNS sont mis en place
+Des physiciens actifs. Pas de conflit: Ils pointent tous vers le même AdGuard local.
+6. **VPN de tiers**: L'échec agit sur les adaptateurs physiques. et
+Les adaptateurs VPN virtuels sont éteints. Si VPN change DNS de
+adaptateur physique et AdGuard répond, Failsafe retourne à `127.0.0.1`
+Parce que les règles anti-évasion bloquent le DNS externe. Si vous voulez utiliser VPN
+AdGuard met également en place le VPN DNS à `127.0.0.1`.
 
 ---
 
 ## 6. Questions rapides
 
-**La version Home perd-elle des fonctionnalités de confidentialité ?** Non. Elle perd les modules de durcissement natifs de Windows dont Home ne dispose pas (AppLocker, Credential Guard, BitLocker, Hyper-V, etc.), mais elle conserve l'ensemble du cœur DNS/Tor/pare-feu/failsafe/watchdog.
+**Home perd des fonctions de confidentialité?** No. Perdre des modules de durcissement natifs
+Windows que la maison n'a pas (AppLocker, Creative Guard, BitLocker, Hyper-V,
+) mais conserve tout le noyau DNS / Tor / pare-feu / panne / chien de garde.
 
-**Enterprise est-elle plus sûre pour la forteresse ?** Elle ajoute de l'audit et de la visibilité, pas davantage d'anonymat DNS. L'anonymat dépend de Tor et de la configuration d'AdGuard, qui sont identiques sur toutes les éditions.
+**Entreprise est-elle plus sûre pour le fort?** Ajouter audit et visibilité,
+Plus d'anonymat DNS. L'anonymat dépend de Tor et de la configuration de
+AdGuard, c'est pareil dans tous les numéros.
 
-**AppLocker est-il activé sous Enterprise ?** Pas automatiquement. Seul son état est vérifié. Activer AppLocker sans stratégie testée peut empêcher les programmes de s'ouvrir.
+**AppLocker est-il activé chez Enterprise?** Non automatiquement. Vérifie sa
+État. Activer AppLocker sans une politique éprouvée peut les empêcher d'ouvrir des programmes.
 
-**Puis-je utiliser Ethernet et le Wi-Fi en même temps ?** Oui. Les deux adaptateurs physiques actifs pointent vers `127.0.0.1` ; le trafic DNS local atteint toujours AdGuard.
+**Puis-je utiliser Ethernet et WiFi à la fois?** Oui. Les deux adaptateurs physiques actifs
+pointe à `127.0.0.1` le trafic local DNS arrive toujours à AdGuard.
 
-**Le watchdog modifie-t-il l'IP de `bind_hosts` si je change de réseau ?** Uniquement si vous avez ajouté une IP locale (LAN) à `bind_hosts` dans `AdGuardHome.yaml`. Par défaut, le modèle écoute uniquement sur le loopback et ne nécessite aucune synchronisation d'IP.
-
----
-
-## Mise à jour v2.2.9
-
-Cette traduction est basée sur la version 2.2.3 conservée dans la sauvegarde locale. Les nouveautés 2.2.4–2.2.9 (installateur vérifié SHA-256/Authenticode, notifications Snort fail-closed via Tor, failsafe DNS tolérant, 55 règles Snort et 12 langues) sont détaillées dans [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md).
+**Do Watchdog changer l'IP de `bind_hosts` si le réseau change?** Seulement si ajouté
+un réseau local IP vers `bind_hosts` à `AdGuardHome.yaml`. Par défaut, le modèle écoute
+uniquement au loopback et ne nécessite pas de synchronisation IP.

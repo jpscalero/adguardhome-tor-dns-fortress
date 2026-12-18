@@ -91,6 +91,10 @@ function New-EphemeralSecretFile {
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($p, '', $utf8)
     & icacls $p /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        try { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+        throw ('No se pudo aplicar la ACL restrictiva al fichero efimero (icacls salio con codigo {0}).' -f $LASTEXITCODE)
+    }
     [System.IO.File]::WriteAllText($p, $Secret, $utf8)
     return $p
 }

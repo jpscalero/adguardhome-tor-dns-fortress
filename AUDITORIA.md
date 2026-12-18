@@ -1,7 +1,7 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
-> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.8) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
+> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.10) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global
 Todos los hallazgos críticos (C1 a C7) y de mejora (M1 a M20) han sido completamente subsanados. Los scripts de PowerShell cuentan con codificación UTF-8 con BOM y pasan la verificación de sintaxis con 0 errores en PowerShell 5.1 y 7; la plantilla maestra enruta el 100% del tráfico DNS upstream a través del proxy SOCKS5 de Tor; el arbitraje del puerto 53 opera con lista blanca estricta; los clientes Node.js implementan agentes HTTP dedicados, gestión de señales y backoff; y la documentación incluye políticas de seguridad, riesgos operativos y changelog formal.
@@ -208,3 +208,16 @@ Revisión del IDS Snort 2.9.20 en producción y corrección de la verificación,
 - **Secretos**: contraseñas por fichero efímero con ACL exclusiva (sin argumentos CLI), ACL inmediata en `PANEL-CREDENCIALES.txt` y `.env`, sin `-SkipEnvAcl`.
 - **Disponibilidad**: `failsafe-dns.ps1` usa sonda UDP real (`TimeoutMs=6500`), reintentos y comprobación de servicio/SOCKS 9050 antes de la emergencia.
 - **Snort y calidad**: reglas afinadas, logs NSSM rotados, mutex watchdog/`Snort_Health`, CI con BOM universal, PSSA bloqueante, enlaces, versión e i18n; 21 familias en 12 idiomas.
+
+## Cierre de auditoría v2.2.10 (2026-12-18)
+
+- **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` contenía `Password:` vacío por una referencia residual a `$Password`. Corregido con `$panelSecret`, limpieza en memoria y comprobación de `$LASTEXITCODE` tras `icacls` antes de escribir la contraseña.
+- **`snort-notify.ps1`**: el SID `S-1-5-32-519` no existe en Windows; la ACL del `.curlcfg` usa ahora `S-1-5-18:F` (SYSTEM), `S-1-5-32-544:F` (Administradores) y `S-1-5-19:R` (SERVICIO LOCAL). El fichero se crea vacío, se blinda y solo se escriben URL/token si `icacls` devuelve 0; si falla se borra y se aborta el envío.
+- **Secretos y ACL**: `instalar-todo.ps1` y `preparar-config-inicial.ps1` verifican `$LASTEXITCODE` antes de escribir secretos; `Save-NotifyEnv` aplica el mismo patrón.
+- **Lint**: `tools/check-ps-syntax.ps1` y `tools/check-ps-param-collisions.ps1` excluyen `.git`, `node_modules` y `dist`; `npm run lint:ps` sale con 0 con `node_modules` presente. PSSA y CI usan el mismo filtro.
+- **UX**: `test_fortress.ps1` añade `-Pause` y pausa automática en ejecuciones interactivas.
+- **i18n**: `check-i18n.py` prohíbe resúmenes, exige paridad de secciones ≥80 %, ratio de longitud/párrafos y versión actual en `README`, `AUDITORIA`, `CHANGELOG` y `RELEASE-NOTES`; 21/21 familias traducidas íntegramente en 12 idiomas y Wiki en 12 idiomas.
+- **Operación en vivo (verificado)**: `C:\AdGuardHome\AdGuardHome.exe` es **v1.0.2** (`--version`), SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`, firma `Valid` de `Adguard Software Limited`; el instalador fija AdGuard Home **v1.0.0** (SHA-256 `538f3863...`) por pin reproducible de la release. Se documenta la diferencia: en disco hay v1.0.2 firmada; una instalación nueva usa v1.0.0 verificada.
+- **`VER_SNORT.exe`**: visor WinForms sin firma (`FileVersion 0.0.0.0`, SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`) procedente de `jpscalero/snort-fortress` v1.1.0. Se retiró de `C:\Snort` tras respaldarlo; en el despliegue conjunto se usan `COMPROBAR_SNORT.cmd` y `GESTOR_SNORT.cmd`.
+- **Alertas de red**: `1000060`/`1000061`/`1000062`/`1000070` observadas en `alert.ids` son sondas sintéticas de `verify_snort.ps1` y mDNS de vecinos de la LAN (`192.168.0.93/.108/.115` y link-local IPv6 `fe80::...` de otros equipos; el host no tiene IPv6 link-local). `1000105` (User-Agent `curl`) corresponde a pruebas con `curl`. El hardening local está aplicado: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` en adaptadores activos y `Dnscache\Parameters\EnableMDNS=0`.
+- **EOL y hashes**: `.gitattributes` fija CRLF para `*.ps1`, `*.cmd` y `*.rules`; los 9 ficheros compartidos con `C:\Snort` tienen SHA-256 idéntico (`match=True`).

@@ -6,6 +6,20 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.10] - 2026-12-18
+
+### Corregido (auditoría de cierre)
+
+- **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` escribía `Password:` vacío porque la línea 164 seguía usando `$Password` (eliminada al migrar a `-InputFile`). Ahora usa `$panelSecret`, limpia la variable en memoria justo después de escribir el fichero y comprueba `$LASTEXITCODE` tras `icacls` (si falla la ACL, borra el fichero y aborta antes de escribir la contraseña).
+- **`scripts/snort-notify.ps1`**: sustituido el SID inexistente `S-1-5-32-519` por `S-1-5-32-544:F` (Administradores) en la ACL del fichero temporal `.curlcfg`. El fichero se crea vacío, se blinda con `icacls` y solo se escriben URL/token si `$LASTEXITCODE` es 0; si no, se borra y se devuelve `acl-failed`. `Save-NotifyEnv` verifica también la ACL antes de escribir `notify.env`.
+- **`scripts/instalar-todo.ps1` y `scripts/preparar-config-inicial.ps1`**: toda llamada a `icacls` sobre ficheros efímeros o `.env` comprueba `$LASTEXITCODE` antes de escribir secretos.
+- **`tools/check-ps-syntax.ps1` y `tools/check-ps-param-collisions.ps1`**: excluyen `.git`, `node_modules` y `dist`, por lo que `npm run lint:ps` devuelve 0 con dependencias instaladas. La CI aplica el mismo filtro al parseo, BOM y PSScriptAnalyzer.
+- **`scripts/test_fortress.ps1`**: nuevo parámetro `-Pause` y pausa final automática en ejecuciones interactivas (fuera de `COMPROBAR.cmd`/npm) para leer el resumen 28/28 antes de que se cierre la ventana elevada.
+- **`tools/check-i18n.py` anti-stub**: prohíbe marcadores de resumen, exige paridad de secciones `##` (≥80 %), longitud y párrafos reales frente al español y comprueba que `README`, `AUDITORIA`, `CHANGELOG` y `RELEASE-NOTES` anuncian la versión actual en los 12 idiomas.
+- **Traducciones completas**: reemplazados los 36 resúmenes `de`/`el`/`sv` por traducciones íntegras de las 12 familias y actualizadas las variantes `fr`/`zh`/`ru`/`pt`/`pl`/`it`/`ar` congeladas en 2.2.3; `README.en.md` recomienda `INSTALAR-TODO.cmd`; `AUDITORIA*.md` actualizada a v2.2.10.
+- **Wiki**: 12 idiomas completos para todas las páginas técnicas (sin portadas resumen de 22 líneas), con barra selectora, Mermaid y enlaces internos validados.
+- **Paridad y operación**: `.gitattributes` fija `*.ps1`, `*.cmd` y `*.rules` en CRLF y los hashes SHA-256 de `C:\Snort` coinciden al 100 % con el repo; `VER_SNORT.exe` (visor WinForms de `jpscalero/snort-fortress` v1.1.0, sin firma) se retiró de `C:\Snort` tras respaldarlo y se documenta; manifiesto regenerado con `C:\AdGuardHome\AdGuardHome.exe` v1.0.2 (firma válida de Adguard Software Limited) y se documenta la diferencia con el pin del instalador v1.0.0.
+
 ## [2.2.9] - 2026-12-18
 
 ### Corregido (seguridad y privacidad)

@@ -1,141 +1,131 @@
-# Was diese Festung NICHT schützt
+# Das schützt diese Festung NICHT
 
 [English](LIMITS.en.md) · [Español](LIMITS.md) · [Français](LIMITS.fr.md) · [Deutsch](LIMITS.de.md) · [Português](LIMITS.pt.md) · [Italiano](LIMITS.it.md) · [Polski](LIMITS.pl.md) · [Русский](LIMITS.ru.md) · [中文](LIMITS.zh.md) · [العربية](LIMITS.ar.md) · [Ελληνικά](LIMITS.el.md) · [Svenska](LIMITS.sv.md)
 
-Dokument für technische Ehrlichkeit. Wenn Sie hier etwas überrascht, hat die
-README mehr versprochen, als die Software leisten kann. Jede Grenze nennt die
-Gegenmaßnahme, die heute im Repository verfügbar ist.
+Ein Dokument der technischen Ehrlichkeit. Wenn dich etwas hier überrascht, hat dich Readme.
+Mehr verkauft, als die Software geben kann. Jedes Limit beinhaltet eine Minderung
+Heute im Repository verfügbar.
 
-## 1. Das Ziel sieht Sie weiterhin
+## 1. Das endgültige Ziel sieht dich immer wieder
 
-Tor verbirgt Ihre IP vor dem Resolver und den Zwischenknoten, aber **die Website,
-die Sie besuchen, erkennt Sie trotzdem**: angemeldete Sitzung, Cookies,
-Browser-Fingerabdruck, Zeitzone, Sprache. Wenn Sie Ihr E-Mail-Konto über Tor
-öffnen, weiß das Konto, wer Sie sind.
+Tor verbirgt Ihre IP vor dem Resoler und Middlees, aber * *
+Dass Sie verbunden sind, identifiziert Sie als * *: Login, Cookies, Fingerabdruck
+Browser, Zeitzone, Sprache. Wenn sie in ihre e-mail mit tor einsteigen, weiß die e-mail.
+Wer du bist.
 
-- Gegenmaßnahme: `scripts/harden-browser-privacy.ps1` aktiviert
-  `privacy.resistFingerprinting` in Firefox (einheitlicher Fingerabdruck,
-  Zeitzone UTC, Sprache en-US), isoliert Cookies und deaktiviert WebRTC;
-  Chrome/Edge blockieren Cookies von Drittanbietern. Trotzdem **identifiziert
-  eine angemeldete Sitzung Sie**: nutzen Sie ein Profil ohne Konten zum Surfen
-  und ein anderes für E-Mail.
+- Minderung: `scripts/harden-browser-privacy.ps1` aktiviert
+`privacy.resistFingerprinting` in Firefox (einheitlicher Fingerabdruck, Zeitzone)
+UTC und Sprache bei -US), isoliert Cookies und deaktiviert WebRTC. Chrome / Edge Block
+Cookies von Drittanbietern. Dennoch identifiziert **eine erste Sitzung Sie**: Verwendung
+ohne Konten für das Browsen und ein anderes Profil für Post.
 
-## 2. Der DoH-Resolver sieht Ihre Abfragen (und `privacy` zeigt sie dem ISP)
+## 2. Der DoH-Resoler sieht Ihre Anfragen (und `privacy` setzt sie der IAPA aus)
 
-Das Standardprofil `tor` sendet DNS an **Quad9 (`9.9.9.9`/`149.112.112.112`)**
-mit **Cloudflare (`1.1.1.1`/`1.0.0.1`)** als Ausweichweg, per DoH über die lokale
-Brücke und Tor (*EDNS0 Padding* RFC 8467 in 128-Byte-Blöcken, ohne eigenen
-`User-Agent`-Header und mit `IsolateSOCKSAuth`-Rotation; nur auf Quad9
-einstellbar über `DOH_UPSTREAMS` oder `--upstream`). Quad9/Cloudflare sehen Ihre
-echte IP nicht und verknüpfen lange Sitzungen nicht leicht, sehen aber die
-abgefragten Domains in diesem Circuit. Die Brücke löst keine Namen außerhalb von
-Tor auf und nutzt keinen direkten Ausweichweg: fällt sie aus, schlägt DNS
-geschlossen fehl.
+Das Standard-`tor`-Profil sendet DNS an **Quad9 (`9.9.9.9` / `149.112.112.112`)**
+mit Rückenlehne **Cloudflare (`1.1.1.1` / `1.0.0.1`)** by DoH durch lokale Brücke
+und Tor (mit *EDNS0, das* RFC 8467 in 128 Byte Blöcken ohne Header pflastert)
+`User-Agent` unique und `IsolateSOCKSAuth` rotation konfigurierbar nur für Quad9 von
+`DOH_UPSTREAMS` oder `--upstream`. Quad9 / Cloudfrare sehen Ihre tatsächliche IP oder Ihren Link nicht
+einfache lange Sitzungen, aber sie beobachten die dabei konsultierten Domains
+Schaltung. Die Bridge löst keine Namen außerhalb von Tor und verwendet kein direktes Fallback: Ja.
+Er ist unten, DNS ist geschlossen.
 
-- Gegenmaßnahme gegen DoH-Dritte: Profil `privacy` mit **eigenem rekursiven
-  Unbound** (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), das
-  von der Wurzel mit lokalem DNSSEC auflöst und an keinen DoH-Anbieter
-  delegiert. Auch `.onion` über `DNSPort` (ohne Dritte).
-- **Echter Kompromiss des Profils `privacy`**: Unbound stellt die Abfragen an
-  Wurzel, TLD und Autoritäten direkt per **`53/UDP` im Klartext (ohne Tor)**,
-  daher **können Ihr ISP und das Zwischennetz die abgefragten Namen sehen**
-  (teilweise gemildert durch `qname-minimisation`). Wenn Ihre Priorität ist, die
-  Abfragen vor dem ISP zu verbergen, nutzen Sie **`tor`**; wenn Ihre Priorität
-  ist, konzentrierte DoH-Resolver zu vermeiden, nutzen Sie **`privacy`**. Der
-  Wechsel ist umkehrbar.
+- Dritte Minderung DoH: `privacy` Profil mit * * Unbound rekursiv
+seine eigene * * (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), dass
+von der Wurzel mit dem lokalen DNSSEC und delegiert nicht an einen DoH-Lieferanten.
+Auch `.onion` by `DNSPort` (ohne Dritte).
+- **Tatsächliche Profilverpflichtung `privacy`**: Unbound führt Konsultationen mit
+root, TLD und autoritative direkt durch **`53/UDP` in clear (ohne Tor)**,
+damit **Ihr IAPA- und Zwischennetzwerk die konsultierten Namen** beobachten kann
+(teilweise abgeschwächt durch `qname-minimisation`) Wenn Ihre Priorität zu verbergen ist
+Konsultationen mit Ihrem IAPA, verwenden Sie das **`tor`** Profil. Wenn Ihre Priorität ist zu vermeiden
+Konzentrierte DoH Lösungen, verwenden **`privacy`**. Die Veränderung ist reversibel.
 
-## 3. Der AI-Wächter sendet Domains an Google (Modus `full`)
+## 3. Der AI-Sentinel sendet Domains an Google (`full`-Modus)
 
-`ai_dns_guard.js` fragt die Gemini-API, um zu bestätigen, ob eine Domain bösartig
-ist. Im Modus `full` **verlässt die verdächtige Domain den Rechner**. Das ist der
-größte Kompromiss des Designs, deshalb gibt es `AI_MODE`:
+`ai_dns_guard.js` Überprüfen Sie die API von Gemini, um zu bestätigen, ob eine Domain
+Das ist schlecht. Im `full` **-Modus verlässt die verdächtige Domäne das**-Gerät. Das ist er.
+größeres Design-Engagement und deshalb gibt es `AI_MODE`:
 
-| Modus | Was gesendet wird | Wann nutzen |
+| Modus | Was gesendet wurde | Wann zu verwenden |
 |---|---|---|
-| `off` | Nichts | Maximale Privatsphäre; nur lokale Heuristiken |
-| `aggregate` (Standard) | Gesalzener Hash des Apex, Entropie und Beacon-Statistik | Täglicher Einsatz |
-| `local` | Nichts; ein lokales Modell entscheidet auf `127.0.0.1:11434` (Ollama) | Wer GPU/RAM hat |
-| `full` | Vollständige Domain | Fehlersuche oder maximale Erkennung |
+| `off` | Nichts. | Maximale Privatsphäre nur lokale Heuristiken |
+| `aggregate` (standardmäßig) | Hash mit Spitzensalz, Entropie und Beacon-Statistik | Tägliche Verwendung |
+| `local` | Nichts. entscheidet über ein lokales Modell bei `127.0.0.1:11434` (Olama) | Wer hat GPU / RAM |
+| `full` | Vollständige Domain | Ausscheidung oder maximale Detektion |
 
-- Praktische Folge: in `aggregate` kann das Modell die Domain nicht sehen, daher
-  sinkt die Trefferquote. Lokale Regeln gleichen das aus. Mit `AI_USE_TOR=1`
-  (standardmäßig aktiv) laufen die Gemini-Aufrufe über Tor SOCKS5 (`9050`) im
-  *fail-closed*-Modus, damit Ihre echte IP nicht zu Google geht, und die
-  Geheimnisse in `config/.env` können mit `scripts/protect-env-secrets.ps1`
-  (Windows DPAPI) verschlüsselt werden.
+- Praktisches Verhalten: beim `aggregate`-Modell kann auch keine Domain sehen
+Dass die Erfolgsquote sinkt. Es wird durch lokale Regeln kompensiert. mit `AI_USE_TOR=1`
+(Standard-Asset), Geminis Anfragen kommen von Tor SOCKS5 (`9050`)
+im *Fail-closed*-Modus, um zu vermeiden, dass Ihre tatsächliche IP Google und die Geheimnisse unter
+`config/.env` kann in Ruhe mit `scripts/protect-env-secrets.ps1` kodiert werden
+(Windows DPAPI).
 
-## 4. DNSSEC hängt vom Upstream ab
+## 4. DNSSEC ist abhängig von Upstream
 
-`enable_dnssec: true` sorgt dafür, dass AdGuard Home Antworten ohne gültige
-Validierung als fehlerhaft markiert, aber **die Validierung macht der Resolver
-darüber**. Im Profil `tor` validieren Quad9/Cloudflare; die Brücke leitet nur das
-DO-Bit und die Antworten unverändert weiter. Im Profil `privacy` validiert
-Unbound DNSSEC lokal von der Wurzel. Enthaltene Prüfung: `dnssec-failed.org` muss
-abgelehnt werden.
+`enable_dnssec: true` macht AdGuard Home Zeichen als schlechte Antworten
+ohne gültige Validierung, aber die **-Validierung erfolgt durch den**-Top-Resoler. In
+Das `tor`-Profil validiert Quad9 / CloudFlare; Die Brücke sendet nur das Bit DO und
+Antworten, ohne sie zu berühren. In der `privacy` Profil, Unbound gültig DNSSEC
+lokal von der Wurzel. Prüfung einschließlich: `dnssec-failed.org` sollte
+abgelehnt.
 
-## 5. Lecks, die die Festung nicht kontrolliert
+## 5. Fumps, die das Fort nicht kontrolliert
 
-- **Eigener DoH des Browsers**: Chrome, Edge und Firefox können ihren eigenen DoH
-  aktivieren und AdGuard umgehen. Gegenmaßnahme in
-  `scripts/harden-browser-doh.ps1`.
-- **Anwendungen mit eingebautem DNS**: einige Clients (Spiele, kommerzielle VPNs,
-  bestimmte Sicherheitssoftware) lösen selbst auf. Die Firewall-Regeln blockieren
-  `53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` und Port `443`
-  TCP/UDP direkt zu bekannten öffentlichen DoH-Resolvern (`1.1.1.1`, `8.8.8.8`,
-  `9.9.9.9`, `94.140.14.14` usw.), decken aber keine unbekannten DoH-Dienste
-  hinter einem Proxy oder einer beliebigen Domain auf `443` ab.
-- **IPv6**: mit `aaaa_disabled: true` werden AAAA-Lecks vermieden, auf Kosten von
-  reinen IPv6-Diensten. Ist der IPv6-Stack aktiv, wird IPv6-DNS auf den
-  Nicht-Loopback-Schnittstellen mit IP auf `::1` gesetzt; mit
-  `DisabledComponents=255` wird nur IPv4 konfiguriert und es gibt keine
-  IPv6-Adressen, die lecken können. Dokumentiert in
-  `docs/DNS-ALL-INTERFACES-2026-11-28.md`.
+- **DoH Browser eigenen**: Chrome, Edge und Firefox können ihre eigenen aktivieren
+DoH und überspringen AdGuard. Mitigation bei `scripts/harden-browser-doh.ps1`.
+- **** integrierte DNS-Anwendungen: einige Kunden (Spiele, kommerzielles VPN,
+einige Sicherheitssoftware) unabhängig lösen. Die Firewall Regeln
+`53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` und
+`443` TCP / UDP Port direkt zu bekannten öffentlichen DoH Auflösung
+(`1.1.1.1`, `8.8.8.8`, `9.9.9.9`, `94.140.14.14` usw.), jedoch nicht
+DoH-Dienste unbekannt nach einem beliebigen Proxy oder einer Domäne bei `443`.
+- **IPv6**: mit `aaaa_disabled: true` werden durch AAAA auf Kosten von
+Aufbrechen von IPv6-only-Diensten. Wenn der IPv6-Stack aktiviert ist, wird das IPv6-DNS
+liegt bei `::1` an No-Loopback-Schnittstellen mit IP; mit
+`DisabledComponents=255` setzt nur IPv4 und es gibt keine IPv6-Adressen, die
+kann durchgesickert sein. Dokumentiert bei `docs/DNS-ALL-INTERFACES-2026-11-28.md`.
 
-## 6. Latenz und Anonymität streiten sich
+## 6. Latenz und Anonymitätskampf
 
-Jede kalte Abfrage durchläuft drei Tor-Sprünge, bevor sie DoH erreicht. Auf einem
-echten Rechner gemessen: 200-500 ms kalt, 2-3 ms aus dem Cache, `google 204` in
-0,2-0,5 s. Wer „sofortiges und anonymes DNS“ verspricht, lügt bei einem von
-beiden.
+Jede kalte Beratung kreuzt drei Sprünge von Tor, bevor sie DoH erreicht. Messung am
+tatsächliche Ausrüstung: 200-500 m kalt, 2-3 m Cache, `google 204` bei 0,2-0,5 g. Ja.
+Jemand verspricht "Momentan und anonym DNS", sie liegen bei einem von ihnen.
 
-## 7. Kein Schutz bei kompromittiertem Host
+## 7. Kein Schutz vor einem engagierten Gastgeber
 
-Gibt es Malware mit Administratorrechten, **kann sie** Watchdog, Firewall-Regeln
-und Dienst abschalten: ein Administrator hat das letzte Wort. Diese Festung
-schützt die **DNS-Ebene**, sie ersetzt kein EDR.
+Wenn es Malware mit Administratorrechten gibt, **kann** Abschalten des
+Watch Dog, Firewall Regeln und Service: Ein Administrator hat den letzten
+Wort. Diese Festung schützt das **DNS Kap**, ersetzt keinen EDR.
 
-- Umgesetzte Gegenmaßnahme (`scripts/protect-fortress.ps1`, `watchdog-guard.ps1`,
-  `integrity-check.ps1`): schreibgeschützte ACL, automatische Wiederherstellung
-  der Dienste, Watchdog alle 5 Minuten, Wächter alle 10 Minuten, eingehende
-  Regeln und SHA256-Manifest mit Wiederherstellung. Das erhöht den Aufwand und
-  schließt triviale Wege; es stoppt keinen Angreifer mit voller Kontrolle über
-  den Kernel.
-- `scripts/harden-network-protocols.ps1` deaktiviert LLMNR, NetBIOS über TCP/IP,
-  WPAD und SMBv1: das schließt Namensvergiftung und NTLM-Relay im LAN. Es schützt
-  nicht, wenn der Router kompromittiert ist.
-- **Passive Prüfung mit Snort IDS (`scripts/setup-snort.ps1`)**: erkennt Scans,
-  SSH/RDP-Zugriffe, DNS/DoT-Lecks und mDNS/LLMNR/WPAD-Verkehr am physischen
-  Adapter, arbeitet aber **im passiven IDS-Modus (Warnung, keine Inline-
-  Blockierung)**; in Wi-Fi ohne *Monitor Mode* verwirft die 802.11-Firmware
-  Unicast-Verkehr zwischen anderen Rechnern im LAN, und `127.0.0.1`-Verkehr
-  läuft über `\Device\NPF_Loopback`.
-- Was der Kern bringt: der Wächter erkennt DGA und Beaconing, und das Failsafe
-  verhindert, dass ein Ausfall Sie ohne Netz lässt.
+- Mitigation implementiert (`scripts/protect-fortress.ps1`, `watchdog-guard.ps1`),
+`integrity-check.ps1`: Ungelesene ACL, automatische Wiederherstellung von
+Dienstleistungen, Watch Dog mit Wiederholung alle 5 Minuten, Wache alle 10 Minuten,
+Eingehende Regeln und manifestieren SHA256 mit Wiederherstellung. Loan Up und Close
+triviale Wege; Er stoppt einen Angreifer nicht mit vollständiger Kernelkontrolle.
+- `scripts/harden-network-protocols.ps1` deaktiviert LLMNR, NetBIOS über TCP / IP,
+WPAD und SMBv1: Close Name Poisoning und NTLM Relais an das LAN.
+Es schützt nicht, wenn der Router engagiert ist.
+- **Passive Überwachung mit Snort-IDs (`scripts/setup-snort.ps1`)**: erkennt
+Scans, SSH / RDP-Zugriffe, DNS / DoT und Traffic mDNS / LLMNR / WPAD bei
+Ein physischer Adapter, aber **arbeitet im passiven IDS-Modus (Alert, blockiert nicht inline)**
+bei Wi-Fi ohne *Monitor Mode*, Firmware 802.11 Traffic Unicast zwischen
+andere LAN-Ausrüstung und Verkehr `127.0.0.1` zirkuliert durch `\Device\NPF_Loopback`.
+- Was der Kern bringt: Der Sentinel erkennt DGA und Beaconing und Failsafe
+Halte einen Sturz davon ab, dein Netz zu brechen.
 
 ## 8. Bekannte Nebenwirkungen
 
-- Deaktiviertes `SharedAccess` (nötig, um Port 53 freizugeben) **bricht den
-  mobilen Hotspot von Windows**. USB-Tethering funktioniert weiter.
-- Captive Portals (Hotels, Flughäfen, Universitätscampus) und VPNs, die mit
-  `:53`-Blockierung / *Kill-Switch* nicht umgehen können, können das Netz kappen,
-  bis die Festung kurz pausiert wird (Überwachungsaufgaben +
-  `scripts/failsafe-dns.ps1 -Restore`); die Schritt-für-Schritt-Anleitung steht in
-  [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.de.md#nutzung-in-universitäten-firmen-und-mit-vpn).
-- Mit aktivem `safe_search` sind Suchen designbedingt gefiltert.
+- `SharedAccess` deaktiviert (notwendig für freien Port 53) * * Port brechen
+Windows Mobile Access Point * *. Das USB-Tipping bleibt funktionsfähig.
+- Captive Portale (Hotels, Flughäfen, Universitätscampus) und VPNs
+Inkompatibel mit `:53` / *Kill-Switch* Blockade kann das Netzwerk bis zu
+Temporäre Pause der Festung (Überwachungsaufgaben + `scripts/failsafe-dns.ps1 -Restore`)
+Überprüfen Sie das Schritt-für-Schritt-Verfahren bei [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.de.md#nutzung-an-universitäten-arbeitsplätzen-und-mit-vpn).
+- Wenn `safe_search` aktiviert ist, werden Suchanfragen durch Design durchgesickert.
 
-## 9. Rechtlicher Rahmen
+## 9. Rechtlicher Anwendungsbereich
 
-Diese Software vermeidet Zensur und schützt die DNS-Privatsphäre. Die Nutzung
-liegt in der Verantwortung der Person, die sie installiert, und in einigen
-Ländern ist die Umgehung von Netzwerkkontrollen geregelt. Es wird keine Garantie
-gegeben: siehe `LICENSE`.
+Diese Software verhindert Zensur und schützt die Privatsphäre von DNS. Die Verwendung von
+In einigen Ländern ist die
+Netzwerkkontrollen sind geregelt. Keine Sicherheiten angeboten: Siehe `LICENSE`.

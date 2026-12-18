@@ -19,7 +19,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.tor
-    image: fortress-tor:2.2.9
+    image: fortress-tor:2.2.10
     container_name: fortress-tor
     restart: unless-stopped
     read_only: true

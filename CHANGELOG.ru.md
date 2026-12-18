@@ -1,310 +1,705 @@
-# Журнал изменений
+# Изменить
 
 [English](CHANGELOG.en.md) · [Español](CHANGELOG.md) · [Français](CHANGELOG.fr.md) · [Deutsch](CHANGELOG.de.md) · [Português](CHANGELOG.pt.md) · [Italiano](CHANGELOG.it.md) · [Polski](CHANGELOG.pl.md) · [Русский](CHANGELOG.ru.md) · [中文](CHANGELOG.zh.md) · [العربية](CHANGELOG.ar.md) · [Ελληνικά](CHANGELOG.el.md) · [Svenska](CHANGELOG.sv.md)
 
-Все заметные изменения в этом проекте будут задокументированы в этом файле.
+Все заметные изменения в проекте будут задокументированы в этом файле.
 
-Формат основан на [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-и проект придерживается принципов [Семантического версионирования](https://semver.org/spec/v2.0.0.html).
+Формат основан на [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0/), и этот проект придерживается [Semantic Version](https://semver.org/spec/v2.0.0.html).
+
+## [2.2.10] - 2026-12-18
+
+### Исправлено (закрытый аудит)
+
+-  **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` Я написал `Password:` Линия 164 все еще используется `$Password` (от миграции к `-InputFile` Теперь используйте `$panelSecret` очистить переменную в памяти сразу после записи файла и проверить `$LASTEXITCODE` после `icacls` (если ACL не работает, удалите файл и прекратите запись пароля).
+- **`scripts/snort-notify.ps1`**: Заменить несуществующий `S-1-5-32-519` SID `S-1-5-32-544:F` (Администраторы) в ACL файла времени `.curlcfg`. Файл создается пустым, с `icacls` и только URL / токен, если `$LASTEXITCODE` равен 0. В противном случае он удаляется и возвращается `acl-failed`. `Save-NotifyEnv` также проверяет ACL перед написанием `notify.env`.
+- **`scripts/instalar-todo.ps1` и `scripts/preparar-config-inicial.ps1`**: Любой звонок в `icacls` об эфемерных файлах или `.env` проверяет `$LASTEXITCODE` перед написанием секретов.
+- **`tools/check-ps-syntax.ps1` и `tools/check-ps-param-collisions.ps1`**: Они исключают `.git`, `node_modules` и `dist`, и поэтому `npm run lint:ps` возвращает 0 с установленными зависимостями. IQ применяет тот же фильтр к парсею, BOM и PSScriptAnalyzer.
+- **`scripts/test_fortress.ps1`**: новый параметр `-Pause` и автоматическая финальная пауза при интерактивных исполнениях (вне `COMPROBAR.cmd`/npm) для чтения резюме 28/28 до закрытия поднятого окна.
+- **`tools/check-i18n.py` анти-стуб**: `##` (≥ 80%), длина и фактические абзацы по сравнению с испанским и проверки, что `README`, `AUDITORIA`, `CHANGELOG` и `RELEASE-NOTES` были объявлены с текущей версией на всех 12 языках.
+-  **Полный перевод** Заменить 36 тезисов `de` / `el` / `sv` Полный перевод 12 семейств и актуальные варианты `fr` / `zh` / `ru` / `pt` / `pl` / `it` / `ar` Заморожено в 2.2.3 `README.en.md` рекомендовать `INSTALAR-TODO.cmd`; `AUDITORIA*.md` Обновлено до v2.2.10.
+- **Wiki**: 12 полных языков для всех технических страниц (без 22 строки) с выбранной строкой, русалкой и действительными внутренними ссылками.
+- **Паритет и операция**: `.gitattributes` устанавливает `*.ps1`, `*.cmd` и `*.rules` в CRLF и SHA-256 Hashes `C:\Snort` на 100% совпадают с Rep. `VER_SNORT.exe` (Visor WinForms of `jpscalero/snort-fortress` v1.1.0, без подписи) был отозван из `C:\Snort` после поддержки и документа. Реформированный коллектор с `C:\AdGuardHome\AdGuardHome.exe` v1.0.2 (действительный знак Adcare Software Limited) и документирование разницы с помощью установочного штыря v1.0.0.
+
+## [2.2.9] - 2026-12-18
+
+### Исправлено (безопасность и конфиденциальность)
+
+- **`scripts/snort-notify.ps1` Неудачный - закрытый**: с активным `ViaTor` больше не производит `https-direct` бесшумный запасной вариант (фактическая утечка IP в `ntfy`Прямая отправка требует явного `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1` Если Тор провалится, `[WARN]` с кодом и выдающимися событиями с ограниченной попыткой повторения (`--max-time 8`), Socks randomized credential (`IsolateSOCKSAuth`) и 60 г охлаждения регистрируются с выдающимся кодом и событием. `config/.env.example` документ `SNORT_NTFY_STRICT_TOR=1`.
+- **Криптографически проверенный установщик ()`scripts/descargar-componentes.ps1`)**Сообщенные версии и SHA-256AdGuard Home v1.0.0, Tor Expert Bundy 16.0.4, GoodbyeDPI 0.2.2) и Authenticode подтверждение истинности `AdGuardHome.exe` (`Adguard Software Limited`) более твердым перед снятием или развертыванием любого несоответствия с кодом 1.
+- **Zero Hidden онлайн команды**: `instalar-todo.ps1`, `asistente-adguard.ps1` и `preparar-config-inicial.ps1` получают эфемерный пароль файла с ACL `SYSTEM` / `Administradores`, уничтоженным в `finally`. `PANEL-CREDENCIALES.txt` и `.env` рождаются с ограниченным ACL. Он удаляет `-SkipEnvAcl`.
+- **Стабильность (`scripts/failsafe-dns.ps1`)**Реальный UDP DNS с `TimeoutMs=6500` (больше, чем `upstream_timeout`несколько раундов с `ProbeAttempts` / `ProbeDelaySeconds` и дополнительную проверку обслуживания и SOCKS 9050 перед открытием анти-побега правил.
+- **Унифицированный Snort**: `1000103` (`dsize:>512`) и `1000110` - `1000112` (`pcre` обязательные для фактического продления) правила `snort-logrotate.ps1` NSSM (консервирует 10) и сломанный `snort-notify.log` мутекс `Global\FortressSnortService` между `watchdog.ps1` и `snort-health.ps1` `setup-snort.ps1` регистры `Snort_Health` и `AdminOnly=1` в Npcap `extras/snort/*` есть `scripts/` обертки `verify_snort.ps1` и `snort-manager.ps1` согласованный с `jpscalero/snort-fortress` v1.1.0.
+- **CI и PSSA**: Универсальный BOM UTF-8, `PSAvoidUsingPlainTextForPassword`/`PSAvoidAssignmentToAutomaticVariable`/`PSPossibleIncorrectComparisonWithNull`/`PSReviewUnusedParameter` на 0, `tools/check-version.py`, `tools/check-links.py` и `tools/check-i18n.py` интегрированы.
+- **Документация**: Реакционные ссылки (`ROADMAP`, `LIMITS`), последовательная версия 2.2.9 и **охватывают 12 языков** в 21 семействе документальных фильмов и в Вики.
+
+## [2.2.8] - 2026-12-18
+
+### исправленный
+
+- **`scripts/test_fortress.ps1` Без администратора создавались ложные баги (коммит) `e3487c3`)**Когда бежит от невозвышенного PowerShell консоль, `C:\AdGuardHome`Защищенный ACL не читал и не консультировался с «Отклоненным доступом», а Suite помечался 21 / 28, даже если оборудование было в порядке (AVSO при проверке 14 «Незащищенная задача» без обнаруживаемых задач). `AdGuardHome.exe` Ошибка при проверке 20 `Get-Acl` / Recovery FAILED at check 21 with "altered pits" FAILED at check 23 with "stop bridge"). Теперь скрипт проверяет, работает ли он как Администратор (`WindowsPrincipal.IsInRole`) и, если нет, повторно реагирует на повышенное окно с ОАК (`Start-Process -Verb RunAs`, `-NoExit` для сохранения выходного сигнала) и заканчивается кодом 1. если возвышение отменено, указывается использование `COMPROBAR.cmd` или PowerShell Проверь 16 использований. `$env:FORTRESS_DIR` (по умолчанию) `C:\AdGuardHome`) и `Test-Path -LiteralPath... -ErrorAction SilentlyContinue` чтобы избежать аборта по разрешению. `COMPROBAR.cmd`.
+
+### Проверить
+
+- **Реальное оборудование (2026-12-18)**С высоким шрифтом, `test_fortress.ps1` **28 / 28** и `integrity-check.ps1 -Verify` **49 неизмененных файлов** `integrity-check.ps1 -Create` регенерированный `fortress.manifest.json` и `config\baseline` После развертывания `C:\AdGuardHome\test_fortress.ps1`CI и CodeQL зеленый `main` (`e3487c3`).
+
+## [2.2.7] - 2026-12-18
+
+### Добавлено
+
+- **23 новые местные правила (`SID 1000090` - `1000112` Rev (1)**: SSH gross force (`1000090`) и RDP (`1000091`), общее сканирование портов (`1000092`), SYN (`1000093`) и Flood ICMP (`1000094`) против защищенной машины, удаленный доступ извне LAN (`1000095`); Интернет-расходы Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP / UPnP (`1000100`) и VNC (`1000104`); бэкдор порт / C2 исходящий (`1000101`) и иннинги (`1000102`); высокий (`1000103`); пользователи `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) и `Go-http-client` (`1000109`); Загружает `.exe` (`1000110`), `.ps1` (`1000111`) и `.bat` (`1000112`) по HTTP. Всего: **55 управляет** в `config/local.rules` и `extras/snort/local.rules`.
+- **Snort IDS Manager`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: консольная программа с 12 опциями (статус, оповещения, правила и поиск по SID, конфигурация, проверка, сервис, ротация, ntfy уведомления, целостность, полный отчет, задачи и подробная помощь) и `-Opcion N` непосредственно с `-Lineas`, `-Sid` и `-VerifyArgs`.
+- Антишумовые фильтры **для новых правил** `extras/snort/threshold.append` и `C:\Snort\etc\threshold.conf` ограничивают каждый новый IAD по источнику (60 г для `1000090` - `1000095`, 120 г для `1000096` - `1000112`).
+- **Multicast local at `HOME_NET`**: `config/snort.conf.template` использует `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]` так, что LAN SSDP/UPnP не совпадает с `!$HOME_NET` и не обозначает правило `1000100`.
+
+### исправленный
+
+- **Ложный положительный SSDP / UPnP**: Правило `1000100` обозначало местный трафик на `239.255.255.250:1900`. Включив `224.0.0.0/4` в `HOME_NET`, прекратите оповещение о законном мультикасте.
+
+### Проверить
+
+-  **Snort 2.9.20 в производстве (2026-12-18)**: `snort -T` Хорошо **55 Правила**; `SnortIDS` `Running` Сообщение о реальной стрельбе `1000090` (Грубая сила SSH в Loopback) `1000101` (порт 4444), `1000105` (User-agent curl) и `1000110` (скачать) `.exe` SSDP больше не генерирует оповещения `1000100`; `verify_snort.ps1` **28/28 OK** и непосредственно протестированный менеджер (варианты 1-4, 10-12) и с интерактивным меню.
+
+## [2.2.6] - 2026-12-18
+
+### исправленный
+
+- **Мониторинг Snort с помощью Rev 3`verify_snort.ps1`)** Правила: HTTP-тест отправляет запрос `Host: wpad` Чтобы активировать `1000071` СИД`content:"wpad"; http_header`), проверяет `1000072` СИД`/wpad.dat` в `http_uri`) и перемещает РДП (`1000040`) Испытание на петлю `$LOCAL_IP:3389`, который является фактическим пунктом назначения правила. Ранее RDP был протестирован против шлюза и WPAD с `Host: facebook.com`Таким образом, оба чека давали AVSO, пока правила работали.
+- **Единые местные правила (`config/local.rules`, `extras/snort/local.rules`)**Обе копии имеют одинаковые правила 32 rev3 в ASCII и используют их. `$GATEWAY_IP` в DNS (DNS)`1000050` / `1000051`) правила обхода вместо фиксированного IP. `scripts/setup-snort.ps1` и `scripts/instalar-snort-opcional.ps1` Установите тот же набор.
+
+### Проверить
+
+- **Производство Snort 2.9.20 (2026-12-18)**: `SnortIDS` услуга`Automatic`, `Running`), `snort.exe` активирован, `alert.ids` расти, `Snort_Health`, `Snort_LogRotate` и `Snort_Notify_Watcher` задачи правильные, `integrity-check.ps1 -Verify` ОК (49 файлов) `verify_snort.ps1` **28/28 OK**Унаследованные разрешения `C:\Snort\snort-notify.ps1` были восстановлены (только разрешены) `SERVICIO LOCAL` Заблокированный ручной push-тест.
+
+## [2.2.5] - 2026-12-18
+
+### исправленный
+
+- **Ненадежный DNS с фактическим зондом разрешения (`scripts/failsafe-dns.ps1`)**а также проверить, что AdGuard Home Открывает порт 53 (TCP), делает реальный DNS (UDP 53). `127.0.0.1`Консультация по известным именам. Если AdGuard ответит, но не решитDoH / Мост Тора), перейдите **аварийный режим** Публичный DNS `1.1.1.1` / `1.0.0.1` и антиутечки правил, чтобы избежать оставления оборудования без интернета. в очередной раз восстановить только крепостной режим`127.0.0.1` Ранее падение Tor с AdGuard живым оставило DNS без ответа и компьютер без интернета без аварийной активации.
+- **Инициирование Tor с помощью неудавшегося выхода (`scripts/watchdog.ps1`)**- если сквозной аудит обнаруживает выход Tor на 2 последовательных аудитах (хотя SOCKS5 Порт 9050 остается открытым, сброс `tor` услуга с 5-минутным ожиданием между повторным запуском. Как только она была повторно запущена, только если порт 9050 был закрыт.
+
+### Проверить
+
+- **Реальное оборудование (2026-12-18)**: `scripts/test_fortress.ps1` Люкс да **28 / 28**Переделанные сценарии, которые следовали за более ранними версиями`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) были обновлены, SHA-256 с `integrity-check.ps1 -Create` (49 файлов) были восстановлены и `data\adguard-home.sha256` Обновлено до подписанного бинарного AdGuard Home v1.0.2 DNS, HTTPS, Tor, DoH Мост и сторожевой пёс проверены в эксплуатации.
+
+## [2.2.4] - 2026-12-14
+
+### Добавлено
+
+- **Одноступенчатая установка`INSTALAR-TODO.cmd`)**Для начинающих. Download
+AdGuard Home, Tor и GoodbyeDPI со своих официальных страниц
+Помощник AdGuard Home по API (без браузера), примените крепость,
+Установите сервис и проверьте результат. Snort является опциональным и
+Вопрос в конце.
+- **`scripts/descargar-componentes.ps1`**: скачать и декомпрессировать AdGuard Home,
+Tor Expert Bundle и GoodbyeDPI Немощный поддерживает `-SoloLista`.
+- **`scripts/asistente-adguard.ps1`**: создает пользователя и пароль панели
+с `/control/install/configure` и сохраняет учетные данные в
+`C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
+- **`scripts/instalar-todo.ps1`**: Пройдите все 8 шагов и напишите
+`instalar-todo.log`.
+- **`scripts/instalar-snort-opcional.ps1`** и **`extras\snort\`**: интегрировать
+Снорт только в том случае, если он уже установлен. Если он отсутствует, они показывают гида и не пропускают.
+- **`LEEME-PRIMERO.txt`**: 4 шага в упаковке.
+
+### измененный
+
+- Выдающиеся переводы `SECURITY`, `CONTRIBUTING`, `docs/ROADMAP`,
+`docs/THREAT-MODEL` и `docs/LINUX` на 10 языках включены в репозиторий.
+
+### Безопасность
+
+- Пароль панели **больше не записывается в журналах установки**.
+(`instalar-todo.log`). Остается только в `PANEL-CREDENCIALES.txt` и в
+`config\.env`.
 
 ## [2.2.3] - 2026-12-14
 
 ### Добавлено
 
-- **Нативная интеграция Snort 2.9.x Win64 IDS в Windows 11 (`config/snort.conf.template`, `config/local.rules`, `scripts/setup-snort.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `scripts/watchdog.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`, `SNORT_WINDOWS_INTEGRATION.md`, `tests/guard.test.js`)**:
-  - Пассивный захват трафика IDS на физическом адаптере LAN через Npcap (`LoopbackSupport=1`, `checksum_mode: none`), сосуществующий с `WinDivert` (GoodbyeDPI), `AdGuardHome` (`127.0.0.1:53`) и `tor` (`127.0.0.1:9050`).
-  - 27 локальных правил (`SID 1000001`–`1000081`), охватывающих отслеживаемые домены, ICMP-пинги в локальной сети (LAN), сканирование Nmap (SYN/FIN/XMAS/NULL/Payload), SSH (`:22`), RDP (`:3389`), исходящие утечки DNS/DoT в обход AdGuard/Tor, локальные протоколы обнаружения (mDNS/LLMNR/NBT-NS) и атаки WPAD.
-  - Постоянная служба Windows `SnortIDS` через NSSM, самовосстанавливающийся мониторинг в `scripts/watchdog.ps1`, автоматическая ротация журналов (`snort-logrotate.ps1`), проверка в один клик (`COMPROBAR_SNORT.cmd` / `verify_snort.ps1`) и чистый откат (`revert_snort.ps1`).
-  - Защищённый DPAPI (`LocalMachine`) наблюдатель push-уведомлений `ntfy` с высокой энтропией, маршрутизируемый через Tor SOCKS5 (`snort-notify.ps1`), с ограничением частоты по SID, группировкой всплесков и очисткой конечных точек IPv4/IPv6.
+-  **Интеграция Snort 2.9.x Win64 IDS в Windows 11 `config/snort.conf.template`, `config/local.rules`, `scripts/setup-snort.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `scripts/watchdog.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`, `SNORT_WINDOWS_INTEGRATION.md`, `tests/guard.test.js`)**:
+  - Выход на пенсию в пассивном режиме IDS на физический адаптер LAN через Npcap (`LoopbackSupport=1`, `checksum_mode: none`), сосуществующий с `WinDivert` (GoodbyeDPI), `AdGuardHome` (`127.0.0.1:53`) и `tor` (`127.0.0.1:9050`).
+  - 27 локальных правил (`SID 1000001` – `1000081`) для контролируемых доменов, CMI в LAN, сканеры Nmap (SYN/FIN/XMas/NULL/Payload), SSH (`:22`), RDP (`:3389`), DNS/DoT вне AdGuard/Tor, локальное обнаружение (mDNS/LLMNR/NBT-NS) и атаки WPAD.
+  - Постоянный сервис `SnortIDS` с NSSM, мониторингом и самооздоровлением в `scripts/watchdog.ps1`, автоматической ротацией журнала (`snort-logrotate.ps1`), ваучером с 1 кликом (`COMPROBAR_SNORT.cmd` / `verify_snort.ps1`) и чистой реверсией (`revert_snort.ps1`).
+  - Инфицированные push-уведомления с DPAPI (`LocalMachine`) и темой `ntfy` с высокой энтропией через Tor SOCKS5 (`snort-notify.ps1`) с *с ограничением скорости* (20 с / 60 с по SID и raffle top) и внутренней санитаризацией IQ IPv4 / IPv6.
 
 ## [2.2.2] - 2026-12-02
 
 ### Добавлено
 
-- **Загрузчик AdGuard Home `v1.0.0` с проверкой SHA-256 (`scripts/bootstrap-adguard-home.ps1`, `INSTALAR.cmd`, `.github/workflows/main.yml`, `docs/INSTALACION-FACIL*.md`, `tests/guard.test.js`)**: автоматически устанавливает или обновляет `AdGuardHome.exe` до `v1.0.0` после проверки контрольной суммы SHA-256 официального релиза, сохраняя `AdGuardHome.yaml`, `.env` и `data/` нетронутыми с проверкой через `--check-config` и откатом.
+- **сапог AdGuard Home `v1.0.0` проверено SHA-256 (`scripts/bootstrap-adguard-home.ps1`, `INSTALAR.cmd`, `.github/workflows/main.yml`, `docs/INSTALACION-FACIL*.md`, `tests/guard.test.js`)**Скачать или автоматически обновлять `AdGuardHome.exe` то `v1.0.0` путем проверки его официального хэша SHA-256, резервного копирования / отката `--check-config` Без прикосновений `AdGuardHome.yaml`, `.env` и `data/`.
 
-### Изменено
+### измененный
 
-- **Стек Docker обновлён до AdGuard Home `v1.0.0` (`docker/docker-compose.yml`)**: обновляет закреплённый образ `adguard/adguardhome:v0.107.80` до `adguard/adguardhome:v1.0.0` и `fortress-tor:2.2.2`.
+- **Docker обновляется AdGuard Home `v1.0.0` (`docker/docker-compose.yml`)**Обновления The Updates `adguard/adguardhome:v0.107.80` маркировать `adguard/adguardhome:v1.0.0` и местных `fortress-tor:2.2.2` Изображение.
 
-### Исправлено
+### исправленный
 
-- **Ложный статус `WARNING` в проверке 14 запланированной задачи Failsafe (`scripts/install_fortress.ps1`, `INSTALAR.cmd`, `scripts/test_fortress.ps1`)**: добавляет `-AtStartup` и параметр `-RepetitionDuration` на 3650 дней для `AdGuardHome_Fortress_Failsafe`, запускает её первый прогон во время установки и явно обрабатывает код `267011` (`SCHED_S_TASK_HAS_NOT_RUN`) в проверке 14, выводя шестнадцатеричные коды выхода при реальных сбоях.
+- **False`AVISO` на чеке `AdGuardHome_Fortress_Failsafe` 14 (`scripts/install_fortress.ps1`, `INSTALAR.cmd`, `scripts/test_fortress.ps1`)**: Записывайте `-AtStartup` с 3650-дневным `-RepetitionDuration`, запускайте `AdGuardHome_Fortress_Failsafe` после установки для проверки первого запуска как `SYSTEM` и управляйте `267011` (`SCHED_S_TASK_HAS_NOT_RUN`) при проверке 14, показывающей шестнадцатеричный код, если была фактическая неисправность.
 
 ## [2.2.1] - 2026-12-01
 
-### Исправлено
+### исправленный
 
-- **Совместимость брандмауэра для профиля `privacy` / Unbound (`scripts/fortress-health.ps1`, `scripts/apply-dns-profile.ps1`, `scripts/setup-unbound.ps1`, `scripts/failsafe-dns.ps1`, `scripts/watchdog-guard.ps1`, `scripts/fortress-analyzer.ps1`, `scripts/uninstall_fortress.ps1`, `scripts/test_fortress.ps1`, `scripts/linux/nftables-fortress.sh`)**: предотвращает блокировку `unbound.exe` в рекурсивном режиме глобальными правилами для исходящего порта 53, переключая зависящие от профиля правила (`AdGuard_Allow_Unbound_DNS_*`, `AdGuard_Block_AdGuard_Direct_DNS_*` и `--unbound-uid` в Linux).
-- **Политики браузера Brave (`scripts/harden-browser-doh.ps1`, `scripts/harden-browser-privacy.ps1`, `scripts/test_fortress.ps1`)**: применяет `DnsOverHttpsMode=off`, `BlockThirdPartyCookies=1` и `WebRtcIPHandlingPolicy` в ветке `HKLM:\SOFTWARE\Policies\BraveSoftware\Brave`.
-- **Усиление защиты шаблонов AdGuard Home и Unbound (`config/AdGuardHome.template.yaml`, `config/unbound.conf.template`, `tools/generate_config.js`, `tools/build_master_fortress.js`, `tools/validate_fortress_config.py`)**: отключает `hostsfile_enabled` и `handle_ddr`, сокращает `statistics.interval` до `24h`, а также добавляет в Unbound защиту от DNS-ребиндинга (`private-address:`), `deny-any: yes`, `harden-large-queries: yes` и `harden-short-bufsize: yes`.
-- **Согласование параметров Tor по умолчанию (`config/torrc.template`, `docker/torrc`)**: `NumEntryGuards 1` (Proposal 236), `MaxCircuitDirtiness 600` (10 минут, согласовано с `IsolateSOCKSAuth`), удаление игнорируемого переопределения `CircuitBuildTimeout 10`.
-- **Кэш ИИ-стража только с HMAC и карантин с TTL (`scripts/ai_dns_guard.js`)**: хранит солёные дайджесты HMAC со сроком действия 24 ч в `data/checked_domains.json` (с автоматической миграцией устаревших массивов открытого текста) и применяет ограниченные по времени блокировки (`data/ai_quarantine.json`, `AI_BLOCK_TTL_HOURS=168`, `AI_MAX_BLOCK_RULES=500`, `--list-blocked`, `--unblock`).
-- **Аудитор внешних списков фильтрации (`scripts/audit-filter-lists.ps1`)**: проверяет кэшированные сторонние списки в `data/filters` на наличие неожиданных инъекций `$dnsrewrite` или переопределений списков разрешений `@@`.
-- **Имитационный джиттер на базе CSPRNG (`scripts/decoy_dns.js`)**: заменяет `Math.random()` на задержки с треугольным распределением через `crypto.randomInt`.
-- **Средства запуска, защищённые от перехвата PATH (`launchers/*.cmd`, `launchers/*.vbs`)**: отказываются от простого поиска `node` / `node.exe` в PATH в пользу доверенных абсолютных путей установки (отказ по умолчанию — fail-closed).
-- **Усиленный стек Docker (`docker/Dockerfile.tor`, `docker/docker-compose.yml`, `docker/AdGuardHome.yaml`, `docker/README.en.md`)**: добавляет `USER tor`, `cap_drop: ALL`, `no-new-privileges:true`, `read_only: true`, закреплённый образ `adguard/adguardhome:v0.107.80` и `fortress-tor:2.2.1`.
-- **Честность документации, EOL и синхронизация GitHub Wiki (`.gitattributes`, `SECURITY.md`, `docs/LIMITS*.md`, `docs/ARCHITECTURE*.md`, `README*.md`)**: детерминированные переводы строк LF/CRLF в `.gitattributes`, `SECURITY.md` исключительно на испанском языке, явное документирование видимости трафика для провайдера в режиме `privacy` (`53/UDP`) и апстримов `Quad9 + Cloudflare` (`DOH_UPSTREAMS`), а также синхронизация Wiki с удалением небезопасных правок `ServiceDll`.
+-  **Брандмауэр с профилем `privacy` / Unbound (`scripts/fortress-health.ps1`, `scripts/apply-dns-profile.ps1`, `scripts/setup-unbound.ps1`, `scripts/failsafe-dns.ps1`, `scripts/watchdog-guard.ps1`, `scripts/fortress-analyzer.ps1`, `scripts/uninstall_fortress.ps1`, `scripts/test_fortress.ps1`, `scripts/linux/nftables-fortress.sh`)**: фиксирует выходной блок `53/UDP+TCP` о `unbound.exe` при активации или проверке рекурсивного профиля `privacy` путем корректировки правил по профилю (`AdGuard_Allow_Unbound_DNS_*`, `AdGuard_Block_AdGuard_Direct_DNS_*` и `--unbound-uid` в `nftables`).
+- Политика **Anti-DoH и конфиденциальность для Brave (`scripts/harden-browser-doh.ps1`, `scripts/harden-browser-privacy.ps1`, `scripts/test_fortress.ps1`)**: Расширьте `DnsOverHttpsMode=off`, `BlockThirdPartyCookies=1` и `WebRtcIPHandlingPolicy` до Brave (`HKLM:\SOFTWARE\Policies\BraveSoftware\Brave`).
+-  **Заполнение шаблонов AdGuard Home и Unbound (`config/AdGuardHome.template.yaml`, `config/unbound.conf.template`, `tools/generate_config.js`, `tools/build_master_fortress.js`, `tools/validate_fortress_config.py`)**: деактивирован `hostsfile_enabled` и `handle_ddr`, `statistics.interval` а `24h` и добавляет отрицание (`private-address:`), `deny-any: yes`, `harden-large-queries: yes` и `harden-short-bufsize: yes` в Unbound.
+- **Тор `torrc` в соответствии с указанным`config/torrc.template`, `docker/torrc`)**: `NumEntryGuards 1` (Предложение 236), `MaxCircuitDirtiness 600` (10 минут с `IsolateSOCKSAuth`) и выход из `CircuitBuildTimeout 10` игнорируемый `LearnCircuitBuildTimeout`.
+- **Sentinel AI с прозрачным и карантинным TTL`scripts/ai_dns_guard.js`)**: `data/checked_domains.json` Только магазины `hmac:` ямы с солью и TTL 24 ч (миграция наследственных файлов) `blockDomain()` управляется герметичным карантином с истечением срока (`data/ai_quarantine.json`, `AI_BLOCK_TTL_HOURS=168`, `AI_MAX_BLOCK_RULES=500`, `--list-blocked`, `--unblock`).
+- **Аудитор внешних списков`scripts/audit-filter-lists.ps1`)**Проверенные кэши фильтров в `data/filters` обнаруживать `$dnsrewrite` Инъекции или неожиданные `@@` Исключения.
+- **Провидец CSPRNG`scripts/decoy_dns.js`)**замененный `Math.random()` с `crypto.randomInt` с треугольным распределением, прикрепленным к джиттеру.
+- **Без риска `PATH` угонщик кувшина (`launchers/*.cmd`, `launchers/*.vbs`)**устраняет небезопасный возврат к `node` в `PATH` И ищет только для абсолютной уверенности (справедливо закрытые) маршруты.
+- **Наводка докера`docker/Dockerfile.tor`, `docker/docker-compose.yml`, `docker/AdGuardHome.yaml`, `docker/README.en.md`)**: Добавить `USER tor`, `cap_drop: ALL`, `no-new-privileges:true`, `read_only: true`, `adguard/adguardhome:v0.107.80` и `fortress-tor:2.2.1`.
+- **Документальная когерентность и линейные окончания (`.gitattributes`, `SECURITY.md`, `docs/LIMITS*.md`, `docs/ARCHITECTURE*.md`, `README*.md`)**: `.gitattributes` для детерминистов LF / CRLF, `SECURITY.md` полностью на испанском языке, честная документация `privacy` (корневой трафик) `53/UDP` и `Quad9 + Cloudflare` (настраиваемый `DOH_UPSTREAMS`) и синхронизация Wiki GitHub путем устранения мутации `ServiceDll`.
 
-### Изменено
+### измененный
 
-- **Новая единая дорожная карта до версии `5.0.0` (`docs/ROADMAP-5.0.0.md`, `docs/ROADMAP-5.0.0.en.md`)**: удаляет устаревшие файлы `docs/ROADMAP*.md` и `docs/ROADMAP-3.0.0*.md` и планирует каждый уровень безопасности с проверяемыми критериями завершения (`2.3.0` → `2.4.0` → `3.0.0` → `3.5.0` → `4.0.0` → `5.0.0`).
+-  **Новая дорожная карта унифицирована `5.0.0` (`docs/ROADMAP-5.0.0.md`, `docs/ROADMAP-5.0.0.en.md`)** Замена и удаление старых `docs/ROADMAP*.md` и `docs/ROADMAP-3.0.0*.md` укрепление всех этапов и критериев выхода (`2.3.0` → `2.4.0` → `3.0.0` → `3.5.0` → `4.0.0` → `5.0.0`).
 
-## [2.2.0] - 2026-12-01
-
-### Добавлено
-
-- **Усиленная приватность моста DoH/Tor (`scripts/doh-tor-bridge.js`)**: удалён уникальный отпечаток `User-Agent`, добавлено дополнение RFC 8467 EDNS0 Padding блоками по 128 байт (`--padding-block`) для сокрытия длины запросов внутри TLS/HTTP2, а также добавлена периодическая ротация учётных данных SOCKS5 по RFC 1929 (`IsolateSOCKSAuth`, `--circuit-rotation-ms`, по умолчанию 10 мин).
-- **Обязательная аутентификация на `ControlPort 9051` Tor (`config/torrc.template`, `scripts/fortress-health.ps1`, `scripts/tor-bridges.ps1`, `scripts/watchdog.ps1`)**: по умолчанию включена директива `CookieAuthentication 1`, а также добавлена общая вспомогательная функция `Get-FortressTorAuthCommand` (пароль или шестнадцатеричный cookie) и идемпотентная миграция через `-EnsureControl`.
-- **Блокировка обхода через DoQ и публичные IP-адреса DoH (`scripts/install_fortress.ps1`, `scripts/failsafe-dns.ps1`, `scripts/watchdog-guard.ps1`, `scripts/fortress-analyzer.ps1`, `scripts/uninstall_fortress.ps1`, `scripts/linux/nftables-fortress.sh`)**: блокирует исходящий трафик DNS-over-QUIC (`853/UDP`) и прямой трафик TCP/UDP `443` к известным IP-адресам публичных DoH-резолверов как в брандмауэре Windows, так и в `nftables`.
-- **Шифрование секретов `config/.env` с помощью DPAPI (`scripts/protect-env-secrets.ps1`, `scripts/fortress-health.ps1`, `scripts/ai_dns_guard.js`)**: защищает `ADGUARD_PASSWORD`, `GEMINI_API_KEY`, токены оповещений и `TOR_CONTROL_PASSWORD` при хранении на диске в формате `DPAPI:<base64>` (`LocalMachine`), прозрачно расшифровываясь средствами PowerShell и Node.js.
-- **Вызовы Gemini через Tor в ИИ-страже (`scripts/ai_dns_guard.js`)**: параметр `AI_USE_TOR=1`, включённый по умолчанию, туннелирует `generativelanguage.googleapis.com:443` через Tor SOCKS5 (`127.0.0.1:9050`) по принципу fail-closed (без отката к открытой сети).
-- **Проверка подписей Authenticode (`scripts/integrity-check.ps1`)**: манифест целостности SHA-256 теперь охватывает `AdGuardHome.exe`, `node.exe`, `unbound.exe`, `goodbyedpi.exe`, `WinDivert64.sys` и `tor.exe` вместе со статусом Authenticode и отпечатками подписантов.
-- **Безопасность цепочки поставок GitHub (`.github/workflows/*.yml`, `tools/check-mermaid.js`)**: каждый GitHub Action закреплён за неизменяемыми хэшами коммитов SHA, к релизам добавлены аттестации происхождения сборки SLSA (`actions/attest-build-provenance`), включено сканирование JavaScript с помощью **CodeQL** и добавлена автоматическая проверка синтаксиса Mermaid в CI.
-- **Набор из 28 проверок (`scripts/test_fortress.ps1`)**: добавлена проверка 28, проверяющая аутентификацию `ControlPort` и правила против обхода `DOQ_853` / `DOH_IPs`.
-
-## [2.1.0] - 2026-12-01
+## [2.0.0] - 2026-12-01
 
 ### Добавлено
 
-- **Вспомогательные мосты Tor (`scripts/tor-bridges.ps1`)**: обнаруживает блокировку Tor путём чтения `status/bootstrap-phase` через `ControlPort 9051` (идемпотентная миграция с `-EnsureControl`) или по постоянным сбоям завершения (`firstFailureAt`), и применяет `snowflake` или `obfs4` после запуска `tor.exe --verify-config`, сохраняя резервную копию `.bak-bridges-*` и поддерживая `-Undo`. Добавляет `-TorrcPath` для тестирования на временной копии и строгую проверку строк `obfs4` (`cert=`).
-- **Верифицированная ротация апстримов (`scripts/rotate-upstream.ps1`)**: проверяет разрешение имён и DNSSEC (бит `AD`) перед переключением между локальными кандидатами (`5336`, `5350`, `5335` или `UPSTREAM_CANDIDATES` в `.env`; в профиле `privacy` ограничено только `5335`). Подключается по желанию (`UPSTREAM_ROTATION=1`), ежедневная запланированная задача `AdGuardHome_Fortress_UpstreamRotate` (04:00, SYSTEM), проверка инвариантов YAML перед записью, `--check-config` и автоматический откат при сбое проверки порта 53 после переключения.
-- **Опциональные внешние оповещения (`scripts/fortress-alerts.ps1`, `scripts/fortress-health.ps1`)**: уведомления через `ntfy` (только `https://` или `http://127.0.0.1`/`localhost`) и Telegram (в PowerShell 5.1 принудительно используется TLS 1.2+) при отказе конвейера или переходе аварийной защиты в экстренный режим. Отправляет только хост, уровень, код, фиксированное сообщение и метку времени UTC (никогда не отправляет запросы), с ограничением частоты через `ALERT_MIN_INTERVAL`.
-- **Правила защиты от утечек для Linux (`scripts/linux/nftables-fortress.sh`)**: изолированная таблица `inet fortress`, использующая числовой UID процесса Tor (`id -u` или `--tor-uid N`), параметры `--dry-run`, `--check` (`nft --check -f`), `--apply`, `--remove`, `--status` и рекомендации по сохранению без автоматического редактирования `/etc/nftables.conf`.
-- **Набор расширен до 27 проверок (`scripts/test_fortress.ps1`)**: добавлены проверки 24–27 (профиль `privacy` без третьих сторон, опциональные оповещения без данных запросов, прямой или мостовой выход Tor и ротация апстримов без дрейфа).
-- **Превентивные проверки CI (`tools/check-ps-param-collisions.ps1` и `.github/workflows/main.yml`)**: обнаружение коллизий переменных и параметров-переключателей на уровне AST, `bash -n`/`shellcheck` для shell-скриптов Linux, согласованность версий (`package.json` / `CHANGELOG.md` / `README*.md`) и охват скриптов развёртывания в `$scriptsToCopy`.
+- **Расширенная конфиденциальность DoH / Тор.`scripts/doh-tor-bridge.js`)** Мост:
+Выход на пенсию `User-Agent` Идентификационный заголовок, добавлен *Брусчатка EDNS0*
+(RFC 8467 при 128 байтах с `--padding-block`)
+Анализ размера пакета TLS / HTTP2 и регулярное вращение учетных данных
+SOCKS5 RFC 1929 (`IsolateSOCKSAuth`, `--circuit-rotation-ms`, 10 мин).
+- Обязательная аутентификация в `ControlPort 9051` (`config/torrc.template`)
+`scripts/fortress-health.ps1`, `scripts/tor-bridges.ps1`,
+`scripts/watchdog.ps1`**: `CookieAuthentication 1` по умолчанию и помощник
+`Get-FortressTorAuthCommand` share (пароль или шестнадцатеричный файл cookie)
+Мощная миграция через `-EnsureControl`.
+- ** Public -Bypass LoQ и DoH (`scripts/install_fortress.ps1`)
+`scripts/failsafe-dns.ps1`, `scripts/watchdog-guard.ps1`,
+`scripts/fortress-analyzer.ps1`, `scripts/uninstall_fortress.ps1`,
+`scripts/linux/nftables-fortress.sh`**: Добавлен четкий блок
+DNS-over-QUIC (`853/UDP`) и порт `443` TCP / UDP непосредственно к разрешению DoH
+Публичная информация о Windows Firewall и `nftables`.
+- * * DPAPI Фигура секретов в `config/.env` (`scripts/protect-env-secrets.ps1`,
+`scripts/fortress-health.ps1`, `scripts/ai_dns_guard.js`**: фигура в покое
+чувствительные ключи (`ADGUARD_PASSWORD`, `GEMINI_API_KEY`, токены оповещения и
+`TOR_CONTROL_PASSWORD` с `DPAPI:<base64>` (`LocalMachine`), который можно расшифровать
+Рейсы PowerShell и Node.js.
+- **Звонок из Rye AI в Gemini от Tor`scripts/ai_dns_guard.js`)**:
+`AI_USE_TOR=1` по умолчанию на `generativelanguage.googleapis.com:443`
+SOCKS5 `127.0.0.1:9050` в режиме *Fail-closed* (без прямой утечки).
+- **Верификация Authenticode в двоичных файлах (`scripts/integrity-check.ps1`)**:
+Манифест SHA-256 в настоящее время отслеживает `AdGuardHome.exe`, `node.exe`,
+`unbound.exe`, `goodbyedpi.exe`, `WinDivert64.sys` и `tor.exe`
+статус и отпечаток подписи Authenticode.
+- ** Безопасность цепей поставок на GitHub (`.github/workflows/*.yml`)
+`tools/check-mermaid.js`**: Все GitHub Actions, установленные SHA
+Неизменяемая криптографическая установка SLSA Provenance в выпусках
+(`actions/attest-build-provenance`), статический анализ **CodeQL**
+JavaScript и Auto Diagram Valtifier Mermaid в CI
+- **Сюита увеличена до 28 чеков (`scripts/test_fortress.ps1`)**: Добавить
+проверка 28 (Аутентифицированный `ControlPort` + правила `DOQ_853`/`DOH_IPs`).
 
-### Исправлено
+## [2.0.0] - 2026-12-01
 
-- **`scripts/tor-bridges.ps1`**: исправлена коллизия локальной переменной `$check` с параметром `[switch]$Check` (`$configCheck`), отсутствие проверки пути в `-Undo`/`-Apply`, проверки реального состояния службы в `-Restart` и непрерывающее предупреждение в `-Apply ... -DryRun` при отсутствии бинарного файла транспорта.
-- **`scripts/rotate-upstream.ps1`**: переписана функция `Set-DnsListKey` за один проход (исправляет дублирование `dns:`/`upstream_dns:`), добавлен компактный вывод отличий для `-DryRun` (максимум 40 строк), переименовано `$profile` -> `$dnsProfile` и сохранено диагностическое состояние отката (`verified=false`).
-- **`scripts/watchdog.ps1`, `scripts/install_fortress.ps1`, `scripts/uninstall_fortress.ps1`**: добавлено время ожидания (cooldown) для записи событий `TOR_PORT_DOWN`, идемпотентная миграция 7 опциональных ключей в `config/.env` с сохранением ACL и существующих значений, а также удаление `AdGuardHome_Fortress_UpstreamRotate` и файлов состояния версии 2.1.0 при удалении.
+### Добавлено
 
-### Миграция и проверка
+- **Полная двуязычная документация**: Зеркало (`*.en.md`)
+документация с помощью селектора `[English](X.en.md) · [Español](X.md)` при сохранении
+Испанский как основной язык.
+- **Пуэнте-Тор помогает`scripts/tor-bridges.ps1`)**Обнаружен блок Tor
+`status/bootstrap-phase` от `ControlPort 9051` (сильная миграция)
+с `-EnsureControl` или постоянными неисправностями (`firstFailureAt`);
+`snowflake` или `obfs4` после `tor.exe --verify-config`
+`.bak-bridges-*` и возврат к `-Undo`.
+- **Выход на пенсию по восходящей линии (`scripts/rotate-upstream.ps1`)** Проверено: Тест
+Разрешение и DNSSEC (bit `AD`) в `5336` / `5350` / `5335` (`UPSTREAM_CANDIDATES`)
+`.env` в `privacy` ограничивается `5335`. Opt-in (`UPSTREAM_ROTATION=1`)
+Ежедневная работа `AdGuardHome_Fortress_UpstreamRotate` (04): 00, система,
+Строгие инварианты YAML, `--check-config` и автоматический откат.
+- ** Opt-in (`scripts/fortress-alerts.ps1`)
+`scripts/fortress-health.ps1`**: `ntfy` (`https://`)
+`http://127.0.0.1` / `localhost`) и Telegram (TLS 1.2 +) по мере падения трубопровода
+Tor сломанный контур или Failsafe попадает в аварийную ситуацию. Просто отправьте оборудование, уровень,
+код, заданное сообщение и время UTC (никогда не запрашивает) с ограничением скорости
+`ALERT_MIN_INTERVAL`.
+- **Анти-escape правила Linux`scripts/linux/nftables-fortress.sh`)**Таблица
+Изолированный `inet fortress` с помощью Tor Numeric UID (`id -u` или `--tor-uid N`)
+`--dry-run`, `--check` (`nft --check -f`), `--apply`, `--remove` и `--status`.
+- **Сюита увеличена до 27 чеков (`scripts/test_fortress.ps1`)**: Добавить
+24-27 проверок (`privacy` без третьих лиц, оповещения без запросов, выход / мосты)
+Тор и вращение без дрейфа.
+- Профилактические проверки в CI (`tools/check-ps-param-collisions.ps1`),
+`.github/workflows/main.yml`**: AST обнаружение столкновений параметров
+`[switch]`, `$scriptsToCopy`, `bash -n` / `shellcheck`
+в скриптах Linux и согласованности версий (`package.json` / `CHANGELOG` / `README`).
 
-- **Обновление с 2.0.x**: повторно запустите `scripts/install_fortress.ps1` от имени администратора (или скопируйте новые скрипты, зарегистрируйте `AdGuardHome_Fortress_UpstreamRotate` и пересоздайте манифест с помощью `integrity-check.ps1 -Create`); недостающие опциональные ключи добавляются в конец `config/.env` без изменения существующих учётных данных.
-- **Выполненные тесты**: набор из 27 проверок, ротация на временной копии (YAML с маркерами и без них + отклонение недействительного кандидата `127.0.0.1:59999`), локальный HTTP-слушатель для `ntfy` + локальный макет Telegram (проверка `ALERTS_ENABLED=0`, отклонение обычного внешнего HTTP и проверка `ALERT_MIN_INTERVAL`), `tor-bridges.ps1` (`-VerifyConfig`, `-EnsureControl`, `-Apply`, `-Undo -DryRun`), `bash -n`, `node --test tests/`, `validate_fortress_config.py` и `markdownlint-cli2`.
-- **Известные ограничения**: реальная доставка на внешние серверы Telegram не тестировалась (проверено на локальном макете HTTP); реальный профиль `privacy` не тестировался, так как Unbound не установлен на локальном узле.
+### исправленный
+
+- Полная интеграция `2.1.0` в патчи стабильности `2.0.7`
+(Мост DoH / HTTP2, Сторож, Декой, анализатор, доктор, генераторы YAML)
+и Docker) больше коррекции `Get-FortressEnvValue` в пустых ключах `.env`,
+Столкновение `$check` в `tor-bridges.ps1` и одиночное прохождение
+`rotate-upstream.ps1`.
+
+## [2.0.7] - 2026-12-01
+
+### исправленный
+
+- **Мультиплексация и стабильность HTTP / 2 `scripts/doh-tor-bridge.js`**:
+Повторное использование сессий `ClientHttp2Session`, активированных разрешением
+одновременные рукопожатия (`connectingPromise`), нейтрализующие поздние отказы
+Фон после `withCallerTimeout`, чтобы избежать падения
+`unhandledRejection` нормализует DNS-код транзакции в ответах DoH
+cackled (RFC 8484), поддерживает трубопроводный TCP без закрытия розетки перед
+`SERVFAIL` индивидуальный и пишет `doh-bridge-status.json` с защищенной спинкой
+Перед блокировкой файлов в Windows.
+- **Сетевая защита, модель и панель в `scripts/ai_dns_guard.js`**:
+Загрузка `.env` перед передачей `AGH_PORT` (`3000` по умолчанию)
+`x-goog-api-key`всегда применяется `heuristicVerdict` Ошибки или тайм-ауты
+Сеть к Gemini (закрывая обход `'SAFE'`), автоматически переключайтесь на
+Модель (`gemini-2.5-flash-lite` <-> `gemini-3.5-flash-lite`)
+API возвращается `HTTP 404`Сканирование паузы 31 минута до `HTTP 401/403/429` и
+Редактирует временные бренды `querylog`, чтобы избежать ложного положительного C2.
+- **Антикаскадная и петлевая защита на `scripts/decoy_dns.js`**Ограничения
+внутреннее разрешение `tries: 1`, сохраняет цикл активным с выключателем
+5 минут, поскольку AdGuard / Tor работает медленно, исправляет `BASE_DIR`
+Защищает атомную запись `decoy-status.json` в Windows.
+- **`.cmd` и `.vbs` (`launchers/*`)** Исполнитель: The Overwrite Of
+`FORTRESS_DIR` в режиме репозитория нормализует окончания линий CRLF и объединяет
+Делегация VBScript в `.cmd` с портативным `node\node.exe` под `SYSTEM`.
+- ** Неопущенный кэш и ложноположительное автоисцеление в `scripts/watchdog.ps1`,
+`scripts/fortress-analyzer.ps1`, `scripts/fortress-health.ps1` и `scripts/failsafe-dns.ps1`:
+удаляет безусловный `Clear-DnsClientCache` каждые 60 / 120 с, если не было
+Репарации, `5350` с `.onion` в качестве моста `5336` активированы
+(предотвращение ложной деградации и сохранение `5336`, кроме `-AllowUpstreamFallback`),
+Расширьте тайм-ауты о Tor до 12 с проверкой вывода в `443`, если
+Узел отклоняет `80` и ожидает эффективной остановки `AdGuardHome` раньше
+Об этом пишет `AdGuardHome.yaml`.
+- ** Связь с ACL, опекуном и установщиком (`protect-fortress.ps1`),
+`watchdog-guard.ps1`, `install_fortress.ps1`, `integrity-check.ps1`
+`repair-system.ps1`, `uninstall_fortress.ps1`**: Обновить манифест
+`-SkipProtection` (избегая реверсий)
+), продолжает читать S4U в `data` / `logs`, создает правила блокировки
+непосредственно `443` для `AdGuardHome.exe`, удаляет двойные и только унаследованные задачи
+Запускает `unbound` в профиле `privacy`.
+- Поддельный положительный диагноз (`scripts/fortress-doctor.ps1`),
+`scripts/fortress-health.ps1`**: `Get-FortressProcessList` всегда возвращается
+массив (в PowerShell 5.1 один процесс был отключен и `.Count`
+Значение `$null`), и врач анализирует только последние 15 минут журнала
+(и с текущего старта моста) вместо предыдущих ошибок.
+- ** Зарядка нового кода (`install_fortress.ps1`,
+`protect-fortress.ps1`**: Остановить мост перед повторным запуском
+(`-MultipleInstances IgnoreNew` проигнорировал стартап), цитирует сторожевую собаку,
+страж и заманивание и фиксация корневых элементов с помощью пустого ACL.
+- **Модель Gemini по умолчанию**: `gemini-3.5-flash-lite` (с спинкой)
+автоматический `gemini-2.5-flash-lite` перед `HTTP 404`).
+- **Docker Profile и генераторы YAML`docker/*`, `tools/*.js`)**: Добавить
+`healthcheck` на коляске `doh-bridge` перед запуском `adguardhome`, ремонт
+Разделение секций верхнего уровня YAML на `tools/generate_config.js`
+`tools/build_master_fortress.js` (без двойных ключей)
+`tools/apply_*.js` и `tools/update_adguard_settings.js` инъекционные ботинки или
+Общественность за пределами Тора.
 
 ## [2.0.6] - 2026-11-30
 
-### Добавлено
+### ликвидированный
 
-- **Двуязычная документация**: английское зеркало всей документации (`README.en.md`, `SECURITY.en.md`, `CONTRIBUTING.en.md`, `AUDITORIA.en.md`, `PROMPT-ANTIGRAVITY.en.md`, `CHANGELOG.en.md`, `docker/README.en.md` и файлы `docs/*.en.md`) с переключателем языка вверху каждого документа. Испанский остаётся основным языком; ни один файл не был удалён или переименован.
+- **Частный почтовый канал**: `scripts/alert-email.ps1`,
+Поколение SMTP и `.eml`. Электронная почта - это отдельный вопрос
+DNS-сервер Анализатор оставляет предупреждения на
+`data/analyzer-events.jsonl` и `analyzer.log`.
 
-### Удалено
+### измененный
 
-- **Канал частной электронной почты**: удалены `scripts/alert-email.ps1`, конфигурация SMTP и генерация `.eml`. Электронная почта — отдельная от DNS-сервера задача; анализатор оставляет свои оповещения в `data/analyzer-events.jsonl` и в `analyzer.log`.
-
-### Изменено
-
-- **Анализатор (`scripts/fortress-analyzer.ps1`)**: удалён параметр `-NoEmail` и любая зависимость от почтового канала. Исправления, состояние и события не меняются.
-- **Версия пакета**: `2.0.6`.
+- **Анализатор`scripts/fortress-analyzer.ps1`)**Удалить параметр
+`-NoEmail` и все зависимости почтового канала. Репарации, статус
+И события не меняются.
+- **пакетная версия**: `2.0.6`.
 
 ## [2.0.5] - 2026-11-30
 
 ### Добавлено
 
-- **Анализатор в реальном времени (`scripts/fortress-analyzer.ps1`)**: цикл каждую минуту с состоянием в JSON, событиями в JSONL и ротируемым журналом. Проверяет службы, UDP/TCP DNS, Tor SOCKS/DNSPort, адаптеры, правила против утечек, пульс (heartbeat), ЦП, ОЗУ, диск, IPv6 и прямые соединения AdGuard. Восстанавливает службы, DNS, брандмауэр и апстрим; перезапускает AdGuard после двух сбоев с периодом ожидания.
-- **Частная электронная почта (`scripts/alert-email.ps1`)**: SMTP с TLS и паролем DPAPI, локальное сообщение `.eml` с приватным ACL и конфигурация вне Git в `config/alert-email.json`. Без SMTP/получателя никакая учётная запись не выдумывается: канал готов, а доступным способом доставки является локальный файл `.eml`.
-- **Документация (`docs/ANALYZER-AND-PRIVATE-MAIL.md`)**: принцип работы, состояние, исправления, настройка SMTP, ограничения и модель приватности.
+- **Анализатор в реальном времени (`scripts/fortress-analyzer.ps1`)**каждый
+минуты со статусом JSON, событиями JSONL и поворотным журналом. Проверить услуги,
+DNS UDP / TCP, Tor Socks / DNSPort, адаптеры, антиутечки правил, Heartbeat,
+CPU, RAM, диск, IPv6 и прямые подключения AdGuard. реформаторские услуги,
+DNS, брандмауэр и модернизация; Перезагрузить AdGuard после двух неисправностей.
+- **Частная почта`scripts/alert-email.ps1`)**SMTP с TLS и паролем
+DPAPI, локальное сообщение `.eml` с частной ACL и бесплатной конфигурацией Git
+`config/alert-email.json`. Без SMTP/получателя аккаунт не придуман:
+Канал готов и местная доставка `.eml` доступна.
+- **Документация`docs/ANALYZER-AND-PRIVATE-MAIL.md`)**Операция,
+статус, ремонт, конфигурация SMTP, границы и модель конфиденциальности.
 
-### Изменено
+### измененный
 
-- **Опциональный мост 5336**: watchdog, `fortress-health.ps1` и проверка 23 требуют его только в том случае, если `AdGuardHome.yaml` объявляет его как апстрим. При текущем профиле (`127.0.0.1:5350`) сломанный устаревший мост больше не вызывает сбой и не блокирует проверку AdGuard.
-- **Задача `AdGuardHome_Fortress_Analyzer`**: регистрируется каждую минуту в режиме S4U, скрытая, с одним экземпляром и ограничением времени выполнения пять минут. Удаляется деинсталлятором.
-- **Версия пакета**: `2.0.5`.
+- **Вариант моста 5336**Сторожевой пёс, `fortress-health.ps1` и
+Проверка 23 требуется только в том случае, если `AdGuardHome.yaml`
+Вверх по течению. Текущий профиль (`127.0.0.1:5350`) больше не генерирует ошибку
+Также не будет заблокирована проверка AdGuard сломанного моста.
+- **Тест `AdGuardHome_Fortress_Analyzer`** Регистрация каждую минуту в S4U
+Спрятан с уникальным экземпляром и пятиминутным лимитом. Устраняется в
+Удалить.
+- **пакетная версия**: `2.0.5`.
 
-### Исправлено
+### исправленный
 
-- **DNS IPv4/IPv6 на всех интерфейсах**: failsafe, установщик и `repair-system.ps1` задают `127.0.0.1` на каждом не-loopback адаптере с IP-адресом, включая Wi-Fi, виртуальные и отключённые адаптеры. Адрес `::1` добавляется только при включённом стеке IPv6; при `DisabledComponents=255` IPv6 не затрагивается, и утечки по этому протоколу нет. DNS-серверы IPv6 `fec0:...`, оставшиеся на скрытых интерфейсах, удаляются.
-- **Расширенная проверка 17**: требует IPv4 `127.0.0.1`, IPv6 `::1`, прослушивание AdGuard на `::1:53` и реальный запрос по IPv6. Набор по-прежнему состоит из 23 проверок.
+- **DNS IPv4/IPv6 во всех интерфейсах**: Неустойчивый, установщик и
+`repair-system.ps1` исправляет `127.0.0.1` во всех адаптерах без петли
+IP, включая WiFi, виртуальный и офлайн. Добавить `::1` только если куча
+активирован IPv6; с `DisabledComponents=255` вы не прикасаетесь к IPv6
+Это протокол. IPv6 `fec0:...` DNS, который остался
+Скрытые интерфейсы.
+- **расширенный** Тест 17: спрос на IPv4 `127.0.0.1`IPv6 `::1`Послушай.
+AdGuard в `::1:53` и фактическая консультация по IPv6 Остается люкс из
+23 чека.
 
 ### Документация
 
-- **`docs/DNS-ALL-INTERFACES-2026-11-28.md`**: область действия, команды проверки, ограничения и откат изменения DNS по интерфейсам.
-- README и раздел устранения неполадок обновлены с учётом Wi-Fi и IPv6.
+- **`docs/DNS-ALL-INTERFACES-2026-11-28.md`**: Диапазон, команды
+Проверка, границы и обновление DNS по интерфейсу.
+- Readme и устранение неполадок для Wi-Fi и IPv6.
 
 ## [2.0.4] - 2026-11-28
 
-Полная проверка крепости в Windows 11 и исправление сбоев, мешавших достичь результата 23/23.
+Комплексный мониторинг форта на Windows 11 и исправление неисправностей
+Это помешало 23/23.
 
 ### Добавлено
 
-- **Документированная проверка (`docs/VERIFICACION-2026-11-28.md`)**: базовый уровень 20/23, первопричины, изменения, итоговые доказательства 23/23 и известные ограничения.
-- **Надёжная DNS-проверка в наборе тестов**: тесты 4, 5, 6 и 18 используют `Test-FortressDnsQuery` с явным таймаутом, портом и кодом RCODE вместо `Resolve-DnsName -QuickTimeout`/`nslookup -port`.
-- **Консолидированное восстановление (`repair-system.ps1`)**: ACL, входящие правила 3000/9050, задачи S4U, усиление защиты, активное ожидание DNS и манифест.
-- **Диагностика DHCP (`test-dhcp-mode.ps1`)**: проверяет работу DHCP с временно отключёнными правилами и всегда восстанавливает `127.0.0.1`.
-- **Ужесточённые тесты**: тесты 1/3 отклоняют привязки вне loopback; тест 2 требует подтверждения `IsTor`; тест 14 требует активного failsafe; тест 16 выводит предупреждение при отсутствии хэша; тест 19 предупреждает, если watchdog/guard отключены; тест 21 предупреждает при отсутствии `integrity-check.ps1`. Набор возвращает код выхода 1 при любом FAILED/WARN; `repair-system.ps1` возвращает код выхода 1, если DNS не готов.
+- **Документированная проверка (`docs/VERIFICACION-2026-11-28.md`)**Базовая линия
+20/23, первопричины, изменения, окончательные доказательства 23/23 и известные границы.
+- **DNS звучит надежно с** Suite: Тест 4, 5, 6 и 18 использования
+`Test-FortressDnsQuery` с явным тайм-аутом, портом и RCODE вместо
+`Resolve-DnsName -QuickTimeout`/`nslookup -port`.
+- **Консолидированная репарация (`repair-system.ps1`)**ACL, входящие правила
+3000/9050, задачи S4U, закаливание, активный DNS и многообразие.
+- **Диагноз DHCP`test-dhcp-mode.ps1`)**DHCP с правилами
+Временная деактивация и восстановление `127.0.0.1`.
+- **Harden Test**: Тест 1/3 отвергнутые связывания вне петлевого теста 2
+Для подтверждения `IsTor` Test 14 требуется активный тест Failsafe Test 16
+Тест 19 предупреждает, если сторожевая собака / опекун отключены
+21 Уведомить, если `integrity-check.ps1` остается. Реформы люксов Exlt 1
+Любая несостоявшаяся реформа `repair-system.ps1` выходит 1, если DNS нет
+Вот так.
 
-### Изменено
+### измененный
 
-- **Watchdog и guard** регистрируются от имени текущего пользователя в S4U/Highest, а не от имени SYSTEM, потому что `permcheck` в AdGuard удаляет SYSTEM из ACL.
-- **`repair-system.ps1`** изменяет системный DNS только при наличии флага `-SetSystemDns`; ранее он закреплял `127.0.0.1` при каждом запуске.
-- **Установщик** копирует `fortress-health.ps1`, `fortress-doctor.ps1`, `dns-probe.js` и `set-adguard-upstreams.js` и регистрирует watchdog от имени текущей учётной записи.
-- **Тест 17** возвращает WARN, если DNS настроен на автоматическое получение: это ожидающая финальная активация, а не сбой крепости.
+- **Watchdog и** Guardian зарегистрированы на S4U / Highest.
+Как система, потому что `permcheck` AdGuard удаляет систему из ACL.
+- **`repair-system.ps1`** Меняет только систему DNS `-SetSystemDns`
+Ранее он выступал в `127.0.0.1` на каждом этапе.
+- Установщик **** копирует `fortress-health.ps1`, `fortress-doctor.ps1`
+`dns-probe.js` и `set-adguard-upstreams.js` и зарегистрируйте часы
+Текущий счет.
+- Тест **17** возвращает WRNA, если DNS автоматически: Это активация.
+Последний выдающийся, а не провал крепости.
 
-### Исправлено
+### исправленный
 
-- **Устаревший пульс (тест 13)**: ACL для `watchdog.heartbeat` и активная задача watchdog; свежий пульс за 10–22 с.
-- **Отказано в доступе к `fortress.manifest.json` и `edition-hardening.report.json` (тест 21)**: ACL на чтение для Users и пересозданный манифест (38 файлов).
-- **Ожидающий NetBIOS (тест 22)**: `network-hardening.state.json` с правами записи для Administrators; `harden-network-protocols.ps1` завершается с кодом 0. Для полного эффекта требуется перезагрузка.
+- **Heartbeat Old (Тест 13)**: `watchdog.heartbeat` ACL и
+Активная сторожевая собака свежее сердце бьется в 10-22 вечера.
+- ** Доступ запрещен `fortress.manifest.json` и
+`edition-hardening.report.json` (тест 21): Пользователь читает ACL
+Rerown manifesto (38 файлов).
+- **NetBIOS в ожидании (тест 22)**: `network-hardening.state.json` с написанием
+Для администраторов `harden-network-protocols.ps1` EXIT 0 Требования
+Перезагрузка для полной эффективности.
 
-### Примечания
+### Заметки
 
-- Автоматический DNS (DHCP) не разрешает имена, пока активны правила `AdGuard_Block_Outbound_DNS_UDP/TCP` (Program=Any, RemotePort=53); рабочее состояние — `127.0.0.1`, и задача `AdGuardHome_DNS_Failsafe` удерживает его. Нельзя отключать её без альтернативного плана.
-- Контролируемый тест DHCP подтвердил, что маршрутизатор `192.168.0.1` отклоняет DNS-запросы даже при открытом брандмауэре; пользователь одобрил финальное состояние `127.0.0.1`.
-- **Версия пакета**: `2.0.4`.
-- Итоговый прогон набора тестов: **23/23**. Опубликовано в ветке `main` репозитория `github.com/jpscalero/adguardhome-tor-dns-fortress` коммитом версии 2.0.4. Тег или релиз автоматически не создавались.
+- Автоматический DNS (DHCP) не решает, пока не активированы правила
+`AdGuard_Block_Outbound_DNS_UDP/TCP` (Program = Any, RemotePort = 53)
+Функциональный `127.0.0.1` и `AdGuardHome_DNS_Failsafe` сохраняет его. Не быть
+Деактивировать без альтернативного плана.
+- Контролируемый тест DHCP подтвердил отказ маршрутизатора `192.168.0.1`
+DNS даже с открытым брандмауэром пользователь утвердил статус
+Последний `127.0.0.1`.
+- **пакетная версия**: `2.0.4`.
+- Последний люкс: **23 / 23**. Опубликовано в филиале `main`
+`github.com/jpscalero/adguardhome-tor-dns-fortress` совместно с
+2.0.4. Никакой тег не был создан или выпущен автоматически.
 
 ## [2.0.3] - 2026-11-26
 
-Патч безопасности: закрывает протоколы обнаружения имён и SMBv1 — классические векторы отравления (poisoning) и ретрансляции учётных данных в локальных сетях.
+Охранная табличка: Закрыть открытие имен и SMBv1, проспекты
+Классы отравлений и клиренс учетных данных в локальных сетях.
 
 ### Добавлено
 
-- **Усиление защиты локальных протоколов (`scripts/harden-network-protocols.ps1`)**: отключает LLMNR (`EnableMulticast=0`), NetBIOS поверх TCP/IP на всех адаптерах (`NetbiosOptions=2`), WPAD (`AutoDetect=0` и `DisableWpad=1`) и SMBv1 (сервер и клиент `mrxsmb10`). Сохраняет исходное состояние в `network-hardening.state.json` и откатывается через `-Undo`; флаг `-DryRun` показывает состояние без внесения изменений.
-- **Установка для начинающих (`docs/INSTALACION-FACIL.md`)**: пошаговое руководство для тех, кто никогда не пользовался GitHub, PowerShell или Tor, со ссылками на скачивание, предупреждениями SmartScreen и базовым устранением неполадок.
-- **Установщик в двойной клик (`INSTALAR.cmd`)**: самостоятельно повышает привилегии, подготавливает пользователя, созданного в мастере AdGuard Home, генерирует `config\.env`, скачивает портативный Node при его отсутствии, применяет конфигурацию и запускает службы. Включает `COMPROBAR.cmd` и `DESINSTALAR.cmd` для повседневного использования.
-- **Проверка 22 в наборе тестов**: проверяет LLMNR, WPAD, NetBIOS и SMBv1.
-- **Мост DoH-over-Tor (`scripts/doh-tor-bridge.js`)**: прослушивает DNS на `127.0.0.1:5336` (UDP/TCP) и отправляет запросы в Quad9 по DoH через `127.0.0.1:9050`, проверяя сертификат TLS и пересылая бит DO. AdGuard Home больше не открывает прямых DNS-соединений в Интернет.
-- **Проверка 23 в наборе тестов**: проверяет мост, его прослушиваемые порты и отсутствие у AdGuard установленных прямых соединений на порты 53/443/853.
+- ** Загрузка локальных протоколов
+(`scripts/harden-network-protocols.ps1`) **: LLMNR отключен
+(`EnableMulticast=0`TCP/IP NetBIOS для всех адаптеров
+(`NetbiosOptions=2`), WPAD (`AutoDetect=0` и `DisableWpad=1`) и SMBv1
+(сервер и клиент `mrxsmb10`). Сохранить первоначальный статус в
+`network-hardening.state.json` и перепродан с образцом `-Undo` `-DryRun`
+Государство, ничего не касаясь.
+- **Установка для начинающих (`docs/INSTALACION-FACIL.md`)**Шаг - путеводитель
+Для тех, кто никогда не пользовался GitHub, PowerShell и Tor.
+Скачать, предупреждения SmartScreen и решение основных проблем.
+- Установщик двойного щелчка **(`INSTALAR.cmd`)**: Встает один, готовит
+пользователь, созданный помощником AdGuard Home, генерирует `config\.env`,
+Загрузите портативный узел, если он отсутствует, примените конфигурацию и запустите
+услуг. Он включает `COMPROBAR.cmd` и `DESINSTALAR.cmd` для ежедневного ухода.
+- **Suite 22 проверить** Проверяется LLMNR, WPAD NetBIOS и SMBv1.
+-  **Мост DoH-Over-Tor `scripts/doh-tor-bridge.js`)** Слушать DNS на
+`127.0.0.1:5336` (UDP / TCP) и отправьте его в Quad9 через DoH
+`127.0.0.1:9050`, проверка TLS и отправка бита DO.
+AdGuard Home больше не открывает DNS напрямую в Интернет.
+- **Тест 23 люкс**Проверяет мост и его слушателей.
+AdGuard не имеет прямых установленных соединений 53 / 443 / 853.
 
-### Изменено
+### измененный
 
-- **Установщик**: новый переключатель `-SkipNetworkHardening`; усиление сетевой защиты применяется после настроек приватности браузера. Профилем DNS по умолчанию становится `tor`, и регистрируется задача `AdGuardHome_Fortress_DoHBridge` с повтором каждые 5 минут. `-SkipUnbound` теперь пропускает только Unbound, а не DNS-профиль.
-- **Деинсталлятор**: откатывает усиление сетевой защиты и удаляет её состояние при передаче `-RemoveData`.
-- **Набор тестов**: расширен с 21 до 23 проверок (22 — локальная сеть, 23 — мост DoH/Tor и прямые утечки).
-- **Версия пакета**: `2.0.3`.
+- Установщик ****: Новый модификатор `-SkipNetworkHardening` Hardening
+Сеть применяется после конфиденциальности браузера. Профиль DNS по
+Дефект переходит в `tor` и регистрирует задачу `AdGuardHome_Fortress_DoHBridge`
+Повторение каждые 5 минут. В настоящее время `-SkipUnbound` опускает только Unbound.
+Профиль DNS.
+- **** Uninstaller: Почитать ужесточение сети и стереть их статус с
+`-RemoveData`.
+- **Test Suite**: от 21 до 23 проверок (22 локальных сети, 23)
+Мост DoH/Tor и прямые утечки.
+- **пакетная версия**: `2.0.3`.
 
-### Исправлено
+### исправленный
 
-- **Утечка DNS через `http_proxy`**: AdGuard Home применяет `http_proxy` только к своему HTTP-клиенту. `dnsproxy` не поддерживает `socks5://` в апстримах, поэтому DoH-запросы уходили напрямую на Quad9/Cloudflare. Теперь профили `tor`, `speed` и `censorship` указывают на локальный мост `127.0.0.1:5336`; только мост общается с `127.0.0.1:9050`. Прямого отката нет: при падении моста DNS отказывает по принципу fail-closed. DNSSEC по-прежнему проверяется на Quad9, а `.onion` — на порту 5350.
-- **Ошибка `Resolve-DnsName -Port`**: в PowerShell 5.1 нет такого параметра. Проверки Unbound (`setup-unbound.ps1`) и набор тестов теперь используют `nslookup -port=...`, что также позволяет различить реальный ответ сервера.
+- **Fanga DNS от `http_proxy`**: AdGuard Home использует только `http_proxy`
+HTTP клиент. `dnsproxy` не поддерживает `socks5://` в верхнем течении.
+DoH перешел на Quad9/Cloudfrare. Теперь `tor`, `speed` и
+`censorship` нацелен на местный мост `127.0.0.1:5336` Мост единственный
+Он разговаривает с `127.0.0.1:9050`. Нет прямого возврата: Если мост упадет,
+DNS закрыта. DNSSEC остается действительным на Quad9 и `.onion` на 5350.
+- **`Resolve-DnsName -Port`**: PowerShell 5.1 не имеет этого параметра. The
+Unbound (`setup-unbound.ps1`) и Suite чеки теперь
+`nslookup -port=...`, который также отличает фактический ответ от сервера.
 
-### Примечания по миграции
+### Миграционные записки
 
-- Первый запуск поверх существующего `AdGuardHome.yaml` мигрирует блок DNS: сохраняет фильтры, пользователей и остальные ключи, создаёт резервную копию и проверяет конфигурацию через `--check-config`. Если мост не прослушивает порт 5336, профиль не применяется.
-- Для полного вступления в силу изменений NetBIOS и SMBv1 может потребоваться перезагрузка. Отключение SMBv1 нарушает совместимость с очень старыми машинами (Windows XP/2003 и некоторыми NAS): используйте `harden-network-protocols.ps1 -Undo` для возврата.
+- Первый запуск о более раннем `AdGuardHome.yaml` мигрирует блок
+DNS: сохраняет фильтры, пользователей и другие ключи, создает резервную копию и действует
+`--check-config`. Если мост не слушает в 5336, профиль не применяется.
+- NetBIOS и SMBv1 могут потребовать повторной инициации для завершения изменения.
+Включение SMBv1 ломает очень старое оборудование (Windows XP / 2003 и некоторые NAS):
+Используйте `harden-network-protocols.ps1 -Undo`, чтобы вернуться.
 
 ## [2.0.2] - 2026-11-25
 
-Закрытие операционного долга версии 2.0.1 и переход к Фазе 5: крепость больше не зависит от стороннего резолвера и лучше противостоит локальному вмешательству.
+Операционное закрытие долга 2.0.1 и скачок фазы 5: Крепость и
+Он не зависит от стороннего решателя и лучше сопротивляется местным манипуляциям.
 
 ### Добавлено
 
-- **Собственный рекурсивный резолвер (`config/unbound.conf.template`, `scripts/setup-unbound.ps1`)**: Unbound слушает только `127.0.0.1:5335`, разрешает имена от корневых серверов, проверяет DNSSEC с якорем доверия RFC 5011 и не ведёт журнал запросов. Установщик проверяет SHA256 официального ZIP-архива и регистрирует службу или задачу; `-Undo` удаляет его.
-- **Профили DNS (`scripts/apply-dns-profile.ps1`)**: `privacy` (собственный рекурсивный), `speed` (параллельный DoH через Tor) и `censorship` (DoH с длительными таймаутами для враждебных сетей). Перезаписывает только блок `FORTRESS-UPSTREAM`, создаёт резервную копию, проверяет через `--check-config` и откатывается при ошибке. Новый параметр `DNS_PROFILE` в `config/.env`.
-- **Слой защиты от несанкционированного вмешательства (`scripts/protect-fortress.ps1`)**: ACL только для чтения для Users на скрипты/средства запуска и исключительный доступ SYSTEM/Administrators к `config`, `data` и `logs`; автоматическое восстановление AdGuardHome, tor, GoodbyeDPI и unbound; watchdog с повтором каждые 5 минут; входящие правила брандмауэра для портов 3000, 9050, 9051, 5350 и 5335.
-- **Сторож watchdog (`scripts/watchdog-guard.ps1`)**: каждые 10 минут проверяет пульс, воссоздаёт задачу watchdog при её исчезновении, запускает службы, повторно включает правила против утечек и восстанавливает изменённые скрипты.
-- **Проверка целостности SHA256 (`scripts/integrity-check.ps1`)**: манифест и эталонная копия скриптов и бинарного файла; параметры `-Create`, `-Verify` и `-Restore`. Набор тестов завершается сбоем, если хэш изменился.
-- **Приватность браузеров (`scripts/harden-browser-privacy.ps1`)**: Firefox с `privacy.resistFingerprinting` (часовой пояс UTC, локаль en-US), изоляцией cookie и отключённым WebRTC; Chrome/Edge без сторонних cookie, без прямого WebRTC и с отключённым DoH. Обратимо с помощью `-Undo`.
-- **Набор из 21 проверки**: рекурсивный профиль, усиленные задачи, ACL и восстановление служб, целостность и входящие правила.
-- **CI для упаковки**: задание, сравнивающее `git archive` с `git ls-files`, чтобы неполный ZIP-архив больше никогда не мог быть опубликован.
+- ** Повторяющееся решение (`config/unbound.conf.template`)
+`scripts/setup-unbound.ps1`**: Unbound слушает только `127.0.0.1:5335`.
+разрешает из корня действительный DNSSEC с якорем уверенности RFC 5011 и
+Напишите журнал запросов. Установщик проверяет SHA256 официального ZIP.
+Запись службы или задачи; Мистер. `-Undo` уходит.
+- **DNS Профили (`scripts/apply-dns-profile.ps1`)**: `privacy` (рекурсивный)
+), `speed` (DoH) и `censorship` (DoH с тайм-аутами)
+Враждебные сети. Переписать только блок `FORTRESS-UPSTREAM`,
+Создайте резервную копию, действительную с `--check-config` и почитайте, если вы пропустите. Новый
+`DNS_PROFILE` в `config/.env`.
+- **Anti-handling cape (`scripts/protect-fortress.ps1`)**: Соло ACL
+пользовательское чтение на скриптах / питчер и эксклюзивный доступ
+Система / Администраторы `config`, `data` и `logs` автоматическое восстановление
+AdGuardHome, Tor, GoodbyeDPI и Unbound Watchdog повторяются каждые 5 минут.
+Правила входного брандмауэра для 3000, 9050, 9051, 5350 и 5335.
+- **Сторожевой Страж (Watchog Guardian)`scripts/watchdog-guard.ps1`)**каждые 10 минут
+Проверь сердцебиение, прочти задание сторожевой собаки, если она пропала, начинается
+Сервисы, реактивируют анти-escape правила и восстанавливают измененные скрипты.
+- **SHA256 (`scripts/integrity-check.ps1`)** целостность: многообразные и базовые копии
+Скрипты и бинарные `-Create`, `-Verify` и `-Restore`. Неудачи, если а
+Это перемена.
+- **Конфиденциальность браузера`scripts/harden-browser-privacy.ps1`)**Firefox
+с `privacy.resistFingerprinting` (UTC часовой пояс, язык в -US),
+Изоляция файлов cookie и WERTC отключены; Chrome / Edge без файлов cookie
+и с расширением DoH. Обратимый с `-Undo`.
+- **Suite с 21 чеком**: рекурсивный профиль, усиленные задачи, ACL и
+Восстановление услуг, целостности и правил.
+- **пакет**: Работа, которая сравнивает `git archive` с `git ls-files`
+Неполный ZIP больше никогда не будет опубликован.
 
-### Изменено
+### измененный
 
-- **Релиз (`release.yml`)**: `workflow_dispatch` требует существующий тег `vX.Y.Z`, точно переключается на него, отклоняет ветки, формирует заголовок `# Fortress DNS <tag>` и проверяет содержимое ZIP перед публикацией.
-- **Установщик**: новые переключатели `-Profile`, `-SkipUnbound`, `-SkipProtection` и `-SkipBrowserPrivacy`; watchdog регистрируется с повтором, а сторож добавляется к развёртыванию.
-- **Деинсталлятор**: откатывает защиту, приватность браузеров и Unbound, а также удаляет новые входящие правила.
-- **Версия пакета**: `2.0.2`.
+- **Отпустить`release.yml`)**: `workflow_dispatch` требует `vX.Y.Z` тег
+существующий, делает точную проверку, отвергает филиалы, вычисляет название
+`# Fortaleza DNS <tag>` проверяет содержимое ZIP перед публикацией.
+- Установщик ****: Новые модификаторы `-Profile`, `-SkipUnbound`,
+`-SkipProtection` и `-SkipBrowserPrivacy` - часовая собака, зарегистрированная на
+Выход на пенсию и опекун идет с показом.
+- **** Uninstaller: Почитать защиту, конфиденциальность браузера и Unbound и
+Отменяет новые правила въезда.
+- Версия ****: `2.0.2`.
 
-### Исправлено
+### исправленный
 
-- **Долг релиза 2.0.1**: ручной релиз больше не может упаковать ветку `main` или унаследовать заголовок предыдущей версии; описание генерируется из `docs/RELEASE-NOTES.md` с реальным тегом.
+- **выпускает долг 2.0.1** ручной выпуск больше не может упаковать
+Ветвь `main` или унаследовать название от предыдущей версии
+`docs/RELEASE-NOTES.md` с реальным тегом.
 
-### Примечания по миграции
+### Миграционные записки
 
-- Ничего не удаляется. Профиль по умолчанию всё ещё `speed`; чтобы переключиться на рекурсивный: `scripts\setup-unbound.ps1 -PackagePath <zip>`, а затем `scripts\apply-dns-profile.ps1 -Profile privacy -Restart`.
-- Релиз `v2.0.0` необходимо удалить вручную на GitHub (`gh release delete v2.0.0`); это требует прав на репозиторий и не автоматизировано в рабочем процессе.
+- Ничего не было потушено. Профиль по умолчанию остается `speed` и
+Выход на пенсию: `scripts\setup-unbound.ps1 -PackagePath <zip>` и после
+`scripts\apply-dns-profile.ps1 -Profile privacy -Restart`.
+- Выпуск `v2.0.0` должен быть удален вручную на GitHub (`gh release delete v2.0.0`).
+Разрешения на хранение необходимы и не автоматизированы в рабочем процессе.
 
 
-- **Подготовка учётных данных (`scripts/preparar-config-inicial.ps1`)**: берёт bcrypt-хэш, созданный мастером AdGuard Home, и внедряет его в усиленный шаблон, не требуя от пользователя редактировать YAML или генерировать хэши.
-- **Автоматические службы (`scripts/instalar-servicios.ps1`)**: регистрирует и запускает AdGuard Home, Tor и, если доступен, GoodbyeDPI. Если GoodbyeDPI отсутствует, выводит предупреждение и продолжает работу.
-- **Профили по редакциям Windows (`scripts/windows-edition.ps1`)**: определяет Home, Pro, Pro for Workstations, Pro Education, Education, Enterprise, LTSC, IoT и Server; назначает уровень и решает, какие модули усиления защиты применяются.
-- **Усиление защиты по редакциям (`scripts/apply-edition-hardening.ps1`)**: применяет журналирование брандмауэра, журналирование DNS-клиента и аудит Defender (ASR/NP/CFA) в Pro или выше; проверяет AppLocker, App Control, Credential Guard, BitLocker, Hyper-V/Sandbox и Application Guard без их включения; генерирует `edition-hardening.report.json` и сохраняет обратимое состояние в `edition-hardening.state.json`. Поддерживает `-DryRun`, `-Undo` и `-Edition`.
-- **Документация по редакциям (`docs/EDICIONES-WINDOWS.md`)**: полная матрица по редакциям, объяснение работы с Ethernet и особые случаи (только IPv6, порталы авторизации, VPN, виртуальные адаптеры).
+- **Подготовка полномочий (`scripts/preparar-config-inicial.ps1`)**Взять
+хэш bcrypt, создающий и вводящий помощник AdGuard Home
+Укрепляйте шаблон, не требуя от пользователя редактирования YAML или создания хешей.
+- **Автоматические услуги ()`scripts/instalar-servicios.ps1`)**: и
+Запустите AdGuard Home, Tor и, если есть, GoodbyeDPI. Если GoodbyeDPI
+Это плохо.
+- **Профили редактирования Windows (`scripts/windows-edition.ps1`)**: обнаруживать
+Home, Pro, Pro for Workstations, Pro Education, Education, Enterprise, LTSC
+IoT и сервер присваивают ярус и решают, какие модули упрочнения применяются.
+- **Закалка по теме (`scripts/apply-edition-hardening.ps1`)**применять
+Реестр межсетевых экранов, реестр клиентов DNS и аудит Defender (ASR / NP / CFA)
+Проверить AppLocker, App Control, Creative Guard
+BitLocker, Hyper-V / Sandbox и Application Guard без их включения; генерировать
+`edition-hardening.report.json` сохраняет обратимый статус
+`edition-hardening.state.json`. Признайте `-DryRun`, `-Undo` и `-Edition`.
+- **выдачу документации`docs/EDICIONES-WINDOWS.md`)**Полная матрица
+Редактирование, объяснение Ethernet и специальные случаи (только IPv6, порталы)
+Captivates, VPN, виртуальные адаптеры.
 
-### Изменено
+### измененный
 
-- **`install_fortress.ps1`**: новые переключатели `-EditionProfile` и `-SkipEditionHardening`; установщик отображает обнаруженный профиль, копирует скрипты редакций и применяет соответствующее усиление после настройки DoH браузеров.
-- **`install_fortress.ps1`**: новый переключатель `-SkipDiagnostics`, чтобы простой установщик запускал итоговую проверку после запуска служб, а не до него.
-- **Диагностический набор (`scripts/test_fortress.ps1`)**: отображает профиль Windows и сводку усиления защиты редакции без изменения существующих проверок; добавляет проверку 17, которая проверяет, что реальный IPv4 DNS Windows указывает на `127.0.0.1` на активных физических адаптерах.
-- **Деинсталлятор (`scripts/uninstall_fortress.ps1`)**: откатывает усиление защиты редакции с помощью `apply-edition-hardening.ps1 -Undo` перед удалением данных.
+- **`install_fortress.ps1`**: Новый `-EditionProfile` и
+`-SkipEditionHardening` Установщик показывает найденный профиль, копирует
+Редактировать сценарии и применять сопоставление закалки после DoH от
+Браузеры.
+- **`install_fortress.ps1`**: Новый модификатор `-SkipDiagnostics`
+Легкий установщик запускает окончательную проверку после запуска
+услуг, а не ранее.
+- **Пробный люкс`scripts/test_fortress.ps1`)**показывает как
+Windows и редактирование резюме закаливания без изменения проверок
+Существующий добавляет проверку 17, которая проверяет, что фактический IPv4 DNS
+Windows указывает на `127.0.0.1` в активных физических адаптерах.
+- **Неустановщик`scripts/uninstall_fortress.ps1`)**Обсуждение The Hardening of
+Редактирование с помощью `apply-edition-hardening.ps1 -Undo` перед удалением данных.
 
-### Исправлено
+### исправленный
 
-- **Утечка модулей при принудительном задании профиля редакции**: флаг `-Edition Enterprise` на машине Pro включал отчёт Enterprise, а на Home мог включать журналирование брандмауэра, журналирование DNS-клиента и тот же отчёт, поскольку эти модули объявляли `Available = $true` и смотрели только на запрошенный уровень. Теперь реальная редакция всегда ограничивает запрошенный профиль (`Tier` никогда не превышает `DetectedTier`), а каждый модуль дополнительно проверяет обнаруженный уровень, поэтому машина Home не запускает ничего из Pro, Pro — ничего из Education, и ни одна из них не запускает отчёт Enterprise. Профиль, заданный принудительно выше текущей редакции, отображается как `(forced, limited to …)` с заметным предупреждением.
-- **Искажённые диакритические знаки и символы в консоли**: Windows PowerShell 5.1 использовал OEM-кодировку, и набор тестов выводил `T?nel`, `Resoluci?n` и `???` в заголовке. Новый вспомогательный скрипт `scripts/console-utf8.ps1` настраивает вывод процесса в UTF-8 и загружается из каждого скрипта, поэтому `COMPROBAR.cmd` и прямые запуски теперь корректно отображают диакритику и щит, не затрагивая системную конфигурацию.
-- **Проверка прав администратора в файлах `.cmd`**: вместо `net session`, который ненадёжно работает в Windows Home, используется `fltmc filters`.
-- **UTF-8 BOM в скриптах PowerShell**: заголовок добавлен в пять скриптов, которым его не хватало, и CI теперь проверяет это при каждом запуске.
-- **DoH в Firefox (`harden-browser-doh.ps1`)**: `policies.json` записывается без BOM, перед изменением сохраняется резервная копия `.fortress-bak`, а `-Undo` восстанавливает эту копию или удаляет только `DNSOverHTTPS`, не затрагивая остальные политики.
-- **Службы (`instalar-servicios.ps1`)**: AdGuard Home устанавливается из собственной папки, и скрипт больше не падает, если Tor, AdGuard или GoodbyeDPI уже были запущены; его можно запускать повторно без риска.
-- **Документация**: пример вывода в README отражает реальные 16 проверок, описание резолвера соответствует шаблону, а предупреждение о ложном трафике документировано как `WARNING`, а не как `FAILED`.
+- **Module Fage с помощью функции редактирования**: В `-Edition Enterprise`
+Профессиональная команда активировала отчет Enterprise и Home может активировать
+брандмауэр-регистрация, DNS-клиент и тот же отчет, потому что
+Модули объявлены `Available = $true` и смотрят только на запрашиваемый уровень.
+Теперь актуальное издание всегда сокращает запрашиваемый профиль (`Tier` никогда не превосходит).
+`DetectedTier`) и каждый модуль также проверяет найденный уровень, поэтому
+Home Team не управляет ничем Pro, Pro ничего об образовании и ни одним из них
+Два отчета "Энтерпрайза". Принудительный профиль над изданием
+Показывается как `(forzado, limitado a …)` с видимым уведомлением.
+- **Коррумпированные акценты и символы** Консоль: Windows PowerShell 5.1
+Он написал со страницей кода OEM, а Suite показал `T?nel`,
+`Resoluci?n` и `???` в заголовке. Новый помощник
+`scripts/console-utf8.ps1` фиксирует выход UTF-8 процесса и заряжается от
+Все сценарии, так что `COMPROBAR.cmd` и прямые казни теперь
+правильно отображать акценты и экран, не касаясь конфигурации
+система.
+- **Проверка управления в `.cmd`**: `fltmc filters` используется с
+`net session` ненадежен в Windows Home.
+- **БОМ UTF-8 в PowerShell** Оригинальное название: Added the Header to the Five
+Писания, которые не имели их, и CI теперь проверяет их на каждом пробеге.
+- Firefox **DoH (`harden-browser-doh.ps1`)**: `policies.json` пишется
+Без BOM копии `.fortress-bak` сохраняются до изменения и `-Undo`.
+Восстановите эту копию или удалите только `DNSOverHTTPS` без удаления других политик.
+- **Услуги`instalar-servicios.ps1`)**: AdGuard Home Устанавливается из его
+Собственная папка и скрипт больше не выходят из строя, если были Tor, AdGuard или GoodbyeDPI
+Их можно повторять с уверенностью.
+- **Документация**: Модель Readme отражает 16
+фактические проверки, описание растворителей совпадает с
+Шаблон и уведомление о приманке документируются как `AVISO`, а не как `FAILED`.
 
 ## [2.0.1] - 2026-11-24
 
-### Исправлено
+### исправленный
 
-- **Неполный пакет релиза**: рабочий процесс копировал папки из ручного списка, и ZIP-архив 2.0.0 вышел без `docker/` и `.github/` (50 записей из 62). Теперь используется `git archive`, который упаковывает ровно версионированные файлы и не может ничего забыть.
+- **Неполный пакет выпуска**: Рабочий процесс копировал папки с
+Списки и ZIP 2.0.0 вышли без `docker/` и `.github/`
+(50 позиций из 62). Теперь мы используем `git archive`, который точно соответствует
+Проверенные файлы и не могут быть забыты.
 
 ## [2.0.0] - 2026-11-24
 
-Консолидация исправлений, проверенных в эксплуатации, и отложенных улучшений приватности. Ничего не удалено: всё из версии 1.0.0 продолжает работать.
+Консолидация производства и усовершенствование производства и коррекция производства
+Неприкосновенность частной жизни. Ничего не удаляется: Все 1.0.0 все еще работает.
 
 ### Добавлено
 
-- **Сетевая аварийная защита (`scripts/failsafe-dns.ps1`)**: проверка каждые две минуты с помощью TCP-пробы на порт 53. Восстанавливает `127.0.0.1` и правила против утечек, если AdGuard отвечает, и переключается в экстренный режим (публичный DNS и отключённые правила), если он не отвечает. Никогда не перезаписывает сторонний для крепости DNS и поддерживает `-DryRun`, `-Trace` и `-Restore`.
-- **Усиление защиты секретов (`scripts/harden-env-acl.ps1`)**: удаляет наследование у `config/.env`, оставляет только SYSTEM, Administrators и владельца, и сохраняет исходный ACL для отката через `-Restore`.
-- **Верифицированный портативный Node (`scripts/bootstrap-node-portable.ps1`)**: скачивает официальный ZIP-архив, сверяет SHA256 с `SHASUMS256.txt` и размещает его в `<fortress>\node`, не затрагивая реестр (избегает ошибки MSI 1603).
-- **Надёжные средства запуска**: `launchers/start_ai_guard.cmd`, `start_decoy.cmd`, `ocultar_guardia.vbs` и `ocultar_decoy.vbs` разрешают пути и портативный `node.exe`, в том числе когда watchdog запускает их от имени SYSTEM.
-- **Отключённый DoH в браузерах (`scripts/harden-browser-doh.ps1`)**: политики Chrome, Edge и Firefox, чтобы они не обходили AdGuard Home, с поддержкой `-Undo`.
-- **`AI_MODE` в страже**: `off`, `local` (Ollama), `aggregate` (солёный хэш, по умолчанию) и `full`. В режиме `aggregate` домен никогда не покидает машину.
-- **Расширенные правила против утечек**: исходящая блокировка `853/TCP` (DoT) и `5353/UDP` (mDNS) в дополнение к `53/UDP` и `53/TCP`.
-- **Набор из 16 проверок**: ACL для `.env`, правила 853/mDNS, свежесть пульса, задача failsafe, политики DoH и целостность бинарных файлов.
-- **Деинсталлятор (`scripts/uninstall_fortress.ps1`)**: отменяет задачи, правила, DNS, политики и ACL, с поддержкой `-DryRun` и опциональным `-RemoveData`.
-- **Модульные тесты без сети (`tests/*.test.js`)**: энтропия, apex, маякование (beaconing), редактирование и локальные эвристики через `node --test`.
-- **Настоящий CI**: рабочий процесс PowerShell (синтаксис + PSScriptAnalyzer), Node (синтаксис + тесты), инварианты конфигурации, gitleaks, actionlint и markdownlint. Автоматический релиз по тегу с `SHA256SUMS`.
-- **Шаблоны**: заявки на ошибки и улучшения, шаблон PR, `CODEOWNERS`, `dependabot.yml`, сторонний `NOTICE` и `docs/LIMITS.md`.
-- **Профиль Docker/Linux** в `docker/` (AdGuard Home + Tor) и `docs/LINUX.md`.
+- **Ненадежная сеть (`scripts/failsafe-dns.ps1`)**Проверьте каждые две минуты
+TCP-зонд для порта 53. Восстановление `127.0.0.1` и анти-побег правил
+AdGuard отреагировала и перешла в режим чрезвычайной ситуации (публичный DNS и вне правил).
+Никогда не наступайте на чужой DNS в крепость и поддерживайте `-DryRun`, `-Trace` и `-Restore`.
+- **Уход на пенсию секретов ()`scripts/harden-env-acl.ps1`)**Удаление наследства
+от `config/.env`, оставьте только систему, администраторов и владельца, и сохраните
+Оригинальное название: ACL with `-Restore`
+- **Переносимый узел проверенный`scripts/bootstrap-node-portable.ps1`)**скачать
+Официальный ZIP, проверяет SHA256 по сравнению с `SHASUMS256.txt` и оставляет его на
+`<fortress>\node` не касается регистра (предотвращает ошибку MSI 1603).
+- Футболист **Robuster**: `launchers/start_ai_guard.cmd`, `start_decoy.cmd`,
+`ocultar_guardia.vbs` и `ocultar_decoy.vbs` Решать маршруты и `node.exe`
+Переносные, когда сторожевая собака управляет ими как системой.
+- **DoH отключённого браузера (`scripts/harden-browser-doh.ps1`)**: политика
+От Chrome, Edge и Firefox, чтобы AdGuard Home с `-Undo` не прыгали.
+- **`AI_MODE` в часовом отделении**: `off`, `local` (Олама), `aggregate` (Хэш с Хашем)
+соль по умолчанию) и `full`. В `aggregate` домен никогда не выходит из команды.
+- **Расширение анти-утечек правил**: 853 / TCP (DoT) и 5353 / UDP
+(mDNS), а также 53 / UDP и 53 / TCP.
+- **Люкс с 16** проверки: `.env` ACL, правила 853/ mDNSсвежесть
+Сердцебиение, ненадежная задача, политика DoH и двоичная целостность.
+- **Неустановщик`scripts/uninstall_fortress.ps1`)**Отменить домашние задания, правила,
+DNS, политики и ACL с опциональными `-DryRun` и `-RemoveData`.
+- **Унитарный без сетевых тестов`tests/*.test.js`)**: энтропия, вершина, маяк,
+Местный почерк и эвристика с `node --test`.
+- **Реальный CI**: PowerShell рабочий процесс (syntax +) PSScriptAnalyzerУзел
+(синтаксис + тесты), конфигурационные инварианты, gitleaks, actionlint и
+Маркдаунлинт. Автоматический выпуск по тегу с `SHA256SUMS`.
+- **Шаблоны** проблемы с ошибками и обновлениями, шаблон PR, `CODEOWNERS`,
+`dependabot.yml`, `NOTICE` и `docs/LIMITS.md`.
+- **Profile Docker / Linux** в `docker/` (AdGuard Home + Tor) и `docs/LINUX.md`.
 
-### Изменено
+### измененный
 
-- **Watchdog без циклов перезапуска**: проверяет учётные данные и `AI_MODE` перед запуском стража, обнаруживает уже запускающиеся средства и применяет 5-минутную задержку. Устраняет утечку процессов `wscript`, наблюдавшуюся в эксплуатации (188 процессов).
-- **`install_fortress.ps1`**: `-DryRun`, `-SkipEnvAcl`, `-SkipBrowserDoh`, копирование новых скриптов, регистрация задачи failsafe и применение ACL к `.env` в конце установки.
-- **`torrc.template`**: `IsolateSOCKSAuth` для `SocksPort` и `ClientUseIPv6 0` во избежание скрытых таймаутов цепочек.
-- **Набор тестов**: расширен с 10 до 16 проверок, обновлён заголовок.
+- **Watchdog без**: Проверка учетных данных и `AI_MODE`
+перед запуском часового, обнаружить летающий кувшин и применить
+5 минут охлаждения. Устранение утечки из процессов `wscript`, наблюдаемых в
+Производство (188 процессов).
+- **`install_fortress.ps1`**: `-DryRun`, `-SkipEnvAcl`, `-SkipBrowserDoh`, копии
+Новые скрипты, регистрация Failsecure и ACL `.env`
+Конец установки.
+- **`torrc.template`**: `IsolateSOCKSAuth` в `SocksPort` и `ClientUseIPv6 0`
+Чтобы избежать бесшумных тайм-аутов.
+- **Suite**: от 10 до 16 проверок и до современного заголовка.
 
-### Исправлено
+### исправленный
 
-- **Утечка чтения секретов**: унаследованный ACL файла `config/.env` включал SID контейнера приложений (`S-1-15-3-...`) и позволял упакованным приложениям читать ключ Gemini и пароль панели.
-- **Страж без учётных данных**: больше не перезапускается в бесконечном цикле; предупреждает один раз и ждёт пять минут.
-- **`AI_MODE=aggregate` без ключа**: переходит на локальные эвристики вместо завершения со сбоем.
+- **Секретное чтение блохи**: ACL, унаследованный от `config/.env`, включает в себя:
+Контейнер приложения SID (`S-1-15-3-...`) и разрешенный для чтения
+Gemini и пароль панели для упакованных приложений.
+- **Sentinel без учетных данных** больше не отклоняется в бесконечный цикл, уведомляющий
+Подождите пять минут.
+- **`AI_MODE=aggregate` без** код: падает на местную эвристику вместо
+Провал.
 
 ## [1.0.0] - 2026-09-30
 
 ### Добавлено
-- **Туннель Tor SOCKS5 для каждого апстрима (`AdGuardHome.template.yaml`)**: строгая маршрутизация всех исходящих DNS-запросов к локальному SOCKS5-прокси Tor (`[https://...] socks5://127.0.0.1:9050`), гарантирующая, что DoH-резолверы никогда не увидят реальный исходный IP-адрес.
-- **Диагностический набор расширен до 10 тестов (`scripts/test_fortress.ps1`)**: автоматическая проверка порта 53 UDP, SOCKS5-прокси Tor (9050), нативного DNS Tor (5350), локального разрешения имён, сопоставления виртуальных IP `.onion`, блокировки телеметрии/DGA, драйвера GoodbyeDPI, ИИ-стража, генератора ложного трафика и состояния SharedAccess.
-- **Пульс и отказоустойчивость в watchdog (`scripts/watchdog.ps1`)**: центральный цикл, защищённый от необработанных исключений, с файлом `watchdog.heartbeat` для аудита пропущенных циклов и поддержкой ротации цепочек Tor (`SIGNAL NEWNYM` на порту 9051 через `TOR_CONTROL_PASSWORD`).
-- **Начальная проверка и смешанный пул в генераторе ложного трафика (`scripts/decoy_dns.js`)**: начальная проверка подключения к `127.0.0.1` с экспоненциальной задержкой и диверсификация трафика со смешанным пулом (70% академического / 30% популярного веб-трафика) для снижения риска снятия отпечатков.
-- **Политики репозитория**: добавлен `SECURITY.md` с процедурой ответственного раскрытия уязвимостей и `CONTRIBUTING.md` со стандартами кодирования UTF-8 с BOM и stdlib TypeScript/JavaScript.
-- **Документация по обратимости**: новый раздел в `docs/WINDOWS_PORT_53_FIX.md` с подробным описанием шагов по восстановлению исходной конфигурации Windows и службы `SharedAccess`.
+- **Туннель Тор SOCKS5 Вверх по течению`AdGuardHome.template.yaml`)**Строго маршрутизируя все запросы DNS вверх по течению к локальному Tor SOCKS5 прокси`[https://...] socks5://127.0.0.1:9050`), гарантируя, что DoH Решения никогда не соблюдают фактический IP-адрес.
+- **Расширенный диагностический набор до 10 тестов`scripts/test_fortress.ps1`)**Автоматический мониторинг портов 53 UDP, прокси SOCKS5 Tor (9050), Tor native DNS (5350), локальное разрешение, `.onion` виртуальное IP-картирование, блок dGA/телеметрии, GoodbyeDPI Водитель, часовой, генератор приманки и статус SharedAccess.
+- **Сердцебиение и устойчивость в Watchdog`scripts/watchdog.ps1`)**Центральная петля защищена от неконтролируемых исключений `watchdog.heartbeat` файл для аудита потерянных циклов и поддержки вращения схемы Tor`SIGNAL NEWNYM` через порт 9051 `TOR_CONTROL_PASSWORD`).
+- **Первоначальная проверка и пул совместных сидений`scripts/decoy_dns.js`)**Первоначальный мониторинг `127.0.0.1` Связь с экспоненциальной обратной связью и диверсификацией трафика со смешанным пулом (70% академического / 30% популярного веб-трафика) для смягчения отпечатков пальцев.
+-  **Репозиторная политика** Добавление `SECURITY.md` с ответственной процедурой раскрытия и `CONTRIBUTING.md` С UTF-8 стандартов кодирования с BOM и TypeScript / JavaScript stdlib.
+- Обратимость **Документация**: В новом разделе `docs/WINDOWS_PORT_53_FIX.md` подробно описаны шаги по восстановлению оригинальной конфигурации Windows и сервиса `SharedAccess`.
 
-### Изменено
-- **Переносимая параметризация (`tools/*.js` и `launchers/*.vbs`)**: замена жёстко заданных путей `C:\AdGuardHome` на `process.env.FORTRESS_DIR || 'C:\\AdGuardHome'` и динамическое разрешение путей через `FileSystemObject` во всех тихих запускателях VBScript.
-- **Оптимизация Tor (`config/torrc.template`)**: настройка `MaxCircuitDirtiness 1800` (30 минут во избежание чрезмерной смены цепочек), включение `ControlPort 127.0.0.1:9051`, инструкции по шифрованию `HashedControlPassword`, настройка мостов против цензуры (`UseBridges`) и документация каждой директивы.
-- **Метаданные пакета (`package.json`)**: определение `"engines": { "node": ">=18" }`, скрипты проверки, информативное предупреждение `postinstall`, ссылки на репозиторий, баг-трекер и домашнюю страницу.
-- **Безопасный арбитраж порта 53 (`scripts/watchdog.ps1`)**: список разрешённых процессов (`dnscache`, `svchost`, `wslhost`, `wslrelay`, `AdGuardHome`) во избежание случайного завершения критически важных служб операционной системы.
-- **Надёжный HTTP-клиент (`scripts/ai_dns_guard.js`)**: выделенные агенты HTTP/HTTPS (`keepAlive: false`, `maxSockets: 4`), принудительное уничтожение сокета при прерывании соединения или таймауте и перехват сигналов `SIGINT`/`SIGTERM` для корректного завершения работы.
+### измененный
+- **Портативный параметр`tools/*.js` и `launchers/*.vbs`)**: Замена `C:\AdGuardHome` Жестко закодированные дороги `process.env.FORTRESS_DIR || 'C:\\AdGuardHome'` Динамичное решение дорожного `FileSystemObject` Скриншоты из VBScript silent pitchers.
+- **Оптимизация Tor`config/torrc.template`)**: `MaxCircuitDirtiness 1800` настройка (30 минут, чтобы избежать чрезмерного оттока цепи), `ControlPort 127.0.0.1:9051` позволяющий, `HashedControlPassword` инструкции по шифрованию, антицензура (`UseBridges`) и документирование всех директив.
+- **Методы упаковки`package.json`)**: Определение `"engines": { "node": ">=18" }`Проверьте скрипты, информационное уведомление на `postinstall`, ссылки на репозиторий, баги и автостраницу.
+- **Безопасный арбитраж 53.`scripts/watchdog.ps1`)**Белый список авторизованных процессов`dnscache`, `svchost`, `wslhost`, `wslrelay` и `AdGuardHome`) избегать случайных окончаний основных служб операционной системы.
+- **Украденный HTTP-клиент`scripts/ai_dns_guard.js`)**Выделенные HTTP / HTTPS агенты`keepAlive: false`, `maxSockets: 4`), принудительное уничтожение розеток с подключением или тайм-аутом выкидышей и захват `SIGINT` / `SIGTERM` вывеска для опрокидывания.
 
-### Исправлено
-- **Кодировка UTF-8 с BOM в скриптах PowerShell**: преобразование `install_fortress.ps1`, `watchdog.ps1` и `test_fortress.ps1` в UTF-8 с BOM (`0xEF, 0xBB, 0xBF`), что устранило блокирующую синтаксическую ошибку в Windows PowerShell 5.1.
-- **Удаление деструктивной модификации `ServiceDll`**: изменение `ServiceDll = ipnathlp.dll.disabled` было удалено из установщика с переходом на чистое решение на базе `IcsDnsEnabled=0` и удаления триггеров без деградации системных компонентов.
-- **Обработка `.env`**: улучшение парсера регулярных выражений для переменных окружения с пропуском комментариев и очисткой кавычек в значениях.
-
----
-
-## Обновление v2.2.9
-
-Этот перевод основан на версии 2.2.3 из локальной резервной копии. Изменения 2.2.4–2.2.9 (установщик с проверкой SHA-256/Authenticode, уведомления Snort fail-closed через Tor, устойчивый DNS failsafe, 55 правил Snort и 12 языков) описаны в [CHANGELOG.en.md](CHANGELOG.en.md) / [CHANGELOG.md](CHANGELOG.md).
+### исправленный
+- **UTF-8 Codification with BOM in PowerShell** Scripts: Преобразование `install_fortress.ps1`, `watchdog.ps1` и `test_fortress.ps1` в UTF-8 с форматом BOM (`0xEF, 0xBB, 0xBF`), решение синтетической ошибки блокировки в Windows PowerShell 5.1.
+- **Уничтожение разрушающей мутации `ServiceDll`**: Модификация `ServiceDll = ipnathlp.dll.disabled` Установщик был устранен путем принятия четкого `IcsDnsEnabled=0`- на основе раствора и удаления неразлагающихся тигров.
+-  **обработка `.env`** Улучшенный парсер регулярных выражений переменных среды, чтобы опустить комментарии и четкие цитаты в значениях.

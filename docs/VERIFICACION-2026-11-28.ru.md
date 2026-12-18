@@ -1,293 +1,282 @@
-# Проверка и исправления Fortress — 2026-11-28
+# Мониторинг и коррекция крепости - 2026-11-28
 
 [English](VERIFICACION-2026-11-28.en.md) · [Español](VERIFICACION-2026-11-28.md) · [Français](VERIFICACION-2026-11-28.fr.md) · [Deutsch](VERIFICACION-2026-11-28.de.md) · [Português](VERIFICACION-2026-11-28.pt.md) · [Italiano](VERIFICACION-2026-11-28.it.md) · [Polski](VERIFICACION-2026-11-28.pl.md) · [Русский](VERIFICACION-2026-11-28.ru.md) · [中文](VERIFICACION-2026-11-28.zh.md) · [العربية](VERIFICACION-2026-11-28.ar.md) · [Ελληνικά](VERIFICACION-2026-11-28.el.md) · [Svenska](VERIFICACION-2026-11-28.sv.md)
 
 **Версия пакета: `2.0.4`.**
 
-## Результат
+## Результаты
 
-Полный набор тестов завершился с результатом **23/23 тестов пройдено** после
-исправления сбоев ACL, heartbeat, NetBIOS и устойчивости DNS-тестов.
+Полный комплект **23 / 23 усовершенствованных тестов** после коррекции
+Неудачные ACL, Heartbeat, NetBIOS и надежные тесты DNS.
 
-- **До:** 20/23.
-- **После:** 23/23.
-- **Системный DNS:** `127.0.0.1` (AdGuard Home).
-- **Интернет:** работает через AdGuard/Tor; `example.com` разрешается.
-- **Службы:** AdGuard Home, Tor SOCKS5 `9050`, нативный DNS Tor `5350`, DoH-мост
-  `5336` и watchdog активны.
-- **Манифест:** 38 файлов, пересоздан и доступен для чтения.
-- **NetBIOS/SMBv1:** отключены; требуется перезагрузка, чтобы изменение NetBIOS
-  полностью вступило в силу.
+- **до этого:** 20/23.
+- **после:** 23 / 23.
+- Система **DNS:** `127.0.0.1` (AdGuard Home).
+- Интернет **: Операция** через AdGuard/Tor `example.com` решает.
+- Услуги **:** AdGuard Home, Tor SOCKS5 `9050`, DNS родом из Tor `5350`,
+DoH `5336` Мост и активная сторожевая собака.
+- Манифест **:** 38 файлов, регенерированных и разборчивых.
+- **NetBIOS / SMBv1:** отключенный сброс остается выдающимся для
+Изменение NetBIOS остается эффективным.
 
-> **Важное примечание о DNS:** в начале этого цикла у адаптера Ethernet уже был
-> указан `127.0.0.1` в качестве DNS. Была предпринята попытка вернуть его на DHCP,
-> чтобы соблюсти условие не задавать DNS вручную, но отказоустойчивый механизм
-> (`AdGuardHome_DNS_Failsafe`) снова применил его, а кроме того, правила
-> `AdGuard_Block_Outbound_DNS_UDP/TCP` блокируют порт 53 для **любой** программы.
-> При DHCP система оставалась без разрешения имён; с `127.0.0.1` оно работает.
-> `127.0.0.1` был сохранён, чтобы не нарушать доступ в интернет. Новой
-> конфигурации создано не было: это было исходное состояние, которое поддерживает
-> отказоустойчивый механизм.
+> **Важное примечание DNS:** в начале этого раунда адаптер
+> Ethernet уже имел `127.0.0.1` в качестве DNS. Он пытался вернуться в DHCP.
+> Уважайте условие не ручной настройки DNS, а Failsecure
+> (`AdGuardHome_DNS_Failsafe`) повторно применяется и, кроме того, правила
+> `AdGuard_Block_Outbound_DNS_UDP/TCP` Порт 53 для блокировки **любой**
+> Программа. С DHCP система осталась без разрешения. с `127.0.0.1`
+> Работает. `127.0.0.1` был сохранен, чтобы избежать взлома Интернета. Он не оставил
+> Новая конфигурация: Это было предсуществующее состояние, которое сохраняет Неуверенность.
 
-## Базовое состояние
+## Базовая линия
 
-Первоначальный запуск:
+Первоначальная реализация:
 
 ```text
-[13] Recent watchdog heartbeat ... (20654s) FAILED
-[21] Script integrity and sensitive ports ... Access denied to
+[13] Heartbeat del watchdog reciente ... (20654s) FAILED
+[21] Integridad de scripts y puertos sensibles ... Acceso denegado a
      fortress.manifest.json ... FAILED
-[22] LLMNR, NetBIOS, WPAD and SMBv1 ... (pending: NetBIOS (1/2)) WARNING
-20 of 23 tests passed
+[22] LLMNR, NetBIOS, WPAD y SMBv1 ... (pendiente: NetBIOS (1/2)) AVISO
+20 de 23 pruebas superadas
 ```
 
-Также при чтении `edition-hardening.report.json` и `fortress.manifest.json`
-из-под учётной записи пользователя возникали ошибки отказа в доступе.
+В доступе также было отказано, поскольку они читали `edition-hardening.report.json` и
+`fortress.manifest.json` из учетной записи пользователя.
 
-## Первопричины и исправления
+## Коренные причины и исправления
 
-### 1. Устаревший heartbeat (тест 13)
+### 1. Старое сердцебиение (тест 13)
 
-**Причина:** watchdog запускался от имени `SYSTEM`. Проверка `permcheck` в
-AdGuard Home при запуске удаляет запись `SYSTEM` из ACL каталога, из-за чего
-процесс больше не мог записывать `watchdog.heartbeat`. Кроме того, задача
-`AdGuardHome_Fortress_Watchdog` была остановлена.
-
-**Исправление:**
-
-- Watchdog и guard перерегистрированы с учётной записью `ARCKANGEL\jpsca`, с
-  `LogonType = S4U` и `RunLevel = Highest`, а не от имени `SYSTEM`.
-- Владельцем `watchdog.heartbeat` стала группа Administrators с правом записи
-  для Administrators и чтения для Users, с сохранением права записи для SYSTEM.
-- Watchdog перезапущен; heartbeat проверен через 10 с, а затем через 3 с в
-  финальном прогоне.
-
-### 2. Отказ в доступе к манифесту и отчёту (тест 21)
-
-**Причина:** диагностические JSON-файлы имели ACL, в котором отсутствовало право
-чтения для `BUILTIN\Users`; набор тестов запускается без повышения привилегий.
+Причина **: Часовая собака** называлась `SYSTEM`. Обсуждение AdGuard's `permcheck`
+Домой удаляет запись `SYSTEM` из каталога ACL после запуска, поэтому
+В результате процесс перестал писать `watchdog.heartbeat`. Кроме того, задача
+Был проведен `AdGuardHome_Fortress_Watchdog`.
 
 **Исправление:**
 
-- `takeown /A` и `icacls` с SID (`*S-1-5-32-545:R`, `*S-1-5-32-544:F`,
-  `*S-1-5-18:F`) для `fortress.manifest.json`, `edition-hardening.report.json`,
-  `network-hardening.state.json` и `watchdog.heartbeat`.
-- Манифест пересоздан с помощью `integrity-check.ps1 -Create`; 38 файлов.
-- Манифест и отчёт теперь доступны для чтения без повышения привилегий.
+- Watchdog и Guardian перерегистрировались с аккаунтом `ARCKANGEL\jpsca`
+`LogonType = S4U` и `RunLevel = Highest`, а не `SYSTEM`.
+- `watchdog.heartbeat` стал собственностью группы Администраторов и
+Награждается письмом администраторам и читает пользователям, сохраняя
+Пишите для системы.
+- Повторно инициированный Watchdog Heartbeat проверялся по 10 с, а затем по 3 с в финальной комплектации.
 
-### 3. Ожидающий NetBIOS (тест 22)
+### 2. Отклоненный доступ к манифесту и отчету (тест 21)
 
-**Причина:** усиление защиты не могло завершиться, так как у
-`network-hardening.state.json` не было права записи для Administrators.
+**Причина:** Диагноз JSON имел ACL, который не включал в себя чтение.
+`BUILTIN\Usuarios` Люкс работает без подъема.
 
 **Исправление:**
 
-- Исправлен ACL файла состояния и выполнен
-  `harden-network-protocols.ps1 -TargetDir C:\AdGuardHome` с кодом выхода 0.
-- Отключены LLMNR, WPAD, NetBIOS поверх TCP/IP (1 адаптер) и сервер SMBv1.
-- **Ожидается:** перезагрузка, чтобы NetBIOS и SMBv1 полностью вступили в силу;
-  состояние реестра уже корректно.
+- `takeown /A` и `icacls` с Sids (`*S-1-5-32-545:R`)
+`*S-1-5-32-544:F`, `*S-1-5-18:F`) и `fortress.manifest.json`,
+`edition-hardening.report.json` и `network-hardening.state.json`
+`watchdog.heartbeat`.
+- Восстановление файлов `integrity-check.ps1 -Create` 38.
+- Манифест и отчет можно читать без поднятия.
+
+### 3. Выдающийся NetBIOS (тест 22)
+
+Причина **:** The Hardening не удалось завершить, потому что
+`network-hardening.state.json` не писал для администраторов.
+
+**Исправление:**
+
+- Статус ACL был исправлен и запущен
+`harden-network-protocols.ps1 -TargetDir C:\AdGuardHome` с выходом 0.
+- Подогнали LLMNR, WPAD, NetBIOS на TCP/IP (1 адаптер) и сервер SMBv1.
+- Серьги **:** перезагрузит NetBIOS и SMBv1
+Военнослужащие Статус регистрации уже прав.
 
 ### 4. Хрупкие DNS-тесты (тесты 4, 5, 6 и 18)
 
-**Причина:** набор тестов использовал `Resolve-DnsName -QuickTimeout` и
-`nslookup -port`, которые ненадёжно работают в разных версиях Windows и могли
-приводить к ложным срабатываниям или зависаниям.
+Причина **:** - используется `Resolve-DnsName -QuickTimeout` и
+`nslookup -port`, они ненадежны во всех версиях Windows.
+давать ложноположительный результат или блокировку.
 
 **Исправление:**
 
-- Проверки используют `Test-FortressDnsQuery` из `fortress-health.ps1`:
-  реальный DNS-запрос, явный таймаут, явный порт и RCODE.
-- Тест 5 (`.onion`) и тест 6 (NXDOMAIN) используют ту же проверку.
-- Тест 18 использует проверку на порту 5335/5336, не завися от `nslookup`.
-- Тест 17 возвращает **WARN**, если DNS настроен автоматически: это ожидающая
-  финальная активация, а не сбой Fortress. С `127.0.0.1` он возвращает OK.
-- Проверка на ложные срабатывания: тесты 1/3 отклоняют привязки вне loopback;
-  тест 2 требует подтверждения `IsTor` с 3 повторами и таймаутом 15 с (первая
-  цепочка Tor может строиться некоторое время); тест 14 требует активного
-  отказоустойчивого механизма; тест 16 предупреждает при отсутствии хэша;
-  тест 19 предупреждает, если watchdog/guard отключены; тест 21 предупреждает
-  при отсутствии `integrity-check.ps1`.
+- В чеках используется `Test-FortressDnsQuery` `fortress-health.ps1`:
+фактическая консультация DNS, явный тайм-аут, явный порт и RCODE.
+- Тест 5 (`.onion`) и Тест 6 (NXDOMAIN) используют один и тот же зонд.
+- Тест 18 использует зонд против порта 5335/5336, не полагаясь на `nslookup`.
+- Тест 17 возвращает **WARN**, если DNS является автоматическим: Это активация.
+Последний выдающийся, а не провал крепости. `127.0.0.1` возвращается.
+- Обзор ложноположительных: Тест 1/3 отвергнутые связывания за пределами обратной связи
+Тест 2 требует подтверждения `IsTor` с 3 повторными попытками и тайм-аутом 15 с (первый)
+Схема Tor может занять некоторое время) Тест 14 требует активного Ненадежного Теста 16
+Уведомить, если в Hash отсутствует Тест 19, если наблюдатель / опекун
+Тест 21 показывает, остается ли `integrity-check.ps1`.
 
-### 5. Watchdog и guard от имени SYSTEM
+### 5. Сторожевой пес и Хранитель как система
 
-**Причина:** ACL AdGuard удаляет SYSTEM; guard и watchdog могли остаться без
-прав на запись журналов и heartbeat.
-
-**Исправление:**
-
-- `watchdog.ps1` и `install_fortress.ps1` регистрируют задачи с текущим
-  пользователем (S4U, Highest), если запуск выполняется не от имени SYSTEM.
-- Guard сохраняет логику повышения привилегий, но больше не принуждает к
-  использованию SYSTEM при обычной установке.
-- Heartbeat записывается в начале каждого цикла; ошибка записи не останавливает
-  watchdog.
-
-### 6. `repair-system.ps1` менял DNS без предупреждения
-
-**Причина:** скрипт при каждом запуске закреплял `127.0.0.1` на каждом
-адаптере IPv4. Именно поэтому Ethernet оставался на ручной настройке после
-восстановления DHCP.
+Причина **:** AdGuard ACL удалит систему Guardian и Watchdog
+Заканчивается разрешение на запись login / Heartbeat.
 
 **Исправление:**
 
-- Новый параметр `-SetSystemDns`. Без него скрипт **не трогает DNS** и оставляет
-  сообщение в журнале.
-- Финальная активация должна быть явной:
-  `powershell -File scripts\repair-system.ps1 -SetSystemDns`.
-- Установщик по-прежнему закрепляет `127.0.0.1` как часть установки; это
-  ожидаемое поведение Fortress.
+- `watchdog.ps1` и `install_fortress.ps1` записывают задачи с пользователями
+В настоящее время (S4U, Highest), когда они не работают как система.
+- Хранитель сохраняет логику возвышения, но больше не вынуждает Систему превращаться в
+Регулярная установка.
+- Сердечное биение записывается в начале каждого цикла.
+Остановите сторожевую собаку.
 
-### 7. Автоматический DNS нежизнеспособен при правилах защиты от утечек
+### 6. `repair-system.ps1` меняет DNS без предупреждения
 
-**Подтверждение:** после `Set-DnsClientServerAddress -ResetServerAddresses`
-интерфейс получил адрес `192.168.0.1` при активном DHCP, однако:
+Причина **: Сценарий** каждый раз прикреплял `127.0.0.1` ко всем адаптерам IPv4
+Это было сделано. Вот почему Ethernet оставался ручным.
+Восстановление DHCP.
 
-- `Resolve-DnsName example.com` завершился по таймауту.
-- `Resolve-DnsName example.com -Server 192.168.0.1` также завершился по таймауту.
-- `Resolve-DnsName example.com -Server 9.9.9.9` также завершился по таймауту.
-- `Resolve-DnsName example.com -Server 127.0.0.1` вернул `104.20.23.154`.
-- Журнал отказоустойчивого механизма в 17:40 показал:
-  `Ethernet: foreign DNS 192.168.0.1; AdGuard answers, adopting 127.0.0.1`.
+**Исправление:**
 
-Правила `AdGuard_Block_Outbound_DNS_UDP` и `AdGuard_Block_Outbound_DNS_TCP`
-имеют параметры `Program = Any`, `RemoteAddress = Any` и `RemotePort = 53`; они
-блокируют весь DNS-трафик, кроме loopback, на котором слушает AdGuard. Поэтому
-рабочим состоянием является `127.0.0.1`. Отказоустойчивый механизм
-`AdGuardHome_DNS_Failsafe` (отличный от отключённого
-`AdGuardHome_Fortress_Failsafe`) повторно применяет его каждые несколько минут.
+- Новый параметр `-SetSystemDns` Без него сценарий **не воспроизводит DNS** и уходит.
+Сообщение в журнале.
+- Окончательная активация должна быть явной:
+`powershell -File scripts\repair-system.ps1 -SetSystemDns`.
+- Установщик продолжает устанавливать `127.0.0.1` как часть установки. Это его
+Ожидаемое поведение крепости.
 
-**Решение:** не отключать этот отказоустойчивый механизм и не открывать порт 53
-без проверки конфиденциальности; это оставило бы систему без разрешения имён
-или допустило бы утечки.
+### 7. Автоматический DNS невозможен с правилами защиты от побега
 
-### 8. Контролируемый тест DHCP (17:48)
+Доказательства **:** после `Set-DnsClientServerAddress -ResetServerAddresses`
+Интерфейс остался в `192.168.0.1` и DHCP, но:
 
-Был запущен `test-dhcp-mode.ps1` с автоматическим восстановлением в блоке
-`finally`:
+- `Resolve-DnsName example.com` проводил время ожидания.
+- `Resolve-DnsName example.com -Server 192.168.0.1` также проводил свое время.
+- `Resolve-DnsName example.com -Server 9.9.9.9` также проводил свое время.
+- `Resolve-DnsName example.com -Server 127.0.0.1` возвращается
+  `104.20.23.154`.
+- Журнал Фейлсайфа в 17: 40:
+`Ethernet: DNS 192.168.0.1 ajeno; AdGuard responde, adoptando 127.0.0.1`.
 
-- `AdGuardHome_DNS_Failsafe`, guard и watchdog были приостановлены.
-- `AdGuard_Block_Outbound_DNS_UDP/TCP` были временно отключены.
-- Ethernet был переведён на DHCP с DNS `192.168.0.1`.
-- Порт TCP 53 маршрутизатора ответил `True`, но DNS-запросы были **отклонены**
-  (`REFUSED`).
-- Система и HTTPS не работали; скрипт немедленно восстановил правила, задачи и
-  `127.0.0.1`.
-- Пользователь явно одобрил итоговое состояние `127.0.0.1`.
+`AdGuard_Block_Outbound_DNS_UDP` и другие
+У `AdGuard_Block_Outbound_DNS_TCP` есть `Program = Any`, `RemoteAddress = Any`
+`RemotePort = 53` блокирует все DNS, кроме обратной связи, которую посещает AdGuard.
+Функциональный статус `127.0.0.1`. Безопасный
+`AdGuardHome_DNS_Failsafe` (кроме `AdGuardHome_Fortress_Failsafe`)
+Повторно подавать каждые несколько минут.
 
-Вывод: маршрутизатор не предоставляет пригодный к использованию DNS; DHCP не
-может выполнять разрешение имён в этой сети без смены маршрутизатора или
-разрешения прямого публичного DNS. Состояние `127.0.0.1` является одобренным
-и единственно рабочим.
+Решение **:** не деактивирует Failsafe или не открывает порт 53 без проверки
+Для этого конфиденциальность оставит систему без разрешения или позволит утечку.
 
-## Изменения в репозитории
+### 8. Контрольный тест DHCP (17): 48)
 
-| Файл | Изменение |
+`test-dhcp-mode.ps1` был запущен с автоматической реставрацией в `finally`:
+
+- `AdGuardHome_DNS_Failsafe`, Guardian и Watchdog были остановлены.
+- `AdGuard_Block_Outbound_DNS_UDP/TCP` временно деактивирован.
+- Ethernet остался на DHCP с DNS `192.168.0.1`.
+- TCP 53 от Roulter ответил `True`, но DNS-консультации были проведены в течение нескольких лет.
+**отказался от** (`REFUSED`).
+- Система и HTTPS не работают. Сценарий восстанавливает правила, задачи и
+`127.0.0.1` немедленно.
+- Пользователь явно одобрил окончательный статус `127.0.0.1`.
+
+Вывод: роутер не предлагает удобный DNS; DHCP не может решить
+Эта сеть не меняет маршрутизатор и не позволяет использовать публичный DNS. Государство
+`127.0.0.1` является одобренным и функциональным.
+
+## Репозиторные изменения
+
+| Фицеро | Изменения |
 |---|---|
-| `scripts/test_fortress.ps1` | Реальная DNS-проверка в тестах 4/5/6/18; тесты 1/2/3/14/16/19/21 без ложных срабатываний; честный WARN в тесте 17 |
-| `scripts/watchdog.ps1` | Guard с пользователем S4U, если не SYSTEM; проверка существующего heartbeat |
-| `scripts/install_fortress.ps1` | Копирует `fortress-health.ps1`, `fortress-doctor.ps1`, `repair-system.ps1`, `dns-probe.js` и `set-adguard-upstreams.js`; watchdog с пользователем S4U |
-| `scripts/repair-system.ps1` | Консолидировано: ACL, входящие правила 3000/9050, задачи S4U, усиление защиты, ожидание DNS и манифест. `-SetSystemDns` закрепляет `127.0.0.1`; без флага DNS не затрагивается |
-| `scripts/test-dhcp-mode.ps1` | Диагностика DHCP с автоматическим восстановлением; не является частью штатной среды выполнения |
+| `scripts/test_fortress.ps1` | Реакционный DNS в 4 / 5 / 6 / 18 тестах Тест 1 / 2 / 3 / 14 / 16 / 19 / 21 без ложноположительных Honest WRNA в Тесте 17 |
+| `scripts/watchdog.ps1` | Гардиан с пользователем S4U, когда он не верифицирован системой |
+| `scripts/install_fortress.ps1` | Часы Copia `fortress-health.ps1`, `fortress-doctor.ps1`, `repair-system.ps1`, `dns-probe.js` и `set-adguard-upstreams.js` с пользователем S4U |
+| `scripts/repair-system.ps1` | Консолидированный: ACL, правила входящего 3000/9050, задачи S4U, закаливание, DNS и многообразие. `-SetSystemDns` фиксированный `127.0.0.1` Без флага не трогать DNS |
+| `scripts/test-dhcp-mode.ps1` | Диагноз DHCP с автоматическим восстановлением не является регулярным. |
 | `docs/VERIFICACION-2026-11-28.md` | Этот документ |
 | `README.md`, `CHANGELOG.md`, `docs/TROUBLESHOOTING.md` | Ссылки и диагностика |
 
-Развёрнутые копии в `C:\AdGuardHome`: `test_fortress.ps1`,
-`fortress-health.ps1`, `watchdog.ps1` и `repair-system.ps1`. Временные патчи были
-удалены; диагностика DHCP находится только в репозитории и не копируется в
-рабочую среду.
+Копии, размещенные в `C:\AdGuardHome`: `test_fortress.ps1`,
+`fortress-health.ps1`, `watchdog.ps1` и `repair-system.ps1`. Заплатки из а
+устраняется только использование; Диагноз ДГКП живет только в репозитории и не
+Копии для бега.
 
-## Итоговые доказательства
+## Окончательные доказательства
 
 ```text
-[1] Port 53 UDP ... OK
-[2] Tor SOCKS5 tunnel ... (Exit IP confirmed) OK
-[3] Tor native DNS ... OK
-[4] Local DNS resolution ... (1892ms) OK
-[5] .onion domains ... OK
-[6] Telemetry blocking ... OK
+[1] Puerto 53 UDP ... OK
+[2] Túnel Tor SOCKS5 ... (Exit IP confirmada) OK
+[3] DNS nativo de Tor ... OK
+[4] Resolución DNS local ... (1892ms) OK
+[5] Dominios .onion ... OK
+[6] Bloqueo de telemetría ... OK
 [7] GoodbyeDPI ... OK
-[8] AI Sentinel ... OK
+[8] Centinela AI ... OK
 [9] Decoy DNS ... OK
-[10] Port 53 / ICS ... OK
-[11] config\.env restricted ... OK
+[10] Puerto 53 / ICS ... OK
+[11] config\.env restringido ... OK
 [12] DoT 853 / mDNS 5353 ... OK
 [13] Heartbeat ... (19s) OK
-[14] Failsafe active ... (active: AdGuardHome_DNS_Failsafe) OK
-[15] Browser DoH ... OK
-[16] Binary integrity ... OK
-[17] Real Windows DNS ... (Ethernet) OK
-[18] Active DNS profile ... (DoH/Tor bridge 127.0.0.1:5336) OK
-[19] Watchdog and guard ... OK
-[20] Protected directory and recovery ... OK
-[21] Script integrity and ports ... OK
-[22] LLMNR, NetBIOS, WPAD and SMBv1 ... OK
-[23] DoH/Tor bridge ... (bridge PID 15556) OK
+[14] Failsafe activo ... (activa: AdGuardHome_DNS_Failsafe) OK
+[15] DoH del navegador ... OK
+[16] Integridad del binario ... OK
+[17] DNS real de Windows ... (Ethernet) OK
+[18] Perfil DNS activo ... (puente DoH/Tor 127.0.0.1:5336) OK
+[19] Watchdog y guardián ... OK
+[20] Directorio protegido y recuperación ... OK
+[21] Integridad de scripts y puertos ... OK
+[22] LLMNR, NetBIOS, WPAD y SMBv1 ... OK
+[23] Puente DoH/Tor ... (puente PID 15556) OK
 
-ALL TESTS PASSED (23/23): FORTRESS 100% ACTIVE
+TODAS LAS PRUEBAS SUPERADAS (23/23): FORTALEZA 100% ACTIVA
 ```
 
-Набор тестов теперь возвращает **exit 0 только если `$passed -eq $total`**.
-Любой статус `FAILED` или `WARN` приводит к **exit 1**, поэтому CI или скрипт не
-сможет интерпретировать неполный прогон как успешный. `repair-system.ps1` также
-завершается с **exit 1**, если AdGuard не разрешает имена после восстановления.
+Теперь Suite возвращает экзамен **0, только если `$passed -eq $total`**. Любой
+`FAILED` или `WARN` продюсируют **EXIT 1** так, чтобы CI или сценарий не могли
+Играйте за успех неполным набором. `repair-system.ps1` также выходит
+**EXIT 1**, если AdGuard не решит проблему после ремонта.
 
-Воспроизведённая команда:
+Воспроизводимая команда:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\test_fortress.ps1
 ```
 
-Вывод сохранён в [test-final-20261128.txt](test-final-20261128.txt) и в
+Отправление спасено в [test-final-20261128.txt](test-final-20261128.txt) и в
 `C:\AdGuardHome\data\test-final-20261128.txt`.
 
-## Ограничения и дальнейшие шаги
+## Пределы и последующие шаги
 
-1. **Перезагрузите Windows**, чтобы завершить применение настроек
-   NetBIOS/SMBv1. Набор тестов уже считывает корректное состояние, но адаптер
-   может сохранять NetBIOS до перезагрузки.
-2. **Не запускайте** `test-dhcp-mode.ps1` в рабочее время: он временно
-   отключает правила защиты от утечек для проверки DHCP. Он восстанавливает
-   настройки сам, но не является производственным скриптом. Итоговый DNS
-   задаётся намеренно через `repair-system.ps1 -SetSystemDns`.
-3. **Не отключайте `AdGuardHome_DNS_Failsafe`** без альтернативного плана:
-   именно он удерживает DNS на `127.0.0.1`, пока AdGuard отвечает.
-4. **Журнал AdGuard:** `C:\AdGuardHome\AdGuardHome.log` хранит старые записи, и
-   текущая служба туда не пишет; это не влияет на набор тестов. Если нужна
-   диагностика службы, проверьте конфигурацию `log.file`.
-5. **GitHub:** опубликовано в ветке `main` репозитория
-   `github.com/jpscalero/adguardhome-tor-dns-fortress` с коммитом версии 2.0.4.
-   Тег или релиз автоматически не создавались.
+1. **перезагрузит Windows** для завершения NetBIOS / SMBv1. Сюита уже читается
+Адаптер может сохранить NetBIOS до повторного запуска.
+2. **Не бегать** `test-dhcp-mode.ps1` при использовании: деактивировано
+Временные анти-побег правила для измерения DHCP. Она восстановлена.
+Но это не сценарий производства. Окончательный DNS будет специально установлен
+С `repair-system.ps1 -SetSystemDns`.
+3. **Не деактивировать `AdGuardHome_DNS_Failsafe`** Без альтернативного плана: это его
+Это сохраняет DNS в `127.0.0.1`, когда AdGuard отвечает.
+4. Журнал **от AdGuard:** `C:\AdGuardHome\AdGuardHome.log` сохраняет входные данные
+старый и в настоящее время сервис не пишет там Это не влияет на люкс. Если
+требуется сервисная диагностика, обзор конфигурации `log.file`.
+5. **GitHub:** опубликован в филиале `main`
+`github.com/jpscalero/adguardhome-tor-dns-fortress` совместно с
+2.0.4. Никакой тег не был создан или выпущен автоматически.
 
 ## Репозиторий и публикация
 
-- Удалённый репозиторий:
-  `https://github.com/jpscalero/adguardhome-tor-dns-fortress.git` (`origin`,
-  ветка `main`).
-- Статус: опубликовано в `main` с коммитом версии 2.0.4; включает предыдущие
-  изменения Fortress, ожидавшие в дереве.
-- Тег или релиз автоматически не создавались. Релиз GitHub генерируется рабочим
-  процессом `release.yml` при запуске по существующему тегу.
+- Выход на пенсию: `https://github.com/jpscalero/adguardhome-tor-dns-fortress.git`
+(`origin`, филиал `main`).
+- Статус: Публикуется в `main` с обязательством версии 2.0.4. включает
+Предыдущие изменения в крепости, ожидавшиеся на дереве.
+- Никакой тег не был создан или выпущен автоматически. Выпуск GitHub генерируется
+рабочий процесс `release.yml` при отправке на существующий тег.
 
-## Как откатить изменения
+## Как повернуть вспять
 
 ```powershell
-# Revert the network hardening
+# Revertir el hardening de red
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\harden-network-protocols.ps1 -Undo
 
-# Back to DHCP (only if you accept that automatic DNS may not resolve)
-# DHCP diagnostic (self-restores 127.0.0.1; do not use in production)
+# Volver a DHCP (solo si se acepta que el DNS automático puede no resolver)
+# Diagnóstico DHCP (auto-restaura 127.0.0.1; no usar en producción)
 powershell -ExecutionPolicy Bypass -File scripts\test-dhcp-mode.ps1
 
-# Restore the fortress state from the manifest
+# Restaurar el estado de la fortaleza desde el manifiesto
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\integrity-check.ps1 -Restore -TargetDir C:\AdGuardHome
 ```
 
-Перед откатом экспортируйте копию `AdGuardHome.yaml` и `config\.env`; манифест
-не заменяет резервную копию данных.
-
----
-
-## Обновление v2.2.9
-
-Этот перевод основан на версии 2.2.3 из локальной резервной копии. Изменения 2.2.4–2.2.9 (установщик с проверкой SHA-256/Authenticode, уведомления Snort fail-closed через Tor, устойчивый DNS failsafe, 55 правил Snort и 12 языков) описаны в [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md).
+Перед возвратом экспортируйте копию `AdGuardHome.yaml` и `config\.env`.
+Манифест не заменяет резервную копию данных.

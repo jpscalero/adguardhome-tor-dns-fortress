@@ -161,7 +161,7 @@ if ($ok) {
         'AdGuard Home - credenciales del panel',
         ('Panel:    http://127.0.0.1:{0}' -f $WebPort),
         ('Usuario:  {0}' -f $Usuario),
-        ('Password: {0}' -f $Password),
+        ('Password: {0}' -f $panelSecret),
         '',
         'Guarda este archivo o borra este texto cuando apuntes la contrasena.',
         'La contrasena tambien esta en config\.env como ADGUARD_PASSWORD.'
@@ -169,10 +169,17 @@ if ($ok) {
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($credFile, '', $utf8NoBom)
     & icacls $credFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item -LiteralPath $credFile -Force -ErrorAction SilentlyContinue
+        $panelSecret = ''
+        throw ('No se pudo aplicar la ACL restrictiva a {0} (icacls salio con codigo {1}).' -f $credFile, $LASTEXITCODE)
+    }
     [System.IO.File]::WriteAllText($credFile, $contenido + "`r`n", $utf8NoBom)
+    $panelSecret = ''
     Write-Ok ('Credenciales guardadas en {0}' -f $credFile)
 }
 
+$panelSecret = ''
 Write-Host ''
 Write-Host 'Asistente de AdGuard Home completado.' -ForegroundColor Green
 Write-Host ('  Usuario:  {0}' -f $Usuario)

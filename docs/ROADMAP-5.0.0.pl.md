@@ -1,163 +1,161 @@
-# Główna mapa drogowa: DNS Fortress 2.2.1 → 5.0.0
+# Master map: DNS 2.2.4 → 5.0.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
-> **Zasada nadrzędna:** żadna wersja nie jest wydawana według daty w kalendarzu ani ze względów kosmetycznych; każdy kamień milowy posuwa się naprzód dopiero wtedy, gdy **każde** kryterium wyjścia ma zautomatyzowaną weryfikację CI oraz rzeczywiste testy w `scripts/test_fortress.ps1`, bez poświęcania stabilności ani zawyżania gwarancji udokumentowanych w [docs/LIMITS.en.md](LIMITS.pl.md).
+> Zasada przewodnia **:** Żadna wersja nie jest publikowana według daty lub kosmetyków Każdy kamień milowy postępuje tylko jako **wszystkie** jego kryteria wyjściowe mają automatyczne CI i rzeczywiste Suite (`scripts/test_fortress.ps1`) sprawdzić, bez poświęcania stabilności lub obietnice fałszywych gwarancji w [docs/LIMITS.md](LIMITS.pl.md).
 
-## Obecny poziom bazowy (`2.2.1` na produkcji)
+## Aktualny status (baza produkcyjna `2.2.4`)
 
-Obecny rdzeń już chroni płaszczyznę DNS ze zweryfikowanymi gwarancjami:
+Obecny rdzeń rozwiązuje obecnie płaszczyznę DNS z zweryfikowanymi gwarancjami:
 
-- **Utwardzony potok DNS (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, 1 h `querylog` wyłącznie w RAM, 24 h `statistics`) połączony z `doh-tor-bridge.js` (brak statycznego `User-Agent`, 128 B dopełnienia EDNS0 RFC 8467, rotacja poświadczeń RFC 1929 `IsolateSOCKSAuth`, podstawowy Quad9 + zapasowy Cloudflare) lub z **własnym rekurencyjnym Unbound** (`127.0.0.1:5335`, `private-address:` anty-rebinding, `deny-any: yes`, synchronizacja zapory zależna od profilu oraz linuksowe `--unbound-uid`).
-- **Chronione sterowanie i sekrety**: obowiązkowe `CookieAuthentication 1` na porcie Tor `ControlPort 9051` (`NumEntryGuards 1`, `MaxCircuitDirtiness 600`), szyfrowanie Windows DPAPI `LocalMachine` dla `config/.env` (`protect-env-secrets.ps1`), blokowanie ruchu wychodzącego dla DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` i publicznych adresów IP DoH na porcie `443`, polityki anty-DoH i WebRTC dla Chrome/Edge/Brave/Firefox, programy uruchamiające odporne na przejęcie `PATH` oraz utwardzone kontenery Docker (`USER tor`, `cap_drop: ALL`, `read_only`).
-- **Chroniący prywatność AI Sentinel i Decoy**: wywołania API Gemini tunelowane przez Tor SOCKS5 (`AI_USE_TOR=1`, fail-closed), pamięć podręczna domen wyłącznie z HMAC (`data/checked_domains.json`), kwarantanna ograniczona przez TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), audytor zewnętrznych list filtrów (`audit-filter-lists.ps1`) oraz generator ruchu pozorowanego z trójkątnym rozkładem opóźnień CSPRNG (`crypto.randomInt`).
-- **Zweryfikowany łańcuch dostaw**: wszystkie akcje GitHub Actions przypięte niezmiennym skrótem commita SHA, kryptograficzne atestacje SLSA Provenance dla wydań, skanowanie **CodeQL** dla JS, sprawdzanie kolizji AST `[switch]`, walidator Mermaid w CI oraz zestaw **28 testów**.
+-  **pancerzone DNS (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1 godzina pamięci RAM, `statistics` 24 h) podłączone do mostu `doh-tor-bridge.js` (`User-Agent` Emerytura *EDNS0 bruk* RFC 8467 przy 128 B, RFC 1929 rotacja `IsolateSOCKSAuth`, Podstawowa kopia zapasowa Quad9 + Cloudflare) lub **Unbound Emerytura** (`127.0.0.1:5335`, anty-zaprzeczanie `private-address:`, `deny-any: yes`, automatyczna firewall i obsługa Linuksa `--unbound-uid`).
+-  **Harden monitoring i tajemnice**: `CookieAuthentication 1` wymagane w Tor (`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`), szyfrowanie DPAPI `LocalMachine` w `config/.env` (`protect-env-secrets.ps1`), blokada antybypasowa DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` oraz IPS DoH w `443`, Chrome / Edge / Brave / Firefox bez DoH lub bezpośrednie WebRTC, miotacze bez niebezpiecznych patrzeć w górę `PATH` i utwardzone pojemniki Docker (`USER tor`, `cap_drop: ALL`, `read_only`).
+-  **A i prywatny znak**: konsultacje z Gemini tunelizowane przez Tor SOCKS5 (`AI_USE_TOR=1`), HMAC (`data/checked_domains.json`), tymczasowa kwarantanna TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), zewnętrzne listy uzdrowiciel (`audit-filter-lists.ps1`) i generator wabików z CSPRNG (`crypto.randomInt`) i rozkład trójkątny.
+- IDS **z wyświetlacza**: Snort 2.9.x Win64 w trybie pasywnym (`2.2.3`, 27 rules, `SnortIDS` service, `ntfy` alerts via Tor, rotation and reversion) oraz instalacja z jednym podwójnym kliknięciem (`2.2.4`, `INSTALAR-TODO.cmd`, oficjalne pobieranie i pomoc API AdGuard).
+- **łańcucha dostaw zweryfikowane**: wszystkie GitHub Actions utworzone przez niezmienne SHA, SLSA Provenance cryptographic atstation Reforms, **CodeQL** JS, AST detection of `[switch]` collisions, Mermaid validator i **Suite 28** checks.
 
 ---
 
-## Architektura ewolucyjna w kierunku 5.0.0
+## Architektura ewolucyjna o 5.0.0
 
 ```mermaid
 flowchart LR
-    V22["v2.2.1<br/>Rdzeń DNS+Tor+DPAPI<br/>(Obecnie)"] --> V23["v2.3.0<br/>Punkt końcowy Windows +<br/>Obserwowalność Loopback"]
-    V23 --> V24["v2.4.0<br/>Zweryfikowany łańcuch dostaw +<br/>Sandbox CI + Fuzzing"]
-    V24 --> V30["v3.0.0<br/>Parytet Linux systemd +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>Sharding Multi-DoH +<br/>ODoH + Post-Quantum"]
-    V35 --> V40["v4.0.0<br/>Killswitch jądra WFP +<br/>Czas Tor + Anty-forensics"]
-    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>Brama Hyper-V Whonix"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Actual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>Observabilidad Loopback"]
+    V23 --> V24["v2.4.0<br/>SBOM + Reproducible +<br/>Sandbox CI + Fuzzing"]
+    V24 --> V30["v3.0.0<br/>Paridad Linux systemd +<br/>AllSigned + HMAC"]
+    V30 --> V35["v3.5.0<br/>Sharding Multi-DoH +<br/>ODoH + Post-Cuántico"]
+    V35 --> V40["v4.0.0<br/>WFP Kernel Killswitch +<br/>Hora Tor + Anti-Forense"]
+    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>Pasarela Hyper-V Whonix"]
 ```
 
 ---
 
-## Podsumowanie wersji do 5.0.0
+## Streszczenie wersji do 5.0.0
 
-| Wersja | Główny filar | Kluczowy cel |
+| Wersja | Główny filar | Główny cel |
 |---|---|---|
-| **2.3.0** | Utwardzanie punktu końcowego Windows i widoczność bez telemetrii | Blokada SMHNR, monitorowanie `hosts`/proxy/zdarzeń zapory, tryb Captive Portal, panel loopback, Pester |
-| **2.4.0** | Zweryfikowany łańcuch dostaw i testy adwersarialne | CycloneDX SBOM, OpenSSF Scorecard, pliki binarne GPG/SHA, fuzzing DNS, Sandbox CI |
-| **3.0.0** | Natywny parytet Linux/Router i zasada najmniejszych uprawnień | Jednostki `systemd`, brama OpenWrt/VLAN, konta `NT SERVICE`, `AllSigned`, manifest HMAC |
-| **3.5.0** | Rozproszona anonimowość DNS i kryptografia postkwantowa | Sharding między wieloma resolverami, ODoH RFC 9230, przypinanie SPKI, `X25519MLKEM768` |
-| **4.0.0** | Killswitch na poziomie jądra (WFP) i pełna ochrona antyforensyczna hosta | Ruch wychodzący `default-deny` w jądrze, synchronizacja czasu Tor/NTS, brak `hiberfil.sys`/NCSI, losowanie MAC |
-| **5.0.0** | Maksymalna autonomiczna, kompartmentalizowana forteca | **Arti** (Rust) + `vanguards`, maszyna wirtualna bramy Tor Hyper-V w stylu Whonix, tryb amnezyjny wyłącznie w RAM, Linux eBPF, w 100% lokalne AI |
+| **2.3.0** | punkt końcowy Okna i widoczność bez cmentarza | SMHNR, monitoring `hosts` / proxy, Portal powodujący, Panel Loopback, Pester |
+| **2.4.0** | Kontrolowany łańcuch dostaw i testy ekstremalne | SBOM Cyclone DX, Scheduard, GPG / SHA binaria, rozmyte, Sandbox CI |
+| **3.0.0** | Linux / Ruster Parity i Minimalny przywilej | `systemd`, VLAN / OpenWrt Units, `NT SERVICE`, konta `AllSigned`, kolektor HMAC |
+| **3.5.0** | Redystrybucja DNS i kryptografii postkwantowej | Wielofunkcyjne ostrzenie, ODOH RFC 9230, przypinanie SPKI, `X25519MLKEM768` |
+| **4.0.0** | Killswitch z jądra (WFP) i kompletny host antykryminalistyczny | `default-deny` pocięte w jądro, godzina przez Tor / NTS, bez `hiberfil.sys` / NCSI, MAC randomizowane |
+| **5.0.0** | Maksymalna autonomiczna forteca przedziałów | **Arti** (Rust) + `vanguards` silnik, izolowany typ nośnika Hyper- V Whonix, tylko RAM, eBPF Linux, 100% lokalny |
 
 ---
 
-## 2.3.0 — Utwardzanie punktu końcowego Windows i obserwowalność bez telemetrii (minor)
+## 2.3.0 - punkt końcowy Okna i widoczność bez telemetrów (drobne)
 
-Zamyka natywne wycieki systemu Windows wokół warstwy DNS i udostępnia w 100% lokalną widoczność bez wychodzącej telemetrii.
+Zamknij natywne przecieki, które Windows sam przynosi DNS i dać lokalną widoczność 100% bez wysyłania poza telemetrię.
 
-- [ ] **Wyłączenie funkcji Windows *Smart Multi-Homed Name Resolution (SMHNR)* i dewolucji DNS** w `scripts/harden-network-protocols.ps1`: wymuszenie `DisableSmartNameResolution = 1` i `UseDomainNameDevolution = 0` z pełnym wycofaniem `-Undo`, zatrzymujące równoległe zapytania poza pasmem przez karty Wi-Fi/Ethernet/VPN/Hyper-V.
-- [ ] **Monitorowanie anty-hijack dla `hosts`, systemowego proxy/PAC oraz zdarzeń zapory w czasie rzeczywistym**:
-  - Obserwowanie `%SystemRoot%\System32\drivers\etc\hosts`, `ProxyEnable`, `AutoConfigURL` (PAC) oraz `WinHttpSettings` pod kątem cichej manipulacji poza AdGuard Home.
-  - Subskrybent dziennika zdarzeń (`4946`/`4947`/`4948` oraz zdarzenia stanu usług) przywracający mechanizmy ochrony przed wyciekami w ciągu kilku sekund, zamiast czekać do 10 minut na zadanie strażnika.
-- [ ] **Czasowy tryb Captive Portal (`scripts/captive-portal.ps1 -Minutes 5`)**: bezpieczne tymczasowe obejście do logowania w sieciach Wi-Fi w hotelach/na lotniskach z obowiązkowym twardym timerem automatycznej blokady (niemożliwym do zostawienia otwartym) oraz czystym opróżnieniem gniazd/pamięci podręcznej przy ponownym uzbrojeniu.
-- [ ] **Obserwowalność wyłącznie na interfejsie loopback (`127.0.0.1` ściśle)**:
-  - `scripts/fortress-status.ps1` (`npm run status`): natychmiastowy podgląd stanu opóźnień `53`/`5336`/`9050`, stanu sekretów DPAPI, stanu zapory profilu, podsumowania kwarantanny AI i audytu list filtrów.
-  - Statyczny panel HTML+JSON oraz opcjonalny eksporter loopback Prometheus (`METRICS_PORT` powiązany ściśle z `127.0.0.1`).
-- [ ] **Zestaw testów Pester i idempotentność instalatora**: zautomatyzowane testy CI dla `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor`/`privacy`), `-DryRun` oraz kolejnych uruchomień `install_fortress.ps1` weryfikujących brak duplikatów zadań i reguł.
+- [ ] ***Smart Multi- Homed Name Resolution (SMHNR)* and DNS** back at `scripts/harden-network-protocols.ps1`: ustawić `DisableSmartNameResolution = 1` i `UseDomainNameDevolution = 0` z pełną rewersją poprzez `-Undo`, unikając cichych równoległych konsultacji poza główną ścieżką, ponieważ współistnieją z Wi- Fi, Ethernet, VPN lub Hyper- V.
+- [ ] **Anty-`hosts` porwanie, działanie systemu Proxy i Firewall w czasie rzeczywistym**:
+  - Do wykrywania nieautoryzowanych modyfikacji w `%SystemRoot%\System32\drivers\etc\hosts`, `ProxyEnable`, `AutoConfigURL` (PAC) i `WinHttpSettings`.
+  - Abonent Event Log light (ID `4946` / `4947` / `4948` i zmiany statusu usługi), aby przywrócić zasady antyescape w sekundach zamiast czekać 10 minut na Guardiana.
+- [ ] Tryb czasowy **dla przyczyn (`scripts/captive-portal.ps1 -Minutes 5`)**: Bezpieczna przerwa, która ma być uwierzytelniona w sieci hoteli, lotnisk lub pociągów z wymaganym czasem autoreaktywacji (niemożliwe do zapomnienia otwartej twierdzy) i purga z dala od gniazd / pamięci podręcznej w pobliżu.
+- [ ] Monitorowanie Loopback **bez telemetrii (wyłącznie `127.0.0.1`)**:
+  - `scripts/fortress-status.ps1` (`npm run status`): Chwilowe podsumowanie opóźnienia `53` / `5336` / `9050`, tajny status DPAPI, zasady profilu, ostatni status Sentinel AI i audyt filtrów.
+  - Local Static Panel HTML + JSON i Prometeus Meter Exporter Opcjonalne Loopback (`METRICS_PORT` w `127.0.0.1`, nigdy nie narażone na LAN).
+- [ ] **Suite Pester + monitorowanie** moc: Automatyczne badania `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor` / `privacy`), `-DryRun` i podwójny bieg `install_fortress.ps1` bez powielania zadań i zasad.
 
-**Kryteria wyjścia (2.3.0):** SMHNR oraz proxy/hosts zweryfikowane w `test_fortress.ps1` (**32/32**), przetestowane automatyczne ponowne uzbrojenie `captive-portal.ps1`, panel i metryki powiązane wyłącznie z `127.0.0.1` oraz zestaw Pester na zielono w CI (`windows-latest`).
-
----
-
-## 2.4.0 — Zweryfikowany łańcuch dostaw, fuzzing i integracja z Sandboxem (minor)
-
-Rozszerza zaufanie do pochodzenia plików binarnych stron trzecich poprzez deterministyczne pakowanie i ciągły fuzzing adwersarialny.
-
-- [ ] **Kryptograficzny bootstrapper plików binarnych (`scripts/bootstrap-binaries.ps1`)**: zautomatyzowana weryfikacja **podpisu GPG projektu Tor** (Tor Expert Bundle), weryfikacja **Node.js `SHASUMS256.txt.sig`** oraz przypięte podpisane skróty dla AdGuard Home, Unbound i GoodbyeDPI (fail-closed przy jakiejkolwiek niezgodności).
-- [ ] **CycloneDX SBOM + deterministyczne powtarzalne kompilacje**: generowanie `fortress-vX.Y.Z.sbom.json` w `release.yml`, tworzenie deterministycznych archiwów ZIP ze znormalizowanymi znacznikami czasu (`SOURCE_DATE_EPOCH`) i kanonicznym porządkiem oraz publikacja z atestacjami SLSA Provenance.
-- [ ] **OpenSSF Scorecard + podpisane commity/tagi**: integracja Scorecard w CI (cel `>= 8.5`), wymuszenie przepływu pracy z podpisanymi tagami/commitami Git i regułami ochrony gałęzi `main`.
-- [ ] **Fuzzer parsera DNS i dopełnienia RFC 8467**: ciągły zestaw testów fuzzingowych (`fuzz-dns.js`) obciążający `doh-tor-bridge.js` zniekształconymi nagłówkami DNS, cyklicznymi wskaźnikami kompresji, długościami brzegowymi i uszkodzonymi ramkami SOCKS5.
-- [ ] **Integracja end-to-end Windows Sandbox (`.wsb`) / maszyny wirtualnej CI + formalny STRIDE/LINDDUN**:
-  - Powtarzalna piaskownica `.wsb` wykonująca *instalację → `test_fortress.ps1` → deinstalację → sprawdzenie czystego stanu*.
-  - Rozbudowa [docs/THREAT-MODEL.en.md](THREAT-MODEL.pl.md) o formalną macierz **STRIDE / LINDDUN** łączącą każde zagrożenie z jego identyfikatorem automatycznego testu.
-
-**Kryteria wyjścia (2.4.0):** zero niezweryfikowanych pobrań plików binarnych, powtarzalny ZIP zweryfikowany w CI (`zip1.sha256 == zip2.sha256`), `npm run test:fuzz` bez awarii oraz podpisany SBOM dołączony do wydań (Releases).
+Kryteria wyjściowe **(2.3.0):** SMHNR i proxy / hosts monitorowane w `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` testowane z auto- rzeczywiste zamknięcie, Panel / Prometheus sprawdzone tylko w `127.0.0.1` i Pester Suite Green in CI (`windows-latest`).
 
 ---
 
-## 3.0.0 — Natywny parytet Linux, zasada najmniejszych uprawnień i podpisywanie kodu (major)
+## 2.4.0 - Zgłoszony łańcuch dostaw, rozmyta i rzeczywista integracja (nieznaczna)
 
-Przekształca fortecę w platformę wielosystemową ze ścisłą separacją uprawnień i wymuszonym podpisywaniem wykonywanych skryptów.
+Rozszerzenie zaufania pochodzenia z zewnętrznych bilardów na rozmnażanie i ciągłe badania niepożądane.
 
-- [ ] **Natywny parytet Linux (`systemd`, bez wymogu Docker)**:
-  - Jednostki w piaskownicy (`DynamicUser=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `SystemCallFilter=@system-service`) dla `fortress-doh-bridge`, `fortress-watchdog`, `fortress-failsafe`, `fortress-ai-guard` oraz `fortress-decoy`.
-  - Natywny arbitraż `systemd-resolved` (`DNSStubListener=no`) oraz ścisła integracja z `scripts/linux/nftables-fortress.sh` (`--tor-uid` i `--unbound-uid`).
-- [ ] **Profil Brama LAN / OpenWrt / Raspberry Pi**:
-  - Wdrożenie brzegowej zapory DNS dla sieci domowych/biurowych: przezroczysty `DNAT` na porcie `53` w sieciach VLAN gościnnych/IoT/głównych, aby zamknięte urządzenia (Smart TV, telefony, konsole) nie mogły omijać filtrowania.
-- [ ] **Wirtualne konta usługowe Windows (`NT SERVICE\...`)**: przeniesienie mostka DoH, Decoy i AI Sentinel z tokenów `SYSTEM`/użytkownika interaktywnego do ściśle ograniczonych identyfikatorów SID usług z listami ACL o najmniejszych uprawnieniach na `data\` i `logs\`.
-- [ ] **Wykonywanie `AllSigned` + manifest podpisany HMAC-DPAPI**:
-  - Udostępnienie lokalnego certyfikatu do podpisywania kodu (`New-FortressSigningCert` z nieeksportowalnym kluczem prywatnym DPAPI/TPM) do podpisywania wdrożonych plików `.ps1` i zastąpienia `-ExecutionPolicy Bypass` przez `-ExecutionPolicy AllSigned` we wszystkich zaplanowanych zadaniach.
-  - Uwierzytelnianie `fortress.manifest.json` za pomocą klucza **HMAC-SHA256 chronionego przez DPAPI**, aby nawet oportunistyczny proces administratora nie mógł niezauważenie ponownie obliczyć skrótów zmodyfikowanych skryptów.
-- [ ] **Ujednolicony deklaratywny schemat v3**: wersjonowany kontrakt `fortress.config.json` umożliwiający bezstratne aktualizacje w systemach Windows i Linux.
+- [ ] **Unified cryptografic binary (`scripts/bootstrap-binaries.ps1`)** pobierz i sprawdź: oficjalna kontrola podpisu **GPG w Tor Project** (Tor Expert Bundle), `SHASUMS256.txt.sig` oficjalna **Node.js** i podpisane wielorakie haski / podpisy dla AdGuard Home, Unbound i GoodbyeDPI (przerwa w trybie zamkniętym, jeśli jakikolwiek znak zawiedzie).
+- [ ] **SBOM CyclooneDX + redukcyjne redukcje**: generuj `fortress-vX.Y.Z.sbom.json` at `release.yml`, opakowanie ZIP z datą zamówienia i kanoniki (`SOURCE_DATE_EPOCH`) dla bit- a- bit `SHA256` monitorowanie i publikowanie obu artefaktów z SLSA Provenance atstation.
+- [ ] **OpenSSF Scheduard + zobowiązania i podpisane znaczniki**: zintegrować Scheduard z CI z celem `>= 8.5`, dokumentem przepływu podpisu SSH / GPG wymaganym dla zasad utrzymania i ochrony w `main`.
+- [ ] **Fuzing parsera DNS i walenie RFC 8467**: Akumulator automatyczny (`fuzz-dns.js`) poprzez uwolnienie tysięcy wadliwych pakietów DNS, cyklicznych wskazówek, długości granic i skorumpowanych SOCKS5 pętle `doh-tor-bridge.js`.
+- [ ] **Isolated integration into Windows Sandbox (`.wsb`) / VM from CI + STRIDE formal**:
+  - Environment `.wsb` Reduble, który działa w pełnym cyklu *zainstalować → `test_fortress.ps1` → Odinstaluj → sprawdzić czysty status*.
+  - Aktualizacja [docs/THREAT-MODEL.md](THREAT-MODEL.pl.md) formalną matrycą **STRIDE / LINDDUN** poprzez powiązanie każdego zagrożenia bezpośrednio z identyfikatorem testu Suite.
 
-**Kryteria wyjścia (3.0.0):** demony pomocnicze nigdy nie działają niepotrzebnie jako `SYSTEM`, zero niepodpisanych zadań `.ps1` w Harmonogramie zadań Windows, zweryfikowane wdrożenia Linux/OpenWrt oraz bezstratna migracja z `2.x`.
+Kryteria wyjściowe **(2.4.0):** 0 pobrań bez kontroli kryptograficznych, DIY Reductible Building (`zip1.sha256 == zip2.sha256`), Fusing Without Crashes at `npm run test:fuzz` i SBOM podpisane dołączone do wydania.
 
 ---
 
-## 3.5.0 — Rozproszona anonimowość DNS, ODoH i kryptografia postkwantowa (minor)
+## 3.0.0 - Linux prawdziwy parytet, minimalny przywilej i kod podpisany (główny)
 
-Eliminuje pojedynczego obserwatora po stronie upstream i chroni sesje DoH przed przyszłym deszyfrowaniem kwantowym.
+Przekształca twierdzę w wielosystemową platformę ze ścisłym oddzieleniem przywilejów i monitoringiem wydajności rodzimej.
 
-- [ ] **Deterministyczny sharding między wieloma resolverami**: spójne dzielenie domen za pomocą HMAC z solą między wiele niezależnych jurysdykcji (Quad9 Szwajcaria, Mullvad Szwecja, DNS.SB Niemcy, Wikimedia, AdGuard, LibreDNS) przez rozłączne obwody Tor, tak aby **żaden pojedynczy dostawca DoH** nigdy nie zobaczył pełnego profilu przeglądania.
-- [ ] **Oblivious DoH (ODoH — RFC 9230) przez Tor**: zapytania DNS szyfrowane end-to-end za pomocą HPKE wewnątrz `doh-tor-bridge.js`, trasowane przez oddzielne serwery przekaźnikowe i docelowe ODoH (przekaźnik widzi jedynie węzeł wyjściowy Tor bez treści zapytania; cel widzi jedynie zapytanie bez powiązania z nadawcą lub obwodem).
-- [ ] **Kryptograficzne przypinanie SPKI + hybrydowy postkwantowy TLS (`X25519MLKEM768`)**:
-  - Przypinanie głównego i zapasowego skrótu SHA-256 SPKI na każdy upstream w celu powstrzymania fałszywych urzędów certyfikacji (CA) lub skompromitowanych węzłów wyjściowych Tor.
-  - Preferowanie hybrydowej postkwantowej wymiany kluczy wszędzie tam, gdzie jest obsługiwana przez Node/OpenSSL, przeciwko atakom typu *„zbierz teraz, odszyfruj później”*.
-- [ ] **Ochrona anty-rebinding na poziomie mostka + rozprzężona pamięć podręczna TTL z jitterem**: odrzucanie prywatnych adresów IP RFC1918/ULA zwracanych dla domen publicznych nawet w trybie `tor` oraz wygładzanie czasów optymistycznego odświeżania pamięci podręcznej w warstwie mostka.
-- [ ] **Realistyczny Decoy 2. generacji**: dobowe krzywe aktywności, realistyczne serie ruchu (*domena strony + rzeczywiste podzasoby CDN*) oraz kryptograficzne inicjowanie PRNG dla każdej instalacji, aby każdy węzeł fortecy emitował unikalną sygnaturę ruchu.
+- [ ] **Parity Linuksa (`systemd` bez Dockera)**:
+  - Harden services (`DynamicUser=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `SystemCallFilter=@system-service`) for `fortress-doh-bridge`, `fortress-watchdog`, `fortress-failsafe`, `fortress-ai-guard` i `fortress-decoy`.
+  - `systemd-resolved` (`DNSStubListener=no`) wsparcie rodzime i automatyczna integracja z `scripts/linux/nftables-fortress.sh` (`--tor-uid` i `--unbound-uid`).
+- [ ] **Profil Brama LAN / OpenWert / Malina Pi**:
+  - Retirement as local DNS perimetral sieci firewalls: przezroczyste przechwytywanie (`DNAT` port `53` do AdGuard Home przy bramie) przez VLAN (główny, gość, IoT / Smart TV) uniemożliwiające zamknięcie urządzeń przed użyciem własnego DNS.
+- [ ] **Konta usług wirtualnych w systemie Windows (`NT SERVICE\...`)**: usunąć DoH, Decoy i Sentinel AI most z `SYSTEM` lub interaktywny użytkownik do minimalnych kont usług uprzywilejowania z wyłącznym dostępem ACL `data\` / `logs\`.
+- [ ] **Wykonanie `AllSigned` + podpisane HMAC- DPAP**:
+  - Zabezpieczyć lokalny certyfikat podpisu (`New-FortressSigningCert`) generator z prywatnym kluczem chronionym przez DPAPI / TPM non-export, aby podpisać wszystkie `.ps1` na wyświetlaczu i zastąpić `-ExecutionPolicy Bypass` `-ExecutionPolicy AllSigned` dla wszystkich zaplanowanych zadań.
+  - Zastąpić płaski `fortress.manifest.json` uwierzytelnionym kolektorem **HMAC- SHA256**, którego klucz jest chroniony w lokalnym magazynie DPAPI / LSA, zapobiegając ponownemu wcieleniu kolektora po zmianie skryptu.
+- [ ] ****: `fortress.config.json` System raportowany / rozszerzony system automatycznej migracji między wersjami bez utraty zasad i tajemnic.
 
-**Kryteria wyjścia (3.5.0):** zautomatyzowane testy RFC 9230 ODoH oraz testy negatywne przypinania SPKI, zweryfikowana ochrona anty-rebinding w mostku i sharding między wieloma dostawcami z zerową widocznością dla pojedynczego dostawcy.
-
----
-
-## 4.0.0 — Izolacja sieciowa w jądrze (WFP), czas Tor i ochrona antyforensyczna (major)
-
-Zamyka cały stos sieciowy wewnątrz jądra systemu Windows oraz eliminuje kanały boczne i wektory trwałości śladów kryminalistycznych.
-
-- [ ] **Killswitch Windows Filtering Platform (WFP) na poziomie jądra**:
-  - Odwracalna, opcjonalna polityka wychodząca WFP **`default-deny`**: odrzuca cały ruch wychodzący poza loopback z wyjątkiem `tor.exe` (lub jawnie ograniczonego `Unbound` w `privacy`), ruchu DNS na loopback (`53`) oraz jawnej listy dozwolonych podpisanych aplikacji.
-  - Zapobiega ucieczce przeglądarek, telemetrii lub złośliwego oprogramowania przez literały IP, wbudowane serwery proxy lub niestandardowe porty DoH.
-- [ ] **Anonimowa synchronizacja zegara bez wycieków (`sdwdate` / NTS przez Tor)**:
-  - Wyłączenie otwartej synchronizacji `time.windows.com` i wyznaczanie zaufanego czasu (kluczowego dla Tor/TLS/DNSSEC) na podstawie mediany nagłówków HTTPS `Date` w rozłącznych obwodach Tor lub uwierzytelnionego **Network Time Security (NTS)**.
-- [ ] **Tłumienie telemetrii NCSI i pełna ochrona antyforensyczna hosta**:
-  - Przełączenie sond Windows **NCSI** (`msftconnecttest.com`) w tryb pasywny/lokalny, aby karty sieciowe nigdy nie wysyłały sygnałów przy połączeniu.
-  - Wyłączenie hibernacji (`hiberfil.sys` zawiera zrzuty pamięci RAM, w tym `querylog` w pamięci), włączenie `ClearPageFileAtShutdown = 1`, weryfikacja statusu BitLocker TPM+PIN oraz weryfikacja **losowania adresów MAC Wi-Fi** per SSID w zestawie testów.
-- [ ] **Kontrola WebRTC / QUIC dla poszczególnych procesów i opcjonalny wewnętrzny serwer DoT/DoH**: szczegółowe zabezpieczenia przed wyciekami WebRTC/QUIC oraz opcjonalny lokalny punkt końcowy DoT (`853`) / DoH (`443`) podpisany przez lokalne CA dla nowoczesnych klientów mobilnych w sieci LAN.
-
-**Kryteria wyjścia (4.0.0):** przechwytywanie pakietów na fizycznej karcie NIC dowodzi zera otwartych ramek DNS, NTP lub NCSI poza siecią Tor przy włączonym WFP; zweryfikowany brak `hiberfil.sys` i artefaktów kryminalistycznych na dysku.
+Kryteria wyjściowe **(3.0.0):** Brak procesu pomocniczego działa jako `SYSTEM` bez potrzeby, zero niepodpisanych skryptów w ramach zaplanowanych zadań Windows, parytet funkcjonalny zweryfikowany na Ubuntu / Debian / OpenWert i przetestowany automatyczną migrację z `2.x`.
 
 ---
 
-## 5.0.0 — Maksymalna autonomiczna forteca: Arti (Rust), Vanguards i brama Hyper-V w stylu Whonix (major)
+## 3.5.0 - Redystrybucja anonimatu DNS, ODOH i kryptografii postkwantowej (moll)
 
-Kulminacja architektoniczna zaprojektowana tak, aby wytrzymać nawet kompromitację przestrzeni użytkownika na stacji roboczej hosta, łącząca bezpieczeństwo pamięci, fizyczną/wirtualną kompartmentalizację i zerową zależność od chmury.
+Eliminuje unikalny punkt obserwacyjny z góry rzeki i chroni sesje DoH przed przyszłym przechwytywaniem i rozszyfrowaniem kwantowym.
 
-- [ ] **Silnik Tor nowej generacji w Rust (`Arti`) + `vanguards`**:
-  - Modularna migracja z napisanego w C `tor.exe` do bezpiecznego pamięciowo demona **Arti** w języku Rust od projektu Tor z natywną izolacją strumieni oraz obroną warstwy obwodów `vanguards` przed odkrywaniem strażników i atakami czasowymi typu Sybil.
-- [ ] **Kompartmentalizowana brama Tor Hyper-V / WSL2 (`Fortress-Gateway VM`, model Whonix)**:
-  - Zautomatyzowana brama linuksowa mikro-VM izolująca Tor/Arti + `nftables` + AdGuard Home + mostek DoH/ODoH.
-  - Stacja robocza Windows łączy się wyłącznie z wewnętrznym przełącznikiem wirtualnym bez **żadnej fizycznej trasy karty NIC do Internetu**: nawet jeśli złośliwe oprogramowanie lub skompromitowana przeglądarka ominie lokalne mechanizmy kontroli Windows, fizycznie nie posiada żadnej ścieżki sieciowej omijającej maszynę wirtualną bramy Tor.
-- [ ] **Efemeryczny profil amnezyjny wyłącznie w pamięci RAM (`Amnesic Profile`)**:
-  - Uruchamia pamięci podręczne, `checked_domains`, `ai_quarantine`, konfigurację środowiska uruchomieniowego i dzienniki całkowicie wewnątrz zaszyfrowanego wolumenu RAMDisk z **zerową liczbą zapisów na SSD/NVMe** oraz kryptograficznym zerowaniem kluczy przy zamykaniu.
-- [ ] **Wymuszanie Linux eBPF / LSM + lokalny AI Sentinel bez chmury**:
-  - Filtry jądra `eBPF` per-cgroup/UID blokujące ukrytą eksfiltrację DNS/DoH/ICMP w systemie Linux nawet ze skompromitowanych binarnych programów użytkownika.
-  - W pełni działający offline silnik DGA i sygnalizowania C2 wykonujący skwantowane wnioskowanie lokalne (ONNX / Ollama loopback < 300 MB RAM) z zerową transmisją zewnętrznych metadanych lub skrótów.
-- [ ] **Kompleksowy zestaw certyfikacyjny v5.0 (ponad 60 testów + audyt zewnętrzny)**:
-  - Audyt na żywo end-to-end obejmujący izolację Hyper-V, politykę jądra WFP, Arti/vanguards, ODoH, przypinanie SPKI, losowanie MAC, synchronizację czasu Tor, brak zapisów na dysku oraz integralność `AllSigned` + HMAC.
+- [ ] **Sharing Multideterminator Multi- Resolution**: Zwracanie każdej domeny konsekwentnie poprzez użycie HMAC z solą do rotacyjnego zestawu środków rozdzielczych w niezależnych jurysdykcjach (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard i LibreDNS) przy użyciu obwodów Tor w podziale na dostawców tak, że **nie będzie miał unikalnej rozdzielczości** do kształtu wszystkich konsultacji.
+- [ ] **Zamknięte DoH (OdoH - RFC 9230) powyżej Tor**: `doh-tor-bridge.js` obsługa szyfrowania end-to@-@ end HpKE do celu przechodzącego przez inny przekaźnik OdoH (relaks widzi wyjście obwodu Tor, ale nie konsultuje się z nimi) Cel oznacza konsultację, ale nie zna przekaźnika wejścia i obwodu).
+- [ ] **Pinning SPKI cryptographic + Post- kwantowy TLS (`X25519MLKEM768`)** negocjacje:
+  - Wypełnianie SPKI SHA- 256 (podstawowe + kopie zapasowe) wydruków każdego DoH / ODOH w górę rzeki, aby zneutralizować nieprawidłowe funkcjonowanie CA i węzłów.
+  - Wymagają postkwantowej hybrydowej wymiany, jak tylko wersja Node / OpenSSL obsługuje go pokonać model *"harvel teraz, odszyfrować później"*.
+- [ ] **Ochrona reinkarnująca na mostku DoH + cache z presetem z** Jitter:
+  - Analizować każdą odpowiedź binarną na `doh-tor-bridge.js` pod profilem `tor` i wykluczyć prywatne zdjęcia (`RFC1918`, `127.0.0.0/8`, `169.254.0.0/16`, `::1`, `fc00::/7`) zwracane do domen publicznych.
+  - Dodaj lekką warstwę pamięci podręcznej zmiękczoną na mostku, aby uniknąć filtrowania do rozdzielczości początkowej dokładnej częstotliwości TTL optymalnej pamięci podręcznej.
+- [ ] **Realista DNS DIY z drugiej generacji**: modele aktywności według zakresu czasowego (Night Rest vs. Day Farms), sekwencje skorelowane (*strona internetowa + rzeczywisty CDN +* subresources) i trwałe ziarna kryptograficzne maszyny, aby usunąć odciski współdzielone przez użytkowników fortu.
 
-**Kryteria wyjścia (5.0.0):** powtarzalna odporność na obejście względem nieuprzywilejowanych procesów hosta i skompromitowanych przeglądarek w izolacji Hyper-V + WFP; weryfikacja braku zapisów na dysku w trybie amnezyjnym; zero zewnętrznych wywołań otwartym tekstem ani obowiązkowych wywołań chmurowych; zestaw **60/60** na zielono w systemach Windows i Linux.
+Kryteria wyjściowe **(3.5.0):** Unit Test RFC 9230 (OdoH) + SPKI przypinające negatywne (zmienione odrzucenie zaświadczenia), anty-zwijanie zweryfikowane na moście DoH i multi- dostawca bez unikalnego punktu zaufania.
 
 ---
 
-## Pomysły ocenione i odrzucone (lub ściśle ograniczone)
+## 4.0.0 - Izolacja sieci przez Kernel (WFP), bezpieczna i antysądowa godzina (poważna)
 
-- **Bezwarunkowe globalne blokowanie `443/UDP` (całego ruchu QUIC)**: psuje działanie YouTube, HTTP/3 i legalnych wideokonferencji. Od wersji `2.2.x` **`443/UDP` jest blokowane wyłącznie dla znanych publicznych adresów IP DoH** obok `853/UDP` (DoQ); polityka QUIC per aplikacja pojawi się w `4.0.0`.
-- **Podwójny komercyjny VPN na Torze bez kompartmentalizacji**: zwiększa opóźnienia i wprowadza scentralizowany punkt zaufania bez poprawy anonimowości względem 3-skokowych obwodów Tor.
-- **Modyfikowanie chronionych mapowań systemowych bibliotek DLL systemu Windows (`ServiceDll` / `ipnathlp.dll.disabled`)**: narusza [SECURITY.en.md](../SECURITY.en.md) i psuje się przy aktualizacjach Windows Update. Arbitraż portu `53` korzysta ściśle z natywnych ustawień DNS `SharedAccess` (`IcsDnsEnabled = 0`) lub z kompartmentalizacji WFP/Hyper-V.
+Zabezpieczyć cały samolot sieciowy wokół DNS wewnątrz jądra systemu Windows i usunąć wtórny wyciek i kryminalistycznych kanałów ściekowych.
+
+- [ ] **Killswitch rodzimej Kernel Windows Filtering Platform (WFP)**:
+  - Opcjonalny i odwracalny moduł jądra / WFP z polityką **`default-deny` Retiring**: blokuje cały ruch z pętli, ale `tor.exe` (lub `Unbound` wyraźne `privacy`), port loopback `53` i ścisłą listę podpisanych lub autoryzowanych aplikacji.
+  - Uniemożliwia przeglądarkom, telemetrii lub złośliwym oprogramowaniem używanie literalnych zdjęć, wbudowanego proxy lub DoH w niestandardowych portach bez przechodzenia przez dozwolony tunel.
+- [ ] **Nieznane nieujawnione godziny (`sdwdate` / NTS powyżej Tor)**:
+  - Retiring clear- cut konsultacji z `time.windows.com` i synchronizacji zegara (krytyczne dla Tor i TLS / DNSSEC) przy użyciu średniej kryptograficznej nagłówka `Date` HTTPS z niezależnych obwodów Tor lub za pomocą **NTS (Network Time Security)** drogą autoryzowaną.
+- [ ] **Network Sound Removal (`NCSI`) i pełne antyśledcze dokręcanie**:
+  - Pass **Windows NCSI** (`msftconnecttest.com` / `dns.msftncsi.com`) do weryfikatora pasywnego lub lokalnego, tak aby system Windows nie filtrował każdego połączenia Wi- Fi / kablowego przed wysłaniem przeglądarki.
+  - Dezaktywować hibernację (`powercfg /hibernate off` - > usuwa `hiberfil.sys`, gdzie pamięć z querylog jest przekształcana w RAM), aktywować `ClearPageFileAtShutdown = 1`, BitLocker szyfrowania zweryfikowane z TPM + ochrony PIN i sprawdzić **losowo Mac przez sieć Wi- Fi** w Suite.
+- [ ] **Granular Control WebRTC / QUIC / HTTp3 i opcjonalne lokalne TLS**:
+  - Skrót STUN / TURN i QUIC UDP / 443 można skonfigurować za pomocą przeglądarki / procesu bez przerywania autoryzowanych połączeń wideo, jak również punktów końcowych DNS- upper- TLS (`853`) / DNS- upper HTTPS (`443`) z opcjonalnym lokalnym CA dla aplikacji mobilnych lub przeglądarek LAN.
+
+Kryteria wyjściowe **(4.0.0):** przechwytywanie pakietów w adapterze fizycznym (`pcap` / Network Monitor) pokazujące zero wyraźnych wyjść DNS, NTP i NCSI z aktywnym WFP. audyt antysądowy bez przecieku `hiberfil.sys` i RAM na dysk.
 
 ---
 
-## Aktualizacja v2.2.9
+## 5.0.0 - Maksymalna autonomiczna twierdza: Arti (Rust), Vanguards i Hyper- V Passage
 
-To tłumaczenie opiera się na wersji 2.2.3 z lokalnej kopii zapasowej. Zmiany 2.2.4–2.2.9 (instalator z weryfikacją SHA-256/Authenticode, powiadomienia Snort fail-closed przez Tor, tolerancyjny failsafe DNS, 55 reguł Snort i 12 języków) opisano w [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md).
+Produkcja architektoniczna mająca na celu przeciwstawienie się nawet zobowiązaniom w przestrzeni użytkownika systemu hosta z bezpieczeństwem pamięci, fizycznym / wirtualnym podziałem i całkowitą autonomią wolną od chmur.
+
+- [ ] Nowoczesny silnik testowy **przy ruście (`Arti`) + ochrona `vanguards`**:
+  - Migracja modułowa z `tor.exe` (C) do **Arti** (oficjalna implementacja w Rust memory- safe z projektu Tor) z naturalną izolacją obwodów przepływu / aplikacji i ochroną warstwy `vanguards` przed monitorowaniem i tymczasowymi atakami Sybil.
+- [ ] **Spartmentalizowane przejście Hyper- V / WSL2 Style Whonix (`Fortress-Gateway VM`)**:
+  - Automatyczny wyświetlacz dedykowanego wiosła Linuksa z mostem Tor / Arti + `nftables` + AdGuard Home i DoH / OdoH.
+  - Maszyna robocza systemu Windows łączy się tylko z wewnętrznym przełącznikiem wirtualnym bez bezpośrednich drzwi łączących z fizycznym routerem: Mimo, że zaangażowany napastnik lub przeglądarka przegapi lokalne zasady w systemie Windows, **fizycznie nie ma ścieżki internetowej poza bramą VM Tor**.
+- [ ] **Tylko RAM-amnezja (`Amnesic Profile`)** profil:
+  - Możliwość uruchomienia wszystkich komponentów stanu (cachés, `checked_domains`, `ai_quarantine`, żywa konfiguracja, dzienniki efemerowe) do tymczasowego zaszyfrowanego wolumenu RAM z zerem tekstu **w SSD / NVMe** i niszczenie kryptograficzne klawiszy efemerycznych podczas wyłączania komputera.
+- [ ] **Isolation eBPF / LSM at Linux and local A Rye (Zero- Cloud)**:
+  - W Linuksie filtr `eBPF` przez *cgroup / UID* zapobiega tajnej ekfiltracji dNS / DoH / ICMP nawet w przypadku manipulowanych binarników.
+  - Silnik detekcji sygnałów DGA i C2 oparty na ilościowym lokalnym wniosku (pętla ONNX / Olama, < 300 MB RAM) i stosunku entropii / n- gramów bez wysyłania metadanych lub hash poza maszynę.
+- [ ] **Kompleksowa certyfikacja v5.0 (60 + kontrole i niezależny audyt)**:
+  - Pełny monitoring na żywo Suite obejmujący izolację Hyper- V, polityki WFP w jądrze, Arti / Vangardes, OdoH, SPKI przypinanie, rotacja MAC, anonimowy czas, dysk i integralności HMAC- AllSigned.
+
+Kryteria wyjściowe **(5.0.0):** Redukcyjna demonstracja oporności obejścia z nieuprzywilejowanego procesu użytkownika i z dedykowanej przeglądarki w przedziałach Hyper- V + WFP pamięci ceramicznej w trybie testowanym amnezyjnie; 0 jasne nakłady i wymagane zależności od chmury Suite **60 / 60** zielony z Windows i Linux.
+
+---
+
+## Pomysły ocenione i odrzucone (lub wymienione według projektu)
+
+- **Blokowanie QUIC (`443/UDP`) globalnie bez rozróżnienia na proces / IP**: Degrade YouTube, HTTP / 3 i legalne rozmowy wideo. W `2.2.x` Blokujemy **`443/UDP` tylko do zdjęć DoH informacje publiczne** i `853/UDP` (DOQ) wybrać monitorowanie przez aplikacji przybywa do `4.0.0`.
+- **Podwójne komercyjne VPN na Tor bez przedziałów**: dodaje latencję i centralną powierzchnię zaufania bez poprawy anonimowości do obwodu 3-leapt Tor.
+- **Handle DLL chronione przed systemem (`ServiceDll` / `ipnathlp.dll.disabled`)**: To narusza [SECURITY.md](../SECURITY.pl.md)Zasady i prowadzi do złamań po aktualizacji systemu Windows. W `53` Arbitraż portu odbywa się wyłącznie za pośrednictwem konfiguracji rodzimej (`IcsDnsEnabled = 0`) lub podział WFP / Hyper- V.

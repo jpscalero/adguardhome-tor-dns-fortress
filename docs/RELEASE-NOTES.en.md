@@ -9,6 +9,15 @@
 
 Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install), **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit), **`2.2.6`** (unified Snort verification and rules), **`2.2.7`** (Snort expanded to 55 rules and Snort manager) and **`2.2.8`** (`test_fortress.ps1` self-elevation and no more false failures without Administrator): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
 
+## 2.2.10 — audit close-out: panel password, temporary ACL and full translations
+
+- **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` now writes the real password (`$panelSecret`), clears the secret from memory and writes only after a verified `icacls`; if the ACL fails, it removes the file and aborts.
+- **`snort-notify.ps1`**: `.curlcfg` ACL with real SIDs (`S-1-5-32-544` instead of the nonexistent `S-1-5-32-519`), created empty, locked down and checked with `$LASTEXITCODE` before writing credentials; same for `notify.env`.
+- **`lint:ps`**: excludes `.git`, `node_modules` and `dist`; CI aligns parsing, BOM and PSSA with the same filter.
+- **`test_fortress.ps1`**: final pause in interactive runs and `-Pause` switch.
+- **Real i18n**: `check-i18n.py` blocks summaries and requires section parity, length and version; 12 families fully translated into 12 languages and complete 12-language Wiki.
+- **Operations**: SHA-256 hashes 100 % identical between repo and `C:\Snort` (CRLF EOL pinned in `.gitattributes`); `VER_SNORT.exe` removed from `C:\Snort` and documented; signed `AdGuardHome.exe` v1.0.2 documented versus the v1.0.0 pin; manifest regenerated.
+
 ## 2.2.9 — full audit: fail-closed privacy, verified installer and 12 languages
 
 - **Fail-closed Snort notify**: with Tor enabled there is no silent `https-direct` fallback; only with `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. Retry with `--max-time 8`, rotating SOCKS credential, 60 s cooldown and always-logged `[WARN]`.

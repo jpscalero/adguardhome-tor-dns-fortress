@@ -1,163 +1,161 @@
-# خارطة الطريق الرئيسية: DNS Fortress 2.2.1 → 5.0.0
+# درجة الماجستير في خريطة الطريق: 2.2.4 → 5.0.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
-> **المبدأ الحاكم:** لا يُطلق أي إصدار وفق تاريخ تقويمي أو تغييرات شكلية؛ يتقدم كل معلم فقط عندما يحقق **كل** معيار خروج تحققاً مؤتمتاً في CI وفحوصات فعلية في `scripts/test_fortress.ps1`، دون التضحية بالاستقرار أو المبالغة في الضمانات الموثقة في [docs/LIMITS.en.md](LIMITS.en.md).
+> **المبدأ التوجيهي:** لا تُنشر أي نسخة حتى الآن أو بواسطة مادة التجميل كل مرحلة من مراحل التطور إلا على أنها **كل شيء** معايير إنتاجها قد أُمتمت إلى شركة CI وشركة Suite الفعلية`scripts/test_fortress.ps1`التحقق، دون التضحية بالاستقرار أو الوعد بضمانات كاذبة [docs/LIMITS.md](LIMITS.ar.md).
 
-## خط الأساس الحالي (`2.2.1` في الإنتاج)
+## الحالة الراهنة`2.2.4` قاعدة الإنتاج)
 
-تحمي النواة الحالية بالفعل طبقة DNS بضمانات مُتحقَّق منها:
+The current core currently resolves the DNS plane with verified guarantees:
 
-- **مسار DNS مُصلَّب (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`، `handle_ddr: false`، سجل `querylog` في الذاكرة فقط لمدة ساعة واحدة، وإحصائيات `statistics` لمدة 24 ساعة) موصول بـ `doh-tor-bridge.js` (دون `User-Agent` ثابت، وحشو EDNS0 بحجم 128 بايت وفق RFC 8467، وتدوير بيانات اعتماد `IsolateSOCKSAuth` وفق RFC 1929، وخادم Quad9 أساسي + Cloudflare احتياطي) أو بـ **خادم Unbound تكراري خاص** (`127.0.0.1:5335`، ومنع إعادة الربط عبر `private-address:`، و`deny-any: yes`، ومزامنة جدار الحماية حسب الملف الشخصي و`--unbound-uid` على Linux).
-- **تحكم وأسرار محمية**: فرض `CookieAuthentication 1` على منفذ تحكم Tor `ControlPort 9051` (`NumEntryGuards 1`، `MaxCircuitDirtiness 600`)، وتشفير Windows DPAPI `LocalMachine` لملف `config/.env` (`protect-env-secrets.ps1`)، وحظر الصادر لبروتوكولات DoT `853/TCP` وDoQ `853/UDP` وmDNS `5353` وعناوين IP العامة لـ DoH على المنفذ `443`، وسياسات منع DoH وWebRTC لمتصفحات Chrome وEdge وBrave وFirefox، ومُشغِّلات محمية ضد اختطاف `PATH`، وحاويات Docker مُصلَّبة (`USER tor`، `cap_drop: ALL`، `read_only`).
-- **حارس الذكاء الاصطناعي الحافظ للخصوصية ومولّد حركة التمويه (AI Sentinel & Decoy)**: تمرير استدعاءات Gemini API عبر نفق Tor SOCKS5 (`AI_USE_TOR=1`، إغلاق آمن عند الفشل fail-closed)، وذاكرة تخزين مؤقت للنطاقات بتجزئة HMAC فقط (`data/checked_domains.json`)، وحجر صحي محدود بمدة صلاحية TTL (`data/ai_quarantine.json`، `--list-blocked`، `--unblock`)، ومدقِّق قوائم التصفية الخارجية (`audit-filter-lists.ps1`)، ومولّد تمويه بـ CSPRNG (`crypto.randomInt`) بتذبذب مثلثي.
-- **سلسلة توريد مُتحقَّق منها**: تثبيت جميع إجراءات GitHub Actions عبر معرّف الإيداع الثابت (commit SHA)، وشهادات إثبات المنشأ SLSA Provenance على الإصدارات، وفحص **CodeQL** لـ JS، ومدقِّق تعارضات AST `[switch]`، ومُتحقِّق Mermaid في CI، وحزمة اختبارات من **28 فحصاً**.
+-  **DNS مدرعة `tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` ساعة واحدة `statistics` 24 (ح) متصلة بالجسر `doh-tor-bridge.js` (`User-Agent` التقاعد *EDNS0 paving* RFC 8467 at 128 B, RFC 1929 rotation `IsolateSOCKSAuth` الدعم المقدم من المجموعة الأساسية 9 + السحابة **Unbound التقاعد** (`127.0.0.1:5335` مضاد للإنكار `private-address:`, `deny-any: yes` قاذفات آلية ودعم لينكس `--unbound-uid`).
+-  **رصد الأسرار**: `CookieAuthentication 1` مطلوبة في تور `ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600` - التشفير DPAPI `LocalMachine` في `config/.env` (`protect-env-secrets.ps1`)، حصار مضاد للتجاوزات(DoT `853/TCP` دوك `853/UDP`, mDNS `5353` IPS DoH في `443` (كروم) / (إدج) / (براف)/ DoH أو يُوجّهُ ويب آر تي سي، مَرْكُونُ بدون نظرة غير آمنة `PATH` وحاويات دوكر المكدسة `USER tor`, `cap_drop: ALL`, `read_only`).
+-  **A and a private signage**:مشاورات مع غيميني توحدها تور SOCKS5 (`AI_USE_TOR=1` &quot; Fail- closed &quot;, HMAC (HMAC) `data/checked_domains.json` - حجر صحي مؤقت مع شركة TTL `data/ai_quarantine.json`, `--list-blocked`, `--unblock` معالج القائمة الخارجية `audit-filter-lists.ps1` وتشريد المولدات مع CSPRNG `crypto.randomInt` والتوزيع الثلاثي.
+- **IDS from host and frictionless** Snort 2.9.x Win64 في حالة سلبية (بشكل سلبي)`2.2.3`27 قاعدة `SnortIDS` الخدمة `ntfy` تنبيهات عن طريق البر، والتناوب، وإعادة التحويل) وتركيبها بنقطة ضعف واحدة (`2.2.4`, `INSTALAR-TODO.cmd`- التحميلات الرسمية والمساعدة المقدمة من المنظمة.
+- **Supply Chain verified**: All GitHub Actions established by immutable SHA, SLSA Provenance cryptographic atstation Reforms, **CodeQL** JS, AST detection of `[switch]` collisions, Mermaid validator and **Suite 28** checks.
 
 ---
 
-## البنية التطورية نحو 5.0.0
+## بنية التطور حوالي 5.0.0
 
 ```mermaid
 flowchart LR
-    V22["v2.2.1<br/>نواة DNS+Tor+DPAPI<br/>(الحالي)"] --> V23["v2.3.0<br/>نقطة نهاية Windows +<br/>مراقبة Loopback"]
-    V23 --> V24["v2.4.0<br/>سلسلة توريد موثقة +<br/>Sandbox CI + Fuzzing"]
-    V24 --> V30["v3.0.0<br/>تكافؤ Linux systemd +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>تجزئة Multi-DoH +<br/>ODoH + تشفير ما بعد الكم"]
-    V35 --> V40["v4.0.0<br/>قاطع اتصال نواة WFP +<br/>توقيت Tor + مكافحة الأدلة الجنائية"]
-    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>بوابة Whonix عبر Hyper-V"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Actual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>Observabilidad Loopback"]
+    V23 --> V24["v2.4.0<br/>SBOM + Reproducible +<br/>Sandbox CI + Fuzzing"]
+    V24 --> V30["v3.0.0<br/>Paridad Linux systemd +<br/>AllSigned + HMAC"]
+    V30 --> V35["v3.5.0<br/>Sharding Multi-DoH +<br/>ODoH + Post-Cuántico"]
+    V35 --> V40["v4.0.0<br/>WFP Kernel Killswitch +<br/>Hora Tor + Anti-Forense"]
+    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>Pasarela Hyper-V Whonix"]
 ```
 
 ---
 
-## ملخص الإصدارات حتى 5.0.0
+## موجز للنسخ حتى 5.0.0
 
-| الإصدار | الركيزة الأساسية | الهدف الرئيسي |
+| Version | الدعامة الرئيسية | الهدف الرئيسي |
 |---|---|---|
-| **2.3.0** | تصليب نقطة نهاية Windows ورؤية خالية من القياس عن بُعد | حظر SMHNR، ومراقبة `hosts`/الوكيل/أحداث جدار الحماية، ووضع Captive Portal، ولوحة معلومات loopback، وPester |
-| **2.4.0** | سلسلة توريد موثقة واختبار خصومي | CycloneDX SBOM، وOpenSSF Scorecard، وتنفيذيات موقعة بـ GPG/SHA، وfuzzing لبروتوكول DNS، وSandbox CI |
-| **3.0.0** | تكافؤ أصلي مع Linux والموجّهات وأقل امتياز | وحدات `systemd`، وبوابة OpenWrt/VLAN، وحسابات `NT SERVICE`، و`AllSigned`، وبيان HMAC |
-| **3.5.0** | إخفاء هوية DNS موزع وتشفير ما بعد الكم | تجزئة متعددة المحلِّلات، وODoH RFC 9230، وتثبيت SPKI، و`X25519MLKEM768` |
-| **4.0.0** | قاطع اتصال على مستوى النواة (WFP) ومكافحة كاملة للأدلة الجنائية على المضيف | سياسة `default-deny` للصادر في النواة، ومزامنة وقت Tor/NTS، وإزالة `hiberfil.sys`/NCSI، وعشوائية MAC |
-| **5.0.0** | أقصى حصن معزول ومستقل ذاتياً | **Arti** (Rust) + `vanguards`، وآلة افتراضية كبوابة Tor بنمط Whonix عبر Hyper-V، ووضع نسيان RAM-only، وLinux eBPF، وذكاء اصطناعي محلي 100% |
+| **2.3.0** | نقطة نهاية ويندوز ورؤية بدون قياس | SMHNR, monitoring `hosts` / proxy, Causing Portal, Loopback Panel, Pester |
+| **2.4.0** | سلسلة الإمدادات الخاضعة للمراقبة والاختبارات القصوى | SBOM CycloneDX, Scherecard, GPG / SHA binaries, fuzzy, Sandbox CI |
+| **3.0.0** | Linux / Ruster Parity and Minimum privilege | `systemd`, VLAN / OpenWrt Units, `NT SERVICE`, `AllSigned` accounts, HMAC manifold |
+| **3.5.0** | Reistributed DNS and post-quantum cryptography | شاحنات متعددة أجهات، RFC 9230 `X25519MLKEM768`  |
+| **4.0.0** | قتل الساحرة من الكينل (WFP) والمضيف الكامل المضاد للطب الشرعي | `default-deny` cut into kernel, hour by Tor / NTS, without `hiberfil.sys` / NCSI, MAC randomized |
+| **5.0.0** | الحد الأقصى للحصن المستقل | **Arti** (Rust) + `vanguards` |
 
 ---
 
-## 2.3.0 — تصليب نقطة نهاية Windows والمراقبة الخالية من القياس عن بُعد (إصدار فرعي)
+## 2.3.0 - Endpoint Windows and visibility without telemetries (minor)
 
-يُغلق تسريبات Windows الأصلية المحيطة بطبقة DNS ويوفر رؤية محلية بنسبة 100% دون أي قياس عن بُعد صادر.
+اغلق التسربات المحلية التي يجلبها (ويندوز) بنفسه عن الدي إن إس و يعطي الرؤية المحلية 100% بدون إرسال خارج القياس عن بعد
 
-- [ ] **تعطيل ميزة Windows *Smart Multi-Homed Name Resolution (SMHNR)* وانحدار DNS** في `scripts/harden-network-protocols.ps1`: فرض `DisableSmartNameResolution = 1` و`UseDomainNameDevolution = 0` مع تراجع كامل عبر `-Undo`، لإيقاف الاستعلامات المتوازية خارج النطاق عبر محولات Wi-Fi/Ethernet/VPN/Hyper-V.
-- [ ] **مراقبة مكافحة الاختطاف لملف `hosts` ووكيل النظام/PAC وأحداث جدار الحماية في الوقت الفعلي**:
-  - مراقبة `%SystemRoot%\System32\drivers\etc\hosts` و`ProxyEnable` و`AutoConfigURL` (PAC) و`WinHttpSettings` للكشف عن أي عبث صامت خارج AdGuard Home.
-  - مشترك في سجل الأحداث (`4946`/`4947`/`4948` وأحداث حالة الخدمة) لاستعادة ضوابط مكافحة التسريب خلال ثوانٍ بدلاً من الانتظار حتى 10 دقائق لمهمة الحراسة الدورية.
-- [ ] **وضع بوابة الدخول الموقوت (Captive Portal) (`scripts/captive-portal.ps1 -Minutes 5`)**: تجاوز مؤقت آمن لتسجيل الدخول في شبكات Wi-Fi الخاصة بالفنادق والمطارات مع مؤقت إغلاق تلقائي صارم إلزامي (يستحيل نسيانه مفتوحاً) بالإضافة إلى تنظيف المآخذ وذاكرة التخزين المؤقت عند إعادة التفعيل.
-- [ ] **المراقبة عبر عنوان Loopback فقط (`127.0.0.1` حصراً)**:
-  - `scripts/fortress-status.ps1` (`npm run status`): عرض فوري لحالة كمون المنافذ `53`/`5336`/`9050`، وحالة أسرار DPAPI، وحالة جدار الحماية للملف الشخصي، وملخص الحجر الصحي للذكاء الاصطناعي وتدقيق قوائم التصفية.
-  - لوحة معلومات ثابتة HTML+JSON ومُصدِّر Prometheus اختياري على loopback (`METRICS_PORT` مربوط حصراً بـ `127.0.0.1`).
-- [ ] **حزمة اختبارات Pester وتكرارية المثبّت (Idempotency)**: اختبارات CI مؤتمتة لـ `failsafe-dns.ps1` و`protect-env-secrets.ps1` و`apply-dns-profile.ps1` (`tor`/`privacy`) و`-DryRun`، وتشغيل متتالي لـ `install_fortress.ps1` للتحقق من عدم وجود مهام أو قواعد مكررة.
+- [ ] ***Smart Multi- Homed Name Resolution (SMHNR)* and DNS** back at `scripts/harden-network-protocols.ps1`: To set `DisableSmartNameResolution = 1` and `UseDomainNameDevolution = 0` with complete reversion via `-Undo`, avoiding silent parallel consultations outside the primary path as they coexist with Wi-Fi, Ethernet, VPN or Hyper-V.
+- [ ] **المراقبة المضادة`hosts` حوادث اختطاف نظام بروسي وجوارب النار في الوقت الحقيقي**:
+  - To detect unauthorized modifications in `%SystemRoot%\System32\drivers\etc\hosts`, `ProxyEnable`, `AutoConfigURL` (PAC) and `WinHttpSettings`.
+  - Event Log light subscriptor (IDs `4946` / `4947` / `4948` وتغييرات في حالة الخدمة) لاستعادة قواعد مكافحة الهروب في ثوان بدلا من انتظار 10 دقائق للحرس.
+- [ ] **Provisional Mode for Causes (`scripts/captive-portal.ps1 -Minutes 5`)**::: وقف آمن للتوثيق في شبكات الفنادق أو المطارات أو القطارات مع التوقيتات اللازمة للتنشيط الآلي (يحتمل نسيان القلعة المفتوحة) وتطهير البرق من الجوارب/الكاتشي في وقت قريب.
+- [ ] **Loopback monitoring without telemetry (`127.0.0.1` exclusively)**:
+  - `scripts/fortress-status.ps1` (`npm run status`): Instantaneous summary of latency `53` / `5336` / `9050`, secret status DPAPI, profile rules, last status of the AI Sentinel and filter audit.
+  - Local Static Panel HTML + JSON and Prometheus Meter Exporter Optional Loopback (`METRICS_PORT` at `127.0.0.1`, never exposed to LAN).
+- [ ] **Suite Pester + monitoring of** الطاقة: اختبارات التشغيل الآلي `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor` / `privacy`), `-DryRun` and dual run of `install_fortress.ps1` دون ازدواج المهام والقواعد.
 
-**معايير الخروج (2.3.0):** التحقق من SMHNR والوكيل/`hosts` في `test_fortress.ps1` (**32/32**)، واختبار إعادة التفعيل التلقائي في `captive-portal.ps1`، وربط لوحة المعلومات والمقاييس حصراً بـ `127.0.0.1`، واجتياز حزمة Pester بالكامل في CI (`windows-latest`).
-
----
-
-## 2.4.0 — سلسلة التوريد الموثقة، واختبار Fuzzing، وتكامل Sandbox (إصدار فرعي)
-
-يوسّع ثقة المنشأ من الملفات التنفيذية للجهات الخارجية عبر التحزيم الحتمي واختبار التشويش الخصومي المستمر.
-
-- [ ] **مُحمِّل الملفات التنفيذية التشفيري (`scripts/bootstrap-binaries.ps1`)**: فحص آلي **لتوقيع GPG لمشروع Tor** (Tor Expert Bundle)، والتحقق من **`SHASUMS256.txt.sig` لـ Node.js**، وبصمات موقّعة ومثبتة لـ AdGuard Home وUnbound وGoodbyeDPI (فشل آمن fail-closed عند أي عدم تطابق).
-- [ ] **بيان CycloneDX SBOM + بناءات حتمية قابلة لإعادة الإنتاج**: إصدار `fortress-vX.Y.Z.sbom.json` في `release.yml`، وبناء أرشيفات ZIP حتمية بطوابع زمنية موحّدة (`SOURCE_DATE_EPOCH`) وترتيب قياسي، ونشرها مع شهادات إثبات المنشأ SLSA Provenance.
-- [ ] **OpenSSF Scorecard + توقيع الإيداعات والوسوم**: دمج Scorecard في CI (الهدف `>= 8.5`)، وفرض سير عمل الإيداعات/الوسوم الموقّعة لـ Git وقواعد حماية فرع `main`.
-- [ ] **أداة Fuzzing لمحلّل DNS وحشو RFC 8467**: حزمة تشويش مستمرة (`fuzz-dns.js`) تقصف `doh-tor-bridge.js` بترويسات DNS مشوّهة، ومؤشرات ضغط دائرية، وأطوال حدّية، وإطارات SOCKS5 معطوبة.
-- [ ] **تكامل طرفي مع Windows Sandbox (`.wsb`) / آلة CI الافتراضية + مصفوفة STRIDE/LINDDUN رسمية**:
-  - بيئة معزولة `.wsb` قابلة لإعادة الإنتاج تنفّذ *التثبيت ← `test_fortress.ps1` ← إلغاء التثبيت ← فحص نظافة الحالة*.
-  - ترقية [docs/THREAT-MODEL.en.md](THREAT-MODEL.en.md) بمصفوفة **STRIDE / LINDDUN** رسمية تربط كل تهديد بمعرّف الفحص المؤتمت الخاص به.
-
-**معايير الخروج (2.4.0):** صفر تنزيلات ثنائية غير موثّقة، والتحقق من ZIP قابل لإعادة الإنتاج في CI (`zip1.sha256 == zip2.sha256`)، واجتياز `npm run test:fuzz` دون أي انهيارات، وإرفاق SBOM موقّع بالإصدارات.
+**معايير النواتج (2.3.0):** SMHNR and proxy/ hosts monitored at `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` تم اختباره بإغلاق فعلي للسيارات (فريق)/(بروميثيوس) تم التحقق منه فقط `127.0.0.1` وسوستر سويت غرين في مركز التحقيقات`windows-latest`).
 
 ---
 
-## 3.0.0 — التكافؤ الأصلي مع Linux، وأقل امتياز، وتوقيع الشيفرة (إصدار رئيسي)
+## 2.4.0 - سلسلة الإمداد المبلَّغ عنها، والإدماج الغامض والفعلي (النقصان)
 
-يرتقي بالحصن إلى منصة متعددة أنظمة التشغيل مع فصل صارم للامتيازات وتنفيذ إجباري لتوقيع السكربتات.
+زيادة ثقة المنشأ من الروابط الخارجية إلى الإنجاب والاختبارات السلبية المستمرة.
 
-- [ ] **تكافؤ أصلي مع Linux (`systemd`، دون الحاجة إلى Docker)**:
-  - وحدات معزولة (`DynamicUser=yes`، `ProtectSystem=strict`، `ProtectHome=yes`، `PrivateTmp=yes`، `NoNewPrivileges=yes`، `SystemCallFilter=@system-service`) لـ `fortress-doh-bridge` و`fortress-watchdog` و`fortress-failsafe` و`fortress-ai-guard` و`fortress-decoy`.
-  - تحكيم أصلي لـ `systemd-resolved` (`DNSStubListener=no`) وتكامل وثيق مع `scripts/linux/nftables-fortress.sh` (`--tor-uid` و`--unbound-uid`).
-- [ ] **ملف بوابة LAN / OpenWrt / Raspberry Pi**:
-  - نشر جدار حماية DNS طرفي لشبكات المنازل والمكاتب: تحويل `DNAT` شفاف على المنفذ `53` عبر شبكات VLAN للضيوف/إنترنت الأشياء/الشبكة الرئيسية بحيث لا تتمكن الأجهزة المغلقة (التلفازات الذكية، الهواتف، منصات الألعاب) من تجاوز التصفية.
-- [ ] **حسابات الخدمة الافتراضية في Windows (`NT SERVICE\...`)**: إخراج جسر DoH وDecoy وحارس الذكاء الاصطناعي من رموز `SYSTEM` أو المستخدم التفاعلي إلى معرّفات خدمة (service SIDs) محدودة النطاق بدقة مع قوائم تحكم بالوصول ACLs بأقل امتياز على `data\` و`logs\`.
-- [ ] **تنفيذ `AllSigned` + بيان موقّع بـ HMAC-DPAPI**:
-  - توفير شهادة توقيع شيفرة محلية (`New-FortressSigningCert` بمفتاح خاص غير قابل للتصدير محمي بـ DPAPI/TPM) لتوقيع ملفات `.ps1` المنشورة واستبدال `-ExecutionPolicy Bypass` بـ `-ExecutionPolicy AllSigned` في جميع المهام المجدولة.
-  - مصادقة `fortress.manifest.json` بمفتاح **HMAC-SHA256 محمي بـ DPAPI** بحيث لا تتمكن حتى عملية إدارية انتهازية من إعادة حساب التجزئة لسكربتات تم العبث بها دون كشفها.
-- [ ] **مخطط v3 تصريحي موحّد**: عقد `fortress.config.json` مُرقّم بالإصدار يتيح ترقيات دون فقدان للبيانات عبر Windows وLinux.
+- [ ] **ثنائي مبكِّر موحد`scripts/bootstrap-binaries.ps1`)** الحمولة والتحقق: موظف **GPG sign check at Tor Project** (Tor Expert Bundle), `SHASUMS256.txt.sig` الرسمي **Node.js** وتوقيع عجلات/توقيعات AdGuard Home, Unbound و GoodbyeDPI (إجهاض في وضع مغلق إذا فشلت أي إشارة).
+- [ ] **SBOM CycloneDX + Reducible Reducible Reductionible Reductionible**: تولد `fortress-vX.Y.Z.sbom.json` في `release.yml`، وتحزم حزمة ZIP مع التواريخ النظامية والتواريخ الكانتونية (`SOURCE_DATE_EPOCH`) من أجل رصد شركة `SHA256` قليلا، وتنشر كلا القطعتين الأثريتين مع شركة SLSA Provenance.
+- [ ] **Scherecard + commitments and signed** tags: integrate Scherecard into CI with `>= 8.5` الهدف: تدفق التوقيع على الوثيقة SSH/ GPG المطلوب لقواعد الصيانة والحماية عند `main`.
+- [ ] **Fuzing of the DNS parser and pounding RFC 8467**: البطارية الآلية`fuzz-dns.js`() عن طريق إطلاق الآلاف من حزمات الـ دي إن إس المضللة، ولوحات دورية، وطول الحدود، وفساد SOCKS5 حلقات على `doh-tor-bridge.js`.
+- [ ] **Isolated integration into Windows Sandbox (`.wsb`) / VM from CI + STRIDE formal**:
+  - البيئة `.wsb` خفض حجم الدورة الكاملة *install → `test_fortress.ps1` → Uninstall → التحقق من الوضع*.
+  - Updating [docs/THREAT-MODEL.md](THREAT-MODEL.ar.md) with formal **STRIDE / LINDDUN**mel by linking each threat directly to the Suite Test ID.
 
-**معايير الخروج (3.0.0):** عدم تشغيل الخدمات المساعدة كـ `SYSTEM` دون ضرورة، وصفر مهام `.ps1` غير موقّعة تحت مجدول مهام Windows، ونشر مُتحقَّق منه على Linux/OpenWrt، وترحيل دون فقدان بيانات من `2.x`.
+**معايير النواتج (2.4.0):** صفر من التحميلات بدون فحص بدائي، مبنى DIY Reducible`zip1.sha256 == zip2.sha256`♪ Fusing without Crashes at `npm run test:fuzz` ووقعت شركة SBOM مرفقا بالإصدار.
 
 ---
 
-## 3.5.0 — إخفاء هوية DNS الموزع، وODoH، وتشفير ما بعد الكم (إصدار فرعي)
+## 3-0.0 - Linux real parity, minimum privilege and code signed (major)
 
-يزيل أي مراقب منفرد في المنبع (upstream) ويحمي جلسات DoH من فك التشفير الكمومي المستقبلي.
+:: تحويل القلعة إلى منبر متعدد النظم مع الفصل الصارم بين الامتيازات ورصد أداء السكان الأصليين.
 
-- [ ] **تجزئة حتمية متعددة المحلِّلات (Sharding)**: تقسيم النطاقات باتساق عبر HMAC مملّح عبر عدة ولايات قضائية مستقلة (Quad9 سويسرا، Mullvad السويد، DNS.SB ألمانيا، Wikimedia، AdGuard، LibreDNS) عبر دوائر Tor منفصلة بحيث **لا يرى أي مزود DoH واحد** ملف التصفح الكامل مطلقاً.
-- [ ] **بروتوكول Oblivious DoH (ODoH — RFC 9230) عبر Tor**: استعلامات DNS مشفرة من طرف إلى طرف بـ HPKE داخل `doh-tor-bridge.js` وموجّهة عبر خادمي ترحيل (relay) وهدف (target) منفصلين (يرى المُرحِّل مخرج Tor فقط دون الاستعلام؛ ويرى الهدف الاستعلام فقط دون ربطه بالمصدر أو الدائرة).
-- [ ] **تثبيت SPKI التشفيري + TLS الهجين لما بعد الكم (`X25519MLKEM768`)**:
-  - تثبيت بصمات SHA-256 SPKI أساسية واحتياطية لكل مزود منفذ لإيقاف هيئات الشهادات المارقة أو عقد خروج Tor المخترقة.
-  - تفضيل تبادل المفاتيح الهجين المقاوم للكم أينما يدعمه Node/OpenSSL ضد هجمات *"احصد الآن، فك التشفير لاحقاً"*.
-- [ ] **منع إعادة الربط على مستوى الجسر + ذاكرة تخزين مؤقت بـ TTL مفصول ومذبذب**: إسقاط عناوين IP الخاصة من نوع RFC1918/ULA المُرجعة لنطاقات عامة حتى في وضع `tor`، وتنعيم توقيتات التحديث التفاؤلي لذاكرة التخزين المؤقت في طبقة الجسر.
-- [ ] **الجيل الثاني من التمويه الواقعي (Decoy)**: منحنيات نشاط نهارية، واندفاعات واقعية (*نطاق الصفحة + موارد فرعية حقيقية من CDN*)، وبذر PRNG تشفيري خاص بكل تثبيت بحيث تُصدر كل عقدة حصن بصمة حركة مرور متميزة.
+- [ ] **Linux native parity (`systemd` without Docker)**:
+  - خدمات هاردن (`DynamicUser=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `SystemCallFilter=@system-service`) لصالح `fortress-doh-bridge`, `fortress-watchdog`, `fortress-failsafe`, `fortress-ai-guard` and `fortress-decoy`.
+  - `systemd-resolved` (`DNSStubListener=no`) native support and automatic integration with `scripts/linux/nftables-fortress.sh` (`--tor-uid` and `--unbound-uid`).
+- [ ] **Profile Gateway LAN / OpenWrit / Raspberry Pi**:
+  - Retiment as local DNS perimetral network firewalls: transparent capture (`DNAT` الميناء `53` إلى AdGuard Home At the gateway) by VLAN (main, guest, IoT / Smart TV) preventing closed devices from using their own DNS.
+- [ ] **Virtual Service accounts in Windows (`NT SERVICE\...`)**: إزالة جسر DoH, Decoy and Sentinel AI من `SYSTEM` or interactive user to minimum privilege service accounts with exclusive ACL access to `data\` / `logs\`.
+- [ ] **Execution `AllSigned` + signed HMAC-DPAP**:
+  - شهادة التوقيع المحلية المضمونة`New-FortressSigningCert`مولد بمفتاح خاص محمية DPAPI / TPM non-export to sign all `.ps1` في العرض والاستعاضة عنها `-ExecutionPolicy Bypass` مع `-ExecutionPolicy AllSigned` لجميع المهام المقررة.
+  - يستعاض عن الشقة `fortress.manifest.json` مع المانى الموثق **HMAC-SHA256** الذي يعيش في المستودع المحلي DPAPI / LSA, preventing a malware from re-embodying the manifold after changing a script.
+- [ ] **Unified V3 contract**: `fortress.config.json` Reportable Scheme / Stretched Automatic Migration Scheme between versions without loss of rules and secrets.
 
-**معايير الخروج (3.5.0):** اختبارات مؤتمتة لـ RFC 9230 ODoH والاختبارات السلبية لتثبيت SPKI، والتحقق من منع إعادة الربط في الجسر، وتجزئة متعددة المزودين دون رؤية لمزود واحد.
-
----
-
-## 4.0.0 — عزل الشبكة على مستوى النواة (WFP)، وتوقيت Tor، ومكافحة الأدلة الجنائية (إصدار رئيسي)
-
-يُقفل مكدس الشبكة بالكامل داخل نواة Windows ويُغلق قنوات التسريب الجانبية ومتجهات البقاء الجنائي.
-
-- [ ] **قاطع اتصال على مستوى النواة عبر Windows Filtering Platform (WFP)**:
-  - سياسة صادر WFP اختيارية قابلة للعكس **`default-deny`**: تسقط جميع حزم الصادر خارج loopback باستثناء `tor.exe` (أو `Unbound` المقيّد صراحةً في وضع `privacy`) وDNS عبر loopback (`53`) وقائمة سماح صريحة للتطبيقات الموقّعة.
-  - يمنع المتصفحات أو برمجيات القياس عن بُعد أو البرمجيات الخبيثة من الهروب عبر عناوين IP حرفية أو وكلاء مدمجين أو منافذ DoH غير قياسية.
-- [ ] **مزامنة ساعة مجهولة خالية من التسريب (`sdwdate` / NTS عبر Tor)**:
-  - تعطيل مزامنة `time.windows.com` النصية الواضحة واستخلاص الوقت الموثوق (الحيوي لـ Tor/TLS/DNSSEC) من وسيط ترويسات `Date` عبر HTTPS عبر دوائر Tor منفصلة أو عبر **Network Time Security (NTS)** المصادق عليه.
-- [ ] **قمع قياس NCSI عن بُعد ومكافحة كاملة للأدلة الجنائية على المضيف**:
-  - تحويل مجسات **NCSI** في Windows (`msftconnecttest.com`) إلى الوضع السلبي/المحلي بحيث لا تُرسل المحولات إشارات عند الاتصال.
-  - تعطيل الإسبات (يحتوي `hiberfil.sys` على لقطات من الذاكرة العشوائية بما فيها `querylog` الموجود في الذاكرة)، وتفعيل `ClearPageFileAtShutdown = 1`، والتحقق من حالة BitLocker TPM+PIN، والتحقق من **عشوائية عنوان MAC لشبكة Wi-Fi** لكل SSID في حزمة الاختبارات.
-- [ ] **التحكم بـ WebRTC / QUIC لكل عملية وخادم DoT/DoH داخلي اختياري**: ضوابط دقيقة لتسريبات WebRTC/QUIC بالإضافة إلى نقطة نهاية اختيارية لـ DoT (`853`) / DoH (`443`) محلية موقّعة بـ CA لعملاء الأجهزة المحمولة الحديثة في LAN.
-
-**معايير الخروج (4.0.0):** إثبات التقاط الحزم على بطاقة الشبكة الفعلية لخلوّها تماماً من إطارات DNS أو NTP أو NCSI بنص واضح خارج Tor مع تفعيل WFP؛ والتحقق من غياب `hiberfil.sys` والآثار الجنائية على القرص.
+**معايير النواتج** لا تجري أي عملية مساعدة `SYSTEM` بدون حاجة، صفر من النصوص غير الموقّعة في إطار المهام المقررة في ويندوز، تحقق من التكافؤ الوظيفي في أوبونتو/ديبيان/الخط المفتوح، واختبرت الهجرة التلقائية من `2.x`.
 
 ---
 
-## 5.0.0 — الحصن المستقل الأقصى: Arti (Rust)، وVanguards، وبوابة Hyper-V بنمط Whonix (إصدار رئيسي)
+## 3-5.0 - إعادة توزيع نظم د.م.أ.أ.أ.أ.أ.أ.
 
-ذروة البنية الهندسية المصممة للصمود حتى أمام اختراق مساحة المستخدم على محطة العمل المضيفة، جامعةً بين أمان الذاكرة، والتقسيم الفيزيائي/الافتراضي، والاستقلالية التامة عن السحابة.
+القضاء على نقطة المراقبة الفريدة من أعلى المجرى والحماية DoH جلسات من التقاط الكمي في المستقبل والشفرة.
 
-- [ ] **محرك Tor من الجيل التالي بلغة Rust (`Arti`) + `vanguards`**:
-  - ترحيل معياري من `tor.exe` المكتوب بلغة C إلى خدمة **Arti** الآمنة ذاكرياً بلغة Rust من مشروع Tor مع عزل أصلي للتدفقات (stream isolation) ودفاع طبقة الدوائر `vanguards` ضد اكتشاف العقد الحارسة وهجمات Sybil الزمنية.
-- [ ] **بوابة Tor معزولة عبر Hyper-V / WSL2 (`Fortress-Gateway VM`، نموذج Whonix)**:
-  - آلة افتراضية مصغّرة مؤتمتة بنظام Linux تعزل Tor/Arti + `nftables` + AdGuard Home + جسر DoH/ODoH.
-  - تتصل محطة عمل Windows حصراً بمبدّل افتراضي داخلي مع **انعدام أي مسار على بطاقة شبكة فعلية نحو الإنترنت**: حتى لو تجاوزت برمجية خبيثة أو متصفح مخترق الضوابط المحلية في Windows، فإنه يفتقر فيزيائياً لأي مسار شبكة يتجاوز آلة بوابة Tor الافتراضية.
-- [ ] **ملف النسيان السريع في الذاكرة فقط (`Amnesic Profile`)**:
-  - تشغيل ذاكرات التخزين المؤقت و`checked_domains` و`ai_quarantine` وإعدادات التشغيل والسجلات بالكامل داخل وحدة تخزين RAMDisk مشفرة مع **صفر عمليات كتابة على SSD/NVMe** وتصفير تشفيري للمفاتيح عند إيقاف التشغيل.
-- [ ] **إنفاذ Linux eBPF / LSM + حارس ذكاء اصطناعي محلي خالٍ من السحابة**:
-  - مرشحات نواة `eBPF` لكل cgroup/UID تحظر التهريب الخفي عبر DNS/DoH/ICMP على Linux حتى من التنفيذيات المخترقة للمستخدم.
-  - محرك كشف DGA وإشارات C2 غير متصل بالكامل يعمل باستدلال محلي مُكمَّم (ONNX / Ollama محلي على loopback بأقل من 300 MB RAM) دون إرسال أي بيانات وصفية أو تجزئات خارجية.
-- [ ] **حزمة اعتماد v5.0 الشاملة (أكثر من 60 فحصاً + تدقيق خارجي)**:
-  - تدقيق حي متكامل يغطي عزل Hyper-V، وسياسة نواة WFP، وArti/vanguards، وODoH، وتثبيت SPKI، وعشوائية MAC، ومزامنة وقت Tor، وانعدام الكتابة على القرص، وسلامة `AllSigned` + HMAC.
+- [ ] **Sharing Multideterminist Multi- Resolution**: Retiring each domain consistently by using HMAC with salt to a rotary set of resolution agents in independent jurisdictions (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard and LibreDNS) using Tor circuits broken down by suppliers so that **will have no unique** resolution to shape up all your consultations.
+- [ ] **closed DoH (OdoH - RFC 9230) above Tor**: دعم `doh-tor-bridge.js` للتشفير من نهاية إلى نهاية HpKE إلى الهدف من المرور من خلال نقلة مختلفة من OdoH (يرى الاسترخاء دائرة إنتاج تور ولكن لا يتشاور معها)
+- [ ] **Pinning SPKI cryptographic + Post- quantum TLS (`X25519MLKEM768`)** المفاوضات:
+  - ملء SPKI SHA-256 (primary +back) طبعات من كل DoH / ODOH upstream to neutralise malfunctioning CAs and nodes.
+  - يتطلب تبادلاً هجيناً في فترة ما بعد الكوانتوم بمجرد أن تدعمه نسخة Node/ OpenSSL لهزيمة *عارضة "هارفيل الآن، فك شفرة في وقت لاحق"*.
+- [ ] **Rebinding protection at the DoH "و"جسر كاتشي" مع ما قبل** جيتر:
+  - تحليل كل استجابة ثنائية `doh-tor-bridge.js` تحت `tor` نبذ الصور الشخصية`RFC1918`, `127.0.0.0/8`, `169.254.0.0/16`, `::1`, `fc00::/7`عاد إلى الأماكن العامة
+  - أضف طبقة خبيثة خفيفة مخففة على الجسر لتجنّب التصفير إلى حلّ المجرى المائي تماماً
+- [ ] **Realist DNS DIY from 2nd generation**: نماذج الأنشطة حسب النطاق الزمني (Night Rest vs. Farms), correlated sequences (*web site + actual CDN +* subresources) and persistent machine cryptographic seed to removeprints shared by fort users.
 
-**معايير الخروج (5.0.0):** مقاومة تجاوز قابلة لإعادة الإنتاج ضد عمليات المضيف غير المميزة والمتصفحات المخترقة تحت عزل Hyper-V + WFP؛ والتحقق من انعدام الكتابة على القرص في وضع النسيان؛ وصفر استدعاءات خارجية بنص واضح أو سحابية إلزامية؛ واجتياز حزمة **60/60** بالكامل عبر Windows وLinux.
+**معايير النواتج (3.5.0):** Unit Test RFC 9230 (OdoH) + SPKI binning negative (altered attestation rejection), anti-reeling verified at DoH جسر ومورد متعدد الأطراف ليس لديه نقطة ثقة فريدة.
 
 ---
 
-## أفكار مُقيَّمة ومرفوضة (أو مقيَّدة النطاق بصرامة)
+## 4.0.0 - Isolation of network by Kernel (WFP), secure and anti-forensic hour (major)
 
-- **الحظر العام غير المشروط للمنفذ `443/UDP` (كامل QUIC)**: يعطّل YouTube وHTTP/3 ومؤتمرات الفيديو المشروعة. منذ `2.2.x`، **يُحظر `443/UDP` حصراً لعناوين IP العامة المعروفة لـ DoH** إلى جانب `853/UDP` (DoQ)؛ وتصل سياسة QUIC لكل تطبيق في `4.0.0`.
-- **شبكة VPN تجارية مزدوجة فوق Tor دون عزل**: تزيد الكمون وتُدخل نقطة ثقة مركزية دون تحسين إخفاء الهوية مقارنة بدوائر Tor ثلاثية القفزات.
-- **تعديل تعيينات DLL المحمية لنظام Windows (`ServiceDll` / `ipnathlp.dll.disabled`)**: ينتهك [SECURITY.en.md](../SECURITY.en.md) ويتعطل مع تحديثات Windows. يعتمد تحكيم المنفذ `53` بصرامة على إعدادات DNS الأصلية لـ `SharedAccess` (`IcsDnsEnabled = 0`) أو عزل WFP/Hyper-V.
+أمنوا جميع طائرات الشبكة حول الـ دي إن إس داخل قناة ويندوز وأزيلوا قنوات التسرب الثانوية وتعقب الطب الشرعي
+
+- [ ] **Killswitch native to Kernel Windows Filtering Platform (WFP)**:
+  - وحدة الكينال الاختيارية والمنعكسة/برنامج الأغذية العالمي مع السياسات **`default-deny` التقاعد** "أغلقوا كل حركة المرور" `tor.exe` (أو) `Unbound` صريح `privacy` ♪ `53` وقائمة صارمة بالطلبات الموقعة أو المأذون بها.
+  - ويمنع المصفوفين أو القياس عن بُعد أو البرمجيات العضلية من استخدام الصور الأدبية أو المحترفين أو DoH في موانئ غير عادية دون المرور عبر النفق المسموح به
+- [ ] **Unknown Unleaked Hours (`sdwdate` / NTS above Tor)**:
+  - تقاعد مشاورات واضحة `time.windows.com` ومزامنة الساعة (مهمة للتور و TLS) DNSSECاستخدام متوسط `Date` HTTPS: head cryptographic with independent Tor circuits or using **NTS (Network Time Security)** بالطريق المأذون به
+- [ ] **Network Sound Removal (`NCSI`) and complete anti-forensic tightening**:
+  - المرور **Windows NCSI** (`msftconnecttest.com` / `dns.msftncsi.com`لكي لا يرشّح (ويندوز) كل وصلة (واي فاي) قبل تحميل المصفّح
+  - التحلل الهزلي`powercfg /hibernate off` - يزيل `hiberfil.sys` حيث تُحوّل الذاكرة مع الكتالوج إلى RAM، تفعيل `ClearPageFileAtShutdown = 1`تم التحقق من تشفير (بيتلكر) مع (تي إم بي) و (بي إن) **ماك عشوائيا بواسطة الشبكة العالمية** في الجناح
+- [ ] **Granular Control WebRTC / QUIC / HTTp3 and Optional local TLS**:
+  - SUN / TURN shortcut and QUIC UDP/ 443 can be configured by browser / process without breaking authorized video calls as well as endpoint DNS-upper-TLS (TLS)`853`/ DNS-upper HTTPS`443`() مع CA المحلية الاختيارية لتطبيقات متنقلة أو مروجين للشبكة المحلية.
+
+**معايير النواتج (4.0.0):** الاستيلاء على الطرود في المكيّف المادي`pcap` / مرصد الشبكة يبين عدم وجود أي تجاوزات واضحة للنظم العالمية لسواتل الملاحة، والمشروع الوطني للسواتل، ووكالة التحقيقات الوطنية مع برنامج الأغذية العالمي النشط. `hiberfil.sys` وتسرّب (رام) إلى القرص
 
 ---
 
-## تحديث v2.2.9
+## 5.0.0 - Maximum Autonomous Fortress: Arti (Rust), Vanguards and Hyper-V Passage
 
-تعتمد هذه الترجمة على النسخة 2.2.3 المحفوظة في النسخة الاحتياطية المحلية. تغييرات 2.2.4–2.2.9 (مثبّت مع التحقق من SHA-256/Authenticode، إشعارات Snort fail-closed عبر Tor، failsafe DNS متسامح، 55 قاعدة Snort و12 لغة) موضحة في [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md).
+ويهدف الإنتاج المعماري إلى مقاومة حتى الالتزامات في حيز مستخدمي النظم المضيفة بأمن الذاكرة، والتقسيم الفيزيائي/الافتراضي، والاستقلالية الكاملة الخالية من الغيوم.
+
+- [ ] **Modern Test Engine at Rust (`Arti`) + `vanguards`** protection:
+  - الهجرة النموذجية `tor.exe` (جيم) إلى **Arti** (التنفيذ الرسمي في مصحة الذاكرة في روست من مشروع تور) مع عزلة السكان الأصليين عن دوائر التدفق/التطبيق `vanguards` حماية طبقة من الرصد والهجمات المؤقتة لسيبيل
+- [ ] **Compartmentalised Passage Hyper-V / WSL2 Style Whonix (`Fortress-Gateway VM`)**:
+  - عرض آلي لبقع لينكس المكرس مع تور/أرتي + `nftables` + AdGuard Home و DoH - جسر OdoH.
+  - آلة عمل (ويندوز) تُربط فقط بمفتاح افتراضي داخلي لا يوجد به باب اتصال مباشر مع جهاز التحكم الفيزيائي **مادياً لا يوجد طريق للإنترنت خارج محرك VM Tor** بوابة.
+- [ ] **Amnesic RAM-Only (`Amnesic Profile`)** profile:
+  - القدرة على بدء جميع مكونات الدولة (الملحقون) `checked_domains`, `ai_quarantine`:: تشكيلة المعيشة، وسجلات الغلاف الجوي (Ephemer logs) إلى حجم مؤقت مشفر من طراز RAM **No textures at SSD / NVMe** والتدمير البدائي لمفاتيح الغلاف الجوي بينما يغلق الحاسوب
+- [ ] **Isolation eBPF / LSM at Linux and local A Rye (Zero-Cloud)**:
+  - في لينكس `eBPF` مرشح *cgroup / UID* منع حدوث د. DoH / ICMP's covert exfiltration even for manipulated binaries.
+  - DGA and C2 beacon detection motor based on quantified local inference (ONNX / Olama ringback, MIS 300 MB RAM) and entropy / n-grams ratio without sending any metadata or hashes outside the machine.
+- [ ] **Comprehensive Certification v5.0 (60 + checks and independent audit)**:
+  - رصد مباشر كامل لسوايت يغطي عزلة هايبر - في، وسياسات برنامج الأغذية العالمي في كيرنيل، وأرتي/فانغاردز، وأودوه، وسبيكي، وتناوب لجنة الهدنة العسكرية، والوقت المجهول، والقرص، ووحدة HMAC-Allتوقيع.
+
+**معايير النواتج** انخفاض مظاهرة مقاومة التجاوزات الجانبية من عملية المستخدمين غير الممنوحين ومن المصفوفين المكرسين في إطار &quot; هايبر &quot; + &quot; برنامج الأغذية العالمي &quot; (Hper-V+) **60 / 60** خضراء مع (ويندوز) و(لينكس)
+
+---
+
+## تقييم الأفكار ورفضها (أو مدرجة حسب التصميم)
+
+- **To block QUIC (`443/UDP`) globally without distinction of process / IP**: Degrade YouTube, HTTP / 3 and legitimate video calls. In `2.2.x` We block **`443/UDP` just to pics DoH public information** and `853/UDP` (DOQ) select monitoring by application arrives at `4.0.0`.
+- **Double commercial VPN onto Tor without** compartments: يضيف النزاهة والثقة المركزية دون تحسين عدم الكشف عن الهوية إلى دائرة ثلاثية الأبعاد.
+- **Handle DLLL protected from system ((`ServiceDll` / `ipnathlp.dll.disabled`)**: It violates [SECURITY.md](../SECURITY.ar.md)مبادئ وتقود إلى الإنفصال بعد تحديث (ويندوز) `53` ويتم التحكيم في الموانئ حصرا من خلال تشكيلة محلية (التشكيل المحلي)`IcsDnsEnabled = 0`() أو برنامج الأغذية العالمي/مركبة هيبر-V.

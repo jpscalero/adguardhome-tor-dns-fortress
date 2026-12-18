@@ -111,8 +111,14 @@ function Save-NotifyEnv {
         "SNORT_NTFY_STRICT_TOR=$StrictTor",
         "SNORT_NTFY_ALLOW_DIRECT_FALLBACK=$AllowDirectFallback"
     )
-    [System.IO.File]::WriteAllLines($Path, $lines, (New-Object System.Text.UTF8Encoding($false)))
+    $utf8Env = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, '', $utf8Env)
     & icacls $Path /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:R' 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        try { Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+        throw ('No se pudo aplicar la ACL restrictiva a {0} (icacls salio con codigo {1}).' -f $Path, $LASTEXITCODE)
+    }
+    [System.IO.File]::WriteAllLines($Path, $lines, $utf8Env)
 }
 
 function Get-NotifyConfig {
@@ -263,8 +269,15 @@ function Invoke-NtfyTorPush {
         if ($Token) {
             $lines.Add('header = ' + (ConvertTo-CurlQuoted -Value ('Authorization: Bearer ' + $Token)))
         }
-        [System.IO.File]::WriteAllLines($cfgFile, $lines, (New-Object System.Text.UTF8Encoding($false)))
-        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-519:R' '*S-1-5-19:R' 2>&1 | Out-Null
+        # Crear el fichero vacio, blindar la ACL y solo entonces escribir credenciales.
+        $utf8NoBomCfg = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($cfgFile, '', $utf8NoBomCfg)
+        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:R' 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            try { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+            return [pscustomobject]@{ Sent = $false; Error = ('acl-failed-' + $LASTEXITCODE) }
+        }
+        [System.IO.File]::WriteAllLines($cfgFile, $lines, $utf8NoBomCfg)
 
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $script:CurlPath

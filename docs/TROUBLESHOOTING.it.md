@@ -2,55 +2,55 @@
 
 [English](TROUBLESHOOTING.en.md) · [Español](TROUBLESHOOTING.md) · [Français](TROUBLESHOOTING.fr.md) · [Deutsch](TROUBLESHOOTING.de.md) · [Português](TROUBLESHOOTING.pt.md) · [Italiano](TROUBLESHOOTING.it.md) · [Polski](TROUBLESHOOTING.pl.md) · [Русский](TROUBLESHOOTING.ru.md) · [中文](TROUBLESHOOTING.zh.md) · [العربية](TROUBLESHOOTING.ar.md) · [Ελληνικά](TROUBLESHOOTING.el.md) · [Svenska](TROUBLESHOOTING.sv.md)
 
-## Nessuna connessione Internet dopo l'installazione
+## Senza Internet dopo l'installazione
 
-1. Verifica che AdGuard risponda:
+1. Controlla che AdGuard abbia risposto:
 
    ```powershell
    Test-NetConnection -ComputerName 127.0.0.1 -Port 53
    ```
 
-2. Esegui il failsafe con tracciamento:
+2. Eseguire Failsecure con segno:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\failsafe-dns.ps1 -Trace
    Get-Content C:\AdGuardHome\failsafe.log -Tail 10
    ```
 
-3. Se il log riporta `EMERGENCY MODE`, il DNS è già su `1.1.1.1` e le regole
-   anti-leak sono disattivate: hai di nuovo la rete. Controlla perché AdGuard non
-   si avvia (`AdGuardHome.log`).
+3. Se il registro dice `MODO EMERGENCIA`, il DNS è già a `1.1.1.1` e regole
+anti-escape sono spenti: Hai riavuto la rete. Controlla perche' AdGuard non lo e'.
+Inizia (`AdGuardHome.log`).
 
-## "Porta 53 in uso" o AdGuard non si avvia
+## "porta 53 in uso" o AdGuard non inizia
 
-`SharedAccess` (ICS) occupa la porta. Il programma di installazione lo neutralizza; se qualcosa
-lo riattiva (un aggiornamento, l'hotspot mobile), esegui nuovamente:
+`SharedAccess` (ICS) porto di dirottamento. L'installatore lo neutralizza. Semmai
+Riattivato (un aggiornamento, punto di accesso mobile), eseguire nuovamente:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1
 ```
 
-Attenzione: con `SharedAccess` disabilitato, l'**hotspot mobile di Windows non
-funziona**. Il tethering USB invece sì.
+Attenzione: con `SharedAccess` disabilitato, * * scorciatoia mobile di Windows
+* * *. L'ho fatto.
 
-## Il DNS funziona ma i domini `.onion` no
+## Opere DNS ma i domini `.onion` non funzionano
 
 ```powershell
 Get-NetUDPEndpoint -LocalPort 5350
 ```
 
-Se non c'è alcun endpoint, il file `torrc` non contiene `DNSPort`. Copia
-`config/torrc.template` e riavvia Tor.
+Se non c'è un endpoint, `torrc` non ha `DNSPort`. Copia `config/torrc.template` e
+Riavviare Tor.
 
-## Tor si connette ma la latenza è molto alta
+## Tor si collega ma la latenza è alta
 
-È previsto: ogni query a freddo attraversa tre nodi. Verifica che la cache di AdGuard
-sia attiva e che `MaxCircuitDirtiness` non sia troppo basso (1800 s è il
-valore consigliato). Se l'ISP limita Tor, abilita i bridge nel file `torrc`.
+Aspettatevi: Ogni consultazione fredda attraversa tre salti. Controlla la cache da
+AdGuard essere attivo e che `MaxCircuitDirtiness` non è troppo basso (1800 s)
+il valore raccomandato). Se IAPA strangola Tor, attiva griglie a `torrc`.
 
-## La sentinella non si avvia o si riavvia in loop
+## Il sentinel non inizia o riavvia con un loop
 
-Il watchdog non la rilancia più quando mancano le credenziali. Controlla:
+Il cane da guardia non gli restituisce se le sue credenziali sono mancate. Check:
 
 ```powershell
 Get-Content C:\AdGuardHome\logs\ai_guard.log -Tail 20
@@ -58,17 +58,17 @@ Get-Content C:\AdGuardHome\logs\ai_guard.log -Tail 20
 
 Cause tipiche:
 
-| Sintomo nel log | Causa | Soluzione |
+| Sintomi al registro | Causa | Risoluzione |
 |---|---|---|
-| `missing ADGUARD_PASSWORD` | `.env` assente o vuoto | Crea `config/.env` a partire da `.env.example` |
-| `AI_MODE=aggregate without GEMINI_API_KEY` | Chiave mancante | Imposta la chiave oppure `AI_MODE=off` |
-| `No launcher` in `watchdog.log` | I file `.cmd` non sono stati copiati | Esegui nuovamente l'installer |
+| `falta ADGUARD_PASSWORD` | `.env` assente o vuoto | Crea `config/.env` da `.env.example` |
+| `AI_MODE=aggregate sin GEMINI_API_KEY` | La chiave è scomparsa | Metti la chiave o `AI_MODE=off` |
+| `Sin lanzador` a `watchdog.log` | Nessuna copia di `.cmd` | Eseguire nuovamente l'installatore |
 
 ## Molti processi `wscript.exe` accumulati
 
-Era il bug della versione 1.0.0: il watchdog avviava un nuovo launcher ogni 30 s senza
-controllare se ce ne fosse già uno in esecuzione. La versione 2.0.0 lo evita rilevando i
-launcher in esecuzione e applicando un cooldown di 5 minuti. Per ripulire quelli residui:
+Era il bug della versione 1.0.0: Il cane da guardia ha lanciato un nuovo lanciatore ogni 30 s senza
+Controlla se c'e' stato uno sul suo volo. La versione 2.0.0 previene questo con il rilevamento di
+Pinza corrente e raffreddamento di 5 minuti. Per chiarire i restanti:
 
 ```powershell
 Get-CimInstance Win32_Process |
@@ -78,30 +78,29 @@ Get-CimInstance Win32_Process |
 
 ## Chrome o Edge ignorano il filtraggio
 
-Usano il proprio DoH. Applica la policy e verifica in `chrome://policy`:
+Hanno il loro DoH. Applicare la politica e controllare a `chrome://policy`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\harden-browser-doh.ps1
 ```
 
-## La suite segnala WARNING nel controllo del decoy
+## La suite dice AVSO al controllo decoy
 
-Se il decoy è stato avviato da SYSTEM, la sua riga di comando non è leggibile senza
-privilegi elevati. È un **avviso**, non un errore reale: esegui la suite come
-amministratore.
+Se il decoy è stato lanciato da SYSTEM, la sua linea di comando non è leggibile senza elevazione. E'...
+A **nota**, non un vero bug: eseguire la suite come amministratore.
 
-## Voglio annullare tutto
+## Voglio annullare tutto.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\uninstall_fortress.ps1 -DryRun
 powershell -ExecutionPolicy Bypass -File scripts\uninstall_fortress.ps1
 ```
 
-Mantiene configurazione, log e backup a meno che non si aggiunga `-RemoveData`.
+Tenere la configurazione, i registri e i backup a meno che non si aggiunge `-RemoveData`.
 
-## Il watchdog non aggiorna l'heartbeat (test 13)
+## Il cane dell'orologio non aggiorna il battito cardiaco (Test 13)
 
-Se `watchdog.heartbeat` risale a ore o giorni fa, verifica l'attività pianificata e la sua identità:
+Se `watchdog.heartbeat` ha ore o giorni, controlla l'attività e la sua identità:
 
 ```powershell
 Get-ScheduledTask -TaskName AdGuardHome_Fortress_Watchdog | Format-List State
@@ -109,28 +108,28 @@ Get-ScheduledTask -TaskName AdGuardHome_Fortress_Watchdog | Format-List State
 Get-Item C:\AdGuardHome\watchdog.heartbeat | Select-Object LastWriteTime
 ```
 
-AdGuard esegue un `permcheck` che può rimuovere SYSTEM dall'ACL della directory. Ecco
-perché il watchdog deve essere eseguito con l'account utente amministratore in S4U:
+AdGuard gestisce uno `permcheck` in grado di rimuovere SYSTEM dalla directory ACL.
+Ecco perché il watchdog dovrebbe funzionare con l'account utente di gestione a S4U:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\repair-system.ps1
 ```
 
-Se il file non può essere letto o scritto, ripara la sua ACL da una console con privilegi elevati:
+Se il file non può essere letto / scrivere, risolvere il tuo ACL con una console elevata:
 
 ```powershell
 takeown /F C:\AdGuardHome\watchdog.heartbeat /A
 icacls C:\AdGuardHome\watchdog.heartbeat /grant *S-1-5-32-544:F *S-1-5-32-545:R *S-1-5-18:F
 ```
 
-Non registrare di nuovo il watchdog come SYSTEM: l'ACL può rimuoverlo al successivo
-avvio di AdGuard.
+Non registrare il cane da guardia come SYSTEM: L'ACL può rimuoverlo
+il prossimo inizio di AdGuard.
 
-## Il Wi-Fi o IPv6 usano ancora il router
+## WiFi o IPv6 continuano ad usare il router
 
-Se un'interfaccia mantiene `192.168.0.1` o un DNS IPv6 `fec0:...`, il problema non è
-in AdGuard ma nella configurazione della scheda. Controlla tutte le interfacce, incluse
-quelle virtuali e disconnesse:
+Se un'interfaccia conserva `192.168.0.1` o IPv6 `fec0:...` DNS, il problema non
+E' ad AdGuard, ma nella configurazione dell'adattatore. Controlla tutto
+interfacce, comprese le interfacce virtuali e remote:
 
 ```powershell
 Get-DnsClientServerAddress -AddressFamily IPv4,IPv6 |
@@ -138,56 +137,58 @@ Get-DnsClientServerAddress -AddressFamily IPv4,IPv6 |
   Select-Object InterfaceAlias, AddressFamily, ServerAddresses
 ```
 
-In una console **con privilegi elevati**, riapplica il failsafe:
+In una console **elevata**, applicare nuovamente il Failsecure:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\failsafe-dns.ps1 -Trace
 Get-Content C:\AdGuardHome\failsafe.log -Tail 15
 ```
 
-Lo stato corretto è `127.0.0.1` per IPv4 su ogni interfaccia non-loopback con un
-indirizzo IP. Se lo stack IPv6 è abilitato, aggiungi `::1` e il controllo 17 esegue una query
-IPv6 reale. Se è disabilitato da policy (`DisabledComponents=255`), non c'è alcun
-indirizzo IPv6 da configurare e la suite accetta IPv4 come stato completo.
-Dettagli: [docs/DNS-ALL-INTERFACES-2026-11-28.it.md](DNS-ALL-INTERFACES-2026-11-28.it.md).
+Lo stato giusto è `127.0.0.1` per IPv4 a tutte le interfacce
+No-loopback con un indirizzo IP. Se la pila IPv6 è abilitata, aggiungere `::1` e
+Il controllo 17 fa una consultazione effettiva con IPv6. Se disabilitati da
+policy (`DisabledComponents=255`), non esiste un indirizzo IPv6 per configurare e
+Suite accetta IPv4 come stato completo. Dettaglio:
+[docs/DNS-ALL-INTERFACES-2026-11-28.md](DNS-ALL-INTERFACES-2026-11-28.it.md).
 
-## Il DNS torna a 127.0.0.1 da solo
+## DNS indietro solo a 127.0.0.1
 
-È il comportamento previsto del failsafe `AdGuardHome_DNS_Failsafe`: se
-AdGuard risponde, adotta `127.0.0.1` in modo che il sistema non resti mai senza DNS.
-Non è né un leak né un fallimento del test 17.
+È la performance prevista di Failsafe `AdGuardHome_DNS_Failsafe`: Si'.
+AdGuard ha risposto, adottato `127.0.0.1` in modo che il sistema non è stato eseguito da DNS. No.
+Una perdita o un malfunzionamento del Test 17.
 
-Le regole `AdGuard_Block_Outbound_DNS_UDP` e `AdGuard_Block_Outbound_DNS_TCP`
-bloccano la porta 53 per **qualsiasi** programma (`Program=Any`), incluso il router. Ecco
-perché il DHCP (`192.168.0.1`) non risolve; l'unico stato funzionante è
-`127.0.0.1`. Verifica con:
+`AdGuard_Block_Outbound_DNS_UDP` e
+`AdGuard_Block_Outbound_DNS_TCP` porta blocco 53 per **qualsiasi**
+programma (`Program=Any`) incluso router. Ecco perché DHCP (`192.168.0.1`) non lo fa
+risolve; L'unico stato funzionale è `127.0.0.1`. Check con:
 
 ```powershell
 Get-DnsClientServerAddress -InterfaceIndex 14 -AddressFamily IPv4
 Get-Content C:\AdGuardHome\failsafe.log -Tail 10
 ```
 
-Lo script `test-dhcp-mode.ps1` è uno strumento diagnostico: disabilita temporaneamente le regole DNS
-53, misura il DHCP e **ripristina solo** `127.0.0.1`, le regole e le
-attività pianificate. Non usarlo come configurazione permanente. Per impostare il DNS intenzionalmente usa:
+Lo script `test-dhcp-mode.ps1` è una diagnosi: disattiva temporaneamente
+DNS 53, misure DHCP e **ripristinare solo** `127.0.0.1`, regole e
+compiti. Non usarlo come configurazione permanente. Per correggere la forma DNS
+usi deliberatamente:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\repair-system.ps1 -SetSystemDns
 ```
 
-Su questa rete il router rifiuta il DNS anche con le regole disabilitate, quindi il DHCP non
-risolve. Non aprire la porta 53 sperando di risolvere il problema.
+In questa rete il router rifiuta DNS anche con le regole spente, quindi
+DHCP non risolve. Non aprire il porto 53 e sperare di risolverlo.
 
-## NetBIOS è ancora a 1/2 dopo l'hardening
+## NetBIOS rimane a 1 / 2 dopo l'indurimento
 
-Il registro è già impostato su `NetbiosOptions=2`, ma la scheda può mantenere lo
-stato precedente fino al riavvio. Esegui `harden-network-protocols.ps1` e riavvia
-Windows; non è necessario eseguire nuovamente l'hardening.
+Il registro è già a `NetbiosOptions=2`, ma l'adattatore può conservare
+stato precedente fino a riavviare. `harden-network-protocols.ps1` e
+Riavviare Windows Non è necessario eseguire nuovamente l'indurimento.
 
-## Accesso negato a fortress.manifest.json (test 21)
+## Rifiutato l'accesso alla fortezza.manifest.json (test 21)
 
-Il manifest non contiene segreti e deve essere leggibile senza elevazione dei privilegi. In una
-console con privilegi elevati:
+Il manifesto non contiene segreti e deve essere letto senza elevazione. A
+console alta:
 
 ```powershell
 takeown /F C:\AdGuardHome\fortress.manifest.json /A
@@ -195,175 +196,177 @@ icacls C:\AdGuardHome\fortress.manifest.json /grant *S-1-5-32-544:F *S-1-5-32-54
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\integrity-check.ps1 -Create -TargetDir C:\AdGuardHome
 ```
 
-Rigenera il manifest dopo aver modificato gli script; altrimenti anche il test 21 fallirà
-a causa di un hash obsoleto.
+Rigenera il manifesto dopo aver cambiato gli script; Altrimenti, anche Test 21
+E' fallito da un hash obsoleto.
 
-## Tor bloccato: bridge (`tor-bridges.ps1`)
+## Torta chiusa: ponti (`tor-bridges.ps1`)
 
-Se il bootstrap di Tor si blocca o i probe di uscita falliscono persistentemente:
+Se il boottrap di Tor viene bloccato o l'output non riesce persistentemente:
 
 ```powershell
-# Diagnostics and torrc validation
+# Diagnóstico y validación previa del torrc
 powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Check
 powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -VerifyConfig
 
-# Ensure ControlPort 9051 if missing from torrc
+# Asegurar ControlPort 9051 si el torrc no lo tiene
 powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -EnsureControl -Restart
 
-# Dry-run and apply snowflake (or obfs4 with -BridgeLine)
+# Simular y aplicar snowflake (o obfs4 con -BridgeLine)
 powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Apply snowflake -DryRun
 powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Apply snowflake -Restart
 
-# Revert bridges
+# Revertir puentes
 powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Undo -Restart
 ```
 
-## Gli avvisi non arrivano (`fortress-alerts.ps1`)
+## Avvisi non irritati (`fortress-alerts.ps1`)
 
-1. Controlla lo stato attuale (i token restano mascherati):
+1. Controllare lo stato corrente (senza visualizzare gettoni):
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\fortress-alerts.ps1 -Status
    powershell -ExecutionPolicy Bypass -File scripts\fortress-alerts.ps1 -Test
    ```
 
-2. Conferma che `ALERTS_ENABLED=1` sia impostato in `config\.env`.
+2. Controlla che `ALERTS_ENABLED=1` sia a `config\.env`.
 3. `NTFY_URL` accetta solo `https://` o `http://127.0.0.1` / `http://localhost`
-   (gli URL HTTP esterni in chiaro vengono rifiutati affinché i metadati dell'host non vengano mai inviati in chiaro).
-4. Se un avviso è stato saltato come `rate-limited`, si trova ancora all'interno di
-   `ALERT_MIN_INTERVAL` (predefinito 300 s per codice).
+(Gli URL HTTP esterni sono rifiutati per evitare di filtrare il nome dell'apparecchiatura in
+Naturalmente).
+4. Se un avviso è stato omesso con `rate-limited`, è dentro la finestra
+`ALERT_MIN_INTERVAL` (per impostazione predefinita 300 s per codice).
 
-## Rotazione annullata con rollback (`rotate-upstream.ps1`)
+## Rotazione rovesciata (`rotate-upstream.ps1`)
 
-Se `rotate-upstream.ps1` esegue il rollback (`rolledBack=true` in
-`data\upstream-rotation.state.json`), il backup `.bak-rotation-*` è stato ripristinato
-automaticamente perché `--check-config`, un invariante YAML o il probe successivo
-su `127.0.0.1:53` è fallito. Ispeziona i candidati ed esegui un dry-run senza scrivere:
+Se le sfide `rotate-upstream.ps1` cambiano (`rolledBack=true` at
+`data\upstream-rotation.state.json`), il backup è stato ripristinato automaticamente
+`.bak-rotation-*` perché `--check-config`, qualche YAML o
+Sonda DNS successiva a `127.0.0.1:53`. Controlla i candidati e simula senza
+scrivere:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\rotate-upstream.ps1 -DryRun -Rotate -Force
 Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 ```
 
-## Un sito web legittimo mostra `ERR_ADDRESS_INVALID` (es. `netflix.com`)
+## Un sito legittimo mostra `ERR_ADDRESS_INVALID` (p. 3) e. g `netflix.com`)
 
-Snort viene eseguito in modalità IDS passiva e **non** scarta il traffico. Se il browser mostra `ERR_ADDRESS_INVALID`, AdGuard Home sta restituendo `0.0.0.0` perché quel servizio è abilitato sotto `filtering.blocked_services.ids` o corrisponde a una regola di blocco in `C:\AdGuardHome\AdGuardHome.yaml`.
+Snort funziona in IDS passivi e **non blocca pagine web**. Se il browser visualizza `ERR_ADDRESS_INVALID`, AdGuard Home risponde a `0.0.0.0` perché il servizio appare in `filtering.blocked_services.ids` o in una regola di blocco `C:\AdGuardHome\AdGuardHome.yaml`.
 
-1. Ispeziona il motivo del blocco nel pannello web (`http://127.0.0.1:3000` -> *Filters -> Blocked services* o *Query log*).
-2. Sblocca il servizio se necessario, svuota la cache DNS di Windows (`Clear-DnsClientCache`) ed esegui un ricaricamento forzato (`Ctrl+F5`).
+1. Controllare quale regola li blocca sul pannello web (`http://127.0.0.1:3000` - > *Filtri - >* o ** Consultation Record).
+2. Ritirare il servizio corrispondente da ** Servizi chiusi e eliminare la cache DNS di Windows (`Clear-DnsClientCache`) e ricaricare con `Ctrl+F5`.
 
-## `snort.exe -V` o `SnortIDS` fallisce a causa di DLL a 32 bit o `Npcap`
+## `snort.exe -V` o `SnortIDS` falliscono con DLs x86 o `Npcap`
 
-L'installer ufficiale di Snort 2.9.20 Win64 include DLL WinPcap a 32 bit (`wpcap.dll`, `Packet.dll`, `WanPacket.dll`, `npptools.dll`) in `C:\Snort\bin\`. Esegui `scripts\setup-snort.ps1` (oppure spostale in `C:\Snort\bin\legacy-x86-winpcap-bak\` e anteponi `C:\Windows\System32\Npcap` al `PATH` di sistema) senza toccare `WinDivert`.
+L'installatore ufficiale Snort 2.9.20 Win64 include 32 bit Winpchap DLs (`wpcap.dll`, `Packet.dll`, `WanPacket.dll`, `npptools.dll`) all'interno di `C:\Snort\bin\`. Eseguire `scripts\setup-snort.ps1` (o spostarli a `C:\Snort\bin\legacy-x86-winpcap-bak\` e aggiungere `C:\Windows\System32\Npcap` al sistema `PATH`) senza toccare `WinDivert`.
 
-Per verificare l'intero stack IDS + Fortress in 1 clic, fai doppio clic su `COMPROBAR_SNORT.cmd` (oppure esegui `powershell -ExecutionPolicy Bypass -File verify_snort.ps1`).
+Per controllare l'intero stack a 1 clic, fare doppio clic su `COMPROBAR_SNORT.cmd` (o `powershell -ExecutionPolicy Bypass -File verify_snort.ps1`).
 
 ---
 
-## Uso di The Fortress in università, aziende e con una VPN
+## Utilizzare presso università, luoghi di lavoro e con VPN
 
-Connettere un host **The Fortress** su una rete istituzionale (campus universitario, *eduroam*, ospedale, rete aziendale) o combinarlo con una **VPN** (istituzionale o commerciale) genera interazioni specifiche tra le regole locali della Windows Filtering Platform (WFP), i tunnel Tor/`WinDivert` e le schede di rete virtuali. Di seguito è riportata l'analisi esatta livello per livello quando l'accesso a Internet si interrompe in tali ambienti.
+Collegare un'apparecchiatura protetta con **La fortezza** in una rete istituzionale (campus universitario, *eduroam*, ospedale, ufficio) o combinare con una **VPN** (istituzionale o commerciale) introduce specifiche interazioni tra firewall WFP locale, tunnel Tor / WinDivert e adattatori virtuali. Se si perde Internet in questi scenari, ecco uno strato di diagnosi esatto da capo.
 
 ```mermaid
 flowchart TD
-    Net["🏫 Rete universitaria / aziendale o VPN"] --> Gate{"Captive portal o blocco Tor/53?"}
-    Gate -->|"Captive portal / Nessun accesso pre-login"| Fail1["⚠️ Failsafe rileva 127.0.0.1:53 TCP attivo<br/>NON attiva EMERGENCY; il firewall blocca :53 DHCP"]
-    Gate -->|"Il firewall NGFW blocca Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloccato<br/>Il bridge 5336 restituisce SERVFAIL"]
-    Gate -->|"VPN Split-DNS o Kill-Switch attivo"| Fail3["⚠️ failsafe/analyzer forza 127.0.0.1 sulla NIC VPN<br/>Il blocco :53/NRPT interrompe la intranet o il Kill-Switch"]
-    Gate -->|"Filtro HaGeZi + MTU GoodbyeDPI"| Fail4["⚠️ filter_52 blocca l'host VPN o WinDivert<br/>frammenta i pacchetti VPN a bassa MTU"]
+    Red["🏫 Red Universitaria / VPN"] --> Gate{"¿Portal cautivo o bloqueo Tor/53?"}
+    Gate -->|"Portal cautivo / Sin internet previo"| Fail1["⚠️ Failsafe ve 127.0.0.1:53 TCP vivo<br/>No pasa a EMERGENCIA; Firewall bloquea :53 DHCP"]
+    Gate -->|"Firewall NGFW bloquea Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloqueados<br/>Puente 5336 devuelve SERVFAIL"]
+    Gate -->|"VPN Split-DNS o Kill-Switch activa"| Fail3["⚠️ failsafe/analyzer fuerzan 127.0.0.1 en NIC VPN<br/>Bloqueo :53/NRPT rompe intranet o Kill-Switch"]
+    Gate -->|"Filtro HaGeZi + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 bloquea host VPN o WinDivert<br/>fragmenta paquetes con MTU bajo"]
 ```
 
-### Scenario 1: Assenza di Internet in università / ente usando solo Fortress DNS
+### Scenario 1: Internet tagliato all'università / centro utilizzando solo il DNS della fortezza
 
-Anche quando **nessuna VPN** è ancora attiva, l'accesso a Internet può interrompersi su un Wi-Fi universitario o su una porta cablata per cinque motivi tecnici specifici:
+Anche se **e** sono ancora attivati senza VPN, è comune perdere la connessione collegandosi al WiFi o al cavo di un centro per cinque motivi tecnici concreti:
 
-1. **Deadlock a ciclo chiuso del captive portal (`Test-AdGuard53`)**:
-   - `scripts/failsafe-dns.ps1` verifica lo stato di AdGuard tramite un controllo socket TCP su `127.0.0.1:53` (`Test-AdGuard53`), non risolvendo domini esterni (proprio per evitare falsi positivi quando un singolo upstream rallenta).
-   - Poiché `AdGuardHome.exe` rimane attivo localmente, failsafe **NON entra in `EMERGENCY MODE`**: mantiene `127.0.0.1` sulla scheda Wi-Fi e mantiene attiva `AdGuard_Block_Outbound_DNS_UDP/TCP` (`Program=Any`).
-   - Il gateway del campus intercetta o richiede il proprio DNS DHCP interno (`10.x.x.x` / `172.16.x.x`) per risolvere il portale di accesso prima di consentire il traffico in uscita. Nel frattempo Tor (`9050`) non riesce a fare il bootstrap -> `doh-tor-bridge.js` (`5336`) restituisce `SERVFAIL`, e Windows non può risolvere il portale su UDP `:53` in chiaro perché il firewall lo blocca.
-2. **Firewall del campus che blocca i nodi Tor diretti o gli IP DoH pubblici**:
-   - Gli NGFW/IPS istituzionali bloccano spesso le porte directory/OR di Tor (`9001`, `9030`, impronte TLS di Tor) e gli indirizzi IP DoH noti.
-   - Sintomo: Windows mostra connettività limitata o *Nessun accesso a Internet*; `127.0.0.1:53` risponde localmente, ma le query non in cache vanno in timeout (`upstream_timeout: 5s` in `AdGuardHome.yaml` scade ancora prima del timeout di `12s` di `doh-tor-bridge.js`).
-   - Soluzione: abilita i **bridge Tor (`snowflake` o `obfs4`)** tramite `scripts\tor-bridges.ps1` e passa al profilo **`censorship`** (`upstream_timeout: 10s`).
-3. **Ispezione TLS istituzionale (proxy MITM) o proxy WPAD/PAC obbligatorio**:
-   - `doh-tor-bridge.js` convalida rigorosamente il certificato TLS rispetto a `dns.quad9.net` / `cloudflare-dns.com` su IP fissi tramite SOCKS5. Se il campus impone un proxy HTTPS MITM prima dell'accesso esterno, la convalida TLS rigorosa fallisce in modalità fail-closed a meno che i bridge Tor non aggirino il proxy.
-   - Inoltre, `scripts/harden-network-protocols.ps1` imposta `AutoDetect = 0` e `DisableWpad = 1`: se l'istituto richiede l'individuazione automatica WPAD/PAC per l'accesso web, i browser restano bloccati anche quando il DNS funziona.
-4. **Uso del profilo `privacy` (Unbound ricorsivo `:5335`)**:
-   - `privacy` invia query dirette in chiaro su `53/UDP` da Unbound verso i nameserver root/TLD/autorevoli. Praticamente tutte le reti universitarie e pubbliche bloccano il traffico diretto in uscita `53/UDP` al di fuori dei propri resolver DNS DHCP, causando un `SERVFAIL` totale immediato finché non si torna a `tor`.
-5. **Conflitto tra `GoodbyeDPI` (`WinDivert64.sys`) e NAC 802.1X o middlebox rigorosi**:
-   - Le reti che utilizzano agenti NAC o middlebox DPI che rifiutano la suddivisione del `ClientHello` TCP o trucchi sul TTL possono scartare silenziosamente le connessioni HTTPS (`ERR_CONNECTION_TIMED_OUT` / `ERR_CONNECTION_RESET`) subito dopo la riuscita della risoluzione DNS.
+1. Portale prigioniero **allegato al loop chiuso (`Test-AdGuard53`)**:
+   - `scripts/failsafe-dns.ps1` verifica se AdGuard è vivo aprendo una presa TCP a `127.0.0.1:53` (`Test-AdGuard53`), e non risolve domini reali (precisamente per evitare falsi positivi se solo un a monte fallisce).
+   - Poiché `AdGuardHome.exe` rimane attivo localmente, **Failsecure non entra in `MODO EMERGENCIA`**: mantiene `127.0.0.1` nell'adattatore Wi-Fi e mantiene attivato `AdGuard_Block_Outbound_DNS_UDP/TCP` (`Program=Any`).
+   - Il router del campus intercetta o richiede di utilizzare il suo DHCP DNS interno (`10.x.x.x` / `172.16.x.x`) per reindirizzare al portale web di login e tagliare il traffico a Internet fino all'autenticazione. Risultati: Tor (`9050`) non può completare *bootstrap*, `doh-tor-bridge.js` (`5336`) restituisce `SERVFAIL` e Windows non possono risolvere il portale da UDP `:53` mentre viene bloccato da Firewall.
+2. firewall universitari **che bloccano nodi diretti o** Tor DoH:
+   - Molti campus utilizzano firewall NFW / IPS che bloccano le porte o le stampe TLS di Tor (`9001`, `9030`, Tor directory) e bloccano le foto pubbliche DoH.
+   - Sintomi: Windows indica l'accesso limitato o *senza* accesso a Internet `127.0.0.1:53` ascolta ma le consultazioni non registrate scadono (`upstream_timeout: 5s` a `AdGuardHome.yaml` scade anche prima di `12s` dal ponte `doh-tor-bridge.js`).
+   - soluzione: ponti **attivati (`snowflake` o `obfs4`)** con `scripts\tor-bridges.ps1` e utilizzare il profilo **`censorship`** (`upstream_timeout: 10s`).
+3. **Ispezione TLS (delega istituzionale MITM) o WPAD / PAC**:
+   - `doh-tor-bridge.js` rigorosamente valida con il server certificato TLS DoH remoto (`dns.quad9.net`, `cloudflare-dns.com`) da DoH a foto fissa su SOCKS5. Se il centro forza un proxy HTTPS con il proprio certificato prima di lasciare o intercedere SSL senza un ponte Tor funzionale, la connessione TLS non viene chiusa.
+   - Inoltre, `scripts/harden-network-protocols.ps1` imposta `AutoDetect = 0` e `DisableWpad = 1`: se il centro richiede WPAD / PAC autodiscovery per dare HTTP / HTTPS output ai browser, la navigazione web sarà bloccata anche se il DNS ha risposto.
+4. **Utilizzando il profilo `privacy` (Unbound `:5335`)**:
+   - Il profilo `privacy` fa chiare consultazioni dirette DNS (`53/UDP`) da Unbound a root / TLD / server autorevoli. Quasi tutte le reti pubbliche e universitarie bloccano il traffico verso la porta `53/UDP` che non va al proprio server DNS interno, portando a `SERVFAIL` totale e torna al profilo `tor`.
+5. **`GoodbyeDPI` (`WinDivert64.sys`) interferenza con NAC 802.1X o TSO rigorosa**:
+   - Se il centro utilizza il monitoraggio dell'accesso alla rete (*Nac*), i portali 802.1X o *middlebox* sensibili alla frammentazione `ClientHello` / TLS, `GoodbyeDPI` può ottenere tutte le connessioni HTTPS appese (`ERR_CONNECTION_TIMED_OUT` / `ERR_CONNECTION_RESET`) anche come funziona DNS.
 
-### Scenario 2: Assenza di Internet combinando una VPN + The Fortress DNS
+### Scenario 2: Internet tagliato utilizzando una VPN + fortezza DNS
 
-L'attivazione di una **VPN** (istituzionale come *Cisco AnyConnect*, *Palo Alto GlobalProtect*, *FortiClient*, *OpenVPN*, *WireGuard*; oppure commerciale come *Mullvad*, *ProtonVPN*, *Tailscale*) sopra **The Fortress** può innescare **sette meccanismi di guasto in conflitto** che interrompono sia la intranet universitaria sia la rete Internet pubblica:
+Quando si attiva un **VPN** (università come *Cisco QualsiasiConnessione*, *Palo Alto GlobalProtect*, *FortiCliente*, *OpenVPN*, *WireGuard* e o commerciale come *Mullvad*, *PrononVPN*, *Tailscale*) sopra **La fortezza** loro possono collidere **sette meccanismi contemporaneamente** e tagliare sia l'intranet del centro che l'Internet:
 
-1. **Scheda VPN virtuale sovrascritta di nuovo su `127.0.0.1` da `failsafe-dns.ps1` e `fortress-analyzer.ps1`**:
-   - Sia `Get-TargetAdapters` (`failsafe-dns.ps1`) sia `Get-FortressAdapters` (`fortress-analyzer.ps1`) selezionano tutte le schede (`Get-NetAdapter -IncludeHidden`) che possiedono un IP e non si chiamano `*Loopback*`, il che **cattura ogni NIC VPN virtuale** (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
-   - Ogni `1–2 minuti` riscrivono il DNS della scheda VPN su `127.0.0.1` (`::1`) e riabilitano `AdGuard_Block_Outbound_DNS_UDP/TCP`.
-2. **Rottura di Split-DNS, Intranet universitaria e Windows NRPT**:
-   - Le VPN universitarie/aziendali assegnano server DNS privati (`10.x.x.x` / `172.16.x.x`) e regole **NRPT** (*Name Resolution Policy Table*) di Windows per i suffissi interni (`*.uni.local`, portali del campus).
-   - Una volta che la scheda VPN è forzata su `127.0.0.1`, AdGuard inoltra quei nomi host interni attraverso Tor verso Quad9/Cloudflare (`NXDOMAIN`). Se Windows li instrada tramite NRPT direttamente verso il DNS `53/UDP/TCP` della VPN, `AdGuard_Block_Outbound_DNS_UDP/TCP` (`Program=Any`) li scarta silenziosamente. Molti client VPN rilevano il fallimento DNS o la manomissione delle policy e **abbattono il tunnel o bloccano tutto il traffico**.
-3. **Collisione diretta con i Kill-Switch / le regole WFP delle VPN commerciali Full-Tunnel**:
-   - Le regole anti-leak delle VPN commerciali spesso bloccano il DNS loopback locale `127.0.0.1:53` o i pacchetti fuori dal tunnel, mentre le regole WFP di Fortress (`AdGuard_Block_Outbound_DNS_*`, `DOT_853`, `DOQ_853`, `DOH_IPs_*`) bloccano i server DNS del provider VPN. Entrambi i firewall bloccano reciprocamente il DNS (`DNS_PROBE_FINISHED_NO_INTERNET`).
-4. **Endpoint VPN bloccato da `HaGeZi filter_52`**:
-   - `config/AdGuardHome.template.yaml` abilita per impostazione predefinita **`HaGeZi Encrypted DNS/VPN/TOR/Proxy Bypass` (`filter_52`)**. Quando un client VPN risolve il nome host del proprio gateway (`vpn.university.edu` o relay commerciali) tramite AdGuard Home, quella lista può restituire `0.0.0.0` / `NXDOMAIN` e impedire al tunnel di connettersi o riconnettersi.
-5. **Ricostruzione dei circuiti Tor-over-VPN e disallineamento dei timeout (`5s` vs `12s`)**:
-   - Attivare o disattivare una VPN modifica la rotta predefinita di Windows mentre `tor.exe` (`9050`) mantiene socket associati al collegamento precedente -> Tor deve ricostruire circuiti a 3 nodi *all'interno* del tunnel VPN (10–30 s). L'`upstream_timeout: 5s` di AdGuard scade prima che `doh-tor-bridge.js` (`TIMEOUT_MS = 12000`) restituisca una risposta, inondando le query di `SERVFAIL`.
-6. **Doppia frammentazione (`GoodbyeDPI` + MTU inferiore della VPN)**:
-   - WireGuard (`MTU ~1420`) e OpenVPN/IPsec (`MTU 1280–1380`) riducono le dimensioni del payload. Combinando ciò con la frammentazione dell'header TCP e la manipolazione della finestra di `WinDivert`, gli handshake TLS si bloccano (`ERR_CONNECTION_TIMED_OUT`).
-7. **Collisione di subnet con `VirtualAddrNetworkIPv4 10.192.0.0/10` di Tor**:
-   - In `config/torrc.template`, Tor mappa i servizi `.onion` all'interno di `10.192.0.0/10` (`10.192.0.0`–`10.255.255.255`). Se la rete del campus o il pool VPN assegna indirizzi all'interno di quell'intervallo, il routing entra in collisione con la subnet virtuale di Tor.
+1. **Dirottamento dell'adattatore virtuale VPN `failsafe-dns.ps1` e `fortress-analyzer.ps1`**:
+   - Entrambi `Get-TargetAdapters` (`failsafe-dns.ps1`) `Get-FortressAdapters` (`fortress-analyzer.ps1`) elencare tutti gli adattatori (`Get-NetAdapter -IncludeHidden`) con un IP e senza nome `*Loopback*` Cosa? **include la scheda virtuale della VPN** (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
+   - Ogni `1–2 minutos` riscrive il DNS dall'interfaccia virtuale VPN riportandolo a `127.0.0.1` (e `::1`) e reagisce `AdGuard_Block_Outbound_DNS_UDP/TCP`.
+2. **Split-DNS Rupture, Università Intranet e Windows NRPT regole**:
+   - Università VPN di solito iniettare un DNS privato interno (`10.x.x.x` / `172.16.x.x`) e **NRPT** (*Name Resolution Policy Table*) per risolvere i domini interni (`*.uni.local`, biblioteche, campus) attraverso il tunnel.
+   - forzando `127.0.0.1` nell'adattatore VPN, AdGuard invia questi nomi interni da Tor a Quad9 / Cloudflare, ritornando `NXDOMAIN`. E se Windows tenta di utilizzare la tabella NRPT per il DNS VPN IP da UDP / TCP `:53`, la regola `AdGuard_Block_Outbound_DNS_UDP/TCP` (`Program=Any`) li blocca tranquillamente. Molti clienti aziendali VPN rilevano la gestione DNS e **chiudendo il tunnel o bloccando l'intera rete per la sicurezza**.
+3. **conflitto frontale con *commerciale Kill-Switch* / WFP VPN (Mull-Tunnel)**:
+   - Client VPN con protezione *anti-DNS-leak* da firewall qualsiasi traffico a `127.0.0.1:53` o fuori dal tunnel mentre le regole della fortezza (`AdGuard_Block_Outbound_DNS_*`, `DOT_853`, `DOQ_853`, `DOH_IPs_*`) bloccare qualsiasi tentativo di utilizzare il DNS del provider VPN. Entrambe le batterie non passano consultazioni DNS: perdita totale di connettività (`DNS_PROBE_FINISHED_NO_INTERNET`).
+4. **Chiuso dalla lista `HaGeZi filter_52`**:
+   - L'elenco `config/AdGuardHome.template.yaml` **`HaGeZi Encrypted DNS/VPN/TOR/Proxy Bypass` (`filter_52`)** è stato attivato di default. Se la VPN cerca di risolvere il dominio della sua passerella (`vpn.universidad.edu` o server commerciali) tramite AdGuard Home, tale lista può restituire `0.0.0.0` / `NXDOMAIN` e impedire al tunnel di connettersi o riconnettersi.
+5. Circuiti **Rebuilding Tor su VPN e timeout (`5s` vs. `12s`)**:
+   - Quando ti alzi o caddi la VPN cambia la tabella del percorso predefinito di Windows. I circuiti attivi di `tor.exe` (`9050`) perdono il loro percorso fisico e devono rinegoziare 3 salti *in* dal tunnel VPN. Durante questi 10-30 secondi - o se la VPN ha alta latenza - il timeout `5s` ad AdGuard (`upstream_timeout: 5s`) taglia la domanda prima che `doh-tor-bridge.js` (`TIMEOUT_MS = 12000`) finisca, inondando con `SERVFAIL`.
+6. **Doppia frammentazione di `GoodbyeDPI` + MTU ridotta da VPN**:
+   - Le funzioni come WireGuard (`MTU ~1420`) o OpenVPN / IPsec (`MTU 1280–1380`) riducono il carico di pagamento IP. Se `GoodbyeDPI` (`WinDivert`) frammenta l'intestazione TCP o TTL su un passaggio di traffico o interfaccia già incapsulato, le sessioni HTTPS vengono congelate dopo la soluzione DNS.
+7. **Una gamma privata con `VirtualAddrNetworkIPv4 10.192.0.0/10` da Tor**:
+   - A `config/torrc.template`, Tor mapia `.onion` a `10.192.0.0/10` (`10.192.0.0` - `10.255.255.255`). Se la rete universitaria o il pool DHCP della VPN assegnano foto nello stesso segmento, ci sarà conflitto di routing con il traffico locale / VPN.
 
-### Diagnostica in ambienti universitari o con VPN
+### Diagnosi specifica in ambiente universitario o con VPN
 
-Esegui questi comandi in **PowerShell con privilegi elevati (Amministratore)**:
+Eseguire questi comandi a **PowerShell come amministratore** per vedere esattamente cosa sta tagliando la rete:
 
 ```powershell
-# 1. Inspect DNS assigned to every interface (including hidden/VPN adapters)
+# 1. Ver DNS asignado en cada interfaz (incluidas interfaces VPN y ocultas)
 Get-DnsClientServerAddress -AddressFamily IPv4,IPv6 |
   Where-Object { $_.ServerAddresses } |
   Select-Object InterfaceAlias, AddressFamily, ServerAddresses
 
-# 2. Inspect institutional NRPT rules and default routes
+# 2. Comprobar reglas NRPT corporativas/universitarias y rutas VPN
 Get-DnsClientNrptPolicy -ErrorAction SilentlyContinue
 Get-NetRoute -AddressFamily IPv4 | Where-Object { $_.DestinationPrefix -eq '0.0.0.0/0' } |
   Select-Object InterfaceAlias, NextHop, RouteMetric
 
-# 3. Inspect DoH/Tor bridge, analyzer and failsafe logs
+# 3. Revisar estado del puente DoH/Tor, timeouts y acciones del failsafe/analyzer
 Get-Content C:\AdGuardHome\failsafe.log -Tail 20
 Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 Get-Content C:\AdGuardHome\doh-bridge.log -Tail 20
 
-# 4. Isolate whether the failure is DNS, Tor exit or TLS/GoodbyeDPI
+# 4. Probar si el problema es resolución DNS, Tor o tráfico TLS/GoodbyeDPI
 Resolve-DnsName example.com -Server 127.0.0.1 -DnsOnly
 curl.exe --socks5-hostname 127.0.0.1:9050 -I --max-time 12 https://check.torproject.org/
 ```
 
-### Procedure di funzionamento sicuro e risoluzione
+### Come risolvere e operare in modo sicuro all'università / VPN
 
-#### Opzione A: Coesistenza mantenendo attivi AdGuard + Tor (VPN universitaria Split-DNS o Wi-Fi censurato)
+#### Opzione A: Vivere con AdGuard + Tor (VPN University Split-DNS o rete con censura)
 
-1. Inserisci il gateway VPN istituzionale nella whitelist delle *Regole di filtraggio personalizzate* di AdGuard (`http://127.0.0.1:3000`) affinché `HaGeZi filter_52` non lo blocchi mai:
+1. Se la VPN non riesce a connettersi, controllare il Record di consultazione (`http://127.0.0.1:3000`) e aggiungere a *Regole personalizzate* un'eccezione prioritaria per il tuo dominio VPN se `HaGeZi filter_52` lo blocca:
    ```adblock
-   @@||vpn.your-university.edu^$important
+   @@||vpn.tu-universidad.edu^$important
    ```
-2. Passa al profilo `censorship` (`upstream_timeout: 10s`) e abilita i bridge `snowflake` se i relay Tor sono bloccati:
+2. L'intervallo di timeout sale cambiando il profilo `censorship` (`upstream_timeout: 10s`) e, se il campus blocca Tor direttamente, attiva i ponti `snowflake`:
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile censorship -Restart
    powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Check
    powershell -ExecutionPolicy Bypass -File scripts\tor-bridges.ps1 -Apply snowflake -Restart
    ```
-3. Se le pagine HTTPS restano bloccate sul Wi-Fi del campus o tramite VPN mentre il DNS funziona, metti in pausa solo `GoodbyeDPI` (il DNS su Tor rimane attivo):
+3. Se i siti HTTPS sono appesi con VPN attivate o eduroane durante la risoluzione del DNS, temporaneamente fermare solo `GoodbyeDPI` (il tunnel DNS su Tor rimane intatto):
    ```powershell
    Stop-Service GoodbyeDPI -Force
    ```
-4. Se la LAN/VPN istituzionale utilizza `10.192.0.0/10`, cambia `VirtualAddrNetworkIPv4` in `%APPDATA%\tor\torrc` (oppure `C:\AdGuardHome\tor\torrc`) in `172.16.0.0/12` e riavvia `tor`.
+4. Se intranet o VPN utilizza la gamma `10.192.0.0/10`, `VirtualAddrNetworkIPv4` in `%APPDATA%\tor\torrc` (o `C:\AdGuardHome\tor\torrc`) una `172.16.0.0/12` e riavvia `tor`.
 
-#### Opzione B: Pausa temporanea pulita (captive portal, WPAD/PAC obbligatorio o VPN con Kill-Switch incompatibile)
+#### Opzione B: Tempo pulito (portali prigionieri, WPAD)
 
-> **Importante:** Eseguire solo `failsafe-dns.ps1 -Restore` non basta, perché `AdGuardHome_Fortress_Analyzer` (1 min), `AdGuardHome_Fortress_Failsafe` (2 min), `AdGuardHome_Fortress_Watchdog` (5 min) e `AdGuardHome_Fortress_Guard` (10 min) ripristineranno automaticamente `127.0.0.1` e le regole del firewall nel giro di pochi minuti.
+> Importante **:** Non è sufficiente eseguire `failsafe-dns.ps1 -Restore`, perché `AdGuardHome_Fortress_Analyzer` (1 min), `AdGuardHome_Fortress_Failsafe` (2 min), `AdGuardHome_Fortress_Watchdog` (5 min) e `AdGuardHome_Fortress_Guard` (10 min) le attività ripristinano automaticamente le regole `127.0.0.1` e firewall dopo pochi minuti.
 
-**1. Metti in pausa The Fortress in modo pulito durante l'autenticazione o l'uso di una VPN incompatibile:**
+**1. Prestare la fortezza per autenticare il portale in cattività o utilizzare VPN aziendali incompatibili:**
 ```powershell
 $fortressTasks = @(
   'AdGuardHome_Fortress_Watchdog',
@@ -379,14 +382,14 @@ Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
   Where-Object { $_.CommandLine -like '*watchdog.ps1*' } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
-# Reset adapters to automatic DHCP DNS and disable WFP anti-leak rules
+# Devolver adaptadores a DHCP automatico y apagar reglas anti-fuga WFP
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\failsafe-dns.ps1 -Restore
 
-# Only if the campus mandates WPAD / PAC proxy autodiscovery:
+# Solo si el centro exige WPAD / PAC proxy obligatorio:
 # powershell -ExecutionPolicy Bypass -File scripts\harden-network-protocols.ps1 -Undo
 ```
 
-**2. Riattiva The Fortress al termine (dopo l'accesso al captive portal o la disconnessione dalla VPN):**
+**2. Riattivare l'intera fortezza dopo il completamento (dopo aver superato il portale in cattività o scollegare la VPN):**
 ```powershell
 foreach ($t in @(
   'AdGuardHome_Fortress_Watchdog',
@@ -397,7 +400,7 @@ foreach ($t in @(
   Enable-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue | Out-Null
   Start-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue
 }
-# If you ran network -Undo earlier:
+# Si hiciste -Undo de red antes:
 # powershell -ExecutionPolicy Bypass -File scripts\harden-network-protocols.ps1 -TargetDir C:\AdGuardHome
 
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\failsafe-dns.ps1 -Trace
@@ -406,31 +409,25 @@ powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 
 ---
 
-## Catalogo esteso delle cause di interruzione di Internet
+## Catalogo aggiuntivo di potenziali tagli di connessione Internet
 
-Oltre agli ambienti universitari e VPN, la matrice seguente copre tutte le altre cause note di perdita totale o parziale di Internet su Windows 11/10 con questo stack:
+Oltre agli scenari universitari e VPN, la tabella seguente copre tutti gli altri fallimenti noti in grado di lasciare le attrezzature completamente o parzialmente senza accesso a Internet:
 
-| Causa dell'interruzione | Sintomo tipico | Diagnosi esatta | Risoluzione |
+| Causa della Corte | Sintomi tipici | Diagnosi attuale | Risoluzione |
 |---|---|---|---|
-| **Captive portal (hotel, aeroporto, treno, ospedale)** | Il Wi-Fi mostra "Connesso, nessuna connessione Internet"; il portale di accesso non si apre mai. | `failsafe-dns.ps1` rileva TCP `127.0.0.1:53` aperto e mantiene `:53/UDP` bloccato verso il DHCP del router. | Usa l'**Opzione B (Pausa temporanea pulita)** sopra per effettuare l'accesso, poi riattiva. |
-| **Deriva dell'orologio di sistema (NTP bloccato / CMOS scarica / dual-boot)** | Quasi **tutti** i domini restituiscono `SERVFAIL` e Tor rifiuta di fare il bootstrap nonostante il collegamento funzionante. | Controlla `Get-Date` e `w32tm /query /status`. Tor rifiuta timestamp di consenso disallineati e DNSSEC (`enable_dnssec: true`) considera scadute firme `RRSIG` valide. | Forza la sincronizzazione dell'orologio (`w32tm /resync /force` o impostazioni Data e ora di Windows) e riavvia `tor` e `AdGuardHome`. |
-| **Profilo `privacy` (Unbound `5335`) bloccato dal filtro `:53` dell'ISP/pubblico** | Internet si interrompe subito dopo il passaggio a `-Profile privacy`, funziona su `tor`. | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` va in timeout perché `53/UDP` diretto in uscita è bloccato a monte. | Torna a `tor`: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart`. |
-| **Reti solo IPv6 o RDNSS anomalo (`fec0:...`) vs `aaaa_disabled: true`** | Il tethering mobile o un campus solo IPv6 fornisce solo connettività IPv6 o forza il DNS IPv6 dell'ISP. | `Get-DnsClientServerAddress -AddressFamily IPv6` mostra un DNS esterno o manca la rotta predefinita IPv4 in `Get-NetRoute`. | Verifica `ClientUseIPv6` in `torrc` e `aaaa_disabled` in `AdGuardHome.yaml`, oppure metti temporaneamente in pausa tramite l'Opzione B. |
-| **Sospensione/ibernazione o cambio Wi-Fi <-> Dock USB/Tethering (`Wi-Fi 2`, `Ethernet 2`)** | Dopo il risveglio o il cambio di NIC, le query si bloccano per 30–90 s o falliscono continuamente. | `watchdog.ps1` sincronizza `bind_hosts` solo per gli alias letterali `Wi-Fi` ed `Ethernet`, e socket TCP/HTTP2 obsoleti restano aperti dentro Tor e `doh-tor-bridge.js`. | `Restart-Service tor -Force`, riavvia `AdGuardHome_Fortress_DoHBridge`, esegui `Clear-DnsClientCache` e `brave://restart` / `chrome://restart`. |
-| **Bridge DoH/Tor `5336` fermo o in coda satura** | `AdGuardHome` risponde su `:53` TCP, ma tutti i domini non in cache restituiscono `SERVFAIL`. | `Test-NetConnection 127.0.0.1 -Port 5336` fallisce o `C:\AdGuardHome\doh-bridge.log` mostra ripetuti errori SOCKS5/TLS. | Esegui `powershell -ExecutionPolicy Bypass -File scripts\fortress-analyzer.ps1 -Once` o riavvia `AdGuardHome_Fortress_DoHBridge`. |
-| **Arresto manuale/imprevisto di `AdGuardHome` nella finestra di 2 min del failsafe** | La navigazione si ferma subito dopo l'arresto di AdGuard fino all'esecuzione del ciclo failsafe successivo. | `Get-Service AdGuardHome` è `Stopped` mentre `AdGuard_Block_Outbound_DNS_UDP/TCP` restano abilitate. | Esegui `Start-Service AdGuardHome` o avvia `powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\failsafe-dns.ps1 -Trace`. |
-| **`GoodbyeDPI` incompatibile con EDR, anti-cheat o DPI rigoroso dell'ISP** | `Resolve-DnsName github.com -Server 127.0.0.1` riesce, ma i browser si bloccano (`ERR_CONNECTION_RESET`). | Arrestare `GoodbyeDPI` ripristina immediatamente il caricamento delle pagine. | `Stop-Service GoodbyeDPI -Force` (mantiene attiva la protezione completa DNS-over-Tor). |
-| **Falsi blocchi selettivi (`ERR_ADDRESS_INVALID` / HaGeZi / Sentinella IA)** | Specifici servizi legittimi o CDN non si caricano mentre altri funzionano. | Controlla *Query log* su `http://127.0.0.1:3000` per `0.0.0.0` (`blocked_services`) o regole di quarantena dinamica da `ai_dns_guard.js`. | Sblocca il servizio o aggiungi `@@||domain^$important`, poi esegui `Clear-DnsClientCache` e `Ctrl+F5`. |
-| **Entry Guard Tor morto o throttling dell'ISP** | `tor` è `Running` su `9050`, ma `curl.exe --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/` fallisce ripetutamente. | `scripts\tor-bridges.ps1 -Check` segnala fallimenti persistenti in uscita. | Ruota i circuiti (`SIGNAL NEWNYM`) o abilita `snowflake`/`obfs4`: `scripts\tor-bridges.ps1 -Apply snowflake -Restart`. |
+| **Hotel / aeroporto / treno captive portal** | Wi-Fi dice "Connesso senza Internet" Il browser non apre la pagina di accesso HTTPS o siti web. | `failsafe-dns.ps1` vede `127.0.0.1:53` vivo e blocca UDP `:53` al DHCP del router. | Per eseguire temporaneamente l'opzione **B (Clean Template)** dalla sezione precedente per autenticare il portale e riattivare in seguito. |
+| **Fold System Watch (NTP / CMOS / dual-boot)** | Quasi **tutti i domini** falliscono (`SERVFAIL`) e Tor non termina la boottrap anche se la rete fisica ha un output. | Verifica l'ora con `Get-Date` e `w32tm /query /status`. Tor rifiuta il consenso al di fuori della finestra e DNSSEC (`enable_dnssec: true`) invalidano le firme `RRSIG` valide. | Sincronizza manualmente (`w32tm /resync /force` o Windows Time Adjustments) e ripristina `tor` e `AdGuardHome`. |
+| **Profilo `privacy` (Unbound `5335`) al filtraggio ISP / router `:53` in uscita** | Quando si passa a `-Profile privacy` tutta la navigazione viene persa subito. a `tor` torna. | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` chiude il tempo: La rete di collegamento UDP / TCP `:53` direttamente da Unbound. | Torna al profilo `tor`: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart`. |
+| **Rete IPv6-solo o RDNSS `fec0:...` con `aaaa_disabled: true`** | Le reti mobili o il campus dual-stop assegnano solo IPv6 funzionale o altri server DHCPv6. | `Get-DnsClientServerAddress -AddressFamily IPv6` visualizza errori di percorso DNS o IPv4 dell'operatore su `Get-NetRoute`. | Nelle reti con un vero e proprio stack IPv6 nativo e non operativo, controllare `ClientUseIPv6` a `torrc` e `aaaa_disabled` a `AdGuardHome.yaml`, o pausa con Option B. |
+| **Fast Switch WiFi ↔ Ethernet / USB Dock o** Hibernation Awaking | Dopo aver assunto il computer portatile o la presa di un adattatore Ethernet USB-C (`Ethernet 2`), tutto dà timeout per 30-90 s o non risolve. | `watchdog.ps1` sincronizza solo `bind_hosts` per `Wi-Fi` e `Ethernet` verbatim alias e precedenti sessioni TCP / TLS di Tor e `doh-tor-bridge.js` sono appesi. | `Restart-Service tor -Force`, reset `AdGuardHome_Fortress_DoHBridge`, `Clear-DnsClientCache` e `brave://restart` / `chrome://restart` task. |
+| **Bridge DoH / Tor `5336` fermato o saturato** | `AdGuardHome` risponde a `:53` TCP ma ogni query non chiamata restituisce `SERVFAIL`. | `Test-NetConnection 127.0.0.1 -Port 5336` non riesce o `Get-Content C:\AdGuardHome\doh-bridge.log -Tail 30` mostra errori TLS / SOCKS5 consecutivi. | Eseguire `powershell -ExecutionPolicy Bypass -File scripts\fortress-analyzer.ps1 -Once` o ripristinare manualmente `AdGuardHome_Fortress_DoHBridge`. |
+| **Chiusura manuale / crash di `AdGuardHome` prima di eseguire Failsecure (2 min finestra)** | Navigazione improvvisamente tagliata dopo stop AdGuard a mano. | `Get-Service AdGuardHome` è `Stopped` mentre `AdGuard_Block_Outbound_DNS_UDP/TCP` rimane a `Enabled=True`. | Avviare `Start-Service AdGuardHome` o eseguire `powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\failsafe-dns.ps1 -Trace` immediatamente. |
+| **Incompatibilità con `GoodbyeDPI` con EDR, antiche o IPS** | `Resolve-DnsName github.com -Server 127.0.0.1` funziona ma il browser non funziona con `ERR_CONNECTION_RESET` o carico infinito. | Fermando il servizio `GoodbyeDPI` la pagina carica subito. | `Stop-Service GoodbyeDPI -Force` (se il taglio persiste con reset, impostare la modalità in servizio o mantenere DNS / Tor senza `WinDivert`). |
+| **Falso blocco selettivo (`ERR_ADDRESS_INVALID` / elenchi HaGeZi / Sentinel AI)** | Uno o più concreti siti legittimi smettere di aprire con una caduta parziale. | In `http://127.0.0.1:3000` (*Record di consultazioni*) il dominio è stato bloccato (`0.0.0.0` da `blocked_services` o `ai_dns_guard.js`). | Sbloccare il servizio o aggiungere l'eccezione `@@||dominio^$important` ed eseguire `Clear-DnsClientCache` + `Ctrl+F5`. |
+| **Tor's entry guard in caduta o strangolato da** | `Running` e `9050` ascoltano, ma `curl.exe --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/` è cattivo e cattivo. | `scripts\tor-bridges.ps1 -Check` segnala un guasto di uscita persistente o una colonna di scarponi stagnati. | Ruotare il circuito o attivare il ponte `snowflake` / `obfs4`: `scripts\tor-bridges.ps1 -Apply snowflake -Restart`. |
 
 ---
 
-## Verifica Zero-Trust (dimostrare che nulla è simulato)
+## Zero Trust Check (controlla che non c'è niente di falso)
 
-Per verificare empiricamente e in modo indipendente (oltre a `test_fortress.ps1` e `verify_snort.ps1`) che il firewall blocchi i reali leak su `8.8.8.8`/`853`, che DNSSEC rifiuti `dnssec-failed.org`, che Tor instradi effettivamente il traffico fuori dal tuo ISP, che `alert.ids` cresca byte per byte su frame reali e che il Watchdog riavvii i servizi terminati in `< 40 s`, segui gli 8 test in **[VERIFICACION-CERO-CONFIANZA.it.md](VERIFICACION-CERO-CONFIANZA.it.md)**.
-
----
-
-## Aggiornamento v2.2.9
-
-Questa traduzione si basa sulla versione 2.2.3 conservata nel backup locale. Le novità 2.2.4–2.2.9 (installer verificato SHA-256/Authenticode, notifiche Snort fail-closed via Tor, failsafe DNS tollerante, 55 regole Snort e 12 lingue) sono in [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md).
+Se si desidera controllare empiricamente e indipendentemente (oltre `test_fortress.ps1` e `verify_snort.ps1`) che il firewall blocca le perdite effettive a `8.8.8.8` / `853` che DNSSEC Rifiuti `dnssec-failed.org` Quel Tor cambia il tuo IP di output senza usare il tuo IPS, che `alert.ids` e che il Watchdog rianima i servizi che sono stati persi a meno di `40 s`, dopo le 8 prove **[VERIFICACION-CERO-CONFIANZA.md](VERIFICACION-CERO-CONFIANZA.it.md)**.

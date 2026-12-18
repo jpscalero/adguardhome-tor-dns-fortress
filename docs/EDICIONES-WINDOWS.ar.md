@@ -1,212 +1,255 @@
-# التوافق حسب إصدار Windows وعبر Ethernet
+# Windows and Ethernet editing compatibility
 
 [English](EDICIONES-WINDOWS.en.md) · [Español](EDICIONES-WINDOWS.md) · [Français](EDICIONES-WINDOWS.fr.md) · [Deutsch](EDICIONES-WINDOWS.de.md) · [Português](EDICIONES-WINDOWS.pt.md) · [Italiano](EDICIONES-WINDOWS.it.md) · [Polski](EDICIONES-WINDOWS.pl.md) · [Русский](EDICIONES-WINDOWS.ru.md) · [中文](EDICIONES-WINDOWS.zh.md) · [العربية](EDICIONES-WINDOWS.ar.md) · [Ελληνικά](EDICIONES-WINDOWS.el.md) · [Svenska](EDICIONES-WINDOWS.sv.md)
 
-يوضح هذا المستند وحدات الحصن (fortress) التي يتم تفعيلها على إصدارات **Windows Home و Pro و Education و Enterprise**، وما يتم تخطيه في كل منها، وما إذا كان كل شيء يعمل عندما يكون الجهاز متصلاً عبر **كابل Ethernet** بدلاً من Wi-Fi.
+هذه الوثيقة توضح ما هي وحدات الحصن التي يتم تفعيلها في
+Pro, Education and Enterprise
+الحاسوب متصل **كابل Ethernet** بدلاً من (واي فاي)
 
-> **ملخص:** نواة DNS و Tor وجدار الحماية وآلية الأمان الاحتياطية (failsafe) والمراقب (watchdog) متطابقة تماماً في جميع الإصدارات. ما يتغير هو التقسية الأصلية (native hardening) لنظام Windows التي يمكن إضافتها فوقها. يبقى إصدار Home على الملف التعريفي الأساسي؛ بينما تضيف إصدارات Pro و Education و Enterprise وحدات تدقيق وفحوصات، دون حظر تلقائي للتطبيقات أبداً.
+> **موجز:** DNS / Tor / firewall / failure / watch dog core is similar at all
+> طبعات ما هي التغيرات هو تحطيم النوافذ الأصلية التي يمكن أن تكون
+> . يضاف أعلاه. Home remains in basic profile Pro, Education and Enterprise
+> يضاف وحدات مراجعة الحسابات والتحقق، لا آلية أبدا
+> الطلبات
 
 ---
 
-## 1. كيف يتم اكتشاف الإصدار
+## 1 كيفية كشف المسألة
 
-يقرأ المثبّت الإصدار الفعلي من سجل Windows (Registry) ويحسب ملفاً تعريفياً:
+The installer reads the actual issue of the Windows registry and calculates a profile:
 
 ```powershell
-# See the profile without changing anything
+# Ver el perfil sin cambiar nada
 powershell -ExecutionPolicy Bypass -File scripts\windows-edition.ps1
 ```
 
-يستخدم الاكتشاف القيم التالية:
+The detection uses:
 
 - `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\EditionID`
-- `ProductName` و `DisplayVersion` و `CurrentBuildNumber` و `UBR`
+- `ProductName`, `DisplayVersion`, `CurrentBuildNumber` and `UBR`
 - `[Environment]::Is64BitOperatingSystem`
 
-الإصدارات المعروفة:
+المنشورات المبلغ عنها:
 
-| إصدار Windows | قيمة EditionID المعتادة | الملف التعريفي | المستوى (Tier) |
+| Windows Edition | Edit المنتظمة | Profile | النمور |
 |---|---|---|---|
-| Home / Core / Single Language | `Core`, `CoreN`, `CoreSingleLanguage`, `CoreCountrySpecific` | Home | 1 |
+| البيت/اللغة الأساسية/اللغة الوحيدة | `Core`, `CoreN`, `CoreSingleLanguage`, `CoreCountrySpecific` | البيت | 1 |
 | Pro | `Professional`, `ProfessionalN` | Pro | 2 |
 | Pro for Workstations | `ProfessionalWorkstation` | Pro | 2 |
-| Pro Education | `ProfessionalEducation` | Pro | 2 |
-| Education | `Education`, `EducationN` | Education | 3 |
+| التعليم | `ProfessionalEducation` | Pro | 2 |
+| التعليم | `Education`, `EducationN` | التعليم | 3 |
 | Enterprise | `Enterprise`, `EnterpriseN` | Enterprise | 4 |
 | Enterprise LTSC | `EnterpriseS`, `EnterpriseSN` | Enterprise | 4 |
 | IoT Enterprise | `IoTEnterprise`, `IoTEnterpriseS` | Enterprise | 4 |
-| Windows Server | `ServerStandard`, `ServerDatacenter`، إلخ. | Enterprise | 4 (غير مدعوم رسمياً) |
-| إصدار غير معروف | — | Home (الحد الأدنى) | 1 |
+| ويندوز سيرفر | `ServerStandard`, `ServerDatacenter`, etc. | Enterprise | 4 (غير مدعومة رسميا) |
+| طبعة غير معروفة | — | المنزل (الحد الأدنى) | 1 |
 
-يتم التمييز بين `Windows 10` و `Windows 11` حسب رقم البناء (`22000` أو أعلى هو Windows 11). يتم عرض الإصدار (`22H2`، `23H2`، `24H2`، `26H2`...) لكنه لا يغيّر الملف التعريفي: ما يحكم الأمر هو الإصدار والقدرات الفعلية للنظام.
+`Windows 10` and `Windows 11` are distinction by an build (`22000` or more
+&quot; النافذة 11 &quot;.`22H2`, `23H2`, `24H2`, `26H2`...
+تغيير الصورة: وما يأمر به هو التحرير الفعلي للنظام وقدراته.
 
-### فرض ملف تعريفي
+### بناء ملف
 
-يمكن طلب ملف تعريفي محدد للاختبار أو للتثبيت المتحكم به:
+ويمكن طلب بيان ملموس لاختبار التركيب المراقب أو لاختباره:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1 -EditionProfile Home
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Edition Enterprise
 ```
 
-الفرض **لا يبتكر قدرات غير موجودة**: إذا تم فرض ملف Enterprise على Windows Home، فستظل الوحدات التي لا يدعمها Home قيد التخطي. يحدد الملف التعريفي المفروض فقط أيّاً من الوحدات المتاحة تتم محاولة تطبيقها.
+Forzar **لا يخترع** القدرات: إذا كان منزل (ويندوز) مُجبراً على الشركة،
+الوحدات التي لا يدعمها البيت لا تزال مغفلة الملف الإجباري يقرر فقط
+ما هي الوحدات المتاحة المقصودة.
 
-بالإضافة إلى ذلك، فإن الملف التعريفي المطلوب **لا يتجاوز الإصدار الفعلي أبداً**: يتم تقليص قيمة `Tier` الفعلية إلى المستوى المكتشف، ويظهر الملف التعريفي بصيغة `Enterprise (forced, limited to Advanced)`. بهذه الطريقة، يحظر كل جهاز الملفات التعريفية التي لا تنتمي إليه، حتى لو تم تمرير المعامل يدوياً:
+أيضا، طلب **الملامح لا تتعدى الحقيقة** المسألة: فعالية `Tier`
+جروح إلى المستوى المكتشف والصورة تظهر كمؤسسة
+مقصورة على متقدم هكذا يحجب كل حاسوب ملفه الشخصي
+استعيض عنها بما يلي:
 
-| الإصدار الفعلي | الملفات التعريفية التي يمكنه تشغيلها | الملفات التعريفية التي يتم تقليصها |
+| طبعة الفعل | صور يمكنك تشغيلها | موجزات تم قطعها |
 |---|---|---|
-| Home | Home (الأساسي) | Pro و Education و Enterprise |
-| Pro | Home و Pro (حتى المتقدم) | Education و Enterprise |
-| Education | Home و Pro و Education (حتى Education) | Enterprise |
-| Enterprise | الكل (حتى Enterprise) | — |
+| البيت | البيت (البحرية) | Pro, Education and Enterprise |
+| Pro | Home and Pro (up to advanced) | التعليم والمشاريع |
+| التعليم | Home, Pro and Education (up to Education) | Enterprise |
+| Enterprise | All (up to Company) | — |
 
-للتحقق من ذلك دون تغيير أي شيء:
+للتحقق دون تغيير أي شيء:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Edition Enterprise -DryRun
 ```
 
-على جهاز Home أو Pro أو Education ستُظهر المخرجات السطر `EnterpriseReport: Not available on this Windows edition` وقيمة `Tier` مقلّصة في ترويسة الملف التعريفي.
+على جهاز كمبيوتر أو برو أو تعليمي سيعرض الناتج تقرير المشاريع لا
+متاحة في هذه القضية ` y ` "أسرع"
+ملف
 
 ---
 
-## 2. مصفوفة الوحدات
+## 2. مصفوفة النموذج
 
-دليل الرموز: ✅ مطبّق أو تم فحصه؛ — تم تخطيه.
+الأسطورة: ✅ is applied or check; -لقد تم إغفاله
 
-| الوحدة | Home | Pro | Education | Enterprise | ما تفعله |
+| الوحدة | البيت | Pro | التعليم | Enterprise | ماذا تفعل؟ |
 |---|:---:|:---:|:---:|:---:|---|
-| **نواة DNS/Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home، و Tor SOCKS5، و DoH، و `.onion` DNSPort، والمرشحات، والذاكرة المؤقتة، وجدار الحماية المانع للتسريب، وآلية failsafe، والمراقب (watchdog)، و DoH في المتصفح، وقائمة ACL لملف `.env`. |
-| **تسجيل جدار الحماية** | — | ✅ | ✅ | ✅ | يفعّل تسجيل الحزم المحظورة في ملفات Domain و Private و Public. |
-| **تسجيل عميل DNS** | — | ✅ | ✅ | ✅ | يفعّل قناة `Microsoft-Windows-DNS-Client/Operational` لأغراض التشخيص. |
-| **Defender في وضع التدقيق** | — | ✅ | ✅ | ✅ | قواعد ASR و Network Protection و Controlled Folder Access في وضع **التدقيق (audit)**، دون حظر التطبيقات. |
-| **App Control/WDAC** | — | ✅ | ✅ | ✅ | يتحقق من وجود سياسات `.cip` نشطة؛ ولا يعدّلها. |
-| **BitLocker** | — | ✅ | ✅ | ✅ | يتحقق من حالة التشفير؛ ولا يفعّل BitLocker ولا يولّد مفاتيح. |
-| **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | يتحقق مما إذا كانت الميزات متوفرة؛ ولا يقوم بتثبيتها. |
-| **AppLocker** | — | — | ✅ | ✅ | يتحقق من الخدمة والسياسات؛ ولا يحظر التطبيقات. |
-| **Credential Guard** | — | — | ✅ | ✅ | يتحقق من VBS/Credential Guard؛ ولا يغيّر إعدادات الإقلاع. |
-| **Application Guard** | — | — | ✅ | ✅ | يتحقق مما إذا كانت الميزة مثبتة؛ ولا يفعّلها. |
-| **تقرير Enterprise** | — | — | — | ✅ | ينشئ ملف `edition-hardening.report.json` بجميع الحالات ونتائج التدقيق. |
+| **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, filters, cache, anti-escape firewall, Failsafe, watch dog, DoH browser and `.env` ACL. |
+| **Firewall Record** | — | ✅ | ✅ | ✅ | وهو ينشط تسجيل الطرود المسدودة في Domain/ Private / Public profiles. |
+| **تسجيل موكلي شركة DNS** | — | ✅ | ✅ | ✅ | إنه ينشط `Microsoft-Windows-DNS-Client/Operational` قناة للتشخيص |
+| **Defend in** Audit | — | ✅ | ✅ | ✅ | ASR, Network Protection and Controlled Folder Access in **** أسلوب مراجعة الحسابات، دون إعاقة التطبيقات. |
+| **App Control / WDAC** | — | ✅ | ✅ | ✅ | تحقق من النشاط `.cip` السياسات لا تغيرها |
+| **BitLocker** | — | ✅ | ✅ | ✅ | تحقق من حالة الشفرة لا تنشط (بيتلوكر) أو تولد مفاتيح |
+| **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | تحقق إذا كانت الخصائص متاحة لا تضعها |
+| **جهاز تسجيل الطلبات** | — | — | ✅ | ✅ | فحص الخدمة والسياسات لا يحجب التطبيقات |
+| **Creative Guard** | — | — | ✅ | ✅ | فحص حرس الكريت أنه لا يغير بدايته |
+| **حارس تطبيق** | — | — | ✅ | ✅ | تحقق إذا تم تركيب المميزة لا تشغلها |
+| **تقرير المؤسسة** | — | — | — | ✅ | الأجيال `edition-hardening.report.json` مع جميع الولايات والمراجعة |
 
-### لماذا لا يحتوي Home على وحدات Pro
+### لماذا البيت لا يحمل وحدات برو
 
-ليس هذا قيداً مصطنعاً: فإصدار Windows Home لا يتضمن محرر نهج المجموعة المحلي (`gpedit.msc`)، ولا AppLocker، ولا Credential Guard، ولا BitLocker الكامل، ولا Hyper-V، ولا Windows Sandbox. كما أنه لا يدعم قواعد ASR في Defender بنفس التغطية الموجودة في Pro/Enterprise. لا تعتمد نواة الحصن على أي من ذلك، لذا يعمل Home بشكل مثالي مع الملف التعريفي الأساسي.
+إنه ليس تقييد اصطناعي منزل (ويندوز) لا يتضمن محرر توجيهي
+المحلية`gpedit.msc`(آبلوكر)، الحرس الإبداعي، (بيتلكر) مكتمل، (هايبر في)
+أو (ويندوز ساندبوكس) كما أنها لا تقبل قواعد دفاع ASR مع نفس
+غطّي ذلك المحترف/المؤسسة. جوهر الحصن لا يعتمد على أي شيء
+ذلك، لذا البيت يعمل بشكل مثالي مع الملف الأساسي.
 
-### لماذا لا يحتوي Pro على AppLocker أو Credential Guard
+### لمَ (برو) لا يملك (أبلوكر) وحرس كريتال
 
-تخصص Microsoft ميزتي AppLocker و Credential Guard لإصداري **Education و Enterprise**. يمتلك Pro ميزات App Control/WDAC و BitLocker و Hyper-V و Sandbox وقواعد ASR/NP/CFA في وضع التدقيق؛ ولهذا السبب فإن ملفه التعريفي هو "متقدم" (Advanced) وليس "Enterprise".
+مايكروسوفت الاحتياطي **التعليم والمشاريع**.
+Pro does have App Control / WDAC, BitLocker, Hyper-V, Sandbox and ASR / NP / CFA rules
+كمراجعة حسابات، لهذا السبب ملفه "مجهول" وليس "مرافق"
 
-تتوفر ميزة Controlled Folder Access أيضاً في Home، لكن وحدة التدقيق تُفعّل بدءاً من Pro فصاعداً حتى لا يتغير الملف التعريفي الأساسي لـ Home. ولا يتم تفعيلها في وضع الحظر على أي إصدار.
+وتوجد أيضاً في البيت وحدة مراجعة الحسابات
+تم تفعيلها من "برو" لتجنب تغيير الصورة الأساسية للوطن لم يتم تفعيلها
+لا مشكلة
 
-### ما يتم تطبيقه فعلياً
+### ماذا؟
 
-- **تسجيل جدار الحماية**: يغيّر `LogBlocked` والحد الأقصى لحجم السجل. تُحفظ القيمة السابقة من أجل `-Undo`.
-- **تسجيل عميل DNS**: يفعّل قناة أحداث. تُحفظ حالة تفعيلها السابقة من أجل `-Undo`.
-- **Defender في وضع التدقيق**: إذا كان Defender نشطاً، يضيف قواعد ASR في وضع `AuditMode`، ويفعّل Network Protection في وضع التدقيق (`2`) و Controlled Folder Access في وضع التدقيق (`2`). ولا يضع **أي شيء** في وضع الحظر.
-- **AppLocker و App Control/WDAC و Credential Guard و BitLocker و Hyper-V و Sandbox و Application Guard**: للقراءة فقط. يتم الإبلاغ عن حالتها ولا يتم تغييرها.
-- **تقرير Enterprise**: ملف JSON يحتوي على الملف التعريفي، والوحدات المطبّقة، والوحدات المتخطاة، والقراءات، والتحذيرات.
-
----
-
-## 3. ما يتغير في كل إصدار
-
-### Windows Home — الملف التعريفي الأساسي
-
-- النواة الكاملة: DNS محلي، و Tor، و DoH، و `.onion`، والمرشحات، وجدار الحماية، وآلية failsafe، والمراقب (watchdog)، و DoH في المتصفح، وقائمة ACL لبيانات الاعتماد.
-- دون وحدات تدقيق Windows.
-- هو الملف التعريفي الموصى به للأجهزة المنزلية: مساحة تغيير أقل ونفس ضمانات DNS.
-
-### Windows Pro — الملف التعريفي المتقدم
-
-- كل ما في Home.
-- تسجيل جدار الحماية وعميل DNS لتشخيص عمليات الحظر.
-- تدقيق Defender (ASR/NP/CFA) دون حظر.
-- فحوصات App Control/WDAC و BitLocker و Hyper-V/Sandbox.
-
-### Windows Education — الملف التعريفي Education
-
-- كل ما في Pro.
-- فحوصات AppLocker و Credential Guard و Application Guard.
-- مفيد على الأجهزة التعليمية التي لديها بالفعل سياسات تطبيقات.
-
-### Windows Enterprise — الملف التعريفي Enterprise
-
-- كل ما في Education.
-- تقرير موحّد `edition-hardening.report.json`.
-- يعرض حالة التدقيق المتقدم وحالة كل قدرة.
-- لا يفعّل AppLocker/WDAC/Credential Guard تلقائياً: في بيئة الشركات يجب نشر تلك السياسات عبر Intune/GPO واختبارها أولاً.
-
-### الإصدارات الخاصة
-
-- **Pro for Workstations**: نفس قدرات Pro بالنسبة للحصن.
-- **Pro Education**: يُعامل كـ Pro؛ لا يُضمن وجود AppLocker/Credential Guard.
-- **Enterprise LTSC / IoT Enterprise**: الملف التعريفي Enterprise؛ قد لا تكون بعض الميزات الاختيارية (Application Guard، Store) مثبتة. يعكس التقرير ذلك كـ `not found`.
-- **Windows Server**: يُكتشف كـ Enterprise، لكن المشروع مصمم لإصدارات سطح المكتب Windows 10/11. لا يُضمن عمل GoodbyeDPI ووحدات سطح المكتب.
+- **Firewall Record**: تغيرات في حجم `LogBlocked` والحد الأقصى لحجم الأخشاب. كن
+توفير القيمة السالفة الذكر `-Undo`.
+- **registration DNS Client**: ينشط قناة الحدث إنه يحتفظ بمكانه إذا كان
+for `-Undo`.
+- **Defend in** audit: إذا كان المدافع نشطا، إضافة قواعد ASR في
+`AuditMode`, actived Network Protection in Audit Mode (`2`) and Controlled
+إمكانية الحصول على الخدمات في طريقة مراجعة الحسابات`2`). **لا** لا تضع شيئاً في الحي
+- * AppLocker, App Control / WDAC, Creative Guard, BitLocker, Hyper-V, Sandbox and
+حارس التطبيقات مجرد القراءة. تم الإبلاغ عنه وحالته لم تتغير
+- **Enterprise report**: JSON with profile, applied modules, modules
+والتحذيرات
 
 ---
 
-## 4. كيفية التطبيق والتراجع
+## 3 التغييرات في كل قضية
 
-يستدعي المثبّت تلقائياً:
+### Windows Home - Basic Profile
+
+- الجوهر الكامل: إدارة الشؤون الداخلية المحلية، تور، DoH, `.onion`قاذفات، جدران نارية، فشل
+مشاهدة الكلب، DoH وثائق تفويض المصفوفين وشركة ACL.
+- لا وحدات مراجعة حسابات (ويندوز)
+- هذا أفضل ملف للمعدات المحلية أقل مجالا للتغيير
+نفس ضمانات الحمض النووي
+
+### Windows Pro - Advanced Profile
+
+- موضوع البيت كله
+- (فايرول) و(دي إن إس) تسجيل العملاء لكشف كتل التشخيص
+- Unlocked defence audit (ASR / NP / CFA).
+- مركز المراقبة/المركز العالمي لمكافحة المخدرات، وشركة BitLocker وHper-V /
+
+### Windows Education - Education profile
+
+- كل شيء برو
+- شيكات من (آبلوكر) و الحرس الإبداعي وحرس التطبيقات
+- مفيدة في الأفرقة التعليمية حيث توجد بالفعل سياسات إنفاذ.
+
+### Windows Enterprise - Company profile
+
+- موضوع التعليم كله
+- التقرير الموحد `edition-hardening.report.json`.
+- وهو يبين حالة مراجعة الحسابات المتقدمة وجميع القدرات.
+- لا تُشغّل (أبلوكر)/الحرس الإبداعي تلقائياً: مع شركة
+ويتعين نشر السياسات مع Intune / GPO واختبارها في وقت سابق.
+
+### الطبعات الخاصة
+
+- **Pro for Workstations**: نفس مهارات (برو) للحصن
+- **Pro Education**: إنه يعامل كـ برو / الحرس الإبداعي مفقود
+مضمون
+- **Enterprise LTSC/ IoT Enterprise**: خصائص المؤسسة
+ولا يجوز تركيب الخيار الاختياري (حرس التطبيقات، المخزن). التقرير
+الإصلاحات `no encontrado`.
+- **Windows Server**: تم اكتشافه كمؤسسة ولكن تم التفكير في المشروع
+لـ (ويندوز) 10 / 11 حاسوب مكتبي GoodbyeDPI and its modules are not guaranteed
+مكتب
+
+---
+
+## 4. كيف يتم تطبيقه وعكس مساره
+
+يَدْعو المُسلّمُ تلقائياً:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Edition Auto
 ```
 
-لمعرفة ما سيفعله دون تغيير أي شيء:
+لأرى ما سأفعله بدون تغيير أي شيء
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -DryRun
 ```
 
-إذا كنت تفضل تثبيت النواة فقط وعدم المساس بالتقسية الأصلية، فاستخدم `install_fortress.ps1 -SkipEditionHardening`. لا يفعل المثبّت السهل ذلك افتراضياً: في Home لا توجد وحدات إضافية، وفي Pro/Enterprise يتم تطبيقها في وضع التدقيق.
+إذا كنت تفضل أن تُركّز فقط النواة ولا تمسّ السكان الأصليين
+`install_fortress.ps1 -SkipEditionHardening`"الغير السهل"
+عيب: ولا توجد في البيت وحدات إضافية، كما أنها تطبق في شركة Pro/ Enterprise
+مراجعة الحسابات.
 
-للتراجع عن تغييرات جدار الحماية وعميل DNS و Defender:
+To reverse challenges to firewall, DNS Client and Defend:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Undo
 ```
 
-تُحفظ الحالة الأصلية في:
+The original status is Save at:
 
 ```text
 C:\AdGuardHome\edition-hardening.state.json
 ```
 
-ويُحفظ التقرير القابل للقراءة آلياً في:
+يُحفظ التقرير القابل للقراءة الآلي في:
 
 ```text
 C:\AdGuardHome\edition-hardening.report.json
 ```
 
-كما يشغّل `DESINSTALAR.cmd` الخيار `-Undo` تلقائياً. وإذا تعذر التراجع عن أي تغيير، فإنه يحتفظ بملف الحالة لإعادة المحاولة ويصدر تحذيراً.
+وتدير شركة `DESINSTALAR.cmd` أيضا شركة `-Undo` تلقائيا. إذا كان بعض التغيير لا
+ويمكن عكس ذلك، والحفاظ على ملف الحالة لإعادة النظر والتحذير.
 
 ---
 
-## 5. هل يعمل كل شيء عبر Ethernet؟
+## 5 هل كل شيء يعمل لصالح (إيثريت)؟
 
-**نعم.** تعمل نواة الحصن عبر كابل Ethernet بنفس الطريقة التي تعمل بها عبر Wi-Fi. لا تعتمد أي ميزة على المحوّل اللاسلكي:
+ **نعم** نواة الحصن تعمل كذلك مع كابل Ethernet وكذلك مع
+ويفي. No function dependent on the wireless adapter:
 
-| المكوّن | الاعتماد على Ethernet |
+| العنصر | وحدة Ethernet |
 |---|---|
-| AdGuard Home | يستمع على `127.0.0.1:53` و `::1:53`؛ لا يعتمد على الواجهة المادية. |
-| Tor SOCKS5 | يستمع على `127.0.0.1:9050`؛ يخرج الترافيك عبر الاتصال النشط، سواء أكان Ethernet أم Wi-Fi. |
-| Tor DNSPort | يستمع على `127.0.0.1:5350`؛ يحل نطاقات `.onion` دون الاعتماد على الواجهة. |
-| جدار الحماية المانع للتسريب | يحظر المنافذ الصادرة 53/UDP و 53/TCP و 853/TCP و 5353/UDP؛ ينطبق على كل واجهة. |
-| آلية الأمان (Failsafe) | يضبط المحوّلات المادية النشطة، بما في ذلك Ethernet. |
-| المراقب (Watchdog) | يدرج `Ethernet` في مزامنة عنوان IP المحلي إذا كانت خدمة LAN مفعّلة. |
-| GoodbyeDPI | يعمل على مستوى WinDivert؛ ولا يميّز بين Ethernet و Wi-Fi. |
-| DoH في المتصفح | هي سياسة متصفح؛ ولا تعتمد على الشبكة. |
+| AdGuard Home | اسمع `127.0.0.1:53` و `::1:53` لا يعتمد على الوصلة الفيزيائية |
+| Tor SOCKS5 | اسمع `127.0.0.1:9050` المرور يمر عبر اتصال نشط، سواء كان Ethernet أو WiFi. |
+| Tor DNSPort | اسمع `127.0.0.1:5350` الجنود `.onion` بدون الاعتماد على الوصلة البينية |
+| أسلحة مضادة للهرب | It blocks outgoing ports 53 / UDP, 53 / TCP, 853 / TCP and 5353 / UDP. تطبيق على جميع الواجهات |
+| Failsafe | نؤمن بالتكييفات الجسدية النشطة بما في ذلك Ethernet. |
+| Watchdog | Include `Ethernet` In local IP coincidehronization if LAN service is operationald. |
+| GoodbyeDPI | يعمل في WinDivert المستوى، لا يميّز (إيثرنيت) عن (ويفي). |
+| DoH browser | إنه توجيه منظف لا يعتمد على الشبكة |
 
-### كيف يضبط المثبّت اتصال Ethernet
+### كَيفَ يَخْيّنُ حامضَ Ethernet
 
-1. يدرج المحوّلات عبر `Get-NetAdapter` التي حالتها `Up`.
-2. يستبعد المحوّلات التي تبدو افتراضية أو خاصة بـ Hyper-V.
-3. يضبط `127.0.0.1` كـ IPv4 DNS على كل محوّل مادي نشط.
-4. يفرغ ذاكرة التخزين المؤقت لـ DNS.
-5. تتحقق آلية failsafe كل دقيقتين وتعيد ضبط `127.0.0.1` إذا قام DHCP أو VPN بتغييره.
+1. مسمّى `Get-NetAdapter` مع `Up` الوضع
+2. باستثناء تلك التي تبدو افتراضية
+3. يضع `127.0.0.1` كجهاز إي بي في 4 للنظم الديموغرافية في كل مكيف جسدي نشط
+4. تطهير مخبأ DNS.
+5. التحقق من عدم الأمان كل دقيقتين `127.0.0.1` إذا كان DHCP أو
+وقد تحولت شبكة البرامج المواضيعية.
 
-التحقق اليدوي:
+الشيك اليدوي:
 
 ```powershell
 Get-NetAdapter | Format-Table Name, Status, InterfaceDescription
@@ -217,37 +260,56 @@ Resolve-DnsName github.com -Server 127.0.0.1
 Test-NetConnection 127.0.0.1 -Port 9050
 ```
 
-إذا ظهر محوّل Ethernet مع القيمة `127.0.0.1`، فإن DNS يمر عبر الحصن.
+إذا ظهر مكيّف Ethernet مع `127.0.0.1`دي إن إس يمر
+القوة
 
-### حالات خاصة يجب معرفتها
+### قضايا خاصة يجب أن تعرفها
 
-1. **وجود محوّل افتراضي نشط فقط** (Hyper-V أو VPN أو Docker أو WSL): يستبعد المثبّت المحوّلات الافتراضية. إذا لم يكن هناك محوّل مادي في حالة `Up`، فلن يتم ضبط DNS تلقائياً. أوصل الكابل أو اضبط DNS يدوياً.
-2. **اتصال Ethernet ببوابة مقيدة (captive portal) أو 802.1X**: قد يتم ضبط DNS على `127.0.0.1` قبل إتمام المصادقة. إذا لم تفتح البوابة، افصل الاتصال وأعد توصيله؛ وستعيد آلية failsafe الضبط لاحقاً. يمكنك أيضاً تشغيل `COMPROBAR.cmd` لمعرفة الحالة.
-3. **IPv6**: يضبط المثبّت DNS لـ IPv4 (`127.0.0.1`). يستمع AdGuard على `::1`، لكن Windows لا يتلقى `::1` كـ IPv6 DNS تلقائياً. على شبكة **IPv6-only** يجب إضافته يدوياً:
+1. **هناك فقط إفتراض واحد** (Hyper-V, VPN, Docker, WSL):
+العفاريت يستبعد الافتراضات إذا لم يكن هناك `Up` المكيّف الجسدي، نحن لا
+DNS تشكيلة تلقائيا. إربطْ السلكَ أَو يَخْلقُ الـ دي إن أي باليد.
+2. **Ethernet with captive gate or 802.1X**: DNS يمكن أن تبقى مع `127.0.0.1`
+قبل أن أصادقك If the gate does not load, disconnect and re-connect
+الفشل سيعيد التشكيلة يمكنك أيضاً الهرب
+`COMPROBAR.cmd` للحصول على المركز.
+3. **IPv6**: The installer sets up DNS IPv4 (`127.0.0.1`). (أدغارد) يستمع
+`::1` but Windows does not get `::1` as DNS IPv6 automatically. شبكة
+**IPv6 -only** should be added by hand:
    ```powershell
    Set-DnsClientServerAddress -InterfaceAlias "Ethernet" -AddressFamily IPv6 -ServerAddresses "::1"
    ```
-   في الشبكات المزدوجة (dual-stack) العادية يعمل IPv4 وتمنع قواعد جدار الحماية DNS المباشر عبر IPv6 حتى لا يحدث أي تسريب.
-4. **موجّه (Router) يوزّع DNS الخاص به**: يغيّر المثبّت إعدادات DNS **لهذا الحاسوب فقط**، وليس للموجّه. ستستمر أجهزة الشبكة المحلية الأخرى في استخدام DNS الخاص بالموجّه. لحماية الشبكة المحلية بأكملها، يجب توجيه الموجّه إلى AdGuard Home؛ وهذا خارج نطاق هذا المستودع.
-5. **عدة بطاقات شبكة في آن واحد** (Ethernet + Wi-Fi): يتم ضبط DNS على جميع البطاقات المادية النشطة. لا يوجد أي تعارض: جميعها تشير إلى نفس خادم AdGuard المحلي.
-6. **شبكة VPN من طرف ثالث**: تعمل آلية failsafe على المحوّلات المادية؛ وتُستثنى المحوّلات الافتراضية لـ VPN. إذا غيّر الـ VPN إعدادات DNS للمحوّل المادي وأجاب AdGuard، تعيد آلية failsafe القيمة إلى `127.0.0.1` لأن قواعد منع التسريب تحظر DNS الخارجي. إذا أردت أن يستخدم الـ VPN خادم AdGuard، فاضبط DNS الخاص بالـ VPN أيضاً على `127.0.0.1`.
+على الشبكات العادية ذات الطوابق المزدوجة، يعمل IPv4 ويحجب قواعد الجدار الناري
+DNS IPv6 مباشرة حتى لا يوجد هروب.
+4. **Router with its own DNS**: المُستبدِل يُغيّرُ الـ دي إن أي مِنْ هذا
+"بي سي" ليس جهاز التحكم Other LAN devices will continue to use DNS
+جهاز التحكم لحماية الشبكة بأكملها، يجب أن يستهدف الموصل AdGuard Home.
+هذا خارج المستودع
+5. **several cards at once** (Ethernet + WiFi): الـ "دي إن" جاهز
+الفيزياء النشطة لا نزاع: جميعهم يشيرون إلى (أدغارد) المحلي نفسه
+6. **VPN of third party**: فالسلامة تعمل على التكييفات الجسدية و
+المكيفات الافتراضية للشبكة غير موجودة If VPN changes DNS from
+ المكيّف الفيزيائي و(أدغارد) يستجيبان، يعود (فايلساي) إلى `127.0.0.1` 
+لأن قواعد مكافحة الهروب تمنع الـ دي إن أي إذا كنت تريد من الشبكة أن تستخدم
+AdGuard also sets up the VPN DNS to `127.0.0.1`.
 
 ---
 
-## 6. أسئلة سريعة
+## 6 الأسئلة السريعة
 
-**هل يفقد إصدار Home ميزات الخصوصية؟** لا. يفقد فقط وحدات التقسية الأصلية لـ Windows غير المتوفرة في Home (مثل AppLocker و Credential Guard و BitLocker و Hyper-V وغيرها)، لكنه يحتفظ بكامل نواة DNS و Tor وجدار الحماية وآلية failsafe والمراقب (watchdog).
+ **المنزل يفقد وظائف الخصوصية؟** رقم فقدان وحدات تصعيد السكان الأصليين
+النوافذ التي لا يملكها البيت (أبوكر، الحرس الإبداعي، بيتلكير، هايبر-ف)
+() ولكن الحفاظ على كامل DNS / Tor /  firewall / الفشل /  watchdog core.
 
-**هل إصدار Enterprise أكثر أماناً بالنسبة للحصن؟** إنه يضيف التدقيق والرؤية، وليس مزيداً من إخفاء الهوية في DNS. يعتمد إخفاء الهوية على Tor وعلى إعدادات AdGuard، وهي متطابقة في جميع الإصدارات.
+ **هل (إنتربرايز) أكثر أماناً للحصن؟** إضافة إلى مراجعة الحسابات وإبرازها
+لا مزيد من مجهولة الإخفاء يعتمد على تور وتشكيلة
+(أدغارد)، هذا نفس الشيء في كل قضية
 
-**هل يتم تفعيل AppLocker على Enterprise؟** ليس تلقائياً. يتم فحص حالته فقط. قد يؤدي تفعيل AppLocker دون سياسة مختبرة إلى منع فتح البرامج.
+**هل (آبلوكر) يعمل في "إنتربرايز"؟** لا تلقائياً، فقط تحقق منه
+الوضع (د) تفعيل (أبلوكر) بدون سياسة مثبتة يمكن أن يمنعهم من فتح البرامج.
 
-**هل يمكنني استخدام Ethernet و Wi-Fi في نفس الوقت؟** نعم. يشير كلا المحوّلين الماديين النشطين إلى `127.0.0.1`؛ ويصل ترافيك DNS المحلي دائماً إلى AdGuard.
+ **هل يمكنني استخدام (إثيرنيت) و(ويفي) في آن واحد؟** أجل، كلا المكيفين الطبيعيين النشطين
+النقاط `127.0.0.1` حركة المرور المحليه دائما تصل الى ادغارد
 
-**هل يغيّر المراقب (watchdog) عنوان IP الخاص بـ `bind_hosts` إذا بدّلت الشبكات؟** فقط إذا أضفت عنوان IP للشبكة المحلية إلى `bind_hosts` في `AdGuardHome.yaml`. افتراضياً يستمع القالب على عنوان الاسترجاع المحلي (loopback) فقط ولا يحتاج إلى مزامنة عنوان IP.
-
----
-
-## تحديث v2.2.9
-
-تعتمد هذه الترجمة على النسخة 2.2.3 المحفوظة في النسخة الاحتياطية المحلية. تغييرات 2.2.4–2.2.9 (مثبّت مع التحقق من SHA-256/Authenticode، إشعارات Snort fail-closed عبر Tor، failsafe DNS متسامح، 55 قاعدة Snort و12 لغة) موضحة في [CHANGELOG.en.md](../CHANGELOG.en.md) / [CHANGELOG.md](../CHANGELOG.md).
+**هل تغير نظام المراقبة `bind_hosts`هل تغيرت الشبكة؟** فقط إذا أضيفت
+A IP LAN إلى `bind_hosts` في الساعة `AdGuardHome.yaml`عن طريق التقصير يستمع النموذج
+فقط في العائق ولا يتطلب تزامن IP.

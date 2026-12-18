@@ -176,3 +176,10 @@ powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 - `scripts/snort-notify.ps1` is fail-closed with `SNORT_NTFY_VIA_TOR=1` (no direct fallback unless `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`), with Tor retry, rotating SOCKS credential and 60 s backoff.
 - `scripts/snort-logrotate.ps1` prunes NSSM logs (keeps 10) and rotates `snort-notify.log`; `scripts/snort-health.ps1` and `scripts/watchdog.ps1` share the `Global\FortressSnortService` mutex.
 - Rules `1000103` (`dsize:>512`) and `1000110`–`1000112` (`pcre` bounded to a real extension) validated with `snort -T`; `extras/snort/*.ps1` are wrappers over `scripts/`; `verify_snort.ps1` and `snort-manager.ps1` match `jpscalero/snort-fortress` v1.1.0.
+
+## v2.2.10 update
+
+- **`snort-notify.ps1`**: `.curlcfg` temporary file ACL uses valid SIDs (`S-1-5-18`, `S-1-5-32-544` and `S-1-5-19`); the file is created empty, locked down with an `icacls` call checked via `$LASTEXITCODE` and only then receives URL/token. The file is removed in `finally`.
+- **`VER_SNORT.exe`**: the unsigned WinForms viewer from `jpscalero/snort-fortress` v1.1.0 (`FileVersion 0.0.0.0`) is not deployed to `C:\Snort` in combined mode; it was removed and kept in the external backup. Use `COMPROBAR_SNORT.cmd` or `GESTOR_SNORT.cmd`; download the viewer from the `snort-fortress` release if needed.
+- **Legitimate alerts**: `1000060` (mDNS IPv4/IPv6 from neighbours such as `.93`, `.108`, `.115` or link-local `fe80::...`), `1000061`/`1000062`/`1000070` during `verify_snort.ps1` (test probes from `.247` to the gateway) and `1000105` (curl User-Agent during tests) are expected detections, not IDS failures. The host does not emit LLMNR/NBT-NS/mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` on active adapters and `Dnscache\Parameters\EnableMDNS=0`.
+- **Parity**: `.gitattributes` pins `*.ps1`, `*.cmd` and `*.rules` to CRLF; `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` and `rules\local.rules` have identical SHA-256 in the repo and `C:\Snort`.
