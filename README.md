@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md)
 
-> **Versión actual: 2.2.6** — Alinea la verificación y las reglas de **Snort 2.9.x Win64 IDS** (`verify_snort.ps1`, 32 reglas rev 3 unificadas en `config/local.rules` y `extras/snort/local.rules`). Mantiene el arreglo de DNS de la 2.2.5: el failsafe comprueba la resolución real de AdGuard Home (no solo el puerto 53) y pasa a modo emergencia si el puente DoH/Tor no resuelve, y el watchdog reinicia Tor si su salida falla aunque el puerto 9050 siga abierto. Incluye la instalación en un paso con **`INSTALAR-TODO.cmd`** (descarga AdGuard Home, Tor y GoodbyeDPI y lo deja listo sin pasos manuales), contraseña del panel fuera de los registros, e integración nativa de **Snort 2.9.x Win64 IDS** en modo pasivo (`setup-snort.ps1`, alertas `ntfy` cifradas vía Tor, vigilancia en `watchdog.ps1`, `COMPROBAR_SNORT.cmd` y `revert_snort.ps1`). Sobre la base de `2.2.2` y el [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.md).
+> **Versión actual: 2.2.7** — **Snort 2.9.x Win64 IDS** da un salto: pasa de 32 a **55 reglas locales** (fuerza bruta SSH/RDP, escaneos y flood ICMP, accesos remotos desde fuera de la LAN, Telnet/FTP/SMB/RDP/VNC/SSDP hacia Internet, puertos de backdoor, exfiltración ICMP, user-agents y descargas `.exe`/`.ps1`/`.bat`), el multicast local entra en `HOME_NET` para evitar falsos positivos y se añade el **gestor de Snort** (`GESTOR_SNORT.cmd` + `snort-manager.ps1`) con 12 opciones: estado, alertas, reglas, configuración, verificación, servicio, rotación, notificaciones, integridad, informe, tareas y ayuda. Mantiene la instalación en un paso con **`INSTALAR-TODO.cmd`**, el failsafe DNS con sonda real y el reinicio de Tor del watchdog (2.2.5) y la verificación de Snort alineada con las reglas (2.2.6). Sobre la base de `2.2.2` y el [Roadmap 2.2.4 → 5.0.0](docs/ROADMAP-5.0.0.md).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
@@ -98,7 +98,7 @@ flowchart TD
 | **🕵️ Privacidad del navegador** | Firefox con fingerprint uniforme (zona horaria UTC, idioma en-US) y cookies aisladas; Chrome/Edge sin cookies de terceros ni WebRTC directo. |
 | **🔗 Endurecimiento de protocolos locales** | Desactiva LLMNR, NetBIOS sobre TCP/IP, WPAD y SMBv1 (servidor y cliente), cerrando el envenenamiento de nombres y el relevo NTLM en la LAN. Reversible con `-Undo`. |
 | **🪟 Perfiles por edición de Windows** | Detecta Home, Pro, Education o Enterprise y aplica solo el hardening que esa edición soporta, sin romper el núcleo DNS/Tor. |
-| **🔎 Snort 2.9.x Win64 IDS (opcional)** | Inspección pasiva de red en `C:\Snort` vía Npcap coexistiendo con WinDivert (`scripts/setup-snort.ps1`), 27 reglas locales (`config/local.rules`), push `ntfy` cifrado vía Tor (`scripts/snort-notify.ps1`), comprobador en 1 clic (`COMPROBAR_SNORT.cmd`) y reversión (`revert_snort.ps1`). |
+| **🔎 Snort 2.9.x Win64 IDS (opcional)** | Inspección pasiva de red en `C:\Snort` vía Npcap coexistiendo con WinDivert (`scripts/setup-snort.ps1`), **55 reglas locales** (`config/local.rules`), push `ntfy` cifrado vía Tor (`scripts/snort-notify.ps1`), gestor de consola (`GESTOR_SNORT.cmd`), comprobador en 1 clic (`COMPROBAR_SNORT.cmd`) y reversión (`revert_snort.ps1`). |
 
 ---
 
@@ -264,6 +264,8 @@ Salida esperada:
 
 Para comprobar también **Snort IDS** en 1 clic: doble clic en `COMPROBAR_SNORT.cmd` (o `powershell -ExecutionPolicy Bypass -File verify_snort.ps1 -TestRecovery`).
 
+Para gestionar Snort con un menú guiado (estado, alertas, reglas, configuración, verificación, servicio, rotación, notificaciones, integridad, informe y tareas): doble clic en `GESTOR_SNORT.cmd` (o `powershell -ExecutionPolicy Bypass -File snort-manager.ps1 -Opcion 1`).
+
 Para verificar de forma independiente (sin confiar solo en los scripts propios) que no hay fugas, bloqueos simulados ni caché engañosa —pruebas negativas contra `8.8.8.8`/`853`, DNSSEC roto `dnssec-failed.org`, IP real de salida Tor, `alert.ids` en vivo e integridad SHA-256—, consulta [docs/VERIFICACION-CERO-CONFIANZA.md](docs/VERIFICACION-CERO-CONFIANZA.md).
 
 ---
@@ -299,6 +301,13 @@ Detalles y límites en [docs/ANALYZER.md](docs/ANALYZER.md).
 - **Descargas y credenciales automáticas (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: descarga y extrae los componentes de forma idempotente (`-SoloLista`, `-Force`) y crea el usuario y la contraseña del panel por `/control/install/configure`, sin navegador.
 - **Contraseña fuera de los registros**: `instalar-todo.log` ya no contiene la contraseña del panel. Solo se guarda en `C:\AdGuardHome\PANEL-CREDENCIALES.txt` y en `config\.env`.
 - **`LEEME-PRIMERO.txt`** con los 4 pasos de instalación dentro del paquete.
+
+## 🔎 Novedades de la 2.2.7 — Snort más fuerte y gestor completo
+
+- **55 reglas locales (`config/local.rules`, `extras/snort/local.rules`)**: 23 reglas nuevas (`SID 1000090`–`1000112`) contra fuerza bruta SSH/RDP, escaneos y flood ICMP, acceso remoto desde fuera de la LAN, salidas Telnet/FTP/SMB/RDP/VNC/SSDP a Internet, puertos de backdoor/C2 (`1337, 4444, 4445, 6667, 31337`), exfiltración por ICMP grande, user-agents (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) y descargas `.exe`/`.ps1`/`.bat` por HTTP.
+- **Menos falsos positivos**: `HOME_NET` incluye el multicast local `224.0.0.0/4`; el SSDP/UPnP de la LAN (`239.255.255.250:1900`) deja de marcar `1000100`. Todos los SID nuevos tienen `event_filter` por origen (60 o 120 s).
+- **Gestor de Snort (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: programa de consola con 12 opciones (estado, alertas, reglas y búsqueda por SID, configuración, verificación, servicio, rotación, notificaciones ntfy, integridad, informe completo, tareas y ayuda detallada) y modo directo `-Opcion N` para automatización.
+- **Verificado en caliente**: `snort -T` con 55 reglas, disparo real de `1000090`, `1000101`, `1000105` y `1000110`, gestor probado y `verify_snort.ps1` 28/28.
 
 ## 🔎 Novedades de la 2.2.3 — Snort 2.9.x Win64 IDS nativo
 
@@ -395,7 +404,7 @@ adguardhome-tor-dns-fortress/
 │   ├── torrc.template                # Configuración endurecida del servicio Tor
 │   ├── unbound.conf.template         # Resolutor recursivo: solo loopback + DNSSEC
 │   ├── snort.conf.template           # Plantilla pasiva Snort 2.9.x Win64 (checksum_mode: none)
-│   ├── local.rules                   # 27 reglas locales IDS (Nmap, SSH, RDP, fugas DNS, WPAD, mDNS)
+│   ├── local.rules                   # 55 reglas locales IDS (fuerza bruta, escaneos, fugas DNS, WPAD, descargas)
 │   └── .env.example                 # Variables de entorno y credenciales de ejemplo
 ├── scripts/
 │   ├── install_fortress.ps1         # Instalador automatizado para Windows 11/10
@@ -436,6 +445,8 @@ adguardhome-tor-dns-fortress/
 │   ├── apply_server_security_privacy.js # Restricciones de red privada y rate limiting
 │   └── update_adguard_settings.js   # Actualizador selectivo de reglas y bootstraps
 ├── COMPROBAR_SNORT.cmd              # Comprobación en 1 clic de Snort IDS + The Fortress
+├── GESTOR_SNORT.cmd                 # Menú de gestión de Snort IDS (12 opciones)
+├── snort-manager.ps1                # Programa de gestión de Snort IDS (estado, alertas, reglas, servicio...)
 ├── verify_snort.ps1                 # Suite de verificación integral de Snort IDS
 ├── revert_snort.ps1                 # Reversión limpia de Snort sin tocar AdGuard/Tor/GoodbyeDPI
 ├── SNORT_WINDOWS_INTEGRATION.md     # Guía técnica completa de Snort 2.9.x en Windows 11
@@ -460,7 +471,7 @@ Toda la documentación técnica exhaustiva está disponible en la **[Wiki Oficia
 * 🤖 **[Centinela AI y Tráfico Señuelo](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Centinela-AI-y-Trafico-Senuelo)**: Algoritmo de Entropía de Shannon para DGA, balizas C2 y jitter aleatorio (20-55s).
 * 🎯 **[Listas Negras y Feeds de Amenazas](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Listas-Negras-y-Feeds-de-Ciberinteligencia)**: Directorio de listas activas, sintaxis avanzada y feeds dinámicos (URLhaus/ThreatFox).
 * 🌐 **[Hardening de Navegadores y Sistemas](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Hardening-Navegadores-y-Sistemas)**: Encrypted Client Hello (ECH), desactivación de LLMNR, NetBIOS y WPAD en Windows.
-* 🔎 **[Snort 2.9.x IDS Nativo en Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: Integración pasiva con Npcap y WinDivert, 27 reglas locales, alertas `ntfy` vía Tor y reversión.
+* 🔎 **[Snort 2.9.x IDS Nativo en Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: Integración pasiva con Npcap y WinDivert, 55 reglas locales, gestor de consola, alertas `ntfy` vía Tor y reversión.
 * 📡 **[Integración en Router y Dispositivos Móviles](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Integracion-en-Router-y-Dispositivos-Moviles)**: Protección para toda la LAN (Smart TVs, móviles, consolas) y VPN móvil (WireGuard/Tailscale).
 * ⚡ **[Benchmarks y Pruebas de Rendimiento](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: Latencia en 0 ms con caché optimista, impacto de memoria (< 180 MB) y scripts de prueba.
 * 🚨 **[Runbook de Operaciones y Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: Procedimientos de mantenimiento, rotación de Tor y playbooks ante incidentes.

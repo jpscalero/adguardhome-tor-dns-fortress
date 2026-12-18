@@ -7,7 +7,13 @@
 > workflow calcula `# Fortaleza DNS <tag>` y lo antepone, así que una release
 > nueva nunca hereda el número de la anterior.
 
-Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso), **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida) y **`2.2.6`** (verificación y reglas de Snort unificadas): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación en un paso), **`2.2.5`** (failsafe con sonda DNS real y reinicio de Tor si falla su salida), **`2.2.6`** (verificación y reglas de Snort unificadas) y **`2.2.7`** (Snort ampliado a 55 reglas y gestor de Snort): `INSTALAR-TODO.cmd` descarga AdGuard Home, Tor y GoodbyeDPI, completa el asistente de AdGuard Home por API y comprueba el resultado. Snort sigue siendo opcional.
+
+## 2.2.7 — Snort más fuerte y gestor completo
+
+- **55 reglas locales (`config/local.rules`, `extras/snort/local.rules`)**: 23 reglas nuevas (`SID 1000090`–`1000112`) para fuerza bruta SSH/RDP, escaneos y flood ICMP, acceso remoto desde fuera de la LAN, Telnet/FTP/SMB/RDP/VNC/SSDP hacia Internet, puertos de backdoor/C2 (`1337, 4444, 4445, 6667, 31337`), exfiltración ICMP grande, user-agents (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) y descargas `.exe`/`.ps1`/`.bat` por HTTP.
+- **Menos falsos positivos**: `HOME_NET` incluye el multicast local `224.0.0.0/4` y el SSDP/UPnP de la LAN (`239.255.255.250:1900`) deja de marcar `1000100`. Filtros `event_filter` nuevos para todos los SID.
+- **Gestor de Snort (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: menú de 12 opciones (estado, alertas, reglas y búsqueda por SID, configuración, verificación, servicio, rotación, notificaciones ntfy, integridad, informe completo, tareas y ayuda detallada) y modo directo `-Opcion N`.
 
 ## 2.2.6 — Verificación de Snort alineada con las reglas rev 3
 

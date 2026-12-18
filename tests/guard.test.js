@@ -359,7 +359,7 @@ test('instalador y docker fijan AdGuard Home v1.0.0 con verificacion SHA-256', (
 test('snort IDS: plantillas, reglas, watcher, verificador y reversion cumplen invariantes', () => {
   const root = path.resolve(__dirname, '..');
   const snortConf = fs.readFileSync(path.join(root, 'config', 'snort.conf.template'), 'utf8');
-  assert.match(snortConf, /ipvar HOME_NET \[__HOME_NET__,127\.0\.0\.1\/32\]/);
+  assert.match(snortConf, /ipvar HOME_NET \[__HOME_NET__,127\.0\.0\.1\/32,224\.0\.0\.0\/4\]/);
   assert.match(snortConf, /config checksum_mode:\s*none/);
   assert.match(snortConf, /include \$RULE_PATH\/local\.rules/);
 
@@ -368,7 +368,10 @@ test('snort IDS: plantillas, reglas, watcher, verificador y reversion cumplen in
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0 && !l.startsWith('#'));
-  assert.ok(ruleLines.length >= 25, 'debe incluir el conjunto completo de reglas locales');
+  assert.ok(ruleLines.length >= 50, 'debe incluir el conjunto ampliado de reglas locales');
+  for (const sid of ['1000090', '1000095', '1000103', '1000110', '1000112']) {
+    assert.ok(ruleLines.some((l) => l.includes(`sid:${sid};`)), `falta la regla nueva SID ${sid}`);
+  }
   for (const rule of ruleLines) {
     assert.match(rule, /^alert\s+(tcp|udp|icmp)\s+/, `regla en una linea esperada: ${rule}`);
     const sidMatch = rule.match(/\bsid:(\d+);/);
@@ -382,6 +385,8 @@ test('snort IDS: plantillas, reglas, watcher, verificador y reversion cumplen in
 
   for (const rel of [
     'COMPROBAR_SNORT.cmd',
+    'GESTOR_SNORT.cmd',
+    'snort-manager.ps1',
     'verify_snort.ps1',
     'revert_snort.ps1',
     'SNORT_WINDOWS_INTEGRATION.md',
@@ -391,4 +396,12 @@ test('snort IDS: plantillas, reglas, watcher, verificador y reversion cumplen in
   ]) {
     assert.ok(fs.existsSync(path.join(root, rel)), `falta artefacto Snort en repo: ${rel}`);
   }
+  const manager = fs.readFileSync(path.join(root, 'snort-manager.ps1'), 'utf8');
+  assert.match(manager, /verify_snort\.ps1/);
+  assert.match(manager, /snort-logrotate\.ps1/);
+  assert.match(manager, /snort-notify\.ps1/);
+  assert.match(manager, /informe-snort-/);
+  const thresholdAppend = fs.readFileSync(path.join(root, 'extras', 'snort', 'threshold.append'), 'utf8');
+  assert.match(thresholdAppend, /sig_id 1000090,/);
+  assert.match(thresholdAppend, /sig_id 1000112,/);
 });

@@ -1,5 +1,5 @@
 # 🔍 Full Technical Audit — adguardhome-tor-dns-fortress
-> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.6) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
+> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.7) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
 
@@ -180,3 +180,18 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 ### 2.2.6 release evidence
 - `SnortIDS` `Running`, `snort.exe` active, `alert.ids` growing, `Snort_Health`, `Snort_LogRotate` and `Snort_Notify_Watcher` tasks correct, `integrity-check.ps1 -Verify` OK (49 files), `test_fortress.ps1` **28/28** and `verify_snort.ps1` **28/28 OK** (including the `ntfy` push test).
 - Fix commit on `main`; CI and CodeQL green.
+
+## Annex — 2.2.7 review: expanded Snort and manager (2026-12-18)
+
+### H6. Limited IDS coverage and SSDP false positive — `[FIXED]`
+- **Cause:** the IDS had only 32 local rules (SID `1000001`–`1000081`), with no SSH/RDP brute force, slow scan, ICMP flood, remote access, insecure protocol, backdoor port, ICMP exfiltration, user-agent or HTTP download detection. In addition, rule `1000100` (SSDP/UPnP to the Internet) flagged legitimate local multicast to `239.255.255.250:1900`, because `!$HOME_NET` did not include the multicast range.
+- **Implemented solution:** 23 new rules (SID `1000090`–`1000112`, rev 1) in `config/local.rules` and `extras/snort/local.rules` (55 total), per-source `event_filter` entries in `extras/snort/threshold.append` and `C:\Snort\etc\threshold.conf` (60 s or 120 s), and `HOME_NET` expanded with `224.0.0.0/4` in `config/snort.conf.template` and in the deployed `snort.conf`. `snort -T` validates with **55 rules**.
+- **Verification:** live triggers for `1000090` (6+ SYN to `$LOCAL_IP:22` on Loopback), `1000101` (SYN to port 4444), `1000105` (curl User-Agent) and `1000110` (`.exe` URI); local SSDP no longer produces `1000100` alerts.
+
+### H7. No unified management program — `[ADDED]`
+- **Implemented solution:** `GESTOR_SNORT.cmd` (UAC launcher) and `snort-manager.ps1` (console, ASCII, menu mode and direct mode `-Opcion N` with `-Lineas`, `-Sid` and `-VerifyArgs`) with 12 options: general status, alerts and per-SID summary, rules and filters with SID search, configuration, full verification, service control, rotation, ntfy notifications, integrity and suite, full report in `C:\Snort\log`, scheduled tasks and detailed help.
+- **Verification:** options 1–4, 10–12 in direct mode and interactive menu (12 → 0) with correct output; `verify_snort.ps1` **28/28 OK**.
+
+### 2.2.7 release evidence
+- `snort -T` OK with **55 rules**; `SnortIDS` `Running`; `alert.ids` growing; manager tested; report generated in `C:\Snort\log\informe-snort-*.txt`; `verify_snort.ps1` **28/28 OK**.
+- Commit on `main`; CI and CodeQL green.

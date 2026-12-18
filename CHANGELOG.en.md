@@ -7,6 +7,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.7] - 2026-12-18
+
+### Added
+
+- **23 new local rules (`SID 1000090`–`1000112`, rev 1)**: SSH (`1000090`) and RDP (`1000091`) brute force, common-port scan (`1000092`), SYN sweep (`1000093`) and ICMP flood (`1000094`) against the protected machine; remote access from outside the LAN (`1000095`); Internet egress over Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP/UPnP (`1000100`) and VNC (`1000104`); outbound (`1000101`) and inbound (`1000102`) backdoor/C2 ports; large ICMP exfiltration (`1000103`); user agents `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) and `Go-http-client` (`1000109`); `.exe` (`1000110`), `.ps1` (`1000111`) and `.bat` (`1000112`) downloads over HTTP. Total: **55 rules** in `config/local.rules` and `extras/snort/local.rules`.
+- **Snort IDS manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: console program with 12 options (status, alerts, rules and SID search, config, verification, service, rotation, ntfy notifications, integrity, full report, tasks and detailed help) plus direct mode `-Opcion N` with `-Lineas`, `-Sid` and `-VerifyArgs`.
+- **Noise filters for the new rules**: `extras/snort/threshold.append` and `C:\Snort\etc\threshold.conf` limit each new SID per source (60 s for `1000090`–`1000095`, 120 s for `1000096`–`1000112`).
+- **Local multicast in `HOME_NET`**: `config/snort.conf.template` uses `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]` so LAN SSDP/UPnP does not match `!$HOME_NET` and does not trigger rule `1000100`.
+
+### Fixed
+
+- **SSDP/UPnP false positive**: rule `1000100` flagged local traffic to `239.255.255.250:1900`; including `224.0.0.0/4` in `HOME_NET` stops alerts on legitimate multicast.
+
+### Verified
+
+- **Snort 2.9.20 in production (2026-12-18)**: `snort -T` OK with **55 rules**; `SnortIDS` `Running`; live triggers verified for `1000090` (SSH brute force on Loopback), `1000101` (port 4444), `1000105` (curl user agent) and `1000110` (`.exe` download); local SSDP no longer produces `1000100` alerts; `verify_snort.ps1` **28/28 OK**; manager tested in direct mode (options 1–4, 10–12) and through the interactive menu.
+
 ## [2.2.6] - 2026-12-18
 
 ### Fixed

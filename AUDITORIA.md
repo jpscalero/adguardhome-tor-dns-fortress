@@ -1,7 +1,7 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md)
-> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.6) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
+> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.7) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global
 Todos los hallazgos críticos (C1 a C7) y de mejora (M1 a M20) han sido completamente subsanados. Los scripts de PowerShell cuentan con codificación UTF-8 con BOM y pasan la verificación de sintaxis con 0 errores en PowerShell 5.1 y 7; la plantilla maestra enruta el 100% del tráfico DNS upstream a través del proxy SOCKS5 de Tor; el arbitraje del puerto 53 opera con lista blanca estricta; los clientes Node.js implementan agentes HTTP dedicados, gestión de señales y backoff; y la documentación incluye políticas de seguridad, riesgos operativos y changelog formal.
@@ -174,3 +174,18 @@ Revisión del IDS Snort 2.9.20 en producción y corrección de la verificación,
 ### Evidencia de la versión 2.2.6
 - `SnortIDS` `Running`, `snort.exe` activo, `alert.ids` creciendo, tareas `Snort_Health`, `Snort_LogRotate` y `Snort_Notify_Watcher` correctas, `integrity-check.ps1 -Verify` OK (49 ficheros), `test_fortress.ps1` **28/28** y `verify_snort.ps1` **28/28 OK** (incluida la prueba push `ntfy`).
 - Commit de la corrección en `main`; CI y CodeQL en verde.
+
+## Anexo — Revisión 2.2.7: Snort ampliado y gestor (2026-12-18)
+
+### H6. Cobertura IDS limitada y falso positivo SSDP — `[CORREGIDO]`
+- **Causa:** el IDS solo tenía 32 reglas locales (SID `1000001`–`1000081`), sin detección de fuerza bruta SSH/RDP, escaneos lentos, flood ICMP, accesos remotos, protocolos inseguros, puertos de backdoor, exfiltración ICMP, user-agents ni descargas HTTP. Además, la regla `1000100` (SSDP/UPnP hacia Internet) marcaba el multicast local legítimo hacia `239.255.255.250:1900`, porque `!$HOME_NET` no incluía el rango multicast.
+- **Solución implementada:** 23 reglas nuevas (SID `1000090`–`1000112`, rev 1) en `config/local.rules` y `extras/snort/local.rules` (55 en total), `event_filter` por origen en `extras/snort/threshold.append` y `C:\Snort\etc\threshold.conf` (60 s o 120 s), y `HOME_NET` ampliado con `224.0.0.0/4` en `config/snort.conf.template` y en el `snort.conf` desplegado. `snort -T` valida con **55 reglas**.
+- **Verificación:** disparo real de `1000090` (6+ SYN a `$LOCAL_IP:22` en Loopback), `1000101` (SYN a puerto 4444), `1000105` (User-Agent curl) y `1000110` (URI `.exe`); el SSDP local ya no genera alertas `1000100`.
+
+### H7. Sin programa de gestión unificado — `[AÑADIDO]`
+- **Solución implementada:** `GESTOR_SNORT.cmd` (lanzador con UAC) y `snort-manager.ps1` (consola, ASCII, modo menú y modo directo `-Opcion N` con `-Lineas`, `-Sid` y `-VerifyArgs`) con 12 opciones: estado general, alertas y resumen por SID, reglas y filtros con búsqueda por SID, configuración, verificación integral, control del servicio, rotación, notificaciones ntfy, integridad y suite, informe completo en `C:\Snort\log`, tareas programadas y ayuda detallada.
+- **Verificación:** opciones 1–4, 10–12 en modo directo y menú interactivo (12 → 0) con salida correcta; `verify_snort.ps1` **28/28 OK**.
+
+### Evidencia de la versión 2.2.7
+- `snort -T` OK con **55 reglas**; `SnortIDS` `Running`; `alert.ids` creciendo; gestor probado; informe generado en `C:\Snort\log\informe-snort-*.txt`; `verify_snort.ps1` **28/28 OK**.
+- Commit en `main`; CI y CodeQL en verde.

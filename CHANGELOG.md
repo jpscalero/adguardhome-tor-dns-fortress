@@ -6,6 +6,23 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.7] - 2026-12-18
+
+### Añadido
+
+- **23 reglas locales nuevas (`SID 1000090`–`1000112`, rev 1)**: fuerza bruta SSH (`1000090`) y RDP (`1000091`), escaneo de puertos comunes (`1000092`), barrido SYN (`1000093`) y flood ICMP (`1000094`) contra la máquina protegida; acceso remoto desde fuera de la LAN (`1000095`); salidas a Internet por Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP/UPnP (`1000100`) y VNC (`1000104`); puertos de backdoor/C2 salientes (`1000101`) y entrantes (`1000102`); exfiltración ICMP grande (`1000103`); user-agents `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) y `Go-http-client` (`1000109`); descargas `.exe` (`1000110`), `.ps1` (`1000111`) y `.bat` (`1000112`) por HTTP. Total: **55 reglas** en `config/local.rules` y `extras/snort/local.rules`.
+- **Gestor de Snort IDS (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: programa de consola con 12 opciones (estado, alertas, reglas y búsqueda por SID, configuración, verificación, servicio, rotación, notificaciones ntfy, integridad, informe completo, tareas y ayuda detallada) y modo directo `-Opcion N` con `-Lineas`, `-Sid` y `-VerifyArgs`.
+- **Filtros anti-ruido para las reglas nuevas**: `extras/snort/threshold.append` y `C:\Snort\etc\threshold.conf` limitan cada SID nuevo por origen (60 s para `1000090`–`1000095`, 120 s para `1000096`–`1000112`).
+- **Multicast local en `HOME_NET`**: `config/snort.conf.template` usa `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]` para que el SSDP/UPnP de la LAN no coincida con `!$HOME_NET` y no marque la regla `1000100`.
+
+### Corregido
+
+- **Falso positivo SSDP/UPnP**: la regla `1000100` marcaba el tráfico local hacia `239.255.255.250:1900`; al incluir `224.0.0.0/4` en `HOME_NET` deja de alertar del multicast legítimo.
+
+### Verificado
+
+- **Snort 2.9.20 en producción (2026-12-18)**: `snort -T` OK con **55 reglas**; `SnortIDS` `Running`; disparo real comprobado de `1000090` (fuerza bruta SSH en Loopback), `1000101` (puerto 4444), `1000105` (User-Agent curl) y `1000110` (descarga `.exe`); el SSDP local ya no genera alertas `1000100`; `verify_snort.ps1` **28/28 OK**; gestor probado en modo directo (opciones 1–4, 10–12) y con menú interactivo.
+
 ## [2.2.6] - 2026-12-18
 
 ### Corregido

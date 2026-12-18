@@ -7,7 +7,13 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install), **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit) and **`2.2.6`** (unified Snort verification and rules): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+Base `2.2.2` plus patches **`2.2.3`** (Snort IDS), **`2.2.4`** (one-step install), **`2.2.5`** (failsafe with real DNS probe and Tor restart on failed exit), **`2.2.6`** (unified Snort verification and rules) and **`2.2.7`** (Snort expanded to 55 rules and Snort manager): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+
+## 2.2.7 — Stronger Snort and a complete manager
+
+- **55 local rules (`config/local.rules`, `extras/snort/local.rules`)**: 23 new rules (`SID 1000090`–`1000112`) for SSH/RDP brute force, scans and ICMP floods, remote access from outside the LAN, Telnet/FTP/SMB/RDP/VNC/SSDP to the Internet, backdoor/C2 ports (`1337, 4444, 4445, 6667, 31337`), large ICMP exfiltration, user agents (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) and `.exe`/`.ps1`/`.bat` downloads over HTTP.
+- **Fewer false positives**: `HOME_NET` includes local multicast `224.0.0.0/4` and LAN SSDP/UPnP (`239.255.255.250:1900`) no longer triggers `1000100`. New `event_filter` entries for every new SID.
+- **Snort manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: 12-option menu (status, alerts, rules and SID search, config, verification, service, rotation, ntfy notifications, integrity, full report, tasks and detailed help) plus direct mode `-Opcion N`.
 
 ## 2.2.6 — Snort verification aligned with rev 3 rules
 
