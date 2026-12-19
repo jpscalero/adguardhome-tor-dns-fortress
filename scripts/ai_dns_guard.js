@@ -16,6 +16,8 @@ const https = require('https');
 const net = require('net');
 const path = require('path');
 const tls = require('tls');
+// B13 (Fase 4b): el filtro Decoy comparte la fuente real del pool con decoy_dns.js.
+const { isKnownDecoyBase } = require('./decoy_dns.js');
 
 // Portable paths — detect flat deployment (C:\AdGuardHome) vs repository (scripts/)
 const IS_DEPLOYED = fs.existsSync(path.join(__dirname, 'AdGuardHome.exe')) ||
@@ -1039,10 +1041,13 @@ function saveQuarantine(blockedObj) {
   return payload;
 }
 
-// B13: el ruido Decoy DNS usa nombres d<10 hex>. No debe entrar en las
-// heuristicas de beaconing/DGA ni enviarse a Gemini.
+// B13 (Fase 4b): el ruido Decoy DNS usa d<10 hex>.<dominio base del pool>.
+// No basta el prefijo: el dominio padre debe pertenecer al pool real de
+// decoy_dns.js; si no, un atacante podria evadir DGA/Gemini con ese prefijo.
 function isDecoyDomain(name) {
-  return /^d[a-f0-9]{10}\./.test(String(name || '').toLowerCase());
+  const lower = String(name || '').trim().toLowerCase();
+  const m = /^d[a-f0-9]{10}\.([a-z0-9.-]+)$/.exec(lower);
+  return Boolean(m && isKnownDecoyBase(m[1]));
 }
 
 function reconcileQuarantineWithRules(quarantineObj, currentRules = []) {

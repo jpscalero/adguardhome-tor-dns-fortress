@@ -280,22 +280,26 @@ if ($DryRun) {
 
 # A5: serializar las mutaciones de DNS/upstream con el cerrojo global.
 $stateLockHeld = $false
-if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
-    $stateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
-    if (-not $stateLockHeld) {
-        Write-Error 'Otro proceso mantiene Global\\FortressStateLock; no se aplica el perfil DNS.'
-        exit 2
-    }
+if (-not (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) {
+    Write-Error 'Falta Enter-FortressStateLock (fortress-health.ps1); no se aplica el perfil DNS sin cerrojo.'
+    exit 2
+}
+$stateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
+if (-not $stateLockHeld) {
+    Write-Error 'Otro proceso mantiene Global\\FortressStateLock; no se aplica el perfil DNS.'
+    exit 2
 }
 $backup = $configPath + '.bak-profile-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-Copy-Item -Path $configPath -Destination $backup -Force
-Write-Step ("Respaldo creado en {0}" -f $backup)
-
-$svc = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
-$wasRunning = [bool]($svc -and $svc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running)
+$svc = $null
+$wasRunning = $false
 $stoppedForWrite = $false
 
 try {
+    Copy-Item -Path $configPath -Destination $backup -Force
+    Write-Step ("Respaldo creado en {0}" -f $backup)
+
+    $svc = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+    $wasRunning = [bool]($svc -and $svc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running)
     if ($Restart -and $wasRunning) {
         Write-Step 'Deteniendo AdGuard Home para escribir la configuracion...'
         Stop-Service -Name 'AdGuardHome' -Force

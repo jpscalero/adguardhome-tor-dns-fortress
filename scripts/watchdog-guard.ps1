@@ -236,30 +236,46 @@ if (Test-Path $integrity) {
     $verifyOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Verify -TargetDir $TargetDir 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
         Write-GuardLog 'CRITICAL' 'Integridad de scripts alterada; restaurando copia base.'
-        & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Restore -TargetDir $TargetDir | Out-Null
-        if ($verifyOut -match 'AdGuardHome\.exe') {
-            Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
-            $script:actions += 'adguard_restarted_after_exe_restore'
+        # B4 (Fase 4b): -Verify es solo lectura y puede ir sin cerrojo, pero
+        # -Restore y los reinicios deben re-adquirir Global\FortressStateLock
+        # y liberarlo siempre en finally.
+        $restoreLockHeld = $false
+        if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+            $restoreLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
         }
-        $script:actions += 'integrity_restored'
-        # Reciclar procesos que ejecutan codigo restaurado (puente, centinela y senuelo).
-        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-            Where-Object {
-                $_.Name -eq 'node.exe' -and $_.CommandLine -and (
-                    $_.CommandLine -like '*ai_dns_guard.js*' -or
-                    $_.CommandLine -like '*decoy_dns.js*'
-                )
-            } |
-            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $script:actions += 'node_recycled_after_restore' }
-        $bridgeTask = Get-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
-        if ($bridgeTask) {
-            Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*doh-tor-bridge.js*' } |
-                ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-            Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 500
-            Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
-            $script:actions += 'doh_bridge_restarted_after_restore'
+        if (-not $restoreLockHeld) {
+            Write-GuardLog 'WARN' 'Cerrojo de estado ocupado o ausente; se omite -Restore en esta vuelta.'
+            $script:actions += 'integrity_restore_skipped_lock_busy'
+        } else {
+            try {
+                & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Restore -TargetDir $TargetDir | Out-Null
+                if ($verifyOut -match 'AdGuardHome\.exe') {
+                    Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
+                    $script:actions += 'adguard_restarted_after_exe_restore'
+                }
+                $script:actions += 'integrity_restored'
+                # Reciclar procesos que ejecutan codigo restaurado (puente, centinela y senuelo).
+                Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                    Where-Object {
+                        $_.Name -eq 'node.exe' -and $_.CommandLine -and (
+                            $_.CommandLine -like '*ai_dns_guard.js*' -or
+                            $_.CommandLine -like '*decoy_dns.js*'
+                        )
+                    } |
+                    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $script:actions += 'node_recycled_after_restore' }
+                $bridgeTask = Get-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                if ($bridgeTask) {
+                    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*doh-tor-bridge.js*' } |
+                        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+                    Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                    Start-Sleep -Milliseconds 500
+                    Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                    $script:actions += 'doh_bridge_restarted_after_restore'
+                }
+            } finally {
+                if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
+            }
         }
     }
 }

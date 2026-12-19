@@ -61,7 +61,22 @@ param(
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 $healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
-if (Test-Path $healthHelper) { . $healthHelper }
+# B7: setup-snort no puede ejecutarse sin el cerrojo global; fortress-health.ps1
+# es obligatorio y su ausencia o fallo de carga aborta la ejecucion.
+if (-not (Test-Path -LiteralPath $healthHelper -PathType Leaf)) {
+    Write-Error ('Falta fortress-health.ps1 obligatorio para los cerrojos: ' + $healthHelper)
+    exit 1
+}
+try {
+    . $healthHelper
+} catch {
+    Write-Error ('No se pudo cargar fortress-health.ps1: ' + $_.Exception.Message)
+    exit 1
+}
+if ((-not (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue)) -or (-not (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue))) {
+    Write-Error 'fortress-health.ps1 no expone los cerrojos requeridos (New-FortressSharedMutex/Enter-FortressStateLock); se aborta.'
+    exit 1
+}
 
 $ErrorActionPreference = 'Stop'
 $parentDir = Split-Path -Parent $PSScriptRoot
@@ -194,29 +209,6 @@ if (-not $isAdmin) {
 Write-Step 'Detectando entorno LAN, Npcap y WinDivert...'
 $lan = Get-LanNetworkContext -PreferredAlias $InterfaceAlias
 
-function Assert-SnortScriptNotUserWritable {
-    param([string]$Path)
-    if (-not $Path -or (-not (Test-Path -LiteralPath $Path -PathType Leaf))) {
-        throw ('No existe el script requerido: ' + $Path)
-    }
-    if ([System.IO.Path]::GetExtension($Path) -ine '.ps1') {
-        throw ('El script de Snort debe ser .ps1: ' + $Path)
-    }
-    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
-    $writeBits = [System.Security.AccessControl.FileSystemRights]::Write -bor [System.Security.AccessControl.FileSystemRights]::Modify -bor [System.Security.AccessControl.FileSystemRights]::FullControl -bor [System.Security.AccessControl.FileSystemRights]::Delete
-    foreach ($rule in @($acl.Access)) {
-        if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
-        $sid = ''
-        try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$rule.IdentityReference }
-        if ($sid -in @('S-1-5-32-545', 'S-1-5-11', 'S-1-1-0', 'S-1-5-4')) {
-            if (($rule.FileSystemRights -band $writeBits) -ne 0) {
-                throw ('El script de Snort ' + $Path + ' es escribible por un grupo no privilegiado (' + $sid + '); se rechaza.')
-            }
-        }
-    }
-    return $Path
-}
-
 if ($RefreshNetwork) {
     # A1: nunca ejecutar un refresco desde un clon de usuario escribible.
     [void](Assert-SnortScriptNotUserWritable -Path $PSCommandPath)
@@ -227,21 +219,20 @@ if ($RefreshNetwork) {
 # watchdog, snort-health y snort-logrotate.
 $snortLockMutex = $null
 $snortStateLockHeld = $false
-if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
-    $snortLockMutex = New-FortressSharedMutex -Name 'Global\FortressSnortService'
-    $snortMutexGot = $false
-    try { $snortMutexGot = $snortLockMutex.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $snortMutexGot = $true } catch { $snortMutexGot = $false }
-    if (-not $snortMutexGot) {
-        $snortLockMutex.Dispose()
-        throw 'Otro proceso mantiene el mutex Global\FortressSnortService; reintenta la integracion de Snort.'
-    }
+if ((-not (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue)) -or (-not (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue))) {
+    throw 'Faltan las funciones de cerrojo de fortress-health.ps1; se aborta la integracion de Snort.'
 }
-if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
-    $snortStateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
-    if (-not $snortStateLockHeld) {
-        if ($snortLockMutex) { try { $snortLockMutex.ReleaseMutex() } catch { $null = $_ }; try { $snortLockMutex.Dispose() } catch { $null = $_ } }
-        throw 'Otro proceso mantiene Global\FortressStateLock; reintenta la integracion de Snort.'
-    }
+$snortLockMutex = New-FortressSharedMutex -Name 'Global\FortressSnortService'
+$snortMutexGot = $false
+try { $snortMutexGot = $snortLockMutex.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $snortMutexGot = $true } catch { $snortMutexGot = $false }
+if (-not $snortMutexGot) {
+    $snortLockMutex.Dispose()
+    throw 'Otro proceso mantiene el mutex Global\FortressSnortService; reintenta la integracion de Snort.'
+}
+$snortStateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
+if (-not $snortStateLockHeld) {
+    if ($snortLockMutex) { try { $snortLockMutex.ReleaseMutex() } catch { $null = $_ }; try { $snortLockMutex.Dispose() } catch { $null = $_ } }
+    throw 'Otro proceso mantiene Global\FortressStateLock; reintenta la integracion de Snort.'
 }
 
 try {
@@ -329,7 +320,7 @@ if (-not (Test-Path $snortExe)) {
 }
 
 # 3. Asegurar estructura de directorios y evitar conflicto con WinPcap x86 incluido en Snort
-foreach ($sub in @('etc', 'rules', 'log', 'log\archive', 'log\notify', 'preproc_rules', 'tools')) {
+foreach ($sub in @('etc', 'rules', 'log', 'log\archive', 'log\notify', 'state', 'preproc_rules', 'tools')) {
     $d = Join-Path $SnortDir $sub
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 }
@@ -573,28 +564,14 @@ if (Test-Path $TargetDir) {
     }
 }
 
-# A3: ACL restringida para C:\Snort (SYSTEM/Admins Full; LOCAL SERVICE Modify
-# porque Snort_Notify_Watcher corre como LOCAL SERVICE; sin Users/Authenticated/Everyone).
+# A3: ACL restringida y por ambitos para C:\Snort. SYSTEM/Admins Full en todo
+# el arbol; LOCAL SERVICE (Snort_Notify_Watcher) solo RX en bin, etc y su
+# script, R en notify.env/alert.ids, y Modify solo en log\notify y state.
+# Nunca Modify sobre bin\snort.exe ni sobre .ps1 ejecutados por SYSTEM.
 Write-Step 'Aplicando ACL restringida a la carpeta de Snort...'
 try {
-    $snortAclArgs = @($SnortDir, '/inheritance:r', '/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-20', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-19:(OI)(CI)M', '/T', '/C')
-    $snortAclOut = (& icacls.exe @snortAclArgs 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0) { throw ('icacls en ' + $SnortDir + ' devolvio codigo ' + $LASTEXITCODE + ': ' + $snortAclOut) }
-    $snortAcl = Get-Acl -LiteralPath $SnortDir -ErrorAction Stop
-    if (-not $snortAcl.AreAccessRulesProtected) { throw ('La herencia de ' + $SnortDir + ' sigue activa.') }
-    $snortAllowSids = @()
-    foreach ($rule in @($snortAcl.Access)) {
-        if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
-        $sid = ''
-        try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$rule.IdentityReference }
-        if ($snortAllowSids -notcontains $sid) { $snortAllowSids += $sid }
-    }
-    foreach ($requiredSnortSid in @('S-1-5-18', 'S-1-5-32-544')) {
-        if ($snortAllowSids -notcontains $requiredSnortSid) { throw ('Falta ACE explicito para ' + $requiredSnortSid + ' en ' + $SnortDir) }
-    }
-    $unexpectedSnortSids = @($snortAllowSids | Where-Object { $_ -notin @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-19') })
-    if ($unexpectedSnortSids.Count -gt 0) { throw ('SIDs no permitidos en ' + $SnortDir + ': ' + ($unexpectedSnortSids -join ',')) }
-    Write-Host ('  -> ACL Snort verificada (SIDs=' + ($snortAllowSids -join ',') + ').') -ForegroundColor Green
+    [void](Set-FortressSnortAcl -SnortDir $SnortDir)
+    Write-Host '  -> ACL Snort verificada por ambitos (raiz, bin, etc, log, log\notify, state).' -ForegroundColor Green
 } catch {
     throw ('No se pudo endurecer la ACL de ' + $SnortDir + ': ' + $_.Exception.Message)
 }

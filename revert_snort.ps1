@@ -41,7 +41,7 @@ if (-not $isAdmin) {
     exit 1
 }
 
-$AdGuardDir = 'C:\AdGuardHome'
+$AdGuardDir = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
 $SnortDir = 'C:\Snort'
 $BackupDir = Join-Path $AdGuardDir 'backup-pre-snort'
 $fortressPresent = (Test-Path -LiteralPath $AdGuardDir) -and ((Test-Path -LiteralPath (Join-Path $AdGuardDir 'watchdog.ps1')) -or (Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue))

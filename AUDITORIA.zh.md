@@ -266,5 +266,14 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **ACL 与完整性**：`repair-system.ps1` 限制 `AdGuardHome.yaml` 和敏感日志；`protect-fortress.ps1` 校验继承/SID，失败时退出码为 1。
 - **AI DNS Guard**：从启发式和 Gemini 中排除 Decoy 名称 `d[0-9a-f]{10}.`；损坏的隔离区从 `.bak` 恢复或抛错且不覆盖。
 - **其他**：`HOME_NET` 增加 IPv6 `::1/128` 和 `fe80::/10`；为 SID 1000020–1000028、1000030、1000080、1000081 增加 `event_filter`；Telegram 记录本地通道。
+### 第 4b 阶段附录 — 1dba99e 审计后的针对性取证修复
+
+- **A3 已修复**：`C:\Snort` 整棵树为 SYSTEM/Administrators Full；`LOCAL SERVICE` 仅在 `bin`、`etc` 和 `snort-notify.ps1` 获得 RX，在 `notify.env` 和 `alert.ids` 获得 R，仅在 `log\notify` 和 `state` 获得 Modify。绝不对 `bin\snort.exe` 或 SYSTEM 运行的 `.ps1` 授予 Modify。每个关键子目录都验证继承已保护。
+- **A5 已修复**：`fortress-analyzer.ps1` 使用自己的 mutex `Global\FortressAnalyzer`（从不使用 watchdog 的），然后使用 `Global\FortressStateLock`；`apply-dns-profile.ps1` 将备份复制放入 `try...finally`。
+- **B4 已修复**：`watchdog-guard.ps1` 让 `-Verify` 留在锁外，但在 `-Restore` 和重启前重新获取 `Global\FortressStateLock` 并在 `finally` 释放；锁被占用时跳过恢复并记录。
+- **B13 已修复**：`isDecoyDomain` 要求父域名属于与 `decoy_dns.js` 共享的真实池（`DECOY_BASE_DOMAINS`/`isKnownDecoyBase`）；前缀 `d<10 hex>.` 加外部域名不再视为 decoy。
+- **B12 已修复**：SID 1000050、1000051、1000081 规则排除 `127.0.0.1` 和 `::1`；无 IPv6 loopback 误报。
+- **部分加固**：`Assert-SnortScriptNotUserWritable` 检查父目录、`ChangePermissions`/`TakeOwnership` 并拒绝 SYSTEM/Admins 之外的 SID；`Write-FortressTextAtomic` 使用事务式 `.bak-` 备份；`setup-snort.ps1` 在缺少 `fortress-health.ps1` 或锁时中止；`revert_snort.ps1` 遵循 `$env:FORTRESS_DIR`。
+- **测试**：新的行为测试（A3、A1、A5、B4、B12、B13）包含在 `npm test`。需要管理员权限的模拟（`health_simulation.ps1`、`acl_simulation.ps1`、真实 Snort ACL）不在 `npm test` 中：请在提升的 shell 中运行 `npm run test:admin`。`npm test` 必须在普通非提升 shell 中通过；`npm run test:all` 运行两者。
 - **限制**：PSL 跳过内部 `*` 规则，O(N) 查找且不自动更新；Snort 2.9 不检查 HTTP/3 和 ECH；验证为静态和模拟，非真实环境。
 - **剩余限制**：Snort 2.9 不检查 HTTP/3 和 ECH；`Snort_NetRefresh` 每 15 分钟运行一次，因此 DHCP 变更最多需等待该间隔；`privacy` 配置不提供 Tor 级别的匿名性；动态测试仅限模拟，未修改真实 DNS、防火墙、服务或任务；PSL 是下载的快照，需要定期更新；AI DNS Guard 回滚规则时若 AdGuard 不可用，剩余风险会记录到日志。本节更新了上一节关于手动 PSL 和静态网络变量的限制说明。

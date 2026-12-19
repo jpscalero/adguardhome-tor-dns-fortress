@@ -264,5 +264,14 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **ACL والسلامة**: `repair-system.ps1` يقيد `AdGuardHome.yaml` والسجلات الحساسة؛ `protect-fortress.ps1` يتحقق من الوراثة/SID ويخرج بالرمز 1 عند الفشل.
 - **AI DNS Guard**: يستبعد أسماء Decoy `d[0-9a-f]{10}.` من الاستدلال وGemini؛ الحجر الصحي التالف يُستعاد من `.bak` أو يرمي خطأ دون الكتابة فوقه.
 - **أخرى**: IPv6 `::1/128` و`fe80::/10` في `HOME_NET`؛ `event_filter` لـ SID 1000020–1000028 و1000030 و1000080 و1000081؛ Telegram يسجل القناة المحلية.
+### ملحق المرحلة 4b — تصحيح جنائي مركز بعد تدقيق 1dba99e
+
+- **A3 مصحح**: `C:\Snort` يمنح SYSTEM/المسؤولين Full في الشجرة كاملة؛ `LOCAL SERVICE` يحصل فقط على RX في `bin` و`etc` و`snort-notify.ps1`، وR في `notify.env` و`alert.ids`، وModify فقط في `log\notify` و`state`. أبداً Modify على `bin\snort.exe` أو على ملفات `.ps1` التي يشغلها SYSTEM. يتم التحقق من كل مجلد فرعي حساس مع وراثة محمية.
+- **A5 مصحح**: `fortress-analyzer.ps1` يستخدم mutex خاصاً به `Global\FortressAnalyzer` (وليس mutex الـ watchdog) ثم `Global\FortressStateLock`؛ و`apply-dns-profile.ps1` ينسخ النسخة الاحتياطية داخل `try...finally`.
+- **B4 مصحح**: `watchdog-guard.ps1` يبقي `-Verify` خارج القفل، لكنه يعيد أخذ `Global\FortressStateLock` قبل `-Restore` وإعادة التشغيل ويحرره في `finally`؛ إذا كان مشغولاً يتخطى الاستعادة ويسجل ذلك.
+- **B13 مصحح**: `isDecoyDomain` يشترط انتماء النطاق الأب إلى pool الحقيقي المشترك مع `decoy_dns.js` (`DECOY_BASE_DOMAINS`/`isKnownDecoyBase`)؛ البادئة `d<10 hex>.` مع نطاق غريب لم تعد decoy.
+- **B12 مصحح**: قواعد SID 1000050 و1000051 و1000081 تستبعد `127.0.0.1` و`::1`؛ بلا إيجابيات خاطئة لـ IPv6 loopback.
+- **تحصين جزئي**: `Assert-SnortScriptNotUserWritable` يفحص المجلد الأب و`ChangePermissions`/`TakeOwnership` ويرفض SIDs غير SYSTEM/Admins؛ `Write-FortressTextAtomic` يستخدم نسخة `.bak-` معاملاتية؛ `setup-snort.ps1` يتوقف إذا غاب `fortress-health.ps1` أو الأقفال؛ `revert_snort.ps1` يحترم `$env:FORTRESS_DIR`.
+- **الاختبارات**: اختبارات السلوك الجديدة (A3، A1، A5، B4، B12، B13) في `npm test`. المحاكاة التي تتطلب مسؤولاً (`health_simulation.ps1`، `acl_simulation.ps1`، ACL Snort الحقيقي) ليست في `npm test`: شغلها عبر `npm run test:admin` في shell مرفوعة. يجب أن ينجح `npm test` في shell عادية غير مرفوعة؛ و`npm run test:all` يشغل الاثنين.
 - **القيود**: PSL يتجاهل قواعد `*` الداخلية، ويبحث بتعقيد O(N)، ولا يحدّث نفسه تلقائياً؛ Snort 2.9 لا يفحص HTTP/3 وECH؛ التحقق كان ثابتاً ومحاكى وليس حقيقياً.
 - **قيود متبقية**: لا يفحص Snort 2.9 بروتوكولي HTTP/3 وECH؛ يعمل `Snort_NetRefresh` كل 15 دقيقة لذا قد يستغرق تغيير DHCP حتى هذه الفترة؛ ملف `privacy` لا يوفر خصوصية Tor؛ الاختبارات الديناميكية محاكاة ولم تُعدَّل DNS أو جدار الحماية أو الخدمات أو المهام الحقيقية؛ PSL لقطة منزّلة يجب تحديثها؛ إذا كان AdGuard غير متاح أثناء استرجاع قواعد AI DNS Guard تُسجَّل مخاطرة متبقية في السجل. تحدّث هذه الملاحظات قيود القسم السابق حول PSL اليدوية ومتغيرات الشبكة الثابتة.

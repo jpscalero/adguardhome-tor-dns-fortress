@@ -584,7 +584,8 @@ test('integridad, version 2.2.10 y ausencia de secretos en la linea de comandos'
 
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.strictEqual(pkg.version, '2.2.10');
-  assert.strictEqual(pkg.scripts.test, 'node --test tests/');
+  assert.strictEqual(pkg.scripts.test, 'node --test tests/guard.test.js');
+  assert.strictEqual(pkg.scripts['test:admin'], 'node --test tests/admin.test.js');
   const compose = fs.readFileSync(path.join(root, 'docker', 'docker-compose.yml'), 'utf8');
   assert.match(compose, /image:\s*fortress-tor:2\.2\.10\b/);
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
@@ -833,8 +834,8 @@ test('regresion auditoria 2026-12-19: verify_snort sin trafico clearnet, hash y 
   for (const sid of ['1000050', '1000051']) {
     const r = lines.find((l) => l.includes('sid:' + sid + ';')) || '';
     assert.ok(!r.includes('$GATEWAY_IP'), sid + ' no debe excluir la puerta de enlace');
-    assert.ok(r.includes('![127.0.0.1,$LOCAL_IP]'), sid + ' debe excluir solo loopback e IP local');
-    assert.match(r, /rev:4;/);
+    assert.ok(r.includes('![127.0.0.1,::1,$LOCAL_IP]'), sid + ' debe excluir loopback IPv4/IPv6 e IP local');
+    assert.match(r, /rev:5;/);
   }
   const doq = lines.find((l) => l.includes('sid:1000113;')) || '';
   assert.match(doq, /^alert udp \$HOME_NET any -> !\$HOME_NET 853 /);
@@ -978,20 +979,9 @@ test('regresion fase 3: simulacion PowerShell failsafe (reglas, DNS, restauracio
   assert.match(r.stdout || '', /ALL_FAILSAFE_TESTS_OK/);
 });
 
-test('regresion fase 3: simulacion PowerShell health (CRLF .env, mutex SYSTEM/S4U y curl)', { skip: process.platform !== 'win32' }, () => {
-  const fixture = path.join(__dirname, 'fixtures', 'health_simulation.ps1');
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
-  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
-  assert.match(r.stdout || '', /ALL_HEALTH_SIMULATION_TESTS_OK/);
-});
-
-test('regresion fase 3: simulacion PowerShell ACL repair-system (SYSTEM/Admins y herencia)', { skip: process.platform !== 'win32' }, () => {
-  const fixture = path.join(__dirname, 'fixtures', 'acl_simulation.ps1');
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
-  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
-  assert.match(r.stdout || '', /ALL_ACL_TESTS_OK/);
-  assert.ok(!/SKIP_ACL_NOT_ADMIN/.test(r.stdout || ''), 'sin Admin la simulacion ACL debe fallar (exit 3), no pasar como SKIP');
-});
+// Nota (Fase 4b): las simulaciones que requieren Administrador
+// (health_simulation.ps1 y acl_simulation.ps1) se ejecutan con
+// npm run test:admin, no con npm test.
 
 test('regresion fase 3: simulacion PowerShell layouts Snort (repo y desplegado) y propagacion de errores', { skip: process.platform !== 'win32' }, () => {
   const fixture = path.join(__dirname, 'fixtures', 'snort_simulation.ps1');
@@ -1007,12 +997,20 @@ test('regresion fase 4 (A1/B6/B8): Snort sin fallback $PSCommandPath, borra tare
   const root = path.resolve(__dirname, '..');
   const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
   const revert = fs.readFileSync(path.join(root, 'revert_snort.ps1'), 'utf8');
+  const healthA1 = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
   assert.ok(revert.includes("'Snort_NetRefresh'"));
   assert.ok(revert.includes("Join-Path $AdGuardDir 'setup-snort.ps1'"));
-  assert.ok(setup.includes('function Assert-SnortScriptNotUserWritable'));
+  assert.ok(revert.includes("$AdGuardDir = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\\AdGuardHome' }"));
+  assert.ok(healthA1.includes('function Assert-SnortScriptNotUserWritable'));
   assert.ok(setup.includes('Assert-SnortScriptNotUserWritable -Path $PSCommandPath'));
   assert.ok(setup.includes("Assert-SnortScriptNotUserWritable -Path (Join-Path $TargetDir 'setup-snort.ps1')"));
   assert.ok(!/if \(-not \(Test-Path -LiteralPath \$refreshScript\)\) \{ \$refreshScript = \$PSCommandPath \}/.test(setup));
+  // A1 (Fase 4b): padre + WriteDac/WriteOwner + SIDs de servicio en escritura
+  assert.ok(/Split-Path -Parent \$Path/.test(healthA1));
+  assert.ok(healthA1.includes('FileSystemRights]::ChangePermissions'));
+  assert.ok(healthA1.includes('FileSystemRights]::TakeOwnership'));
+  assert.ok(healthA1.includes("if ($sid -notin $privileged)"));
+  assert.ok(/S-1-5-19.*S-1-5-20.*S-1-5-6|\$sid -in @\('S-1-5-19', 'S-1-5-20', 'S-1-5-6'\)/.test(healthA1));
   assert.ok(setup.includes('thresholdSame'));
   assert.ok(setup.includes('.npf-guid'));
   assert.ok(setup.includes("guidChanged = $true"));
@@ -1038,11 +1036,19 @@ test('regresion fase 4 (A2/B1): .curlcfg concede Modify a LOCAL SERVICE y niega 
 test('regresion fase 4 (A3): setup-snort aplica ACL restringida a SnortDir y verifica herencia/SIDs', () => {
   const root = path.resolve(__dirname, '..');
   const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
-  assert.ok(setup.includes('*S-1-5-18:(OI)(CI)F'));
-  assert.ok(setup.includes('*S-1-5-19:(OI)(CI)M'));
-  assert.ok(setup.includes('AreAccessRulesProtected'));
-  assert.ok(setup.includes('SIDs no permitidos'));
-  assert.ok(setup.includes('/inheritance:r'));
+  const healthAcl = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
+  assert.match(setup, /Set-FortressSnortAcl -SnortDir \$SnortDir/);
+  assert.ok(!setup.includes("*S-1-5-19:(OI)(CI)M"), 'setup no puede dar Modify a LOCAL SERVICE en todo C:\\Snort');
+  assert.ok(healthAcl.includes("foreach ($sub in @('bin', 'etc'))"));
+  assert.ok(healthAcl.includes("'*S-1-5-19:(OI)(CI)RX', '/T', '/C'"));
+  assert.ok(healthAcl.includes("LocalAccess = 'M'"));
+  assert.ok(healthAcl.includes("LocalAccess = 'RX'"));
+  assert.ok(healthAcl.includes('function Set-FortressPathAcl'));
+  assert.ok(healthAcl.includes("'*S-1-5-19:(OI)(CI)M', '/T', '/C'"));
+  assert.ok(healthAcl.includes('function Assert-FortressSnortAcl'));
+  assert.ok(healthAcl.includes('AreAccessRulesProtected'));
+  assert.ok(healthAcl.includes('LOCAL SERVICE no debe tener permisos en '));
+  assert.ok(healthAcl.includes('LOCAL SERVICE tiene permisos de escritura en '));
 });
 
 test('regresion fase 4 (A4/B3/C1/C2/C3): mutex sin Users, alert-state bajo cerrojo y atomico, Telegram', () => {
@@ -1052,6 +1058,10 @@ test('regresion fase 4 (A4/B3/C1/C2/C3): mutex sin Users, alert-state bajo cerro
   assert.ok(!/New-Object System.Threading.Mutex\(\$false, \$Name\)\s*\n\s*\}/.test(health.split('function New-FortressSharedMutex')[1].split('function Enter-FortressStateLock')[0]), 'sin fallback silencioso a mutex sin DACL');
   assert.ok(health.includes("New-Object System.Security.Principal.SecurityIdentifier('S-1-5-19')"));
   assert.ok(health.includes('function Write-FortressTextAtomic'));
+  const atomicBlock = health.split('function Write-FortressTextAtomic')[1].split('function Write-FortressState')[0];
+  assert.ok(!atomicBlock.includes('Remove-Item -LiteralPath $Path -Force'), 'no puede borrar el destino antes de colocar el temporal');
+  assert.ok(atomicBlock.includes('.bak-'), 'fallback debe conservar el original en .bak hasta completar');
+  assert.ok(atomicBlock.includes('Move-Item -LiteralPath $Path -Destination $backup'), 'debe mover el original a .bak, no borrarlo');
   assert.ok(health.includes('if (-not $writeLockGot)'));
   assert.ok(health.includes("'telegram'"));
   assert.ok(health.includes("'::1', '[::1]"));
@@ -1064,18 +1074,31 @@ test('regresion fase 4 (A5/B2/B4/B5): cerrojo global en analyzer/apply-dns-profi
   const failsafe = fs.readFileSync(path.join(root, 'scripts', 'failsafe-dns.ps1'), 'utf8');
   const guard = fs.readFileSync(path.join(root, 'scripts', 'watchdog-guard.ps1'), 'utf8');
   const rotate = fs.readFileSync(path.join(root, 'scripts', 'snort-logrotate.ps1'), 'utf8');
-  assert.ok(analyzer.includes("Global\\FortressWatchdog"));
+  const health = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
+  assert.ok(!analyzer.includes('Global\\FortressWatchdog'), 'analyzer no debe usar el mutex del daemon watchdog');
+  assert.ok(analyzer.includes('Enter-FortressAnalyzerLock'));
+  assert.ok(analyzer.includes('Exit-FortressAnalyzerLock'));
   assert.ok(analyzer.includes('Enter-FortressStateLock'));
   assert.ok(analyzer.includes('Exit-FortressStateLock'));
+  assert.ok(health.includes("MutexName = 'Global\\FortressAnalyzer'"));
   assert.ok(apply.includes('Enter-FortressStateLock'));
   assert.ok(apply.includes('} finally {'));
+  const applyTryIdx = apply.search(/try \{\r?\n\s*Copy-Item -Path \$configPath/);
+  const applyCopyIdx = apply.indexOf('Copy-Item -Path $configPath -Destination $backup');
+  assert.ok(applyTryIdx > 0, 'Copy-Item del respaldo debe estar dentro de try');
+  assert.ok(applyCopyIdx > applyTryIdx, 'el respaldo debe copiarse dentro del try');
   assert.ok(failsafe.includes('FAILSAFE_STATE_LOCK_BUSY'));
   assert.ok(failsafe.includes('$exitCode = 2'));
   assert.ok(guard.includes('Test-FortressDnsQuery'));
   assert.ok(!guard.includes('Start-Sleep -Seconds 2\r\n        $script:actions'), 'sin sleep dentro de Ensure-Service');
   const integrityIdx = guard.indexOf('# 4. Integridad del codigo: fuera del cerrojo');
   const firstFinally = guard.indexOf('Exit-FortressStateLock');
-  assert.ok(integrityIdx > firstFinally, 'integrity-check debe ir despues de liberar el cerrojo');
+  assert.ok(integrityIdx > firstFinally, 'integrity-check -Verify debe ir despues de liberar el cerrojo');
+  const restoreIdx = guard.indexOf('$restoreLockHeld = [bool](Enter-FortressStateLock');
+  const restoreCmdIdx = guard.indexOf('$integrity -Restore -TargetDir $TargetDir');
+  const restoreFinallyIdx = guard.indexOf('Exit-FortressStateLock', restoreCmdIdx);
+  assert.ok(restoreIdx > 0 && restoreCmdIdx > restoreIdx, '-Restore debe ir tras re-adquirir Global\\FortressStateLock');
+  assert.ok(restoreFinallyIdx > restoreCmdIdx, '-Restore debe liberar el cerrojo en finally');
   assert.ok(rotate.includes('if (Test-Path -LiteralPath $rotateLock) {\r\n        Write-RotateLog \'SKIP\' \'rotacion ya en curso\''));
   assert.ok(rotate.includes('} finally {\r\n    if ($heldRotateLock)'));
 });
@@ -1087,7 +1110,9 @@ test('regresion fase 4 (B9/B10/B11/B12/C4): ACL estricta en repair y protect, IP
   const tpl = fs.readFileSync(path.join(root, 'config', 'snort.conf.template'), 'utf8');
   const thr = fs.readFileSync(path.join(root, 'extras', 'snort', 'threshold.append'), 'utf8');
   assert.ok(repair.includes("$restrictedFiles = @('AdGuardHome.yaml', 'AdGuardHome.log', 'watchdog.log',"));
-  assert.ok(repair.includes('*S-1-5-19', '*S-1-5-20') || repair.includes("'*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20'"));
+  assert.ok(repair.includes("'*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20'"));
+  assert.ok(repair.includes('*S-1-5-19'));
+  assert.ok(repair.includes('*S-1-5-20'));
   assert.ok(protect.includes('function Set-RestrictedAclTree'));
   assert.ok(protect.includes('AreAccessRulesProtected'));
   assert.ok(protect.includes('if ($script:AclFailures -gt 0)'));
@@ -1112,5 +1137,106 @@ test('regresion fase 4 (C5): documentacion de 12 idiomas declara las 7 reglas ba
     assert.ok(line.length > 0, file + ' sin linea failsafe fail-closed');
     assert.ok(!/censorship`?[^)]{0,12}5\s+(reglas|reglas de|base|rules|règles|regole|regras|basregler|базов|βασικοί|基础|قواعد|Basis)/i.test(line), file + ' aun declara 5 reglas base en tor/speed/censorship');
     assert.ok(/censorship`?[^)]{0,12}7\s+/.test(line), file + ' debe declarar 7 reglas base en tor/speed/censorship');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Fase 4b: correccion forense focalizada post-auditoria de 1dba99e
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4b (A5): analyzer usa Global\\FortressAnalyzer y nunca Global\\FortressWatchdog', () => {
+  const root = path.resolve(__dirname, '..');
+  const analyzer = fs.readFileSync(path.join(root, 'scripts', 'fortress-analyzer.ps1'), 'utf8');
+  assert.ok(!analyzer.includes('Global\\FortressWatchdog'), 'analyzer no puede mencionar Global\\FortressWatchdog');
+  assert.ok(analyzer.includes('Enter-FortressAnalyzerLock'));
+  assert.ok(analyzer.includes('Exit-FortressAnalyzerLock'));
+  assert.ok(analyzer.includes('Enter-FortressStateLock'));
+  assert.ok(analyzer.indexOf('Enter-FortressAnalyzerLock') < analyzer.indexOf('Enter-FortressStateLock'), 'orden: analyzer antes que StateLock');
+});
+
+test('regresion fase 4b (B7): setup-snort aborta si falta fortress-health o los cerrojos', () => {
+  const root = path.resolve(__dirname, '..');
+  const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
+  assert.ok(setup.includes("if (-not (Test-Path -LiteralPath $healthHelper -PathType Leaf))"));
+  assert.ok(setup.includes('Falta fortress-health.ps1 obligatorio para los cerrojos'));
+  assert.ok(setup.includes('No se pudo cargar fortress-health.ps1'));
+  assert.ok(setup.includes('Faltan las funciones de cerrojo de fortress-health.ps1'));
+  assert.ok(!/if \(Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue\) \{/.test(setup), 'el lock no puede ser opcional');
+});
+
+test('regresion fase 4b (A3 comportamiento): plan ACL de Snort por ambitos sin Modify en bin ni scripts SYSTEM', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'fase4b_acl_plan.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4B_ACL_PLAN_OK/);
+});
+
+test('regresion fase 4b (A1 comportamiento): script/padre escribible o con SID ajeno a SYSTEM/Admins se rechaza', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'fase4b_a1.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4B_A1_OK/);
+});
+
+test('regresion fase 4b (A5 comportamiento): lock del analyzer es independiente del watchdog y respeta contencion', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'fase4b_locks.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4B_LOCKS_OK/);
+});
+
+test('regresion fase 4b (B4 comportamiento): -Restore y reinicios solo dentro de Global\\FortressStateLock', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'fase4b_guard.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4B_GUARD_OK/);
+});
+
+test('regresion fase 4b (B12 comportamiento): las reglas de fuga excluyen 127.0.0.1 y ::1', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'fase4b_rules.js');
+  const r = spawnSync(process.execPath, [fixture], { encoding: 'utf8', timeout: 30000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4B_RULES_OK/);
+});
+
+test('regresion fase 4b (B13 comportamiento): isDecoyDomain exige dominio base del pool real compartido con decoy_dns', () => {
+  const guardJs = require('../scripts/ai_dns_guard.js');
+  const decoyJs = require('../scripts/decoy_dns.js');
+  const base = decoyJs.pickRandomDomain();
+  assert.ok(decoyJs.DECOY_BASE_DOMAINS instanceof Set && decoyJs.DECOY_BASE_DOMAINS.has(base));
+  assert.ok(decoyJs.isKnownDecoyBase(base), 'el pool debe reconocer un dominio base generado');
+  assert.strictEqual(guardJs.isDecoyDomain('d0123456789.' + base), true, 'prefijo + dominio del pool debe ser decoy');
+  assert.strictEqual(guardJs.isDecoyDomain('d0123456789.evil.example'), false, 'prefijo con dominio ajeno no es decoy');
+  assert.strictEqual(guardJs.isDecoyDomain('d0123456789.example.com'), false, 'dominio fuera del pool no es decoy');
+  assert.strictEqual(guardJs.isDecoyDomain('d012345678.mit.edu'), false, 'hex incompleto no es decoy');
+  const aiSrc = fs.readFileSync(path.resolve(__dirname, '..', 'scripts', 'ai_dns_guard.js'), 'utf8');
+  assert.ok(aiSrc.includes("require('./decoy_dns.js')"), 'debe compartir la fuente del pool, no copiarla');
+  assert.ok(!aiSrc.includes("'mit.edu'"), 'ai_dns_guard no debe duplicar la lista de dominios base');
+});
+
+test('regresion fase 4b (CI-1): npm test no incluye tests Admin-only y existe test:admin', () => {
+  const root = path.resolve(__dirname, '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.strictEqual(pkg.scripts.test, 'node --test tests/guard.test.js');
+  assert.strictEqual(pkg.scripts['test:admin'], 'node --test tests/admin.test.js');
+  assert.strictEqual(pkg.scripts['test:all'], 'node --test tests/guard.test.js tests/admin.test.js');
+  const guardSrc = fs.readFileSync(path.join(__dirname, 'guard.test.js'), 'utf8');
+  assert.ok(!guardSrc.includes("'health_simulation.ps1'\n") || !/test\([^\n]*health_simulation/.test(guardSrc));
+  assert.ok(!/spawnSync\('powershell\.exe',[^\n]*acl_simulation\.ps1/.test(guardSrc), 'acl_simulation debe estar en admin.test.js');
+  const adminSrc = fs.readFileSync(path.join(__dirname, 'admin.test.js'), 'utf8');
+  assert.ok(adminSrc.includes('health_simulation.ps1'));
+  assert.ok(adminSrc.includes('acl_simulation.ps1'));
+  assert.ok(adminSrc.includes('fase4b_acl_real.ps1'));
+});
+
+test('regresion fase 4b (docs 12 idiomas): anexo Fase 4b y aviso de tests Admin-only/test:admin', () => {
+  const root = path.resolve(__dirname, '..');
+  const docs = fs.readdirSync(root).filter((f) => /^AUDITORIA(\.[a-z]{2})?\.md$/.test(f));
+  assert.strictEqual(docs.length, 12);
+  for (const file of docs) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.match(text, /^### .*4b.*$/m, file + ' sin anexo Fase 4b');
+    assert.ok(text.includes('test:admin'), file + ' sin referencia a test:admin');
+    assert.ok(text.includes('npm test'), file + ' sin aviso sobre npm test');
   }
 });

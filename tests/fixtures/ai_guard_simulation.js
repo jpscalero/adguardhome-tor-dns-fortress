@@ -269,9 +269,11 @@ function noTempLeftovers() {
   });
   eq('cli_invalid_domain_code', cliInvalid.status, 2);
 
-  // L. B13: filtro de nombres Decoy (d<10 hex>.) y exclusion de ruido
-  ok('decoy_pattern_detected', guard.isDecoyDomain('d0123456789.example.com'));
-  ok('decoy_pattern_not_normal', !guard.isDecoyDomain('dominio.example.com') && !guard.isDecoyDomain('d012345678.example.com'));
+  // L. B13 (Fase 4b): filtro de nombres Decoy exige dominio base del pool real
+  ok('decoy_pool_detected', guard.isDecoyDomain('d0123456789.mit.edu'));
+  ok('decoy_pattern_not_normal', !guard.isDecoyDomain('dominio.mit.edu') && !guard.isDecoyDomain('d012345678.mit.edu'));
+  ok('decoy_evil_prefix_rejected', !guard.isDecoyDomain('d0123456789.evil.example'));
+  ok('decoy_non_pool_rejected', !guard.isDecoyDomain('d0123456789.example.com'));
 
   // M. B14: cuarentena corrupta usa respaldo .bak; sin respaldo lanza error y no se sobrescribe
   resetState();

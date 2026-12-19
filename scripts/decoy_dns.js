@@ -79,6 +79,14 @@ const POPULAR_DOMAINS = [
     'github.com', 'gitlab.com', 'stackoverflow.com', 'duckduckgo.com', 'proton.me'
 ];
 
+// Fuente unica del pool de dominios base usados por los senuelos.
+const DECOY_BASE_DOMAINS = new Set([...ACADEMIC_DOMAINS, ...POPULAR_DOMAINS].map((d) => String(d).toLowerCase()));
+
+function isKnownDecoyBase(base) {
+    const normalized = String(base || '').trim().replace(/\.$/, '').toLowerCase();
+    return Boolean(normalized) && DECOY_BASE_DOMAINS.has(normalized);
+}
+
 let state = ONCE ? 'probe' : 'starting';
 let queryCount = 0;
 let successes = 0;
@@ -404,5 +412,7 @@ module.exports = {
     parseArgs,
     pickRandomDomain,
     pickRealisticDelayMs,
-    buildDecoyQueryName
+    buildDecoyQueryName,
+    DECOY_BASE_DOMAINS,
+    isKnownDecoyBase
 };

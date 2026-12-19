@@ -333,29 +333,28 @@ function Invoke-AnalyzerCycle {
 
     $repairs = New-Object System.Collections.Generic.List[string]
     $bridgeFailures = if ($bridgeRequired -and -not $bridgeHealthy) { $prevBridgeFailures + 1 } else { 0 }
-    # A5: las reparaciones comparten Global\FortressWatchdog (orden primero) y
-    # Global\FortressStateLock con watchdog/failsafe para no contradecir cambios.
+    # A5 (Fase 4b): el analyzer usa su propio mutex Global\FortressAnalyzer y
+    # despues Global\FortressStateLock. Nunca el mutex del daemon watchdog, que
+    # se retiene durante toda su vida (bloquearia toda reparacion).
     $repairLockError = ''
-    $analyzerWatchdogMutex = $null
     $analyzerStateLockHeld = $false
     if ($Repair) {
         try {
-            if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
-                $analyzerWatchdogMutex = New-FortressSharedMutex -Name 'Global\FortressWatchdog'
-                $wdGot = $false
-                try { $wdGot = $analyzerWatchdogMutex.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $wdGot = $true } catch { $wdGot = $false }
-                if (-not $wdGot) {
-                    try { $analyzerWatchdogMutex.Dispose() } catch { }
-                    $analyzerWatchdogMutex = $null
-                    $repairLockError = 'watchdog-busy'
-                }
+            $analyzerGot = $false
+            if (Get-Command Enter-FortressAnalyzerLock -ErrorAction SilentlyContinue) {
+                $analyzerGot = [bool](Enter-FortressAnalyzerLock -TimeoutMs 15000)
             }
-            if ((-not $repairLockError) -and (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) {
+            if (-not $analyzerGot) {
+                $repairLockError = 'analyzer-busy'
+            } elseif (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
                 $analyzerStateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
                 if (-not $analyzerStateLockHeld) { $repairLockError = 'state-lock-busy' }
+            } else {
+                $repairLockError = 'state-lock-missing'
             }
         } catch { $repairLockError = 'lock-error' }
     }
+    try {
     if ($Repair -and (-not $repairLockError)) {
         if ($badDns.Count -gt 0) {
             $n = Set-SystemDnsLoopback -Adapters $adapters
@@ -421,11 +420,9 @@ function Invoke-AnalyzerCycle {
             Clear-DnsClientCache -ErrorAction SilentlyContinue
         }
     }
-    if ($analyzerStateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
-    if ($analyzerWatchdogMutex) {
-        try { $analyzerWatchdogMutex.ReleaseMutex() } catch { }
-        try { $analyzerWatchdogMutex.Dispose() } catch { }
-        $analyzerWatchdogMutex = $null
+    } finally {
+        if ($analyzerStateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+        if ($Repair -and (Get-Command Exit-FortressAnalyzerLock -ErrorAction SilentlyContinue)) { Exit-FortressAnalyzerLock }
     }
     if ($repairLockError) { Write-AnalyzerLog 'WARN' ('Reparacion omitida por concurrencia: ' + $repairLockError) }
 
