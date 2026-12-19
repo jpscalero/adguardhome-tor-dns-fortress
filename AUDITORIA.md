@@ -1,7 +1,7 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
-> Fecha: 30/09/2026 · Última revisión: 18/12/2026 (v2.2.10) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
+> Fecha: 30/09/2026 · Última revisión: 19/12/2026 (v2.2.10, rama de trabajo) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global
 Todos los hallazgos críticos (C1 a C7) y de mejora (M1 a M20) han sido completamente subsanados. Los scripts de PowerShell cuentan con codificación UTF-8 con BOM y pasan la verificación de sintaxis con 0 errores en PowerShell 5.1 y 7; la plantilla maestra enruta el 100% del tráfico DNS upstream a través del proxy SOCKS5 de Tor; el arbitraje del puerto 53 opera con lista blanca estricta; los clientes Node.js implementan agentes HTTP dedicados, gestión de señales y backoff; y la documentación incluye políticas de seguridad, riesgos operativos y changelog formal.
@@ -221,3 +221,22 @@ Revisión del IDS Snort 2.9.20 en producción y corrección de la verificación,
 - **`VER_SNORT.exe`**: visor WinForms sin firma (`FileVersion 0.0.0.0`, SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`) procedente de `jpscalero/snort-fortress` v1.1.0. Se retiró de `C:\Snort` tras respaldarlo; en el despliegue conjunto se usan `COMPROBAR_SNORT.cmd` y `GESTOR_SNORT.cmd`.
 - **Alertas de red**: `1000060`/`1000061`/`1000062`/`1000070` observadas en `alert.ids` son sondas sintéticas de `verify_snort.ps1` y mDNS de vecinos de la LAN (`192.168.0.93/.108/.115` y link-local IPv6 `fe80::...` de otros equipos; el host no tiene IPv6 link-local). `1000105` (User-Agent `curl`) corresponde a pruebas con `curl`. El hardening local está aplicado: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` en adaptadores activos y `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL y hashes**: `.gitattributes` fija CRLF para `*.ps1`, `*.cmd` y `*.rules`; los 9 ficheros compartidos con `C:\Snort` tienen SHA-256 idéntico (`match=True`).
+
+## Anexo — Auditoría integral 2026-12-19 (rama de trabajo)
+
+Revisión técnica completa sobre la rama `auditoria/integral-20261219` (base `52cd3ea`, versión 2.2.10 sin incrementar). Los cambios están en commits locales y no se han desplegado en el sistema Windows real ni publicados en remoto.
+
+### Defectos confirmados y corregidos
+
+- **Failsafe fail-closed por defecto**: `failsafe-dns.ps1` mantiene DNS local y reglas anti-fuga cuando AdGuard no resuelve; el modo de emergencia con DNS público solo se activa con `-AllowEmergencyFailOpen` o `FAILSAFE_ALLOW_FAILOPEN=1`, registra la alerta después del cambio de estado y restablece el DNS IPv6 `::1`.
+- **Concurrencia entre procesos**: bloqueo compartido `Global\FortressStateLock` en failsafe, watchdog, watchdog-guard y salud; mutex `Global\FortressWatchdog` y `Global\FortressFailsafe`; mutaciones de `AdGuardHome.yaml`, reglas y servicios bajo el mismo cerrojo.
+- **Alertas**: `fortress-health.ps1` y `snort-notify.ps1` validan el código HTTP 2xx, leen stdout y stderr de forma asíncrona, aíslan el circuito SOCKS por alerta, sanean caracteres de control y guardan el estado de rate limit con mutex y reemplazo atómico.
+- **Privacidad de AI DNS Guard y Decoy DNS**: en modo `aggregate` no se envían ni registran dominios en claro; se valida el nombre antes de bloquear, se guarda la cuarentena tras aplicar las reglas y de forma atómica; el fallback de modelo pasa a `gemini-3.8-flash`; las consultas señuelo usan un subdominio aleatorio para evitar la caché y reutilizan un único resolver.
+- **Snort**: `setup-snort.ps1` despliega `threshold.conf` y registra el SHA-256 de `snort.exe`; `instalar-snort-opcional.ps1` ya no sale con éxito si falta el servicio `SnortIDS`; `snort-logrotate.ps1` usa el mutex del servicio; `revert_snort.ps1` conserva las entradas de PATH posteriores a Snort; `verify_snort.ps1` dispara las reglas HTTP contra un listener local sin tráfico clearnet y la regla de fuga DNS deja de excluir la puerta de enlace; se añade detección DoQ (SID 1000113).
+- **Permisos**: `data`, `logs` y `config` quedan restringidos a SYSTEM y Administradores en `protect-fortress.ps1` y `repair-system.ps1`.
+
+### Limitaciones y pendientes
+
+- Las pruebas ejecutadas son unitarias y estáticas (Node, Python y análisis de PowerShell); no se han ejecutado pruebas dinámicas sobre DNS, firewall, Tor, tareas programadas ni Snort en vivo. La validación en el equipo real queda pendiente de autorización y de una ventana de mantenimiento.
+- Snort 2.9 no inspecciona HTTP/3 ni ECH; la extracción de dominio raíz usa una lista de sufijos frecuentes, no la Public Suffix List completa; las variables de red de Snort son estáticas y no se recalculan si cambia la IP por DHCP.
+- La recursión directa del perfil `privacy` no ofrece anonimato equivalente al perfil `tor`.

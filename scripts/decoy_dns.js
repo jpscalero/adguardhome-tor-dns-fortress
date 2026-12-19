@@ -91,6 +91,7 @@ let sleepTimer = null;
 let sleepResolve = null;
 let keepAliveTimer = null;
 let currentResolver = null;
+let sharedResolver = null;
 const startedAt = new Date().toISOString();
 
 function ensureDir(filePath) {
@@ -190,14 +191,20 @@ function testPort(port, timeoutMs) {
     });
 }
 
+function getSharedResolver(timeoutMs) {
+    if (!sharedResolver) {
+        try {
+            sharedResolver = new dns.Resolver({ timeout: Math.min(timeoutMs, 5000), tries: 1 });
+        } catch (err) {
+            sharedResolver = new dns.Resolver();
+        }
+    }
+    return sharedResolver;
+}
+
 function resolveWithTimeout(domain, timeoutMs) {
     return new Promise((resolve) => {
-        let resolver;
-        try {
-            resolver = new dns.Resolver({ timeout: Math.min(timeoutMs, 5000), tries: 1 });
-        } catch (err) {
-            resolver = new dns.Resolver();
-        }
+        const resolver = getSharedResolver(timeoutMs);
         currentResolver = resolver;
         const resolverServer = AGH_PORT === 53 ? AGH_HOST : (AGH_HOST + ':' + AGH_PORT);
         resolver.setServers([resolverServer]);
@@ -206,7 +213,7 @@ function resolveWithTimeout(domain, timeoutMs) {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
-            if (currentResolver === resolver) currentResolver = null;
+            if (currentResolver === resolver) currentResolver = resolver;
             resolve(result);
         };
         const timer = setTimeout(() => {
@@ -233,6 +240,17 @@ function pickRandomDomain() {
     const useAcademic = crypto.randomInt(0, 100) < 70;
     const pool = useAcademic ? ACADEMIC_DOMAINS : POPULAR_DOMAINS;
     return pool[crypto.randomInt(0, pool.length)];
+}
+
+// Cada consulta senuelo usa un subdominio aleatorio bajo un dominio conocido:
+// evita que AdGuard responda desde cache y que la consulta no llegue nunca al
+// upstream (la cache anulaba el ruido real de privacidad).
+function buildDecoyQueryName(domain) {
+    const base = String(domain || '').trim().replace(/\.$/, '').toLowerCase();
+    if (!base || !base.includes('.')) return base;
+    const label = 'd' + crypto.randomBytes(5).toString('hex');
+    const candidate = label + '.' + base;
+    return candidate.length <= 253 ? candidate : base;
 }
 
 function pickRealisticDelayMs(minMs = MIN_DELAY_MS, maxMs = MAX_DELAY_MS) {
@@ -301,7 +319,7 @@ async function runOnce(domain) {
 async function mainLoop() {
     if (!(await ensureReady())) return;
     while (!stopping) {
-        const domain = pickRandomDomain();
+        const domain = buildDecoyQueryName(pickRandomDomain());
         await runOnce(domain);
 
         let delayMs;
@@ -341,7 +359,7 @@ function shutdown(signal) {
     writeStatus();
     log(`Deteniendo por ${signal}.`);
     try {
-        if (currentResolver) currentResolver.cancel();
+        if (sharedResolver) sharedResolver.cancel();
     } catch (err) { /* ya cerrado */ }
     wakeSleep();
     setTimeout(() => process.exit(0), 100);
@@ -383,5 +401,6 @@ if (require.main === module) {
 module.exports = {
     parseArgs,
     pickRandomDomain,
-    pickRealisticDelayMs
+    pickRealisticDelayMs,
+    buildDecoyQueryName
 };

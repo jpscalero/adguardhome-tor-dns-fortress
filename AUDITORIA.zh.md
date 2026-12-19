@@ -223,3 +223,22 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **`VER_SNORT.exe`**：来自 `jpscalero/snort-fortress` v1.1.0 的未签名 WinForms 查看器（`FileVersion 0.0.0.0`，SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`）已备份并从 `C:\Snort` 移除；联合部署使用 `COMPROBAR_SNORT.cmd` 和 `GESTOR_SNORT.cmd`，Snort 规则覆盖端口 42、4444 与 5336。
 - **网络警报**: `1000060` / `1000061` / `1000062` / `1000070` 观测到 `alert.ids` 是人工合成的 `verify_snort.ps1` 和 mDNS 来自局域网邻国的`192.168.0.93/.108/.115` 和链接本地IPv6 `fe80::...` 其他设备)。 主机没有IPv6 Link-local). `1000105` (用户代理) `curl`与测试对应 `curl`。 。 。 。 应用本地硬化: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` 在活动适配器和 `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL和哈谢斯**: `.gitattributes` 设定 CRLF 用于 `*.ps1`, `*.cmd` 和 `*.rules` 共享的9份文件 `C:\Snort` 具有相同的SHA-256(`match=True`).
+
+## 附录 — 2026-12-19 综合审计（工作分支）
+
+在分支 `auditoria/integral-20261219` 上完成全面技术审查（基线 `52cd3ea`，版本 2.2.10 未变更）。更改位于本地提交中，尚未部署到真实 Windows 系统，也未推送到远程。
+
+### 已确认并修复的缺陷
+
+- **默认 fail-closed 的 failsafe**：`failsafe-dns.ps1` 在 AdGuard 无法解析时保留本地 DNS 和防泄漏规则；带公共 DNS 的紧急模式仅在 `-AllowEmergencyFailOpen` 或 `FAILSAFE_ALLOW_FAILOPEN=1` 时启用，在状态变更后发送告警并重置 IPv6 DNS `::1`。
+- **跨进程并发**：在 failsafe、watchdog、watchdog-guard 和 health 中共享 `Global\FortressStateLock`；使用 `Global\FortressWatchdog` 和 `Global\FortressFailsafe` 互斥锁；`AdGuardHome.yaml`、规则和服务的修改均在同一锁下进行。
+- **告警**：`fortress-health.ps1` 和 `snort-notify.ps1` 校验 HTTP 2xx 状态码，异步读取 stdout 和 stderr，为每次发送隔离 SOCKS 电路，清理控制字符，并在互斥锁下以原子替换保存限流状态。
+- **AI DNS Guard 与 Decoy DNS**：在 `aggregate` 模式下不会以明文发送或记录域名；封禁前校验域名，规则应用后再以原子方式保存隔离区；备用模型改为 `gemini-3.8-flash`；诱饵查询使用随机子域绕过缓存并复用单一解析器。
+- **Snort**：`setup-snort.ps1` 部署 `threshold.conf` 并记录 `snort.exe` 的 SHA-256；缺少 `SnortIDS` 服务时 `instalar-snort-opcional.ps1` 不再成功退出；`snort-logrotate.ps1` 使用服务互斥锁；`revert_snort.ps1` 保留之后添加的 PATH 项；`verify_snort.ps1` 通过本地监听器测试 HTTP 规则而无需外网流量；DNS 泄漏规则不再排除网关；新增 DoQ 规则 1000113。
+- **权限**：`protect-fortress.ps1` 和 `repair-system.ps1` 将 `data`、`logs` 和 `config` 限制为 SYSTEM 和 Administrators。
+
+### 限制与待办事项
+
+- 已执行的测试为单元测试和静态检查（Node、Python 和 PowerShell 分析）；未对 DNS、防火墙、Tor、计划任务或实时 Snort 执行动态测试。真实机器上的验证需要授权和维护窗口。
+- Snort 2.9 不检查 HTTP/3 和 ECH；apex 提取使用常见后缀列表而非完整 Public Suffix List；Snort 网络变量为静态值，DHCP 更改 IP 时不会重新计算。
+- `privacy` 配置文件的直接递归不提供与 `tor` 配置文件同等的匿名性。

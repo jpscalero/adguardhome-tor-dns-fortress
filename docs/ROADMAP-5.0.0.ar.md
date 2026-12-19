@@ -1,17 +1,17 @@
-# درجة الماجستير في خريطة الطريق: 2.2.4 → 5.0.0
+# درجة الماجستير في خريطة الطريق: 2.2.10 → 5.0.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
 > **المبدأ التوجيهي:**لا تُنشر أي نسخة حتى الآن أو بواسطة مادة التجميل كل مرحلة من مراحل التطور إلا على أنها**كل شيء** معايير إنتاجها قد أُمتمت إلى شركة CI وشركة Suite الفعلية`scripts/test_fortress.ps1`التحقق، دون التضحية بالاستقرار أو الوعد بضمانات كاذبة [docs/LIMITS.md](LIMITS.ar.md).
 
-## الحالة الراهنة`2.2.4` قاعدة الإنتاج)
+## الحالة الراهنة`2.2.10` قاعدة الإنتاج)
 
 The current core currently resolves the DNS plane with verified guarantees:
 
 -  **DNS مدرعة `tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` ساعة واحدة `statistics` 24 (ح) متصلة بالجسر `doh-tor-bridge.js` (`User-Agent` التقاعد *EDNS0 paving* RFC 8467 at 128 B, RFC 1929 rotation `IsolateSOCKSAuth` الدعم المقدم من المجموعة الأساسية 9 + السحابة **Unbound التقاعد** (`127.0.0.1:5335` مضاد للإنكار `private-address:`, `deny-any: yes` قاذفات آلية ودعم لينكس `--unbound-uid`).
 -  **رصد الأسرار**: `CookieAuthentication 1` مطلوبة في تور `ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600` - التشفير DPAPI `LocalMachine` في `config/.env` (`protect-env-secrets.ps1`)، حصار مضاد للتجاوزات(DoT `853/TCP` دوك `853/UDP`, mDNS `5353` IPS DoH في `443` (كروم) / (إدج) / (براف)/ DoH أو يُوجّهُ ويب آر تي سي، مَرْكُونُ بدون نظرة غير آمنة `PATH` وحاويات دوكر المكدسة `USER tor`, `cap_drop: ALL`, `read_only`).
 -  **A and a private signage**:مشاورات مع غيميني توحدها تور SOCKS5 (`AI_USE_TOR=1` &quot; Fail- closed &quot;, HMAC (HMAC) `data/checked_domains.json` - حجر صحي مؤقت مع شركة TTL `data/ai_quarantine.json`, `--list-blocked`, `--unblock` معالج القائمة الخارجية `audit-filter-lists.ps1` وتشريد المولدات مع CSPRNG `crypto.randomInt` والتوزيع الثلاثي.
-- **IDS from host and frictionless** Snort 2.9.x Win64 في حالة سلبية (بشكل سلبي)`2.2.3`27 قاعدة `SnortIDS` الخدمة `ntfy` تنبيهات عن طريق البر، والتناوب، وإعادة التحويل) وتركيبها بنقطة ضعف واحدة (`2.2.4`, `INSTALAR-TODO.cmd`- التحميلات الرسمية والمساعدة المقدمة من المنظمة.
+- **IDS from host and frictionless** Snort 2.9.x Win64 في حالة سلبية (بشكل سلبي)`2.2.3`27 قاعدة `SnortIDS` الخدمة `ntfy` تنبيهات عن طريق البر، والتناوب، وإعادة التحويل) وتركيبها بنقطة ضعف واحدة (`2.2.10`, `INSTALAR-TODO.cmd`- التحميلات الرسمية والمساعدة المقدمة من المنظمة.
 - **Supply Chain verified**: All GitHub Actions established by immutable SHA, SLSA Provenance cryptographic atstation Reforms,**CodeQL**JS, AST detection of `[switch]` collisions, Mermaid validator and**Suite 28** checks.
 
 ---
@@ -20,7 +20,7 @@ The current core currently resolves the DNS plane with verified guarantees:
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(الحالية)"] --> V23["v2.3.0<br/>نقطة نهاية Windows +<br/>قابلية مراقبة الاسترجاع"]
+    V22["v2.2.10<br/>DNS+Tor+DPAPI+Snort<br/>(الحالية)"] --> V23["v2.3.0<br/>نقطة نهاية Windows +<br/>قابلية مراقبة الاسترجاع"]
     V23 --> V24["v2.4.0<br/>SBOM + بناء قابل للتكرار +<br/>صندوق CI + اختبار التهيئة"]
     V24 --> V30["v3.0.0<br/>تكافؤ Linux systemd +<br/>AllSigned + HMAC"]
     V30 --> V35["v3.5.0<br/>تجزئة DoH متعددة +<br/>ODoH + ما بعد الكم"]

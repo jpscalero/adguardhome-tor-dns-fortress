@@ -36,9 +36,9 @@ alert tcp any any -> [$LOCAL_IP,127.0.0.1] 22 (msg:"Intento de conexion SSH a ma
 # --- Regla 5: Intento de conexion RDP a la maquina protegida ---
 alert tcp any any -> $LOCAL_IP 3389 (msg:"Intento de conexion RDP"; flags:S,12; classtype:attempted-recon; sid:1000040; rev:3;)
 
-# --- Regla 6: Fuga DNS fuera de AdGuard (excluye 127.0.0.1, router local $GATEWAY_IP e IP local) ---
-alert udp $HOME_NET any -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard"; classtype:policy-violation; sid:1000050; rev:3;)
-alert tcp $HOME_NET any -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard (TCP)"; flags:S,12; classtype:policy-violation; sid:1000051; rev:3;)
+# --- Regla 6: Fuga DNS fuera de AdGuard (excluye 127.0.0.1 e IP local; el router NO se excluye) ---
+alert udp $HOME_NET any -> ![127.0.0.1,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard"; classtype:policy-violation; sid:1000050; rev:4;)
+alert tcp $HOME_NET any -> ![127.0.0.1,$LOCAL_IP] 53 (msg:"Posible fuga DNS fuera de AdGuard (TCP)"; flags:S,12; classtype:policy-violation; sid:1000051; rev:4;)
 
 # --- Regla 7: Trafico de descubrimiento local (mDNS, LLMNR, NBT-NS) ---
 alert udp any any -> any 5353 (msg:"Trafico de descubrimiento local detectado (mDNS)"; classtype:misc-activity; sid:1000060; rev:2;)
@@ -52,6 +52,7 @@ alert tcp any any -> any [80,8080] (msg:"Posible ataque WPAD (wpad.dat)"; conten
 
 # --- Reglas adicionales The Fortress: fuga DoT y acceso a puertos internos ---
 alert tcp $HOME_NET any -> !$HOME_NET 853 (msg:"Posible fuga DNS-over-TLS (puerto 853) fuera de Tor"; flags:S,12; classtype:policy-violation; sid:1000080; rev:2;)
+alert udp $HOME_NET any -> !$HOME_NET 853 (msg:"Posible fuga DNS-over-QUIC (puerto 853 UDP) fuera de Tor"; classtype:policy-violation; sid:1000113; rev:1;)
 alert tcp ![127.0.0.1] any -> $LOCAL_IP [3000,5335,5336,5350,9050,9051] (msg:"Intento de acceso externo a puerto interno de The Fortress"; flags:S,12; classtype:attempted-recon; sid:1000081; rev:2;)
 # --- Reglas 2.2.7 The Fortress: fuerza bruta, escaneos, acceso remoto, protocolos inseguros y descargas ---
 alert tcp any any -> $LOCAL_IP 22 (msg:"Posible fuerza bruta SSH contra maquina protegida"; flags:S,12; detection_filter:track by_src, count 6, seconds 60; classtype:attempted-admin; sid:1000090; rev:1;)

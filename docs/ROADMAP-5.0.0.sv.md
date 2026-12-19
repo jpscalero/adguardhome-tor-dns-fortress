@@ -1,17 +1,17 @@
-# Roadmap Master: DNS 2.2.4 → 5.0
+# Roadmap Master: DNS 2.2.10 → 5.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
 > **vägledande princip:**Ingen version publiceras per dag eller av kosmetika Varje milstolpe framsteg endast som**alla** dess utgångskriterier har automatiserat CI och faktiska Suite (`scripts/test_fortress.ps1`) kontroll, utan att offra stabilitet eller lova falska garantier på [docs/LIMITS.md](LIMITS.sv.md).
 
-## Nuvarande status (`2.2.4` produktionsbas)
+## Nuvarande status (`2.2.10` produktionsbas)
 
 Den nuvarande kärnan löser för närvarande DNS-planet med verifierade garantier:
 
 -  **Försedda DNS (DNS) `tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1 timme RAM, `statistics` 24 h) ansluten till bron `doh-tor-bridge.js` (`User-Agent` Pensionering *EDNS0 Paving* RFC 8467 vid 128 B, RFC 1929 rotation `IsolateSOCKSAuth` Primär Quad9 + Cloudflare backup) eller en **Unbound Pensionering** (`127.0.0.1:5335` Anti-Denying `private-address:`, `deny-any: yes` automatisk brandvägg och Linux stöd `--unbound-uid`).
 -  **Harden övervakning och hemligheter**: `CookieAuthentication 1` krävs vid Tor (`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`), kryptering DPAPI `LocalMachine` in i `config/.env` (`protect-env-secrets.ps1`), anti-bypass blockad DoT `853/TCP` DoQ `853/UDP`, mDNS `5353` och IPS DoH in i `443` Chrome / Edge / Brave / Firefox utan DoH eller direkt WebRTC, pitchers utan osäker uppblick `PATH` och härdade Docker behållare (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **A och en privat skylt**: samråd med Gemini tunelized av Tor SOCKS5 (`AI_USE_TOR=1`, Fail-closed), HMAC (`data/checked_domains.json`), tillfällig karantän med TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), extern lista healer (`audit-filter-lists.ps1`) och lure generator med CSPRNG (`crypto.randomInt`) och triangulär distribution.
-- **IDS från värd och friktionsfri** display: Snort 2.9.x Win64 i passivt läge (`2.2.3`, 27 regler, `SnortIDS` service, `ntfy` varningar via Tor, rotation och omvandling) och installation med ett enda dubbelklick (`2.2.4`, `INSTALAR-TODO.cmd`, officiella nedladdningar och API AdGuard assistans).
+- **IDS från värd och friktionsfri** display: Snort 2.9.x Win64 i passivt läge (`2.2.3`, 27 regler, `SnortIDS` service, `ntfy` varningar via Tor, rotation och omvandling) och installation med ett enda dubbelklick (`2.2.10`, `INSTALAR-TODO.cmd`, officiella nedladdningar och API AdGuard assistans).
 - **Supply Chain verifierad**: All GitHub Actions etablerad av oföränderliga SHA, SLSA Provenance kryptografiska atstation Reforms,**CodeQL**JS, AST detektering av `[switch]` kollisioner, sjöjungfru validator och**Suite 28** kontroller.
 
 ---
@@ -20,7 +20,7 @@ Den nuvarande kärnan löser för närvarande DNS-planet med verifierade garanti
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Aktuell)"] --> V23["v2.3.0<br/>Windows-endpoint +<br/>loopback-observabilitet"]
+    V22["v2.2.10<br/>DNS+Tor+DPAPI+Snort<br/>(Aktuell)"] --> V23["v2.3.0<br/>Windows-endpoint +<br/>loopback-observabilitet"]
     V23 --> V24["v2.4.0<br/>SBOM + reproducerbara byggen +<br/>CI-sandlåda + fuzzing"]
     V24 --> V30["v3.0.0<br/>Linux systemd-paritet +<br/>AllSigned + HMAC"]
     V30 --> V35["v3.5.0<br/>Multi-DoH-sharding +<br/>ODoH + postkvantum"]

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.2.10] - 2026-12-18
 
+### Integral audit 2026-12-19 (work branch, unpublished)
+
+- **Failsafe and concurrency**: fail-closed by default with explicit emergency opt-in (`FAILSAFE_ALLOW_FAILOPEN=0`), alert after the state change, IPv6 `::1` reset, shared `Global\FortressStateLock` and global mutexes in failsafe, watchdog and watchdog-guard.
+- **Alerts and state**: HTTP 2xx validation, asynchronous stdout and stderr reads, per-send SOCKS isolation, header and curl sanitization, and atomic `alert-state.json` writes under a mutex.
+- **AI DNS Guard and Decoy DNS**: domain redaction in logs and aggregate mode, name validation, atomic quarantine after `set_rules`, `gemini-3.8-flash` fallback, correct timestamp ordering, random subdomains in Decoy DNS and a shared resolver.
+- **Snort and permissions**: `threshold.conf` deployed, `snort.exe` SHA-256, installer catch-22 removed, mutex-protected rotation, non-destructive PATH rollback, HTTP verification over loopback without clearnet traffic, DoQ rule 1000113, leak rules without `$GATEWAY_IP` and restricted ACL for `data`, `logs` and `config`.
+- **Documentation**: ROADMAP updated to the 2.2.10 baseline, audit annex in `AUDITORIA.en.md` and known limitations (HTTP/3, ECH, full PSL, static network variables). No version bump and no remote publication.
+
 ### Fixed (close-out audit)
 
 - **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` wrote an empty `Password:` because line 164 still used `$Password` (removed when moving to `-InputFile`). It now uses `$panelSecret`, clears the variable from memory right after writing the file and checks `$LASTEXITCODE` after `icacls` (if the ACL fails, it removes the file and aborts before writing the password).

@@ -44,10 +44,18 @@ L ('Usuario: ' + [Security.Principal.WindowsIdentity]::GetCurrent().Name)
 
 # 1) ACL con SIDs (no depende del idioma de Windows).
 Grant-Acl -Path $dir -Directory -UsersRead
-foreach ($sub in @('data', 'logs', 'node', 'scripts', 'launchers')) {
+foreach ($sub in @('node', 'scripts', 'launchers')) {
     Grant-Acl -Path (Join-Path $dir $sub) -Directory -UsersRead
 }
-Grant-Acl -Path (Join-Path $dir 'config') -Directory
+foreach ($sub in @('config', 'data', 'logs')) {
+    Grant-Acl -Path (Join-Path $dir $sub) -Directory
+    $subDir = Join-Path $dir $sub
+    if (Test-Path -LiteralPath $subDir) {
+        Get-ChildItem -Path $subDir -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+            & icacls.exe $_.FullName /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' /C 2>&1 | Out-Null
+        }
+    }
+}
 foreach ($f in @('AdGuardHome.yaml', 'AdGuardHome.exe', 'AdGuardHome.log', 'watchdog.log',
                  'doh-bridge.log', 'failsafe.log', 'analyzer.log', 'guard.log',
                  'console-utf8.ps1', 'watchdog.ps1', 'fortress-health.ps1',

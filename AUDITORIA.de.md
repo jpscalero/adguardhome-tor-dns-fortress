@@ -221,3 +221,22 @@ Intune / GPO Corporate.
 - **`VER_SNORT.exe`**: Unsigned WinForms (`FileVersion 0.0.0.0`, SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`) von `jpscalero/snort-fortress` v1.1.1.1.. Er zog sich von `C:\Snort` nach seinem Rücken nach oben. `COMPROBAR_SNORT.cmd` und `GESTOR_SNORT.cmd` werden für den gemeinsamen Einsatz verwendet.
 - **Network alarmiert**: `1000060` / `1000061` / `1000062` / `1000070`, die in `alert.ids` beobachtet wurden, sind synthetische Sone von `verify_snort.ps1` und mDNS von LAN-Nachbarn (`192.168.0.93/.108/.115` und Link- lokales IPv6 `fe80::...` von anderen Geräten). Der Host hat keinen IPv6 Link-local. `1000105` (User-Agent `curl`) entspricht Tests mit `curl`. Lokale Härtung wird angewendet: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` in aktiven Adaptern und `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL und Hashes**: `.gitattributes` legt CRLF für `*.ps1`, `*.cmd` und `*.rules` fest Die 9 Dateien, die mit `C:\Snort` geteilt werden, haben identische SHA-256 (`match=True`).
+
+## Anhang — Integrale Audit 2026-12-19 (Arbeitszweig)
+
+Vollständige technische Prüfung auf dem Zweig `auditoria/integral-20261219` (Basis `52cd3ea`, Version 2.2.10 unverändert). Die Änderungen liegen in lokalen Commits und wurden weder auf dem realen Windows-System bereitgestellt noch remote veröffentlicht.
+
+### Bestätigte und behobene Defekte
+
+- **Failsafe standardmäßig fail-closed**: `failsafe-dns.ps1` behält lokales DNS und Anti-Leak-Regeln, wenn AdGuard nicht auflöst; der Notfallmodus mit öffentlichem DNS startet nur mit `-AllowEmergencyFailOpen` oder `FAILSAFE_ALLOW_FAILOPEN=1`, protokolliert die Warnung nach der Zustandsänderung und setzt IPv6-DNS `::1` zurück.
+- **Prozessübergreifende Nebenläufigkeit**: gemeinsames `Global\FortressStateLock` in Failsafe, Watchdog, Watchdog-Guard und Health; Mutexe `Global\FortressWatchdog` und `Global\FortressFailsafe`; Änderungen an `AdGuardHome.yaml`, Regeln und Diensten unter demselben Schloss.
+- **Warnmeldungen**: `fortress-health.ps1` und `snort-notify.ps1` prüfen den HTTP-2xx-Code, lesen stdout und stderr asynchron, isolieren den SOCKS-Kreis pro Warnung, bereinigen Steuerzeichen und speichern den Rate-Limit-Zustand mit Mutex und atomarem Ersatz.
+- **AI DNS Guard und Decoy DNS**: im Modus `aggregate` werden keine Domains im Klartext gesendet oder protokolliert; der Name wird vor dem Blockieren validiert, die Quarantäne nach den Regeln atomar gespeichert; das Fallback-Modell ist `gemini-3.8-flash`; Decoy-Abfragen nutzen eine zufällige Subdomain gegen den Cache und einen gemeinsamen Resolver.
+- **Snort**: `setup-snort.ps1` stellt `threshold.conf` bereit und speichert den SHA-256 von `snort.exe`; `instalar-snort-opcional.ps1` endet ohne `SnortIDS`-Dienst nicht mehr erfolgreich; `snort-logrotate.ps1` nutzt den Dienst-Mutex; `revert_snort.ps1` erhält spätere PATH-Einträge; `verify_snort.ps1` prüft HTTP-Regeln gegen einen lokalen Listener ohne Clearnet-Verkehr; die DNS-Leak-Regel schließt das Gateway nicht mehr aus; DoQ-Regel 1000113 ergänzt.
+- **Berechtigungen**: `data`, `logs` und `config` sind in `protect-fortress.ps1` und `repair-system.ps1` auf SYSTEM und Administratoren beschränkt.
+
+### Einschränkungen und offene Punkte
+
+- Die ausgeführten Tests sind Unit- und Statiktests (Node, Python und PowerShell-Analyse); dynamische Tests auf DNS, Firewall, Tor, geplanten Aufgaben oder live Snort wurden nicht ausgeführt. Die Prüfung auf dem realen Gerät wartet auf Freigabe und ein Wartungsfenster.
+- Snort 2.9 prüft HTTP/3 und ECH nicht; die Apex-Extraktion nutzt eine Liste häufiger Endungen, nicht die vollständige Public Suffix List; die Snort-Netzvariablen sind statisch und werden bei DHCP-IP-Wechsel nicht neu berechnet.
+- Direkte Rekursion im Profil `privacy` bietet keine gleichwertige Anonymität wie das Profil `tor`.

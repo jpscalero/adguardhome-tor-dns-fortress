@@ -221,3 +221,22 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **`VER_SNORT.exe`**: Unsigned WinForms`FileVersion 0.0.0.0`SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`من `jpscalero/snort-fortress` v1.1.1.1.1.1. `C:\Snort` بعد ظهره `COMPROBAR_SNORT.cmd` و `GESTOR_SNORT.cmd` وتستخدم للنشر المشترك.
 - **تنبيهات الشبكة**: `1000060` / `1000061` / `1000062` / `1000070` لوحظ في `alert.ids` أبناء اصطناعية `verify_snort.ps1` و mDNS من جيران الشبكة المحلية`192.168.0.93/.108/.115` IPv6 `fe80::...` من معدات أخرى - ليس لدى المضيف أي IPv6 Link-local. `1000105` (User-Agent `curl`تطابق الاختبارات مع `curl`ويطبق التصعيد المحلي: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` in active adaptors and `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL and Hashes**: وتضع `.gitattributes` CRLF ل`*.ps1`, `*.cmd` and `*.rules` The 9 files shared with `C:\Snort` have similar SHA-256 (`match=True`).
+
+## ملحق — التدقيق الشامل 2026-12-19 (فرع العمل)
+
+مراجعة تقنية كاملة على الفرع `auditoria/integral-20261219` (الأساس `52cd3ea`، الإصدار 2.2.10 دون تغيير). التغييرات موجودة في commits محلية ولم تُنشر على نظام Windows الحقيقي ولا على المستودع البعيد.
+
+### العيوب المؤكدة والمصححة
+
+- **Failsafe fail-closed افتراضياً**: يحتفظ `failsafe-dns.ps1` بـ DNS المحلي وقواعد منع التسرب عند تعطل AdGuard؛ لا يعمل وضع الطوارئ مع DNS العام إلا عبر `-AllowEmergencyFailOpen` أو `FAILSAFE_ALLOW_FAILOPEN=1`، ويُرسل التنبيه بعد تغيير الحالة ويستعيد DNS الخاص بـ IPv6 `::1`.
+- **التزامن بين العمليات**: قفل مشترك `Global\FortressStateLock` في failsafe وwatchdog وwatchdog-guard والصحة؛ وmutex `Global\FortressWatchdog` و`Global\FortressFailsafe`؛ وتعديلات `AdGuardHome.yaml` والقواعد والخدمات تحت القفل نفسه.
+- **التنبيهات**: يتحقق `fortress-health.ps1` و`snort-notify.ps1` من رمز HTTP 2xx، ويقرآن stdout وstderr بشكل غير متزامن، ويعزلان دائرة SOCKS لكل تنبيه، وينظفان أحرف التحكم، ويحفظان حالة rate limit تحت mutex وباستبدال ذري.
+- **خصوصية AI DNS Guard وDecoy DNS**: في وضع `aggregate` لا تُرسل النطاقات ولا تُسجل نصاً صريحاً؛ يُتحقق من الاسم قبل الحظر، وتُحفظ الحجر الصحي بعد تطبيق القواعد وبشكل ذري؛ نموذج الاحتياطي `gemini-3.8-flash`؛ استعلامات Decoy تستخدم نطاقاً فرعياً عشوائياً لتجاوز الذاكرة المؤقتة ومُحللاً مشتركاً.
+- **Snort**: ينشر `setup-snort.ps1` ملف `threshold.conf` ويسجل SHA-256 لـ `snort.exe`؛ لم يعد `instalar-snort-opcional.ps1` يخرج بنجاح عند غياب خدمة `SnortIDS`؛ يستخدم `snort-logrotate.ps1` mutex الخدمة؛ يحافظ `revert_snort.ps1` على إدخالات PATH اللاحقة؛ يختبر `verify_snort.ps1` قواعد HTTP على مستمع محلي دون حركة clearnet؛ قاعدة تسرب DNS لا تستثني البوابة؛ وتُضاف قاعدة DoQ 1000113.
+- **الصلاحيات**: تقييد `data` و`logs` و`config` على SYSTEM والمسؤولين في `protect-fortress.ps1` و`repair-system.ps1`.
+
+### القيود والمهام المعلقة
+
+- الاختبارات المنفذة وحدوية وثابتة (Node وPython وتحليل PowerShell)؛ لم تُنفذ اختبارات ديناميكية على DNS أو الجدار الناري أو Tor أو المهام المجدولة أو Snort المباشر. التحقق على الجهاز الحقيقي بانتظار التفويض ونافذة صيانة.
+- لا يفحص Snort 2.9 بروتوكولي HTTP/3 وECH؛ استخراج النطاق الجذر يستخدم قائمة لاحقات شائعة وليس Public Suffix List كاملة؛ متغيرات شبكة Snort ثابتة ولا تُعاد حسابها عند تغير IP عبر DHCP.
+- الاستدعاء المباشر في ملف `privacy` لا يوفر إخفاء هوية مكافئاً لملف `tor`.

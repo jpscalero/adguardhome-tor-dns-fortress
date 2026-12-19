@@ -43,3 +43,6 @@ event_filter gen_id 1, sig_id 1000109, type limit, track by_src, count 1, second
 event_filter gen_id 1, sig_id 1000110, type limit, track by_src, count 1, seconds 120
 event_filter gen_id 1, sig_id 1000111, type limit, track by_src, count 1, seconds 120
 event_filter gen_id 1, sig_id 1000112, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000113, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000050, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000051, type limit, track by_src, count 1, seconds 120

@@ -9,8 +9,9 @@
       - AdGuard responde y ADEMAS resuelve nombres reales -> restaura MODO FORTALEZA
         (DNS 127.0.0.1 + reglas de bloqueo activas).
       - AdGuard NO responde o responde pero NO resuelve (puente DoH/Tor caido) ->
-        MODO EMERGENCIA: apaga las reglas anti-fuga y pone DNS publico para no
-        dejar el equipo sin Internet.
+        MODO FAIL-CLOSED por defecto: mantiene DNS 127.0.0.1/::1 y reglas
+        anti-fuga. El MODO EMERGENCIA (DNS publico + reglas desactivadas) solo
+        se activa con -AllowEmergencyFailOpen o FAILSAFE_ALLOW_FAILOPEN=1.
 
     Si AdGuard responde, restaura IPv4 127.0.0.1 en todos los adaptadores
     fisicos presentes, incluida Wi-Fi, aunque DHCP haya puesto un DNS publico:
@@ -54,7 +55,8 @@ param(
     [int]$ProbeDelaySeconds = 2,
     [switch]$Trace,
     [switch]$DryRun,
-    [switch]$Restore
+    [switch]$Restore,
+    [switch]$AllowEmergencyFailOpen
 )
 
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
@@ -73,6 +75,20 @@ if (-not $AdGuardDir) {
 }
 if (-not $LogFile) {
     $LogFile = Join-Path $AdGuardDir 'failsafe.log'
+}
+
+# Fail-open solo por decision explicita (switch, variable de entorno o .env).
+# En tor/censorship/privacy una averia nunca debe degradar a DNS publico sola.
+$script:FailOpenAllowed = $AllowEmergencyFailOpen.IsPresent
+if (-not $script:FailOpenAllowed -and $env:FAILSAFE_ALLOW_FAILOPEN -match '^(1|true|yes)$') { $script:FailOpenAllowed = $true }
+if (-not $script:FailOpenAllowed -and (Get-Command Get-FortressEnvValue -ErrorAction SilentlyContinue)) {
+    try {
+        $failsafeEnvPath = Join-Path $AdGuardDir 'config\.env'
+        if (Test-Path $failsafeEnvPath) {
+            $failsafeEnvValue = Get-FortressEnvValue -Text ([System.IO.File]::ReadAllText($failsafeEnvPath)) -Key 'FAILSAFE_ALLOW_FAILOPEN'
+            if ($failsafeEnvValue -match '^(1|true|yes)$') { $script:FailOpenAllowed = $true }
+        }
+    } catch { $null = $_ }
 }
 
 $FortressRules = @(
@@ -307,18 +323,23 @@ function Set-SystemDns {
             continue
         }
 
-        # Emergencia: solo cambia IPv4 si estaba apuntando a la fortaleza.
-        if (-not $isFortressV4) {
-            if ($Trace) { Write-FailsafeLog ("{0}: DNS {1} ajeno a la fortaleza; no se toca" -f $alias, ($currentV4 -join ',')) }
+        # Emergencia (solo con opt-in): cambia adaptadores que apuntaban a la fortaleza.
+        if ((-not $isFortressV4) -and (-not $isFortressV6)) {
+            if ($Trace) { Write-FailsafeLog ("{0}: DNS {1}/{2} ajeno a la fortaleza; no se toca" -f $alias, ($currentV4 -join ','), ($currentV6 -join ',')) }
             continue
         }
         if ($DryRun) {
-            Write-FailsafeLog ("DRY-RUN: {0} DNS -> {1}" -f $alias, ($ServersV4 -join ','))
+            Write-FailsafeLog ("DRY-RUN: {0} DNS -> {1} (IPv6 ::1 -> automatico)" -f $alias, ($ServersV4 -join ','))
             continue
         }
-        Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $ServersV4 -ErrorAction SilentlyContinue
+        if ($isFortressV6 -and (-not $ipv6Disabled)) {
+            Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -ErrorAction SilentlyContinue
+        }
+        if (@($ServersV4).Count -gt 0) {
+            Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $ServersV4 -ErrorAction SilentlyContinue
+        }
         $changed++
-        if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1}" -f $alias, ($ServersV4 -join ',')) }
+        if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1} (IPv6 automatico si era ::1)" -f $alias, ($ServersV4 -join ',')) }
     }
     return $changed
 }
@@ -339,8 +360,9 @@ function Reset-SystemDns {
 # Ejecucion (con exclusion mutua para evitar condiciones de carrera)
 # ---------------------------------------------------------------------------
 
-$failsafeMutex = New-Object System.Threading.Mutex($false, 'Local\FortressFailsafe')
+$failsafeMutex = New-Object System.Threading.Mutex($false, 'Global\FortressFailsafe')
 $failsafeMutexAcquired = $false
+$stateLockHeld = $false
 try {
     try {
         $failsafeMutexAcquired = $failsafeMutex.WaitOne(0)
@@ -351,6 +373,14 @@ try {
     }
     if (-not $failsafeMutexAcquired -and -not $Restore -and -not $DryRun) {
         exit 0
+    }
+
+    if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+        $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000
+        if (-not $stateLockHeld) {
+            Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; se omite este ciclo.'
+            exit 0
+        }
     }
 
     if ($Restore) {
@@ -422,16 +452,25 @@ try {
         if ((-not $DryRun) -and ($dnsChanged -gt 0)) { Clear-DnsClientCache }
         exit 0
     }
-    Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no resuelve; DNS publico y reglas anti-fuga desactivadas'
-    if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
-        [void](Send-FortressAlert -Code 'FAILSAFE_EMERGENCY' -Level 'ERROR' -Message 'AdGuard no resuelve; DNS publico activo y reglas anti-fuga desactivadas.' -AdGuardDir $AdGuardDir)
+    if (-not $script:FailOpenAllowed) {
+        Write-FailsafeLog 'MODO FAIL-CLOSED: AdGuard no resuelve; se mantienen DNS local (127.0.0.1/::1) y reglas anti-fuga. No se usa DNS publico.'
+        if (-not $DryRun) { Clear-DnsClientCache }
+        if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+            [void](Send-FortressAlert -Code 'FAILSAFE_FAILCLOSED' -Level 'CRITICAL' -Message 'AdGuard no resuelve; modo FAIL-CLOSED activo (sin fallback a DNS publico).' -AdGuardDir $AdGuardDir)
+        }
+        exit 0
     }
+    Write-FailsafeLog 'MODO EMERGENCIA (opt-in): AdGuard no resuelve; DNS publico y reglas anti-fuga desactivadas'
     Set-FortressRules $false
     [void](Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @())
     if (-not $DryRun) { Clear-DnsClientCache }
     Write-FailsafeLog ("MODO EMERGENCIA activo (DNS {0})" -f ($FallbackServers -join ','))
+    if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+        [void](Send-FortressAlert -Code 'FAILSAFE_EMERGENCY' -Level 'ERROR' -Message 'AdGuard no resuelve; modo emergencia opt-in activo (DNS publico, reglas anti-fuga desactivadas).' -AdGuardDir $AdGuardDir)
+    }
     exit 0
 } finally {
+    if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
     if ($failsafeMutexAcquired) { try { $failsafeMutex.ReleaseMutex() } catch { } }
     $failsafeMutex.Dispose()
 }

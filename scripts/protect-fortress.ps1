@@ -178,10 +178,20 @@ if (-not $DryRun) {
 }
 
 Set-RestrictedAcl -Path $TargetDir -UsersRead
-foreach ($dir in @('scripts', 'launchers', 'node', 'data', 'logs')) {
+foreach ($dir in @('scripts', 'launchers', 'node')) {
     Set-RestrictedAcl -Path (Join-Path $TargetDir $dir) -UsersRead
 }
-Set-RestrictedAcl -Path (Join-Path $TargetDir 'config')
+# config, data y logs contienen secretos, dominios consultados y colas:
+# solo SYSTEM y Administradores; los usuarios estandar no necesitan leerlos.
+foreach ($dir in @('config', 'data', 'logs')) {
+    $fullDir = Join-Path $TargetDir $dir
+    Set-RestrictedAcl -Path $fullDir
+    if ((-not $DryRun) -and (Test-Path -LiteralPath $fullDir)) {
+        Get-ChildItem -Path $fullDir -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+            & icacls $_.FullName /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' 2>&1 | Out-Null
+        }
+    }
+}
 
 $protectedFiles = @(Get-ChildItem -Path $TargetDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.ps1', '.cmd', '.vbs', '.js') })
 foreach ($file in $protectedFiles) {

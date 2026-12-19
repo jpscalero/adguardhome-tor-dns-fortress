@@ -417,7 +417,8 @@ function Test-TorSocksUp {
 function ConvertTo-CurlQuoted {
     param([string]$Value)
     if ($null -eq $Value) { return '""' }
-    return ('"' + ($Value -replace '\\', '\\\\' -replace '"', '\"') + '"')
+    $clean = ($Value -replace '[\x00-\x1F\x7F]', ' ')
+    return ('"' + ($clean -replace '\\', '\\\\' -replace '"', '\"') + '"')
 }
 
 function Invoke-NtfyTorPush {
@@ -464,7 +465,8 @@ function Invoke-NtfyTorPush {
             '--max-time', [string]$MaxTimeSeconds,
             '--connect-timeout', [string]$ConnectTimeoutSeconds,
             '-K', $cfgFile,
-            '--data-binary', '@-'
+            '--data-binary', '@-',
+            '-w', "`n%{http_code}"
         )
         if ($IsolationUser) {
             $argList += @('--proxy-user', ($IsolationUser + ':isolate'))
@@ -485,20 +487,34 @@ function Invoke-NtfyTorPush {
         $bytes = $utf8NoBom.GetBytes($Body)
         $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $proc.StandardInput.Close()
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
         $exited = $proc.WaitForExit(($MaxTimeSeconds + 3) * 1000)
         if (-not $exited) {
             try { $proc.Kill() } catch { $null = $_ }
+            try { [void]$proc.WaitForExit(2000) } catch { $null = $_ }
             return [pscustomobject]@{ Sent = $false; Error = 'curl-timeout-local' }
         }
         $out = ''
         $err = ''
-        try { $out = $proc.StandardOutput.ReadToEnd() } catch { $null = $_ }
-        try { $err = $proc.StandardError.ReadToEnd() } catch { $null = $_ }
-        if ($proc.ExitCode -eq 0 -and $out -match '"id"\s*:') {
+        try { $out = $outTask.Result } catch { $null = $_ }
+        try { $err = $errTask.Result } catch { $null = $_ }
+        $httpCode = 0
+        $bodyOut = $out
+        $lastNl = $out.LastIndexOf("`n")
+        if ($lastNl -ge 0) {
+            $codeText = $out.Substring($lastNl + 1).Trim()
+            [void][int]::TryParse($codeText, [ref]$httpCode)
+            $bodyOut = $out.Substring(0, $lastNl)
+        }
+        if ($proc.ExitCode -eq 0 -and $httpCode -ge 200 -and $httpCode -lt 300 -and $bodyOut -match '"id"\s*:') {
             return [pscustomobject]@{ Sent = $true; Error = $null }
         }
         $errShort = ($err -replace '[\r\n]+', ' ').Trim()
         if ($errShort.Length -gt 160) { $errShort = $errShort.Substring(0, 160) }
+        if ($proc.ExitCode -eq 0 -and $httpCode -gt 0) {
+            return [pscustomobject]@{ Sent = $false; Error = ('http-' + $httpCode) }
+        }
         return [pscustomobject]@{ Sent = $false; Error = ("curl-exit-$($proc.ExitCode)" + $(if ($errShort) { ': ' + $errShort } else { '' })) }
     } catch {
         return [pscustomobject]@{ Sent = $false; Error = ('curl-exception-' + $_.Exception.GetType().Name) }

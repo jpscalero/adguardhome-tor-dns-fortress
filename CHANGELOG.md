@@ -8,6 +8,14 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ## [2.2.10] - 2026-12-18
 
+### Auditoría integral 2026-12-19 (rama de trabajo, sin publicar)
+
+- **Failsafe y concurrencia**: fail-closed por defecto con opt-in explícito para emergencia (`FAILSAFE_ALLOW_FAILOPEN=0`), alerta tras el cambio de estado, reset de IPv6 `::1`, cerrojo compartido `Global\FortressStateLock` y mutex globales en failsafe, watchdog y watchdog-guard.
+- **Alertas y estado**: validación HTTP 2xx, lectura asíncrona de stdout y stderr, aislamiento SOCKS por envío, saneo de cabeceras y curl, y escritura atómica de `alert-state.json` bajo mutex.
+- **AI DNS Guard y Decoy DNS**: redacción de dominios en logs y modo aggregate, validación de nombres, cuarentena atómica tras `set_rules`, fallback `gemini-3.8-flash`, orden correcto de timestamps, subdominios aleatorios en Decoy DNS y resolver compartido.
+- **Snort y permisos**: `threshold.conf` desplegado, SHA-256 de `snort.exe`, instalador sin catch-22, rotación con mutex, reversión de PATH no destructiva, verificación HTTP por loopback sin tráfico clearnet, regla DoQ 1000113, reglas de fuga sin `$GATEWAY_IP` y ACL de `data`, `logs` y `config` restringida.
+- **Documentación**: ROADMAP actualizado a la base 2.2.10, anexo de auditoría en `AUDITORIA.md` y limitaciones conocidas (HTTP/3, ECH, PSL completa, variables de red estáticas). Sin cambios de versión ni publicación remota.
+
 ### Corregido (auditoría de cierre)
 
 - **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` escribía `Password:` vacío porque la línea 164 seguía usando `$Password` (eliminada al migrar a `-InputFile`). Ahora usa `$panelSecret`, limpia la variable en memoria justo después de escribir el fichero y comprueba `$LASTEXITCODE` tras `icacls` (si falla la ACL, borra el fichero y aborta antes de escribir la contraseña).

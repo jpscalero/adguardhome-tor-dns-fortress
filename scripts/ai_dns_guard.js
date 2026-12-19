@@ -124,10 +124,13 @@ const AGH_USER = env.ADGUARD_USERNAME || process.env.ADGUARD_USERNAME || 'admin'
 const AGH_PASS = resolveEnvSecret(env.ADGUARD_PASSWORD || process.env.ADGUARD_PASSWORD || '');
 const RAW_GEMINI_KEY = resolveEnvSecret(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || '');
 const GEMINI_KEY = isPlaceholderSecret(RAW_GEMINI_KEY) ? '' : RAW_GEMINI_KEY;
-const GEMINI_MODEL = env.GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const FALLBACK_GEMINI_MODEL = GEMINI_MODEL === 'gemini-3.5-flash-lite'
-  ? 'gemini-2.5-flash-lite'
-  : 'gemini-3.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODEL = env.GEMINI_MODEL || process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+// gemini-3.5-flash-lite es estable y esta verificado en la API. El antiguo
+// gemini-2.5-flash-lite esta en retirada (2026-10-20); el respaldo es 3.8 Flash.
+const FALLBACK_GEMINI_MODEL = GEMINI_MODEL === DEFAULT_GEMINI_MODEL
+  ? 'gemini-3.8-flash'
+  : DEFAULT_GEMINI_MODEL;
 let activeGeminiModel = GEMINI_MODEL;
 let lastGeminiErrorAt = 0;
 
@@ -176,6 +179,12 @@ function redactDomain(domain) {
   const tld = parts.length > 1 ? parts[parts.length - 1] : '';
   const digest = crypto.createHash('sha256').update(HASH_SALT + domain).digest('hex').slice(0, 20);
   return `sha256:${digest} (tld=${tld}, apex_len=${apex.length}, entropy=${entropy.toFixed(2)}, digits=${digits})`;
+}
+
+// En modo aggregate los logs nunca exponen el dominio en claro: usan el mismo
+// hash con sal que se envia a la nube.
+function formatDomainForLog(domain) {
+  return AI_MODE === 'aggregate' ? redactDomain(domain) : String(domain);
 }
 
 // Heuristica local: la misma que se usa en modo off o cuando no hay API.
@@ -334,7 +343,14 @@ function saveCache() {
       updatedAt: new Date(now).toISOString(),
       entries: Object.fromEntries(trimmed)
     };
-    fs.writeFileSync(CACHE_PATH, JSON.stringify(payload), 'utf8');
+    const tmp = CACHE_PATH + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(payload), 'utf8');
+    try {
+      fs.renameSync(tmp, CACHE_PATH);
+    } catch (renameErr) {
+      try { fs.unlinkSync(tmp); } catch (unlinkErr) { /* ignorar */ }
+      fs.writeFileSync(CACHE_PATH, JSON.stringify(payload), 'utf8');
+    }
   } catch (e) { /* silent */ }
 }
 
@@ -348,7 +364,11 @@ function pruneDomainQueryTimes() {
   const maxAge = 30 * 60 * 1000; // 30 minutes
   const now = Date.now();
   for (const [domain, times] of domainQueryTimes.entries()) {
-    const newest = times[times.length - 1];
+    if (!Array.isArray(times) || times.length === 0) {
+      domainQueryTimes.delete(domain);
+      continue;
+    }
+    const newest = Math.max(...times);
     if (now - newest > maxAge) {
       domainQueryTimes.delete(domain);
     }
@@ -383,17 +403,61 @@ function calculateEntropy(str) {
 }
 
 // ─── Apex / Registrable Domain Extraction ────────────────────────────────────
-// Extracts the actual registered label (SLD) rather than subdomains or container IDs
+// Extrae la etiqueta registrada (SLD) tras sufijos publicos de dos niveles.
+// No sustituye a la Public Suffix List completa: cubre los sufijos ccTLD mas
+// usados; para el resto usa la penultima etiqueta.
+const MULTI_PART_SUFFIXES = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'ltd.uk', 'plc.uk', 'net.uk', 'sch.uk',
+  'com.es', 'org.es', 'nom.es', 'gob.es', 'edu.es',
+  'com.br', 'org.br', 'net.br', 'gov.br', 'edu.br',
+  'com.ar', 'org.ar', 'net.ar', 'gob.ar', 'edu.ar',
+  'com.mx', 'org.mx', 'gob.mx', 'edu.mx',
+  'com.co', 'org.co', 'gov.co', 'edu.co',
+  'com.pe', 'org.pe', 'gob.pe', 'edu.pe',
+  'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au', 'asn.au',
+  'co.nz', 'net.nz', 'org.nz', 'govt.nz', 'ac.nz',
+  'co.jp', 'ne.jp', 'or.jp', 'ac.jp', 'go.jp', 'ed.jp',
+  'co.kr', 'or.kr', 'ne.kr', 'go.kr', 'ac.kr',
+  'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn',
+  'com.tw', 'org.tw', 'net.tw', 'edu.tw', 'gov.tw',
+  'com.hk', 'org.hk', 'net.hk', 'edu.hk', 'gov.hk',
+  'com.sg', 'org.sg', 'net.sg', 'edu.sg', 'gov.sg',
+  'com.my', 'org.my', 'net.my', 'edu.my', 'gov.my',
+  'co.id', 'or.id', 'ac.id', 'go.id', 'web.id',
+  'co.th', 'or.th', 'ac.th', 'go.th', 'in.th',
+  'com.ph', 'org.ph', 'net.ph', 'edu.ph', 'gov.ph',
+  'com.vn', 'org.vn', 'net.vn', 'edu.vn', 'gov.vn',
+  'co.in', 'net.in', 'org.in', 'gen.in', 'firm.in', 'ind.in', 'ac.in', 'edu.in', 'gov.in',
+  'co.za', 'org.za', 'net.za', 'gov.za', 'ac.za',
+  'com.tr', 'org.tr', 'net.tr', 'gov.tr', 'edu.tr',
+  'com.ua', 'org.ua', 'net.ua', 'gov.ua', 'edu.ua',
+  'com.pl', 'net.pl', 'org.pl', 'gov.pl', 'edu.pl',
+  'com.ru', 'net.ru', 'org.ru', 'pp.ru',
+  'co.il', 'org.il', 'net.il', 'ac.il', 'gov.il',
+  'com.eg', 'org.eg', 'net.eg', 'gov.eg', 'edu.eg',
+  'com.ng', 'org.ng', 'net.ng', 'gov.ng', 'edu.ng',
+  'com.pk', 'org.pk', 'net.pk', 'gov.pk', 'edu.pk',
+  'com.sa', 'org.sa', 'net.sa', 'gov.sa', 'edu.sa'
+]);
 function extractApexLabel(domain) {
-  const parts = domain.split('.');
-  if (parts.length <= 1) return parts[0];
-  // Common 2-part ccTLDs
-  const twoPartTlds = ['co.uk', 'com.es', 'org.es', 'nom.es', 'com.br', 'co.jp', 'com.au', 'co.nz'];
+  const clean = String(domain || '').toLowerCase().replace(/\.$/, '');
+  const parts = clean.split('.');
+  if (parts.length <= 1) return parts[0] || '';
   const lastTwo = parts.slice(-2).join('.');
-  if (twoPartTlds.includes(lastTwo) && parts.length >= 3) {
+  if (MULTI_PART_SUFFIXES.has(lastTwo) && parts.length >= 3) {
     return parts[parts.length - 3];
   }
   return parts[parts.length - 2];
+}
+function isPunycodeLabel(label) {
+  return /^xn--/i.test(String(label || ''));
+}
+function isSafeDomainName(domain) {
+  if (typeof domain !== 'string') return false;
+  const d = domain.toLowerCase().trim();
+  if (d.length < 3 || d.length > 253) return false;
+  if (!d.includes('.') || d.includes('..')) return false;
+  return /^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(d);
 }
 
 // ─── Benign Domains & Developer Allowlist ────────────────────────────────────
@@ -412,8 +476,9 @@ const BENIGN_ROOTS = [
 ];
 
 function isKnownBenign(domain) {
+  const d = String(domain || '').toLowerCase();
   for (const root of BENIGN_ROOTS) {
-    if (domain === root || domain.endsWith('.' + root)) return true;
+    if (d === root || d.endsWith('.' + root)) return true;
   }
   return false;
 }
@@ -662,10 +727,14 @@ function askGemini(domain, details) {
       return;
     }
 
-    // En aggregate el modelo nunca ve el dominio: solo su hash con sal.
+    // En aggregate el modelo nunca ve el dominio: solo su hash con sal y
+    // metadatos sin etiquetas en claro (details puede traer el apex label).
     const subject = AI_MODE === 'aggregate' ? redactDomain(domain) : domain;
+    const safeDetails = AI_MODE === 'aggregate'
+      ? String(details || '').replace(/Apex Label:\s*"[^"]*"/i, 'Apex Label: [redacted]')
+      : details;
     const prompt = `You are an elite cybersecurity threat analyst. Analyze this domain metadata queried by a computer: "${subject}".
-Details: ${details}
+Details: ${safeDetails}
 Analyze for Domain Generation Algorithms (DGA), botnet C2 beacons, infostealer beacons, phishing, or typosquatting.
 IMPORTANT: Legitimate cloud hosting, developer platforms, CDN hostnames, and hash-based deployment IDs (such as on Google Cloud, AWS, Azure, Cloudflare, GitHub) are SAFE unless there is strong evidence of malicious C2 activity or malware payload hosting.
 Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
@@ -712,9 +781,11 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
         res.on('data', chunk => data += chunk);
         res.on('aborted', () => {
           req.destroy();
+          if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
           safeResolve(heuristicVerdict(apexLabel, apexEntropy));
         });
         res.on('end', () => {
+          if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
           if (res.statusCode === 404 && allowModelFallback && FALLBACK_GEMINI_MODEL !== modelName) {
             log(`Aviso: modelo Gemini "${modelName}" devolvio HTTP 404; cambiando automaticamente a "${FALLBACK_GEMINI_MODEL}".`);
             activeGeminiModel = FALLBACK_GEMINI_MODEL;
@@ -724,7 +795,7 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
           if (res.statusCode !== 200) {
             const now = Date.now();
             if (now - lastGeminiErrorAt > 300000) {
-              log(`Gemini HTTP ${res.statusCode} (modelo ${modelName}): ${String(data).slice(0, 300)}`);
+              log(`Gemini HTTP ${res.statusCode} (modelo ${modelName}); aplicando heuristica local.`);
               lastGeminiErrorAt = now;
             }
             safeResolve(heuristicVerdict(apexLabel, apexEntropy));
@@ -747,6 +818,7 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
         });
         res.on('error', (err) => {
           req.destroy();
+          if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
           const now = Date.now();
           if (now - lastGeminiErrorAt > 300000) {
             log(`Aviso de lectura Gemini (${err.code || err.message}); aplicando heuristica local.`);
@@ -798,6 +870,7 @@ function loadQuarantine() {
 }
 
 function saveQuarantine(blockedObj) {
+  let tmp = '';
   try {
     ensureDir(QUARANTINE_PATH);
     const payload = {
@@ -805,8 +878,19 @@ function saveQuarantine(blockedObj) {
       updatedAt: new Date().toISOString(),
       blocked: blockedObj || {}
     };
-    fs.writeFileSync(QUARANTINE_PATH, JSON.stringify(payload, null, 2), 'utf8');
-  } catch (e) { /* silent */ }
+    const serialized = JSON.stringify(payload, null, 2);
+    tmp = QUARANTINE_PATH + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, serialized, 'utf8');
+    try {
+      fs.renameSync(tmp, QUARANTINE_PATH);
+      tmp = '';
+    } catch (renameErr) {
+      try { fs.unlinkSync(tmp); tmp = ''; } catch (unlinkErr) { /* ignorar */ }
+      fs.writeFileSync(QUARANTINE_PATH, serialized, 'utf8');
+    }
+  } catch (e) {
+    if (tmp) { try { fs.unlinkSync(tmp); } catch (unlinkErr) { /* ignorar */ } }
+  }
 }
 
 function pruneExpiredQuarantine(quarantineObj, currentRules = [], nowMs = Date.now(), maxRules = MAX_BLOCK_RULES) {
@@ -869,36 +953,43 @@ async function syncQuarantineExpiry() {
   if (res.changedQuarantine) saveQuarantine(res.quarantine);
   if (res.changedRules) {
     await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules: res.rules }));
-    log(`🧹 Cuarentena expirada/acotada liberada para ${res.prunedDomains.length} dominio(s): ${res.prunedDomains.join(', ')}`);
+    log(`🧹 Cuarentena expirada/acotada liberada para ${res.prunedDomains.length} dominio(s): ${res.prunedDomains.map(formatDomainForLog).join(', ')}`);
   }
 }
 
 async function blockDomain(domain, reason = 'AI verdict') {
+  const clean = String(domain || '').toLowerCase().trim();
+  if (!isSafeDomainName(clean)) {
+    log('Bloqueo rechazado: nombre de dominio invalido para regla AdGuard.');
+    return false;
+  }
   try {
     const status = await aghRequest('/control/filtering/status');
     const now = Date.now();
     const res = pruneExpiredQuarantine(loadQuarantine(), status.user_rules || [], now, Math.max(1, MAX_BLOCK_RULES - 1));
     const rules = res.rules;
     const quarantine = res.quarantine;
-    const blockRule = `||${domain}^`;
+    const blockRule = `||${clean}^`;
     let rulesDirty = res.changedRules;
 
     if (!rules.includes(blockRule)) {
       rules.push(blockRule);
       rulesDirty = true;
-      log(`🚨 DOMINIO MALICIOSO DETECTADO Y BLOQUEADO (${BLOCK_TTL_HOURS > 0 ? BLOCK_TTL_HOURS + 'h' : 'permanente'}): ${domain}`);
+      log(`🚨 DOMINIO MALICIOSO DETECTADO Y BLOQUEADO (${BLOCK_TTL_HOURS > 0 ? BLOCK_TTL_HOURS + 'h' : 'permanente'}): ${formatDomainForLog(clean)}`);
     }
-    quarantine[domain] = {
+    quarantine[clean] = {
       addedAt: new Date(now).toISOString(),
       expiresAt: BLOCK_TTL_MS > 0 ? (now + BLOCK_TTL_MS) : null,
       reason: String(reason || 'AI verdict').slice(0, 120)
     };
-    saveQuarantine(quarantine);
     if (rulesDirty) {
       await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules }));
     }
+    saveQuarantine(quarantine);
+    return true;
   } catch (e) {
-    log(`Error al aplicar bloqueo de ${domain}: ${e.message}`);
+    log(`Error al aplicar bloqueo de ${formatDomainForLog(clean)}: ${e.message}`);
+    return false;
   }
 }
 
@@ -950,13 +1041,18 @@ function detectBeaconing(times) {
 }
 
 function recordDomainTimestamp(map, qname, itemTime, maxEntries = 10) {
+  if (!Number.isFinite(itemTime)) return [];
   if (!map.has(qname)) {
     map.set(qname, []);
   }
   const times = map.get(qname);
   if (!times.includes(itemTime)) {
     times.push(itemTime);
-    if (times.length > maxEntries) times.shift();
+    // El querylog de AdGuard puede venir del mas nuevo al mas viejo. Mantener
+    // el array ordenado ascendente evita que shift() descarte el mas reciente.
+    times.sort((a, b) => a - b);
+    const limit = Math.max(1, Number(maxEntries) || 10);
+    while (times.length > limit) times.shift();
   }
   return times;
 }
@@ -1014,13 +1110,17 @@ async function scanRecentQueries() {
       // Extract the registrable apex label instead of random container subdomains
       const apexLabel = extractApexLabel(domain);
       const entropy = calculateEntropy(apexLabel);
+      const punycodeApex = isPunycodeLabel(apexLabel);
 
-      const isSuspicious = entropy > 3.85 || (apexLabel.length > 20 && /\d/.test(apexLabel));
+      // Punycode (IDN): no usar la regla longitud+digitos para evitar falsos
+      // positivos; solo entropia claramente anomala.
+      const isSuspicious = entropy > 3.85 || ((!punycodeApex) && apexLabel.length > 20 && /\d/.test(apexLabel));
 
       if (isSuspicious) {
-        log(`🔍 Inspeccionando dominio sospechoso por entropía apex (${entropy.toFixed(2)}): ${domain} [label: ${apexLabel}]`);
-        const verdict = await askGemini(domain, `Apex Label: "${apexLabel}", Entropy: ${entropy.toFixed(2)}`);
-        log(`   🤖 Veredicto IA: ${verdict} para ${domain}`);
+        const apexDetail = AI_MODE === 'aggregate' ? 'Apex Label: [redacted]' : `Apex Label: "${apexLabel}"`;
+        log(`🔍 Inspeccionando dominio sospechoso por entropía apex (${entropy.toFixed(2)}): ${formatDomainForLog(domain)} [label: ${AI_MODE === 'aggregate' ? '[redacted]' : apexLabel}]`);
+        const verdict = await askGemini(domain, `${apexDetail}, Entropy: ${entropy.toFixed(2)}`);
+        log(`   🤖 Veredicto IA: ${verdict} para ${formatDomainForLog(domain)}`);
         if (verdict === 'MALICIOUS') {
           await blockDomain(domain, `DGA entropy=${entropy.toFixed(2)}`);
         }
@@ -1034,9 +1134,9 @@ async function scanRecentQueries() {
       const beacon = detectBeaconing(times);
       if (beacon) {
         markChecked(`beacon:${domain}`, checkedDomains, now);
-        log(`⚠️ ALERTA DE BEACONING PERIÓDICO DETECTADO (~${beacon.avg.toFixed(1)}s, stddev: ${beacon.stddev.toFixed(2)}s): ${domain}`);
+        log(`⚠️ ALERTA DE BEACONING PERIÓDICO DETECTADO (~${beacon.avg.toFixed(1)}s, stddev: ${beacon.stddev.toFixed(2)}s): ${formatDomainForLog(domain)}`);
         const verdict = await askGemini(domain, `Periodic query interval: ~${beacon.avg.toFixed(1)}s, jitter stddev: ${beacon.stddev.toFixed(2)}s`);
-        log(`   🤖 Veredicto IA para Beaconing: ${verdict} en ${domain}`);
+        log(`   🤖 Veredicto IA para Beaconing: ${verdict} en ${formatDomainForLog(domain)}`);
         if (verdict === 'MALICIOUS') {
           await blockDomain(domain, `C2 beacon avg=${beacon.avg.toFixed(1)}s`);
         }
@@ -1139,6 +1239,9 @@ module.exports = {
   pruneExpiredQuarantine,
   calculateEntropy,
   extractApexLabel,
+  isPunycodeLabel,
+  isSafeDomainName,
+  formatDomainForLog,
   detectBeaconing,
   recordDomainTimestamp,
   isKnownBenign,

@@ -128,11 +128,15 @@ foreach ($pf in $preflightCandidates) {
 }
 if ($preflight -and $preflight.machine_path) {
     $origParts = @($preflight.machine_path -split ';' | Where-Object { $_ })
-    # Conservar el PATH original y anadir solo lo que siga siendo necesario (Npcap si ya estaba)
-    $keep = @($origParts | Where-Object { $_ })
+    $curParts = @(([Environment]::GetEnvironmentVariable('Path', 'Machine')) -split ';' | Where-Object { $_ })
+    # Quitar solo lo que anadio Snort; conservar cambios posteriores legitimos de otros programas.
+    $snortAdded = @($curParts | Where-Object {
+        $_ -and ($origParts -notcontains $_) -and ($_ -match '(?i)^([A-Z]:\\Snort(\\bin)?|.*\\System32\\Npcap)$')
+    })
+    $keep = @($curParts | Where-Object { $_ -and ($snortAdded -notcontains $_) })
     $newPath = ($keep | Select-Object -Unique) -join ';'
     [Environment]::SetEnvironmentVariable('Path', $newPath, 'Machine')
-    Write-Step 'Variable Machine PATH restaurada a su valor previo a Snort.'
+    Write-Step ("Variable Machine PATH limpiada de {0} entrada(s) de Snort; resto conservado." -f $snortAdded.Count)
 } else {
     $curPath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $filtered = @($curPath -split ';' | Where-Object { $_ -and ($_ -notmatch '^[Cc]:\\Snort(\\bin)?$') })

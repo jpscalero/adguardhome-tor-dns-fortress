@@ -89,6 +89,14 @@ $wasRunning = ($svc -and $svc.Status -eq 'Running')
 $exitCode = 0
 $moved = $false
 
+$rotateMutex = New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+$rotateMutexGot = $false
+try { $rotateMutexGot = $rotateMutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $rotateMutexGot = $true } catch { $rotateMutexGot = $false }
+if (-not $rotateMutexGot) {
+    Write-RotateLog 'SKIP' 'Otro proceso opera SnortIDS; rotacion omitida.'
+    $rotateMutex.Dispose()
+    exit 0
+}
 'rotating' | Out-File -FilePath $rotateLock -Encoding ASCII -Force
 try {
     if ($wasRunning) {
@@ -140,4 +148,6 @@ if ($archives.Count -gt $KeepArchives) {
     $archives | Select-Object -Skip $KeepArchives | Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
+try { $rotateMutex.ReleaseMutex() } catch { $null = $_ }
+$rotateMutex.Dispose()
 exit $exitCode

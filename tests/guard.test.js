@@ -647,3 +647,191 @@ test('lint PowerShell: check-ps-syntax y colisiones excluyen .git, node_modules 
     assert.match(s, /dist/);
   }
 });
+
+test('regresion auditoria 2026-12-19: AI DNS Guard redacta logs, valida dominios y fija modelo con fallback', () => {
+  const root = path.resolve(__dirname, '..');
+  const script = fs.readFileSync(path.join(root, 'scripts', 'ai_dns_guard.js'), 'utf8');
+  const logLine = guard.formatDomainForLog('secreto-muy-privado.ejemplo.com');
+  assert.ok(!logLine.includes('secreto'), 'aggregate no debe exponer la etiqueta');
+  assert.match(logLine, /^sha256:[0-9a-f]{20}/);
+  assert.strictEqual(guard.isSafeDomainName('panel.ejemplo.com'), true);
+  assert.strictEqual(guard.isSafeDomainName('mal\ninyectado.com'), false);
+  assert.strictEqual(guard.isSafeDomainName('mal"icio.com'), false);
+  assert.strictEqual(guard.isSafeDomainName('sin-punto'), false);
+  assert.match(script, /DEFAULT_GEMINI_MODEL = 'gemini-3\.5-flash-lite'/);
+  assert.match(script, /'gemini-3\.8-flash'/);
+  assert.ok(!script.includes("'gemini-2.5-flash-lite'"), 'el modelo retirado no debe ser valor de configuracion ni fallback');
+  assert.match(script, /function formatDomainForLog/);
+  assert.match(script, /Apex Label: \[redacted\]/);
+  assert.match(script, /ReadToEndAsync|tlsSocket\.destroy\(\)/);
+  assert.match(script, /function isSafeDomainName/);
+  assert.ok(script.includes('await aghRequest(\'/control/filtering/set_rules\', \'POST\', JSON.stringify({ rules }));\n    }\n    saveQuarantine(quarantine);'), 'la cuarentena debe guardarse despues de set_rules');
+  assert.match(script, /QUARANTINE_PATH \+ '\.' \+ process\.pid \+ '\.tmp'/);
+});
+
+test('regresion auditoria 2026-12-19: recordDomainTimestamp ordena y conserva los timestamps mas recientes', () => {
+  const map = new Map();
+  const base = 1700000000000;
+  const input = [50000, 40000, 30000, 20000, 10000, 0];
+  for (const delta of input) guard.recordDomainTimestamp(map, 'beacon.ejemplo.com', base + delta, 4);
+  const times = map.get('beacon.ejemplo.com');
+  assert.deepStrictEqual(times, [base + 20000, base + 30000, base + 40000, base + 50000]);
+  const beacon = guard.detectBeaconing(times);
+  assert.ok(beacon, 'la serie conservada debe seguir detectando beaconing');
+  assert.ok(Math.abs(beacon.avg - 10) < 0.01);
+});
+
+test('regresion auditoria 2026-12-19: apex para sufijos de dos niveles y punycode', () => {
+  assert.strictEqual(guard.extractApexLabel('a.b.empresa.com.ar'), 'empresa');
+  assert.strictEqual(guard.extractApexLabel('x.mail.google.co.jp'), 'google');
+  assert.strictEqual(guard.extractApexLabel('cdn.servicio.co.uk'), 'servicio');
+  assert.strictEqual(guard.extractApexLabel('xn--bcher-kva.example'), 'xn--bcher-kva');
+  assert.strictEqual(guard.isPunycodeLabel('XN--BCHER-KVA'), true);
+  assert.strictEqual(guard.isPunycodeLabel('example'), false);
+});
+
+test('regresion auditoria 2026-12-19: Decoy DNS rompe cache con subdominio y reutiliza resolver', () => {
+  const root = path.resolve(__dirname, '..');
+  const script = fs.readFileSync(path.join(root, 'scripts', 'decoy_dns.js'), 'utf8');
+  const q1 = decoy.buildDecoyQueryName('example.com');
+  const q2 = decoy.buildDecoyQueryName('example.com');
+  assert.match(q1, /^d[0-9a-f]{10}\.example\.com$/);
+  assert.notStrictEqual(q1, q2);
+  assert.match(script, /buildDecoyQueryName\(pickRandomDomain\(\)\)/);
+  assert.match(script, /sharedResolver/);
+  assert.match(script, /sharedResolver\.cancel\(\)/);
+});
+
+test('regresion auditoria 2026-12-19: failsafe es fail-closed por defecto y la emergencia requiere opt-in', () => {
+  const root = path.resolve(__dirname, '..');
+  const fsSafe = fs.readFileSync(path.join(root, 'scripts', 'failsafe-dns.ps1'), 'utf8');
+  assert.match(fsSafe, /\[switch\]\$AllowEmergencyFailOpen/);
+  assert.match(fsSafe, /FAILSAFE_ALLOW_FAILOPEN/);
+  assert.match(fsSafe, /'FAILSAFE_FAILCLOSED'/);
+  assert.match(fsSafe, /'Global\\FortressFailsafe'/);
+  assert.ok(!fsSafe.includes("'Local\\FortressFailsafe'"));
+  assert.match(fsSafe, /Enter-FortressStateLock/);
+  assert.match(fsSafe, /ResetServerAddresses/);
+  assert.match(fsSafe, /isFortressV6/);
+  const fcIdx = fsSafe.indexOf('if (-not $script:FailOpenAllowed)');
+  const emIdx = fsSafe.indexOf('Set-FortressRules $false', fcIdx);
+  const alertIdx = fsSafe.indexOf('FAILSAFE_EMERGENCY', emIdx);
+  assert.ok(fcIdx > 0 && emIdx > fcIdx && alertIdx > emIdx, 'la alerta de emergencia debe enviarse despues de desactivar reglas');
+  const envExample = fs.readFileSync(path.join(root, 'config', '.env.example'), 'utf8');
+  assert.match(envExample, /FAILSAFE_ALLOW_FAILOPEN=0/);
+});
+
+test('regresion auditoria 2026-12-19: fortress-health valida HTTP, aisla SOCKS y protege alert-state', () => {
+  const root = path.resolve(__dirname, '..');
+  const script = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
+  assert.match(script, /function Enter-FortressStateLock/);
+  assert.match(script, /function Exit-FortressStateLock/);
+  assert.match(script, /'--proxy-user', \(\$isolationUser \+ ':isolate'\)/);
+  assert.match(script, /'-w'/);
+  assert.match(script, /\$httpCode -ge 200 -and \$httpCode -lt 300/);
+  assert.match(script, /ReadToEndAsync\(\)/);
+  assert.match(script, /Global\\FortressAlertState/);
+  assert.match(script, /Move-Item -Path \$tmpState -Destination \$statePath/);
+  assert.match(script, /\[regex\]::Replace\(\[string\]\$hostName/);
+  assert.match(script, /\[\^\\x20-\\x7E\]/);
+  assert.match(script, /\[\\x00-\\x1F\\x7F\]/);
+});
+
+test('regresion auditoria 2026-12-19: watchdog y watchdog-guard comparten cerrojo global y reciclan el puente', () => {
+  const root = path.resolve(__dirname, '..');
+  const wd = fs.readFileSync(path.join(root, 'scripts', 'watchdog.ps1'), 'utf8');
+  const guardPs = fs.readFileSync(path.join(root, 'scripts', 'watchdog-guard.ps1'), 'utf8');
+  assert.match(wd, /'Global\\FortressWatchdog'/);
+  assert.ok(!wd.includes("'Local\\FortressWatchdog'"));
+  assert.match(wd, /bind_hosts:/);
+  assert.match(wd, /TryParse/);
+  assert.match(wd, /Enter-FortressStateLock/);
+  assert.match(wd, /Exit-FortressStateLock/);
+  assert.match(guardPs, /Enter-FortressStateLock/);
+  assert.match(guardPs, /doh-tor-bridge\.js/);
+  assert.match(guardPs, /Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge'/);
+  assert.match(guardPs, /ai_dns_guard\.js/);
+});
+
+test('regresion auditoria 2026-12-19: data, logs y config solo son legibles por SYSTEM y Administradores', () => {
+  const root = path.resolve(__dirname, '..');
+  const protect = fs.readFileSync(path.join(root, 'scripts', 'protect-fortress.ps1'), 'utf8');
+  const repair = fs.readFileSync(path.join(root, 'scripts', 'repair-system.ps1'), 'utf8');
+  assert.ok(!protect.includes("foreach ($dir in @('scripts', 'launchers', 'node', 'data', 'logs'))"));
+  const pLine = protect.split(/\r?\n/).find((l) => l.includes("foreach ($dir in @('config', 'data', 'logs'))"));
+  assert.ok(pLine && !pLine.includes('-UsersRead'));
+  assert.match(protect, /inheritance:r \/grant:r '\*S-1-5-18:F' '\*S-1-5-32-544:F'/);
+  assert.ok(!repair.includes("foreach ($sub in @('data', 'logs', 'node', 'scripts', 'launchers'))"));
+  const rLine = repair.split(/\r?\n/).find((l) => l.includes("foreach ($sub in @('config', 'data', 'logs'))"));
+  assert.ok(rLine && !rLine.includes('-UsersRead'));
+});
+
+test('regresion auditoria 2026-12-19: Snort despliega threshold, evita catch-22, rota con mutex y preserva PATH', () => {
+  const root = path.resolve(__dirname, '..');
+  const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
+  const inst = fs.readFileSync(path.join(root, 'scripts', 'instalar-snort-opcional.ps1'), 'utf8');
+  const rot = fs.readFileSync(path.join(root, 'scripts', 'snort-logrotate.ps1'), 'utf8');
+  const rev = fs.readFileSync(path.join(root, 'revert_snort.ps1'), 'utf8');
+  assert.match(setup, /extras\\snort\\threshold\.append/);
+  assert.match(setup, /threshold\.conf/);
+  assert.match(setup, /snort\.exe\.sha256/);
+  assert.match(setup, /Get-FileHash -LiteralPath \$snortExe -Algorithm SHA256/);
+  const catchBlock = inst.slice(inst.indexOf('if (-not $servicio)'), inst.indexOf('$setup = Join-Path'));
+  assert.ok(catchBlock.length > 0 && !catchBlock.includes('exit 0'), 'sin servicio SnortIDS no debe salir con exito');
+  assert.match(inst, /Se ejecutara setup-snort\.ps1/);
+  assert.match(rot, /'Global\\FortressSnortService'/);
+  assert.match(rot, /WaitOne\(0\)/);
+  assert.match(rot, /ReleaseMutex/);
+  assert.match(rev, /\$origParts -notcontains \$_/);
+  assert.match(rev, /GetEnvironmentVariable\('Path', 'Machine'\)/);
+  assert.match(rev, /snortAdded/);
+});
+
+test('regresion auditoria 2026-12-19: verify_snort sin trafico clearnet, hash y reglas DoQ/anti-fuga', () => {
+  const root = path.resolve(__dirname, '..');
+  const verify = fs.readFileSync(path.join(root, 'verify_snort.ps1'), 'utf8');
+  assert.ok(!verify.includes("GetHostAddresses('example.com')"));
+  assert.ok(!verify.includes('example.com'));
+  assert.match(verify, /TcpListener\(\[System\.Net\.IPAddress\]::Loopback, 8080\)/);
+  assert.match(verify, /'1000001', '1000071', '1000072'/);
+  assert.match(verify, /snort\.exe\.sha256/);
+  assert.match(verify, /-ge 3\)/);
+  const rules = fs.readFileSync(path.join(root, 'config', 'local.rules'), 'utf8');
+  const extras = fs.readFileSync(path.join(root, 'extras', 'snort', 'local.rules'), 'utf8');
+  assert.strictEqual(rules, extras);
+  const lines = rules.split(/\r?\n/);
+  for (const sid of ['1000050', '1000051']) {
+    const r = lines.find((l) => l.includes('sid:' + sid + ';')) || '';
+    assert.ok(!r.includes('$GATEWAY_IP'), sid + ' no debe excluir la puerta de enlace');
+    assert.ok(r.includes('![127.0.0.1,$LOCAL_IP]'), sid + ' debe excluir solo loopback e IP local');
+    assert.match(r, /rev:4;/);
+  }
+  const doq = lines.find((l) => l.includes('sid:1000113;')) || '';
+  assert.match(doq, /^alert udp \$HOME_NET any -> !\$HOME_NET 853 /);
+  const threshold = fs.readFileSync(path.join(root, 'extras', 'snort', 'threshold.append'), 'utf8');
+  assert.match(threshold, /sig_id 1000113, type limit/);
+});
+
+test('regresion auditoria 2026-12-19: ROADMAP base 2.2.10 y documentacion de auditoria actualizada', () => {
+  const root = path.resolve(__dirname, '..');
+  const files = fs.readdirSync(path.join(root, 'docs')).filter((f) => /^ROADMAP-5\.0\.0(\.[a-z]{2})?\.md$/.test(f));
+  assert.strictEqual(files.length, 12);
+  for (const f of files) {
+    const t = fs.readFileSync(path.join(root, 'docs', f), 'utf8');
+    assert.ok(t.includes('2.2.10'), 'ROADMAP debe indicar base 2.2.10: ' + f);
+    assert.ok(!t.includes('2.2.4'), 'ROADMAP no debe mantener la base 2.2.4: ' + f);
+  }
+  assert.match(fs.readFileSync(path.join(root, 'AUDITORIA.md'), 'utf8'), /Auditoría integral 2026-12-19/);
+  assert.match(fs.readFileSync(path.join(root, 'AUDITORIA.en.md'), 'utf8'), /Integral audit 2026-12-19/);
+  assert.match(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'), /Auditoría integral 2026-12-19/);
+  assert.match(fs.readFileSync(path.join(root, 'CHANGELOG.en.md'), 'utf8'), /Integral audit 2026-12-19/);
+});
+
+test('regresion auditoria 2026-12-19: snort-notify valida HTTP, lee asincrono y sanea control chars', () => {
+  const root = path.resolve(__dirname, '..');
+  const notify = fs.readFileSync(path.join(root, 'scripts', 'snort-notify.ps1'), 'utf8');
+  assert.match(notify, /'-w'/);
+  assert.match(notify, /\$httpCode -ge 200 -and \$httpCode -lt 300/);
+  assert.match(notify, /ReadToEndAsync\(\)/);
+  assert.match(notify, /\[\\x00-\\x1F\\x7F\]/);
+});

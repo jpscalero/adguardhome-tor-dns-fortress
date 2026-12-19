@@ -45,11 +45,8 @@ if (-not (Test-Path $snortExe)) {
 }
 
 if (-not $servicio) {
-    Write-Warn2 'Snort esta en C:\Snort, pero no existe el servicio SnortIDS.'
-    Write-Warn2 'Falta el servicio que arranca Snort al encender el equipo.'
-    Write-Host '  Guia: docs\WINDOWS_PORT_53_FIX.md y extras\snort\.'
-    Write-Host '  El resto de la fortaleza no se toca.'
-    exit 0
+    Write-Warn2 'Snort esta instalado pero el servicio SnortIDS no existe todavia.'
+    Write-Warn2 'Se ejecutara setup-snort.ps1 para registrarlo (necesita NSSM y Npcap).'
 }
 
 $setup = Join-Path $repoRoot 'scripts\setup-snort.ps1'

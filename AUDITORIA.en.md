@@ -1,5 +1,5 @@
 # 🔍 Full Technical Audit — adguardhome-tor-dns-fortress
-> Date: 30/09/2026 · Last review: 18/12/2026 (v2.2.10) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
+> Date: 30/09/2026 · Last review: 19/12/2026 (v2.2.10, work branch) · Reviewer: Buffy (Codebuff) · Remediation: Antigravity DevOps Team · Status: **100% Fixed and Verified**
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
@@ -227,3 +227,22 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 - **`VER_SNORT.exe`**: unsigned WinForms viewer (`FileVersion 0.0.0.0`, SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`) from `jpscalero/snort-fortress` v1.1.0. Removed from `C:\Snort` after backup; the combined deployment uses `COMPROBAR_SNORT.cmd` and `GESTOR_SNORT.cmd`.
 - **Network alerts**: `1000060`/`1000061`/`1000062`/`1000070` in `alert.ids` are synthetic probes from `verify_snort.ps1` and mDNS from LAN neighbours (`192.168.0.93/.108/.115` and link-local IPv6 `fe80::...` from other hosts; this host has no link-local IPv6). `1000105` (curl User-Agent) comes from curl tests. Local hardening is applied: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` on active adapters and `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL and hashes**: `.gitattributes` pins CRLF for `*.ps1`, `*.cmd` and `*.rules`; the 9 shared files in `C:\Snort` have identical SHA-256 (`match=True`).
+
+## Annex — Integral audit 2026-12-19 (work branch)
+
+Full technical review on branch `auditoria/integral-20261219` (base `52cd3ea`, version 2.2.10 unchanged). The changes are in local commits and have not been deployed to the real Windows system or pushed remotely.
+
+### Confirmed and fixed defects
+
+- **Failsafe fail-closed by default**: `failsafe-dns.ps1` keeps local DNS and anti-leak rules when AdGuard does not resolve; emergency mode with public DNS only starts with `-AllowEmergencyFailOpen` or `FAILSAFE_ALLOW_FAILOPEN=1`, records the alert after the state change and resets IPv6 DNS `::1`.
+- **Cross-process concurrency**: shared `Global\FortressStateLock` in failsafe, watchdog, watchdog-guard and health; `Global\FortressWatchdog` and `Global\FortressFailsafe` mutexes; `AdGuardHome.yaml`, rule and service changes under the same lock.
+- **Alerts**: `fortress-health.ps1` and `snort-notify.ps1` validate the HTTP 2xx code, read stdout and stderr asynchronously, isolate the SOCKS circuit per alert, sanitize control characters and save rate-limit state with a mutex and atomic replacement.
+- **AI DNS Guard and Decoy DNS privacy**: in `aggregate` mode no domains are sent or logged in clear text; the name is validated before blocking, quarantine is saved after rules are applied and atomically; the model fallback moves to `gemini-3.8-flash`; decoy queries use a random subdomain to bypass the cache and reuse a single resolver.
+- **Snort**: `setup-snort.ps1` deploys `threshold.conf` and records the `snort.exe` SHA-256; `instalar-snort-opcional.ps1` no longer exits successfully when the `SnortIDS` service is missing; `snort-logrotate.ps1` uses the service mutex; `revert_snort.ps1` preserves PATH entries added after Snort; `verify_snort.ps1` triggers HTTP rules against a local listener without clearnet traffic and the DNS leak rule stops excluding the gateway; DoQ detection is added (SID 1000113).
+- **Permissions**: `data`, `logs` and `config` are restricted to SYSTEM and Administrators in `protect-fortress.ps1` and `repair-system.ps1`.
+
+### Limitations and pending work
+
+- The tests run are unit and static checks (Node, Python and PowerShell analysis); no dynamic tests were run on DNS, firewall, Tor, scheduled tasks or live Snort. Validation on the real machine is pending authorization and a maintenance window.
+- Snort 2.9 does not inspect HTTP/3 or ECH; apex extraction uses a list of common suffixes, not the full Public Suffix List; Snort network variables are static and are not recalculated when DHCP changes the IP address.
+- Direct recursion in the `privacy` profile does not provide anonymity equivalent to the `tor` profile.

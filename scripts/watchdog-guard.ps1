@@ -90,6 +90,16 @@ function Ensure-Service {
     }
 }
 
+# Cerrojo compartido con failsafe/watchdog para no contradecir cambios de estado.
+$stateLockHeld = $false
+if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+    $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000
+    if (-not $stateLockHeld) {
+        Write-GuardLog 'WARN' 'Bloqueo de estado ocupado por otro componente; se omite esta vuelta.'
+        exit 0
+    }
+}
+try {
 # 1. Heartbeat y tarea del watchdog.
 $task = Get-ScheduledTask -TaskName $watchdogTask -ErrorAction SilentlyContinue
 if (-not $task) {
@@ -178,6 +188,25 @@ if (Test-Path $integrity) {
             $script:actions += 'adguard_restarted_after_exe_restore'
         }
         $script:actions += 'integrity_restored'
+        # Reciclar procesos que ejecutan codigo restaurado (puente, centinela y senuelo).
+        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.Name -eq 'node.exe' -and $_.CommandLine -and (
+                    $_.CommandLine -like '*ai_dns_guard.js*' -or
+                    $_.CommandLine -like '*decoy_dns.js*'
+                )
+            } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $script:actions += 'node_recycled_after_restore' }
+        $bridgeTask = Get-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+        if ($bridgeTask) {
+            Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*doh-tor-bridge.js*' } |
+                ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 500
+            Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+            $script:actions += 'doh_bridge_restarted_after_restore'
+        }
     }
 }
 
@@ -191,6 +220,9 @@ if ($actions.Count -gt 0) {
     Write-GuardLog 'HEAL' ('Acciones: ' + ($actions -join ', '))
 } elseif (Test-Path $logFile) {
     Write-GuardLog 'INFO' 'Sin intervenciones.'
+}
+} finally {
+    if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
 }
 
 exit 0

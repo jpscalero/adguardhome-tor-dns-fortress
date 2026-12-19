@@ -6,6 +6,37 @@
 # ==============================================================================
 
 $script:FortressDirDefault = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+$script:FortressStateMutex = $null
+
+# Cerrojo global entre sesiones (SYSTEM, tareas S4U y consola) para cambios de
+# DNS, firewall, AdGuardHome.yaml y servicios. Local\ no coordina sesiones.
+function Enter-FortressStateLock {
+    param([int]$TimeoutMs = 15000)
+    try {
+        if ($script:FortressStateMutex) { return $true }
+        $mutex = New-Object System.Threading.Mutex($false, 'Global\FortressStateLock')
+        $acquired = $false
+        try { $acquired = $mutex.WaitOne($TimeoutMs) } catch [System.Threading.AbandonedMutexException] { $acquired = $true } catch { $acquired = $false }
+        if ($acquired) {
+            $script:FortressStateMutex = $mutex
+            return $true
+        }
+        $mutex.Dispose()
+        return $false
+    } catch {
+        return $false
+    }
+}
+
+function Exit-FortressStateLock {
+    try {
+        if ($script:FortressStateMutex) {
+            try { $script:FortressStateMutex.ReleaseMutex() } catch { $null = $_ }
+            try { $script:FortressStateMutex.Dispose() } catch { $null = $_ }
+            $script:FortressStateMutex = $null
+        }
+    } catch { $null = $_ }
+}
 
 function Get-FortressDir {
     param([string]$AdGuardDir = $script:FortressDirDefault)
@@ -745,7 +776,8 @@ function Test-FortressLocalHttpUrl {
 function ConvertTo-FortressCurlQuoted {
     param([string]$Value)
     if ($null -eq $Value) { return '""' }
-    return ('"' + ($Value -replace '\\', '\\\\' -replace '"', '\"' -replace '[\r\n]', ' ') + '"')
+    $clean = ($Value -replace '[\x00-\x1F\x7F]', ' ')
+    return ('"' + ($clean -replace '\\', '\\\\' -replace '"', '\"') + '"')
 }
 
 function Invoke-FortressTorPost {
@@ -781,13 +813,16 @@ function Invoke-FortressTorPost {
         [System.IO.File]::WriteAllLines($cfgFile, $lines, $utf8NoBom)
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $curlPath
+        $isolationUser = 'fg-alert-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
         $argList = @(
             '-sS',
             '--socks5-hostname', '127.0.0.1:9050',
+            '--proxy-user', ($isolationUser + ':isolate'),
             '--max-time', [string]$MaxTimeSeconds,
             '--connect-timeout', [string]$ConnectTimeoutSeconds,
             '-K', $cfgFile,
-            '--data-binary', '@-'
+            '--data-binary', '@-',
+            '-w', "`n%{http_code}"
         )
         $psi.Arguments = ($argList | ForEach-Object {
             if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ }
@@ -803,21 +838,35 @@ function Invoke-FortressTorPost {
         $bytes = $utf8NoBom.GetBytes($Body)
         $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $proc.StandardInput.Close()
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
         $exited = $proc.WaitForExit(($MaxTimeSeconds + 5) * 1000)
         if (-not $exited) {
             try { $proc.Kill() } catch { $null = $_ }
+            try { [void]$proc.WaitForExit(2000) } catch { $null = $_ }
             return [pscustomobject]@{ Ok = $false; Output = ''; Error = 'curl-timeout-local'; ExitCode = -1 }
         }
         $out = ''
         $err = ''
-        try { $out = $proc.StandardOutput.ReadToEnd() } catch { $null = $_ }
-        try { $err = $proc.StandardError.ReadToEnd() } catch { $null = $_ }
-        if ($proc.ExitCode -eq 0) {
-            return [pscustomobject]@{ Ok = $true; Output = $out; Error = $null; ExitCode = 0 }
+        try { $out = $outTask.Result } catch { $null = $_ }
+        try { $err = $errTask.Result } catch { $null = $_ }
+        $httpCode = 0
+        $bodyOut = $out
+        $lastNl = $out.LastIndexOf("`n")
+        if ($lastNl -ge 0) {
+            $codeText = $out.Substring($lastNl + 1).Trim()
+            [void][int]::TryParse($codeText, [ref]$httpCode)
+            $bodyOut = $out.Substring(0, $lastNl)
         }
         $errShort = ($err -replace '[\r\n]+', ' ').Trim()
         if ($errShort.Length -gt 160) { $errShort = $errShort.Substring(0, 160) }
-        return [pscustomobject]@{ Ok = $false; Output = $out; Error = ('curl-exit-' + $proc.ExitCode + $(if ($errShort) { ': ' + $errShort } else { '' })); ExitCode = $proc.ExitCode }
+        if ($proc.ExitCode -eq 0 -and $httpCode -ge 200 -and $httpCode -lt 300) {
+            return [pscustomobject]@{ Ok = $true; Output = $bodyOut; Error = $null; ExitCode = 0 }
+        }
+        if ($proc.ExitCode -eq 0 -and $httpCode -gt 0) {
+            return [pscustomobject]@{ Ok = $false; Output = $bodyOut; Error = ('http-' + $httpCode); ExitCode = $httpCode }
+        }
+        return [pscustomobject]@{ Ok = $false; Output = $bodyOut; Error = ('curl-exit-' + $proc.ExitCode + $(if ($errShort) { ': ' + $errShort } else { '' })); ExitCode = $proc.ExitCode }
     } catch {
         return [pscustomobject]@{ Ok = $false; Output = ''; Error = ('curl-exception-' + $_.Exception.GetType().Name); ExitCode = -1 }
     } finally {
@@ -854,32 +903,41 @@ function Send-FortressAlert {
 
         $statePath = Get-FortressAlertStatePath -AdGuardDir $AdGuardDir
         $state = @{}
-        if (Test-Path $statePath) {
-            try {
-                $raw = Get-Content -Path $statePath -Raw -ErrorAction SilentlyContinue
-                if ($raw) {
-                    $obj = $raw | ConvertFrom-Json -ErrorAction Stop
-                    foreach ($prop in $obj.PSObject.Properties) { $state[$prop.Name] = $prop.Value }
-                }
-            } catch { }
-        }
-
-        if (-not $Force) {
-            $last = $state[$Code]
-            if ($last) {
+        $stateMutex = New-Object System.Threading.Mutex($false, 'Global\FortressAlertState')
+        $stateMutexGot = $false
+        try {
+            try { $stateMutexGot = $stateMutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $stateMutexGot = $true } catch { $stateMutexGot = $false }
+            if (Test-Path $statePath) {
                 try {
-                    $age = ([DateTime]::UtcNow - [DateTime]::Parse($last).ToUniversalTime()).TotalSeconds
-                    if ($age -lt $config.MinIntervalSeconds) {
-                        $result.Skipped = 'rate-limited'
-                        return $result
+                    $raw = Get-Content -Path $statePath -Raw -ErrorAction SilentlyContinue
+                    if ($raw) {
+                        $obj = $raw | ConvertFrom-Json -ErrorAction Stop
+                        foreach ($prop in $obj.PSObject.Properties) { $state[$prop.Name] = $prop.Value }
                     }
                 } catch { }
             }
+            if (-not $Force) {
+                $last = $state[$Code]
+                if ($last) {
+                    try {
+                        $age = ([DateTime]::UtcNow - [DateTime]::Parse($last).ToUniversalTime()).TotalSeconds
+                        if ($age -lt $config.MinIntervalSeconds) {
+                            $result.Skipped = 'rate-limited'
+                            return $result
+                        }
+                    } catch { }
+                }
+            }
+        } finally {
+            if ($stateMutexGot) { try { $stateMutex.ReleaseMutex() } catch { $null = $_ } }
+            try { $stateMutex.Dispose() } catch { $null = $_ }
         }
 
         $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss')
         $hostName = $env:COMPUTERNAME
-        $title = 'Fortaleza DNS [{0}] {1}' -f $hostName, $Level
+        # Cabeceras HTTP solo ASCII (evita rechazos/inyeccion con nombres localizados).
+        $headerHost = [regex]::Replace([string]$hostName, '[^\x20-\x7E]', '?')
+        $title = 'Fortaleza DNS [{0}] {1}' -f $headerHost, $Level
         $text = '{0} | {1} {2}: {3} | {4} UTC' -f $hostName, $Level, $Code, $Message, $stamp
         $priority = switch ($Level.ToUpperInvariant()) {
             'ERROR' { 'urgent' }
@@ -1004,11 +1062,37 @@ function Send-FortressAlert {
         if ($result.Channels.Count -gt 0) {
             $result.Sent = $true
             try {
-                $state[$Code] = [DateTime]::UtcNow.ToString('o')
-                $state['lastSentAt'] = [DateTime]::UtcNow.ToString('o')
-                $state['lastCode'] = $Code
-                $json = ($state | ConvertTo-Json -Depth 6)
-                [System.IO.File]::WriteAllText($statePath, $json, (New-Object System.Text.UTF8Encoding($false)))
+                $writeLock = New-Object System.Threading.Mutex($false, 'Global\FortressAlertState')
+                $writeLockGot = $false
+                try {
+                    try { $writeLockGot = $writeLock.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $writeLockGot = $true } catch { $writeLockGot = $false }
+                    $freshState = @{}
+                    if (Test-Path $statePath) {
+                        try {
+                            $rawNow = Get-Content -Path $statePath -Raw -ErrorAction SilentlyContinue
+                            if ($rawNow) {
+                                $objNow = $rawNow | ConvertFrom-Json -ErrorAction Stop
+                                foreach ($prop in $objNow.PSObject.Properties) { $freshState[$prop.Name] = $prop.Value }
+                            }
+                        } catch { }
+                    }
+                    if ($freshState.Count -eq 0) { foreach ($k in $state.Keys) { $freshState[$k] = $state[$k] } }
+                    $freshState[$Code] = [DateTime]::UtcNow.ToString('o')
+                    $freshState['lastSentAt'] = [DateTime]::UtcNow.ToString('o')
+                    $freshState['lastCode'] = $Code
+                    $json = ($freshState | ConvertTo-Json -Depth 6)
+                    $tmpState = $statePath + '.' + $PID + '.tmp'
+                    [System.IO.File]::WriteAllText($tmpState, $json, (New-Object System.Text.UTF8Encoding($false)))
+                    try {
+                        Move-Item -Path $tmpState -Destination $statePath -Force -ErrorAction Stop
+                    } catch {
+                        Remove-Item -Path $tmpState -Force -ErrorAction SilentlyContinue
+                        [System.IO.File]::WriteAllText($statePath, $json, (New-Object System.Text.UTF8Encoding($false)))
+                    }
+                } finally {
+                    if ($writeLockGot) { try { $writeLock.ReleaseMutex() } catch { $null = $_ } }
+                    try { $writeLock.Dispose() } catch { $null = $_ }
+                }
             } catch { }
         }
     } catch {

@@ -123,7 +123,7 @@ function Test-RepairCooldown {
     return (((Get-Date) - $Last).TotalSeconds -ge $Seconds)
 }
 
-$watchdogMutex = New-Object System.Threading.Mutex($false, 'Local\FortressWatchdog')
+$watchdogMutex = New-Object System.Threading.Mutex($false, 'Global\FortressWatchdog')
 $watchdogMutexAcquired = $false
 try {
     $watchdogMutexAcquired = $watchdogMutex.WaitOne(0)
@@ -437,30 +437,73 @@ while ($true) {
         # Ensures AdGuard Home bind_hosts always matches the machine's current Wi-Fi/Ethernet IP
         # Prevents daemon failure on DHCP lease renewal or network switching
         try {
-            $activeIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
-                $_.InterfaceAlias -in @("Wi-Fi", "Ethernet") -and
-                $_.IPAddress -notlike "169.254*" -and
-                $_.IPAddress -ne "127.0.0.1"
-            }).IPAddress | Select-Object -First 1
+            $defaultRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
+            $activeIp = ''
+            if ($defaultRoute) {
+                $activeIp = (Get-NetIPAddress -InterfaceIndex $defaultRoute.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
+                    $_.IPAddress -notlike '169.254*' -and $_.IPAddress -ne '127.0.0.1'
+                }).IPAddress | Select-Object -First 1
+            }
+            if (-not $activeIp) {
+                $activeIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
+                    $_.InterfaceAlias -in @('Wi-Fi', 'Ethernet') -and
+                    $_.IPAddress -notlike '169.254*' -and
+                    $_.IPAddress -ne '127.0.0.1'
+                }).IPAddress | Select-Object -First 1
+            }
+            $parsedIp = $null
+            if ($activeIp -and ((-not [System.Net.IPAddress]::TryParse([string]$activeIp, [ref]$parsedIp)) -or ($parsedIp.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork))) {
+                $activeIp = ''
+            }
 
             $cfgPath = Join-Path $AdGuardDir "AdGuardHome.yaml"
             if ($activeIp -and (Test-Path $cfgPath)) {
                 $cfg = [System.IO.File]::ReadAllText($cfgPath)
-                if ($cfg -match "bind_hosts:\s*\r?\n\s*-\s*'?127\.0\.0\.1'?\s*\r?\n\s*-\s*'?(\d{1,3}(?:\.\d{1,3}){3})'?\s*\r?\n\s*-\s*'?::1'?") {
-                    $boundIp = $Matches[1]
-                    $bindBlock = $Matches[0]
-                    if ($boundIp -ne $activeIp) {
+                $bindMatch = [regex]::Match($cfg, '(?ms)^([ \t]*bind_hosts:[ \t]*\r?\n)((?:[ \t]*-[ \t]*[^\r\n]*\r?\n)+)')
+                if ($bindMatch.Success) {
+                    $bindSection = $bindMatch.Groups[2].Value
+                    $bindLines = $bindSection -split "`n"
+                    $boundIp = ''
+                    $newLines = @()
+                    foreach ($lineText in $bindLines) {
+                        $lineCopy = $lineText
+                        if ($lineCopy -match '^([ \t]*-[ \t]*[''"]?)(\d{1,3}(?:\.\d{1,3}){3})([''"]?[ \t]*\r?)$') {
+                            $lineIp = $Matches[2]
+                            if (($lineIp -ne '127.0.0.1') -and (-not $boundIp)) {
+                                $boundIp = $lineIp
+                                if ($lineIp -ne $activeIp) {
+                                    $lineCopy = $Matches[1] + $activeIp + $Matches[3]
+                                }
+                            }
+                        }
+                        $newLines += $lineCopy
+                    }
+                    if ($boundIp -and ($boundIp -ne $activeIp)) {
                         Write-WatchdogLog "WARN" "Cambio de IP de red detectado ($boundIp -> $activeIp). Actualizando bind_hosts..."
-                        $newBlock = $bindBlock.Replace($boundIp, $activeIp)
-                        $cfg = $cfg.Replace($bindBlock, $newBlock)
-                        Stop-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
-                        try {
-                            $aghWait = Get-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
-                            if ($aghWait) { $aghWait.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) }
-                        } catch { Start-Sleep -Seconds 2 }
-                        [System.IO.File]::WriteAllText($cfgPath, $cfg, (New-Object System.Text.UTF8Encoding($false)))
-                        Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
-                        Write-WatchdogLog "HEAL" "[AUTO-REPAIR] AdGuard Home reconfigurado y reiniciado con la nueva IP activa ($activeIp)."
+                        $newSection = ($newLines -join "`n")
+                        $cfg = $cfg.Remove($bindMatch.Groups[2].Index, $bindMatch.Groups[2].Length).Insert($bindMatch.Groups[2].Index, $newSection)
+                        $lockHeld = $false
+                        if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+                            $lockHeld = Enter-FortressStateLock -TimeoutMs 5000
+                        } else {
+                            $lockHeld = $true
+                        }
+                        if (-not $lockHeld) {
+                            Write-WatchdogLog "WARN" "Bloqueo de estado ocupado; se pospone la actualizacion de bind_hosts."
+                        } else {
+                            try {
+                                Stop-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
+                                try {
+                                    $aghWait = Get-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
+                                    if ($aghWait) { $aghWait.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) }
+                                } catch { Start-Sleep -Seconds 2 }
+                                [System.IO.File]::WriteAllText($cfgPath, $cfg, (New-Object System.Text.UTF8Encoding($false)))
+                                Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
+                                Write-WatchdogLog "HEAL" "[AUTO-REPAIR] AdGuard Home reconfigurado y reiniciado con la nueva IP activa ($activeIp)."
+                            } finally {
+                                if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
+                            }
+                        }
                     }
                 }
             }

@@ -1,17 +1,17 @@
-# Μάστερ χάρτη πορείας: DNS 2.2.4 → 5.0.0
+# Μάστερ χάρτη πορείας: DNS 2.2.10 → 5.0.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
 > **Αρχή καθοδήγησης:**Καμία έκδοση δεν δημοσιεύεται μέχρι την ημερομηνία ή από τα καλλυντικά Κάθε πρόοδος ορόσημο μόνο ως**όλα τα κριτήρια εξόδου** έχουν αυτοματοποιημένη CI και πραγματική Suite (`scripts/test_fortress.ps1`) έλεγχο, χωρίς να θυσιάζουν τη σταθερότητα ή υπόσχονται ψευδείς εγγυήσεις στο [docs/LIMITS.md](LIMITS.el.md).
 
-## Σημερινό καθεστώς (βάση παραγωγής `2.2.4`)
+## Σημερινό καθεστώς (βάση παραγωγής `2.2.10`)
 
 Ο σημερινός πυρήνας επιλύει το αεροπλάνο DNS με επαληθευμένες εγγυήσεις:
 
 -  **θωρακισμένο DNS (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1 ώρα RAM, `statistics` 24 (h) συνδεδεμένο με τη γέφυρα `doh-tor-bridge.js` (`User-Agent` Συνταξιοδότηση *EDNS0 πλακόστρωση* RFC 8467 σε 128 B, RFC 1929 `IsolateSOCKSAuth`, Πρωτοβάθμια Quad9 + Cloudflare backup) ή **Unbound Συνταξιοδότηση** (`127.0.0.1:5335`, κατά της άρνησης `private-address:`, `deny-any: yes`, αυτόματη υποστήριξη τείχους προστασίας και Linux `--unbound-uid`).
 -  **Σκληρή παρακολούθηση και μυστικά**: `CookieAuthentication 1` απαιτείται στην Tor (`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`), κρυπτογράφηση DPAPI `LocalMachine` μέσα `config/.env` (`protect-env-secrets.ps1`), αποκλεισμός κατά της παράκαμψης DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` και IPS DoH μέσα `443`, Chrome / Edge / Γενναίος / Firefox χωρίς DoH ή απευθείας WebRTC, στάμνες χωρίς ανασφαλή ματιά σε `PATH` και σκληρυμένα δοχεία Docker (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **A και μια ιδιωτική σήμανση**: διαβουλεύσεις με τους Δίδυμους συντονισμένους από Tor SOCKS5 (`AI_USE_TOR=1`, Fail-closed), HMAC (`data/checked_domains.json`), προσωρινή καραντίνα με TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), εξωτερικό θεραπευτή λίστας (`audit-filter-lists.ps1`) και γεννήτρια δολώματος με CSPRNG (`crypto.randomInt`) και τριγωνική διανομή.
-- **IDS από ξενιστή και χωρίς τριβή** επίδειξη: Snort 2.9.x Win64 σε παθητική λειτουργία (`2.2.3`, 27 κανόνες, `SnortIDS` υπηρεσία, `ntfy` ειδοποιήσεις μέσω Tor, περιστροφή και αναστροφή) και εγκατάσταση με ένα διπλό κλικ (`2.2.4`, `INSTALAR-TODO.cmd`, επίσημες λήψεις και βοήθεια API AdGuard).
+- **IDS από ξενιστή και χωρίς τριβή** επίδειξη: Snort 2.9.x Win64 σε παθητική λειτουργία (`2.2.3`, 27 κανόνες, `SnortIDS` υπηρεσία, `ntfy` ειδοποιήσεις μέσω Tor, περιστροφή και αναστροφή) και εγκατάσταση με ένα διπλό κλικ (`2.2.10`, `INSTALAR-TODO.cmd`, επίσημες λήψεις και βοήθεια API AdGuard).
 - **Εφοδιαστική αλυσίδα επαληθευθεί**: όλα τα GitHub Actions που καθιερώνονται από αμετάβλητα SHA, SLSA Proventance cryptographic atstation Reforms,**CodeQL**JS, AST ανίχνευση συγκρούσεων `[switch]`, γοργόνα επικυρωτή και**Suite 28** ελέγχους.
 
 ---
@@ -20,7 +20,7 @@
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Τρέχουσα)"] --> V23["v2.3.0<br/>Τερματικό Windows +<br/>παρατηρησιμότητα loopback"]
+    V22["v2.2.10<br/>DNS+Tor+DPAPI+Snort<br/>(Τρέχουσα)"] --> V23["v2.3.0<br/>Τερματικό Windows +<br/>παρατηρησιμότητα loopback"]
     V23 --> V24["v2.4.0<br/>SBOM + αναπαραγώγιμες κατασκευές +<br/>sandbox CI + fuzzing"]
     V24 --> V30["v3.0.0<br/>Ισοτιμία Linux systemd +<br/>AllSigned + HMAC"]
     V30 --> V35["v3.5.0<br/>Κατακερματισμός multi-DoH +<br/>ODoH + μετα-κβαντικό"]

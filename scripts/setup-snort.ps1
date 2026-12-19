@@ -278,6 +278,18 @@ $confText = $confText.Replace('__HOME_NET__', $lan.SubnetCidr).Replace('__LOCAL_
 [System.IO.File]::WriteAllText($confDest, $confText, (New-Object System.Text.UTF8Encoding($false)))
 Copy-Item -Path $rulesSrcPath -Destination (Join-Path $SnortDir 'rules\local.rules') -Force
 
+# 5b. Copiar filtros anti-ruido (threshold.conf): snort.conf lo incluye y sin el
+# la validacion snort -T falla en una instalacion limpia.
+$thresholdSrc = Join-Path $repoRoot 'extras\snort\threshold.append'
+if (-not (Test-Path $thresholdSrc)) { $thresholdSrc = Join-Path $PSScriptRoot '..\extras\snort\threshold.append' }
+if (-not (Test-Path $thresholdSrc)) { throw "Falta $thresholdSrc" }
+$thresholdDest = Join-Path $SnortDir 'etc\threshold.conf'
+if ((Test-Path $thresholdDest) -and (-not (Test-Path ($thresholdDest + '.orig')))) {
+    Copy-Item -Path $thresholdDest -Destination ($thresholdDest + '.orig') -Force
+}
+Copy-Item -Path $thresholdSrc -Destination $thresholdDest -Force
+Write-Host '  -> threshold.conf (filtros anti-ruido) desplegado.' -ForegroundColor Green
+
 # 6. Validar configuracion con snort -T
 Write-Step 'Validando configuracion con snort -T...'
 Push-Location $snortBinDir
@@ -290,6 +302,14 @@ try {
     Write-Host '  -> snort -T completado sin errores fatales.' -ForegroundColor Green
 } finally {
     Pop-Location
+}
+
+# 6b. Huella SHA-256 del binario Snort para deteccion de deriva
+try {
+    $snortHash = (Get-FileHash -LiteralPath $snortExe -Algorithm SHA256 -ErrorAction Stop).Hash
+    [System.IO.File]::WriteAllText((Join-Path $snortBinDir 'snort.exe.sha256'), ($snortHash + '  snort.exe' + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+} catch {
+    Write-Warning ("No se pudo registrar SHA-256 de snort.exe: " + $_.Exception.Message)
 }
 
 # 7. Copiar snort-notify.ps1 y snort-logrotate.ps1 e inicializar canal DPAPI ntfy si falta
