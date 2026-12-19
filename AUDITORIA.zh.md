@@ -249,14 +249,22 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 
 ### 已修复缺陷与证据
 
-- **P0 failsafe 故障关闭**：按配置文件应用并验证规则和 DNS（`tor`/`speed`/`censorship` 使用 5 条基础规则；`privacy` 使用 5 条基础规则和 4 条专用规则，并关闭全局规则）。检测缺失、禁用或配置错误的规则（动作、方向、协议、端口、地址或程序）并重新创建；检查 IPv4 和 IPv6；返回成功、部分成功或失败（退出码 0/2/1），并发送 `FAILSAFE_RESTORE_PARTIAL` 和 `FAILSAFE_RESTORE_FAILED` 告警；启动 AdGuard 后要求真实解析，并在释放锁后发送告警。同时修复 `.env` 的 CRLF 解析。
+- **P0 failsafe 故障关闭**：按配置文件应用并验证规则和 DNS（`tor`/`speed`/`censorship` 使用 7 条基础规则；`privacy` 使用 5 条基础规则和 4 条专用规则，并关闭全局规则）。检测缺失、禁用或配置错误的规则（动作、方向、协议、端口、地址或程序）并重新创建；检查 IPv4 和 IPv6；返回成功、部分成功或失败（退出码 0/2/1），并发送 `FAILSAFE_RESTORE_PARTIAL` 和 `FAILSAFE_RESTORE_FAILED` 告警；启动 AdGuard 后要求真实解析，并在释放锁后发送告警。同时修复 `.env` 的 CRLF 解析。
 - **P0 repair-system ACL**：逐个文件和目录应用 `/inheritance:r /grant:r`，不把 Users 传播到 `config`、`data` 和 `logs`；移除 Users、Authenticated 和 Everyone 的显式 ACE；校验受保护继承和允许的 SID，任何失败返回代码 1。`config`、`data` 和 `logs` 仅允许 SYSTEM 和管理员；根目录和 `scripts` 保留 Users 读取权限；新文件继承受限 ACL。
 - **P1 AI DNS Guard**：仅在 AdGuard 确认 `set_rules` 后保存隔离列表；持久化错误向上传播，`blockDomain` 返回假，规则回滚带重试，Windows 原子写入带备份和回滚。校验 RFC 标签、IP 和解封 CLI；使用真实 Public Suffix List 的精确、通配和例外规则；除 `full` 模式外对日志中的域名进行脱敏。
 - **P1 Snort 与完整性**：在仓库和部署两种布局中定位安装脚本；setup 失败、缺少 NSSM、`SnortIDS` 服务不存在或无法启动时返回错误；`verify_snort.ps1` 强制校验 SHA-256 sidecar；新增每 15 分钟运行的 `Snort_NetRefresh` 任务，并在集成期间获取 Snort 互斥锁和全局状态锁。
-- **P1 并发与 P2 技术债**：使用显式 DACL 的互斥锁（SYSTEM 和管理员完全控制；Users 和 LocalService 具有 Modify 与 Synchronize）；watchdog、桥接、53 端口、服务和 `AdGuardHome.yaml` 的修改均在锁内；GoodbyeDPI 冷却 300 秒；curl 引号转义把单反斜杠变为双反斜杠；Decoy DNS 默认 90–240 秒；下载真实 PSL 并动态重算 Snort 网络变量。
+- **P1 并发与 P2 技术债**：使用显式 DACL 的互斥锁（SYSTEM 和管理员完全控制；LOCAL SERVICE 具有 Modify 与 Synchronize；不含 Users）；watchdog、桥接、53 端口、服务和 `AdGuardHome.yaml` 的修改均在锁内；GoodbyeDPI 冷却 300 秒；curl 引号转义把单反斜杠变为双反斜杠；Decoy DNS 默认 90–240 秒；下载真实 PSL 并动态重算 Snort 网络变量。
 
 ### 锁覆盖范围与剩余限制
 
 - **由 `Global\FortressStateLock` 保护**：failsafe 的 DNS 和规则变更、启动 AdGuard 与真实解析检查、watchdog 服务和任务的启动、停止与重启、53 端口仲裁、`bind_hosts` 更新、重复进程终止、守护任务重建、watchdog-guard 写入，以及 `snort-health`、`snort-logrotate` 和 `setup-snort` 的变更。告警状态使用独立互斥锁 `Global\FortressAlertState`，Snort 在获取全局锁前先获取 `Global\FortressSnortService`。
 - **按设计不进入全局锁**：通过 Tor、ntfy 或 Telegram 发送告警在释放锁后执行；健康和审计探测只读；心跳与日志轮转不需要该锁；watchdog 的唯一性由 `Global\FortressWatchdog` 保证；AI DNS Guard 和 Decoy 使用 AdGuard API 与原子文件，因此不获取全局锁；`snort-notify` 使用自己的 `Global\FortressSnortNotify` 互斥锁。
+### 第 4 阶段附录 — e8a597b 审计后的取证修复
+
+- **高危已修复**：`revert_snort.ps1` 移除 `Snort_NetRefresh`；`setup-snort.ps1` 取消 `$PSCommandPath` 回退，限制 `C:\Snort` ACL，读取/比较前加锁，比较 `threshold.conf` 与 NPF GUID，强制 SHA-256 sidecar。
+- **并发与机密**：`.curlcfg` 授予 `LOCAL SERVICE:M`；`Global\Fortress*` 互斥量排除 `BUILTIN\Users`；`fortress-analyzer.ps1` 和 `apply-dns-profile.ps1` 使用全局锁；failsafe 加锁失败时退出码为 2；`alert-state.json` 在互斥量下原子写入；`watchdog-guard.ps1` 锁内无等待并执行真实 DNS 探测；`snort-logrotate.ps1` 在 `finally` 中释放互斥量。
+- **ACL 与完整性**：`repair-system.ps1` 限制 `AdGuardHome.yaml` 和敏感日志；`protect-fortress.ps1` 校验继承/SID，失败时退出码为 1。
+- **AI DNS Guard**：从启发式和 Gemini 中排除 Decoy 名称 `d[0-9a-f]{10}.`；损坏的隔离区从 `.bak` 恢复或抛错且不覆盖。
+- **其他**：`HOME_NET` 增加 IPv6 `::1/128` 和 `fe80::/10`；为 SID 1000020–1000028、1000030、1000080、1000081 增加 `event_filter`；Telegram 记录本地通道。
+- **限制**：PSL 跳过内部 `*` 规则，O(N) 查找且不自动更新；Snort 2.9 不检查 HTTP/3 和 ECH；验证为静态和模拟，非真实环境。
 - **剩余限制**：Snort 2.9 不检查 HTTP/3 和 ECH；`Snort_NetRefresh` 每 15 分钟运行一次，因此 DHCP 变更最多需等待该间隔；`privacy` 配置不提供 Tor 级别的匿名性；动态测试仅限模拟，未修改真实 DNS、防火墙、服务或任务；PSL 是下载的快照，需要定期更新；AI DNS Guard 回滚规则时若 AdGuard 不可用，剩余风险会记录到日志。本节更新了上一节关于手动 PSL 和静态网络变量的限制说明。

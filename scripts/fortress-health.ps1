@@ -8,30 +8,30 @@
 $script:FortressDirDefault = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
 $script:FortressStateMutex = $null
 
-# Crea un mutex Global con DACL explicita para que SYSTEM, Administradores y
-# tareas S4U (grupo Usuarios) puedan abrirlo aunque lo cree otra cuenta.
-# Usuarios solo recibe Synchronize+Modify (tomar y liberar), no FullControl.
+# Crea un mutex Global con DACL explicita: SYSTEM y Administradores con
+# FullControl; LOCAL SERVICE (Snort_Notify_Watcher) con Synchronize+Modify
+# porque es consumidor legitimo. BUILTIN\Users queda fuera (A4): un usuario
+# estandar no debe poder abrir ni bloquear los cerrojos de estado.
+# Si la DACL no se puede aplicar se lanza error explicito (sin fallback opaco).
 function New-FortressSharedMutex {
     param([Parameter(Mandatory=$true)][string]$Name)
+    $security = New-Object System.Security.AccessControl.MutexSecurity
+    $full = [System.Security.AccessControl.MutexRights]::FullControl
+    $syncModify = [System.Security.AccessControl.MutexRights]::Synchronize -bor [System.Security.AccessControl.MutexRights]::Modify
+    $allow = [System.Security.AccessControl.AccessControlType]::Allow
+    foreach ($sidText in @('S-1-5-18', 'S-1-5-32-544')) {
+        $sid = New-Object System.Security.Principal.SecurityIdentifier($sidText)
+        $rule = New-Object System.Security.AccessControl.MutexAccessRule($sid, $full, $allow)
+        $security.AddAccessRule($rule)
+    }
+    $localServiceSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-19')
+    $localServiceRule = New-Object System.Security.AccessControl.MutexAccessRule($localServiceSid, $syncModify, $allow)
+    $security.AddAccessRule($localServiceRule)
+    $created = $false
     try {
-        $security = New-Object System.Security.AccessControl.MutexSecurity
-        $full = [System.Security.AccessControl.MutexRights]::FullControl
-        $syncModify = [System.Security.AccessControl.MutexRights]::Synchronize -bor [System.Security.AccessControl.MutexRights]::Modify
-        $allow = [System.Security.AccessControl.AccessControlType]::Allow
-        foreach ($sidText in @('S-1-5-18', 'S-1-5-32-544')) {
-            $sid = New-Object System.Security.Principal.SecurityIdentifier($sidText)
-            $rule = New-Object System.Security.AccessControl.MutexAccessRule($sid, $full, $allow)
-            $security.AddAccessRule($rule)
-        }
-        foreach ($limitedSidText in @('S-1-5-32-545', 'S-1-5-19')) {
-            $limitedSid = New-Object System.Security.Principal.SecurityIdentifier($limitedSidText)
-            $limitedRule = New-Object System.Security.AccessControl.MutexAccessRule($limitedSid, $syncModify, $allow)
-            $security.AddAccessRule($limitedRule)
-        }
-        $created = $false
         return (New-Object System.Threading.Mutex($false, $Name, [ref]$created, $security))
     } catch {
-        return (New-Object System.Threading.Mutex($false, $Name))
+        throw ('No se pudo crear el mutex {0} con DACL explicita: {1}' -f $Name, $_.Exception.Message)
     }
 }
 
@@ -304,6 +304,26 @@ function Get-FortressJsonFile {
         return ($raw | ConvertFrom-Json -ErrorAction Stop)
     } catch {
         return $null
+    }
+}
+
+function Write-FortressTextAtomic {
+    param([string]$Path, [string]$Content)
+    if (-not $Path) { throw 'Ruta de escritura vacia.' }
+    $dir = Split-Path -Parent $Path
+    if ($dir -and (-not (Test-Path -LiteralPath $dir))) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $tmp = $Path + '.' + $PID + '.' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.tmp'
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    try {
+        [System.IO.File]::WriteAllText($tmp, $Content, $utf8)
+        try {
+            [System.IO.File]::Replace($tmp, $Path, $null, $true)
+        } catch {
+            if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $tmp -Destination $Path -Force -ErrorAction Stop
+        }
+    } finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -836,7 +856,9 @@ function Invoke-FortressTorPost {
         }
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($cfgFile, '', $utf8NoBom)
-        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:R' 2>&1 | Out-Null
+        # LOCAL SERVICE ejecuta alertas (Snort watcher/tareas): necesita Modify
+        # para escribir el .curlcfg; nunca Users ni Everyone.
+        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:M' 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) {
             $code = $LASTEXITCODE
             try { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
@@ -1038,7 +1060,7 @@ function Send-FortressAlert {
                 $customBase = $env:FORTRESS_TELEGRAM_API_BASE.Trim().TrimEnd('/')
                 try {
                     $customUri = [Uri]$customBase
-                    if ($customUri.Scheme -ieq 'http' -and ($customUri.Host -in @('127.0.0.1', 'localhost'))) {
+                    if ($customUri.Scheme -ieq 'http' -and ($customUri.Host -in @('127.0.0.1', 'localhost', '::1', '[::1]'))) {
                         $tgBase = $customBase
                     }
                 } catch { }
@@ -1081,7 +1103,7 @@ function Send-FortressAlert {
                 }
             }
             if ($tgSent) {
-                if (-not $tgLocal -and -not ($result.Channels -contains 'telegram-direct-optin')) { $result.Channels += 'telegram' }
+                if ($result.Channels -notcontains 'telegram-direct-optin') { $result.Channels += 'telegram' }
             } else {
                 if (-not $allowDirect -and -not $tgLocal) {
                     $result.Errors += ('telegram: tor-failed fail-closed (' + $tgErr + ')')
@@ -1109,17 +1131,14 @@ function Send-FortressAlert {
                         } catch { }
                     }
                     if ($freshState.Count -eq 0) { foreach ($k in $state.Keys) { $freshState[$k] = $state[$k] } }
-                    $freshState[$Code] = [DateTime]::UtcNow.ToString('o')
-                    $freshState['lastSentAt'] = [DateTime]::UtcNow.ToString('o')
-                    $freshState['lastCode'] = $Code
-                    $json = ($freshState | ConvertTo-Json -Depth 6)
-                    $tmpState = $statePath + '.' + $PID + '.tmp'
-                    [System.IO.File]::WriteAllText($tmpState, $json, (New-Object System.Text.UTF8Encoding($false)))
-                    try {
-                        Move-Item -Path $tmpState -Destination $statePath -Force -ErrorAction Stop
-                    } catch {
-                        Remove-Item -Path $tmpState -Force -ErrorAction SilentlyContinue
-                        [System.IO.File]::WriteAllText($statePath, $json, (New-Object System.Text.UTF8Encoding($false)))
+                    if (-not $writeLockGot) {
+                        $result.Errors += 'alert-state: no se adquirio Global\\FortressAlertState; estado no escrito'
+                    } else {
+                        $freshState[$Code] = [DateTime]::UtcNow.ToString('o')
+                        $freshState['lastSentAt'] = [DateTime]::UtcNow.ToString('o')
+                        $freshState['lastCode'] = $Code
+                        $json = ($freshState | ConvertTo-Json -Depth 6)
+                        Write-FortressTextAtomic -Path $statePath -Content $json
                     }
                 } finally {
                     if ($writeLockGot) { try { $writeLock.ReleaseMutex() } catch { $null = $_ } }

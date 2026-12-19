@@ -81,8 +81,6 @@ $item = Get-Item -Path $alertFile -ErrorAction SilentlyContinue
 if (-not $item) { Write-RotateLog 'SKIP' 'alert.ids no accesible'; exit 0 }
 if ((-not $Force) -and ($item.Length -lt $MaxAlertBytes)) { exit 0 }
 if ($item.Length -eq 0) { Write-RotateLog 'SKIP' 'alert.ids vacio'; exit 0 }
-if (Test-Path $rotateLock) { Write-RotateLog 'SKIP' 'rotacion ya en curso'; exit 0 }
-
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $staged = Join-Path $archiveDir ("alert-$stamp.ids")
 $zipPath = Join-Path $archiveDir ("alert-$stamp.ids.zip")
@@ -113,58 +111,74 @@ if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
         exit 0
     }
 }
-'rotating' | Out-File -FilePath $rotateLock -Encoding ASCII -Force
+# B5: la comprobacion .rotating se hace ya dentro del mutex y del cerrojo; el
+# release de ambos se garantiza en finally para todos los caminos.
+$heldRotateLock = $false
 try {
-    if ($wasRunning) {
-        Stop-Service -Name $ServiceName -Force -ErrorAction Stop
-        (Get-Service -Name $ServiceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20))
-    }
-
-    for ($i = 0; $i -lt 3 -and -not $moved; $i++) {
+    if (Test-Path -LiteralPath $rotateLock) {
+        Write-RotateLog 'SKIP' 'rotacion ya en curso'
+        $exitCode = 0
+    } else {
+        $heldRotateLock = $true
+        'rotating' | Out-File -FilePath $rotateLock -Encoding ASCII -Force
+        $innerOk = $true
         try {
-            Move-Item -Path $alertFile -Destination $staged -Force -ErrorAction Stop
-            $moved = $true
+            if ($wasRunning) {
+                Stop-Service -Name $ServiceName -Force -ErrorAction Stop
+                (Get-Service -Name $ServiceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20))
+            }
+
+            for ($i = 0; $i -lt 3 -and -not $moved; $i++) {
+                try {
+                    Move-Item -Path $alertFile -Destination $staged -Force -ErrorAction Stop
+                    $moved = $true
+                } catch {
+                    Start-Sleep -Seconds 2
+                }
+            }
+            if (-not $moved) { throw 'No se pudo mover alert.ids; Snort sigue bloqueandolo.' }
+
+            [System.IO.File]::WriteAllText($alertFile, '', (New-Object System.Text.UTF8Encoding($false)))
+            Write-RotateLog 'INFO' "alert.ids archivado en $zipPath"
         } catch {
-            Start-Sleep -Seconds 2
+            $innerOk = $false
+            $exitCode = 1
+            Write-RotateLog 'ERROR' $_.Exception.Message
+        } finally {
+            if ($wasRunning) {
+                try {
+                    Start-Service -Name $ServiceName -ErrorAction Stop
+                    (Get-Service -Name $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+                    Write-RotateLog 'INFO' 'SnortIDS reiniciado correctamente.'
+                } catch {
+                    $exitCode = 1
+                    Write-RotateLog 'ERROR' "SnortIDS no arranco tras la rotacion: $($_.Exception.Message)"
+                }
+            }
+        }
+
+        if ($innerOk -and $moved -and (Test-Path $staged)) {
+            try {
+                Compress-Archive -Path $staged -DestinationPath $zipPath -Force -ErrorAction Stop
+                Remove-Item -Path $staged -Force -ErrorAction SilentlyContinue
+                Write-RotateLog 'INFO' "Archivo comprimido: $zipPath"
+            } catch {
+                Write-RotateLog 'WARN' "No se pudo comprimir el archivo: $($_.Exception.Message)"
+            }
+        }
+
+        $archives = @(Get-ChildItem -Path $archiveDir -Filter 'alert-*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+        if ($archives.Count -gt $KeepArchives) {
+            $archives | Select-Object -Skip $KeepArchives | Remove-Item -Force -ErrorAction SilentlyContinue
         }
     }
-    if (-not $moved) { throw 'No se pudo mover alert.ids; Snort sigue bloqueandolo.' }
-
-    [System.IO.File]::WriteAllText($alertFile, '', (New-Object System.Text.UTF8Encoding($false)))
-    Write-RotateLog 'INFO' "alert.ids archivado en $zipPath"
 } catch {
     $exitCode = 1
     Write-RotateLog 'ERROR' $_.Exception.Message
 } finally {
-    if ($wasRunning) {
-        try {
-            Start-Service -Name $ServiceName -ErrorAction Stop
-            (Get-Service -Name $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
-            Write-RotateLog 'INFO' 'SnortIDS reiniciado correctamente.'
-        } catch {
-            $exitCode = 1
-            Write-RotateLog 'ERROR' "SnortIDS no arranco tras la rotacion: $($_.Exception.Message)"
-        }
-    }
-    Remove-Item -Path $rotateLock -Force -ErrorAction SilentlyContinue
+    if ($heldRotateLock) { Remove-Item -Path $rotateLock -Force -ErrorAction SilentlyContinue }
+    if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+    try { $rotateMutex.ReleaseMutex() } catch { $null = $_ }
+    try { $rotateMutex.Dispose() } catch { $null = $_ }
 }
-
-if ($moved -and (Test-Path $staged)) {
-    try {
-        Compress-Archive -Path $staged -DestinationPath $zipPath -Force -ErrorAction Stop
-        Remove-Item -Path $staged -Force -ErrorAction SilentlyContinue
-        Write-RotateLog 'INFO' "Archivo comprimido: $zipPath"
-    } catch {
-        Write-RotateLog 'WARN' "No se pudo comprimir el archivo: $($_.Exception.Message)"
-    }
-}
-
-$archives = @(Get-ChildItem -Path $archiveDir -Filter 'alert-*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
-if ($archives.Count -gt $KeepArchives) {
-    $archives | Select-Object -Skip $KeepArchives | Remove-Item -Force -ErrorAction SilentlyContinue
-}
-
-if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
-try { $rotateMutex.ReleaseMutex() } catch { $null = $_ }
-$rotateMutex.Dispose()
 exit $exitCode

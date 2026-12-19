@@ -70,21 +70,66 @@ function Write-Step {
     Write-Host ('[*] ' + $Message) -ForegroundColor Yellow
 }
 
+$script:AclFailures = 0
+
 function Set-RestrictedAcl {
     param(
         [string]$Path,
-        [switch]$UsersRead
+        [switch]$UsersRead,
+        [switch]$Directory
     )
-    if (-not (Test-Path $Path)) { return }
+    if (-not (Test-Path -LiteralPath $Path)) { return }
     if ($DryRun) {
         Write-Host ("  DRY-RUN: ACL restringida en {0}" -f $Path) -ForegroundColor Cyan
         return
     }
-    if ($UsersRead) {
-        & icacls $Path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' 2>&1 | Out-Null
-    } else {
-        & icacls $Path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 2>&1 | Out-Null
+    try {
+        $suffix = if ($Directory) { '(OI)(CI)' } else { '' }
+        $grantArgs = @()
+        $removeArgs = @()
+        if ($UsersRead) {
+            $grantArgs = @('*S-1-5-18:' + $suffix + 'F', '*S-1-5-32-544:' + $suffix + 'F', '*S-1-5-32-545:' + $suffix + 'RX')
+        } else {
+            $grantArgs = @('*S-1-5-18:' + $suffix + 'F', '*S-1-5-32-544:' + $suffix + 'F')
+            $removeArgs = @('/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20')
+        }
+        $icaclsArgs = @($Path, '/inheritance:r') + $removeArgs + @('/grant:r') + $grantArgs + @('/C')
+        $out = (& icacls.exe @icaclsArgs 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0) { throw ('icacls codigo ' + $LASTEXITCODE + ': ' + $out) }
+        $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+        if (-not $acl.AreAccessRulesProtected) { throw 'la herencia de permisos sigue activa' }
+        $allowSids = @()
+        foreach ($rule in @($acl.Access)) {
+            if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+            $sid = ''
+            try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value }
+            catch { $sid = [string]$rule.IdentityReference }
+            if ($allowSids -notcontains $sid) { $allowSids += $sid }
+        }
+        foreach ($requiredSid in @('S-1-5-18', 'S-1-5-32-544')) {
+            if ($allowSids -notcontains $requiredSid) { throw ('falta ACE explicito para ' + $requiredSid) }
+        }
+        $allowedSids = @('S-1-5-18', 'S-1-5-32-544')
+        if ($UsersRead) { $allowedSids += 'S-1-5-32-545' }
+        $unexpected = @($allowSids | Where-Object { $_ -notin $allowedSids })
+        if ($unexpected.Count -gt 0) { throw ('ACL con SIDs no permitidos: ' + ($unexpected -join ',')) }
+    } catch {
+        $script:AclFailures++
+        Write-Host ("  ACL ERROR {0}: {1}" -f $Path, $_.Exception.Message) -ForegroundColor Red
     }
+}
+
+function Set-RestrictedAclTree {
+    param([string]$RootPath, [switch]$UsersRead)
+    if (-not (Test-Path -LiteralPath $RootPath)) { return }
+    # B11: mismo patron que repair-system.ps1: recolectar antes de cambiar ACL,
+    # aplicar de abajo arriba (archivos, subdirectorios, raiz) y verificar SIDs.
+    $items = @(Get-ChildItem -LiteralPath $RootPath -Recurse -Force -ErrorAction SilentlyContinue)
+    $files = @($items | Where-Object { -not $_.PSIsContainer })
+    $dirs = @($items | Where-Object { $_.PSIsContainer } | Sort-Object { $_.FullName.Length } -Descending)
+    foreach ($item in $files) { Set-RestrictedAcl -Path $item.FullName -UsersRead:$UsersRead }
+    foreach ($item in $dirs) { Set-RestrictedAcl -Path $item.FullName -Directory -UsersRead:$UsersRead }
+    Set-RestrictedAcl -Path $RootPath -Directory -UsersRead:$UsersRead
 }
 
 function Set-ServiceRecovery {
@@ -177,45 +222,32 @@ if (-not $DryRun) {
     }
 }
 
-Set-RestrictedAcl -Path $TargetDir -UsersRead
+Set-RestrictedAcl -Path $TargetDir -Directory -UsersRead
 foreach ($dir in @('scripts', 'launchers', 'node')) {
-    Set-RestrictedAcl -Path (Join-Path $TargetDir $dir) -UsersRead
+    Set-RestrictedAclTree -RootPath (Join-Path $TargetDir $dir) -UsersRead
 }
 # config, data y logs contienen secretos, dominios consultados y colas:
 # solo SYSTEM y Administradores; los usuarios estandar no necesitan leerlos.
 foreach ($dir in @('config', 'data', 'logs')) {
-    $fullDir = Join-Path $TargetDir $dir
-    Set-RestrictedAcl -Path $fullDir
-    if ((-not $DryRun) -and (Test-Path -LiteralPath $fullDir)) {
-        Get-ChildItem -Path $fullDir -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
-            & icacls $_.FullName /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' 2>&1 | Out-Null
-        }
-    }
+    Set-RestrictedAclTree -RootPath (Join-Path $TargetDir $dir)
 }
 
+$sensitiveRootNames = @('config', 'data', 'logs')
+$sensitiveRootFiles = @('AdGuardHome.yaml', 'AdGuardHome.log', 'watchdog.log', 'doh-bridge.log', 'failsafe.log', 'analyzer.log', 'guard.log', 'watchdog.heartbeat')
 $protectedFiles = @(Get-ChildItem -Path $TargetDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.ps1', '.cmd', '.vbs', '.js') })
 foreach ($file in $protectedFiles) {
-    if ($DryRun) { continue }
-    & icacls $file.FullName /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-32-545:RX' 2>&1 | Out-Null
+    Set-RestrictedAcl -Path $file.FullName -UsersRead
 }
-# Repara archivos/carpetas de la raiz de TargetDir (fuera de config\) que hayan quedado sin ACL valida
-$otherRootItems = @(Get-ChildItem -Path $TargetDir -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'config' -and ($_.PSIsContainer -or ($_.Extension -notin @('.ps1', '.cmd', '.vbs', '.js'))) })
-foreach ($item in $otherRootItems) {
-    if ($DryRun) { continue }
-    $hasValidAcl = $false
-    try {
-        $itemAcl = Get-Acl -Path $item.FullName -ErrorAction Stop
-        if ($itemAcl.Access.Count -gt 0) { $hasValidAcl = $true }
-    } catch { }
-    if (-not $hasValidAcl) {
-        if ($item.PSIsContainer) {
-            & icacls $item.FullName /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' 2>&1 | Out-Null
-        } else {
-            & icacls $item.FullName /inheritance:e /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-32-545:RX' 2>&1 | Out-Null
-        }
-    }
+foreach ($name in $sensitiveRootFiles) {
+    Set-RestrictedAcl -Path (Join-Path $TargetDir $name)
 }
-Write-Host '  ACL aplicadas.' -ForegroundColor Green
+if ($DryRun) {
+    Write-Host '  DRY-RUN: ACL aplicadas (simuladas).' -ForegroundColor Green
+} elseif ($script:AclFailures -gt 0) {
+    Write-Host ("  ACL aplicadas con {0} error(es)." -f $script:AclFailures) -ForegroundColor Red
+} else {
+    Write-Host '  ACL aplicadas y verificadas.' -ForegroundColor Green
+}
 
 Write-Step 'Configurando recuperacion automatica de servicios...'
 foreach ($svc in @('AdGuardHome', 'tor', 'GoodbyeDPI', 'unbound')) {
@@ -272,4 +304,8 @@ Write-Host ''
 Write-Host 'Proteccion aplicada. Un administrador comprometido sigue teniendo la ultima palabra,' -ForegroundColor Cyan
 Write-Host 'pero ya no puede desactivar el watchdog, las reglas o los servicios sin dejar rastro.' -ForegroundColor Cyan
 Write-Host 'Revisa guard.log y watchdog.log para ver las reparaciones automaticas.' -ForegroundColor Cyan
+if ($script:AclFailures -gt 0) {
+    Write-Error ('Proteccion aplicada con ' + $script:AclFailures + ' error(es) de ACL.')
+    exit 1
+}
 exit 0

@@ -194,23 +194,32 @@ if (-not $isAdmin) {
 Write-Step 'Detectando entorno LAN, Npcap y WinDivert...'
 $lan = Get-LanNetworkContext -PreferredAlias $InterfaceAlias
 
-if ($RefreshNetwork) {
-    $refreshTpl = Get-SnortTemplatePath
-    $refreshRules = Get-SnortRulesSourcePath
-    if (-not $refreshTpl) { throw 'No se encontro config\snort.conf.template para refrescar la red de Snort.' }
-    if (-not $refreshRules) { throw 'No se encontro config\local.rules para refrescar la red de Snort.' }
-    $expectedConf = [System.IO.File]::ReadAllText($refreshTpl, [System.Text.Encoding]::UTF8)
-    $expectedConf = $expectedConf.Replace('__HOME_NET__', $lan.SubnetCidr).Replace('__LOCAL_IP__', $lan.LocalIp).Replace('__GATEWAY_IP__', $lan.GatewayIp).Replace('__SNORT_DIR__', $SnortDir.TrimEnd('\'))
-    $expectedRules = [System.IO.File]::ReadAllText($refreshRules, [System.Text.Encoding]::UTF8)
-    $confDestCheck = Join-Path $SnortDir 'etc\snort.conf'
-    $rulesDestCheck = Join-Path $SnortDir 'rules\local.rules'
-    $confSame = (Test-Path -LiteralPath $confDestCheck) -and ([System.IO.File]::ReadAllText($confDestCheck, [System.Text.Encoding]::UTF8) -eq $expectedConf)
-    $rulesSame = (Test-Path -LiteralPath $rulesDestCheck) -and ([System.IO.File]::ReadAllText($rulesDestCheck, [System.Text.Encoding]::UTF8) -eq $expectedRules)
-    if ($confSame -and $rulesSame) {
-        Write-Host ('  -> Red de Snort sin cambios ({0}, {1}); no se reinicia.' -f $lan.LocalIp, $lan.SubnetCidr) -ForegroundColor Green
-        exit 0
+function Assert-SnortScriptNotUserWritable {
+    param([string]$Path)
+    if (-not $Path -or (-not (Test-Path -LiteralPath $Path -PathType Leaf))) {
+        throw ('No existe el script requerido: ' + $Path)
     }
-    Write-Host ('  -> Cambio de red detectado: regenerando Snort para {0} ({1}, GW {2}).' -f $lan.LocalIp, $lan.SubnetCidr, $lan.GatewayIp) -ForegroundColor Yellow
+    if ([System.IO.Path]::GetExtension($Path) -ine '.ps1') {
+        throw ('El script de Snort debe ser .ps1: ' + $Path)
+    }
+    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    $writeBits = [System.Security.AccessControl.FileSystemRights]::Write -bor [System.Security.AccessControl.FileSystemRights]::Modify -bor [System.Security.AccessControl.FileSystemRights]::FullControl -bor [System.Security.AccessControl.FileSystemRights]::Delete
+    foreach ($rule in @($acl.Access)) {
+        if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+        $sid = ''
+        try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$rule.IdentityReference }
+        if ($sid -in @('S-1-5-32-545', 'S-1-5-11', 'S-1-1-0', 'S-1-5-4')) {
+            if (($rule.FileSystemRights -band $writeBits) -ne 0) {
+                throw ('El script de Snort ' + $Path + ' es escribible por un grupo no privilegiado (' + $sid + '); se rechaza.')
+            }
+        }
+    }
+    return $Path
+}
+
+if ($RefreshNetwork) {
+    # A1: nunca ejecutar un refresco desde un clon de usuario escribible.
+    [void](Assert-SnortScriptNotUserWritable -Path $PSCommandPath)
 }
 
 # El refresco periodico y la integracion modifican snort.conf, el servicio y
@@ -236,6 +245,38 @@ if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
 }
 
 try {
+# B6: leer y comparar SOLO despues de adquirir los cerrojos.
+if ($RefreshNetwork) {
+    $refreshTpl = Get-SnortTemplatePath
+    $refreshRules = Get-SnortRulesSourcePath
+    $refreshThreshold = Get-SnortThresholdSourcePath
+    if (-not $refreshTpl) { throw 'No se encontro config\snort.conf.template para refrescar la red de Snort.' }
+    if (-not $refreshRules) { throw 'No se encontro config\local.rules para refrescar la red de Snort.' }
+    if (-not $refreshThreshold) { throw 'No se encontro extras\snort\threshold.append para refrescar la red de Snort.' }
+    $expectedConf = [System.IO.File]::ReadAllText($refreshTpl, [System.Text.Encoding]::UTF8)
+    $expectedConf = $expectedConf.Replace('__HOME_NET__', $lan.SubnetCidr).Replace('__LOCAL_IP__', $lan.LocalIp).Replace('__GATEWAY_IP__', $lan.GatewayIp).Replace('__SNORT_DIR__', $SnortDir.TrimEnd('\\'))
+    $expectedRules = [System.IO.File]::ReadAllText($refreshRules, [System.Text.Encoding]::UTF8)
+    $expectedThreshold = [System.IO.File]::ReadAllText($refreshThreshold, [System.Text.Encoding]::UTF8)
+    $confDestCheck = Join-Path $SnortDir 'etc\snort.conf'
+    $rulesDestCheck = Join-Path $SnortDir 'rules\local.rules'
+    $thresholdDestCheck = Join-Path $SnortDir 'etc\threshold.conf'
+    $confSame = (Test-Path -LiteralPath $confDestCheck) -and ([System.IO.File]::ReadAllText($confDestCheck, [System.Text.Encoding]::UTF8) -eq $expectedConf)
+    $rulesSame = (Test-Path -LiteralPath $rulesDestCheck) -and ([System.IO.File]::ReadAllText($rulesDestCheck, [System.Text.Encoding]::UTF8) -eq $expectedRules)
+    $thresholdSame = (Test-Path -LiteralPath $thresholdDestCheck) -and ([System.IO.File]::ReadAllText($thresholdDestCheck, [System.Text.Encoding]::UTF8) -eq $expectedThreshold)
+    $guidFile = Join-Path $SnortDir 'etc\.npf-guid'
+    $guidChanged = $false
+    if (Test-Path -LiteralPath $guidFile) {
+        try {
+            $previousGuid = ([System.IO.File]::ReadAllText($guidFile, [System.Text.Encoding]::UTF8)).Trim()
+            if ($previousGuid -and ($previousGuid -ne [string]$lan.Guid)) { $guidChanged = $true }
+        } catch { $guidChanged = $true }
+    }
+    if ($confSame -and $rulesSame -and $thresholdSame -and (-not $guidChanged)) {
+        Write-Host ('  -> Red de Snort sin cambios ({0}, {1}); no se reinicia.' -f $lan.LocalIp, $lan.SubnetCidr) -ForegroundColor Green
+        exit 0
+    }
+    Write-Host ('  -> Cambio de red detectado: regenerando Snort para {0} ({1}, GW {2}, GUID {3}).' -f $lan.LocalIp, $lan.SubnetCidr, $lan.GatewayIp, $lan.Guid) -ForegroundColor Yellow
+}
 $npcapSvc = Get-Service -Name 'npcap' -ErrorAction SilentlyContinue
 $winDivertDrv = Get-CimInstance Win32_SystemDriver -Filter "Name='WinDivert'" -ErrorAction SilentlyContinue
 $snortExe = Join-Path $SnortDir 'bin\snort.exe'
@@ -394,7 +435,7 @@ try {
     $snortHash = (Get-FileHash -LiteralPath $snortExe -Algorithm SHA256 -ErrorAction Stop).Hash
     [System.IO.File]::WriteAllText((Join-Path $snortBinDir 'snort.exe.sha256'), ($snortHash + '  snort.exe' + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 } catch {
-    Write-Warning ("No se pudo registrar SHA-256 de snort.exe: " + $_.Exception.Message)
+    throw ("No se pudo registrar SHA-256 de snort.exe (verify_snort.ps1 lo exige): " + $_.Exception.Message)
 }
 
 # 7. Copiar snort-notify.ps1 y snort-logrotate.ps1 e inicializar canal DPAPI ntfy si falta
@@ -494,18 +535,18 @@ if (Test-Path $healthScript) {
 }
 
 # 8b. Tarea de refresco dinamico de red (IP/subred/puerta de enlace por DHCP).
-$refreshScript = Join-Path $TargetDir 'setup-snort.ps1'
-if (-not (Test-Path -LiteralPath $refreshScript)) { $refreshScript = $PSCommandPath }
-if ($refreshScript -and (Test-Path -LiteralPath $refreshScript)) {
-    $netAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "{0}" -RefreshNetwork -TargetDir "{1}" -SnortDir "{2}"' -f $refreshScript, $TargetDir, $SnortDir)
-    $netTriggers = @(
-        (New-ScheduledTaskTrigger -AtStartup),
-        (New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(12)) -RepetitionInterval (New-TimeSpan -Minutes 15) -RepetitionDuration (New-TimeSpan -Days 3650))
-    )
-    $netSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
-    $netPrincipal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-    Register-ScheduledTask -TaskName 'Snort_NetRefresh' -Action $netAction -Trigger $netTriggers -Settings $netSettings -Principal $netPrincipal -Force | Out-Null
-}
+# A1: solo el script desplegado y protegido en TargetDir; nunca un clon de usuario.
+$refreshScript = Assert-SnortScriptNotUserWritable -Path (Join-Path $TargetDir 'setup-snort.ps1')
+$netAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "{0}" -RefreshNetwork -TargetDir "{1}" -SnortDir "{2}"' -f $refreshScript, $TargetDir, $SnortDir)
+$netTriggers = @(
+    (New-ScheduledTaskTrigger -AtStartup),
+    (New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(12)) -RepetitionInterval (New-TimeSpan -Minutes 15) -RepetitionDuration (New-TimeSpan -Days 3650))
+)
+$netSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
+$netPrincipal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -TaskName 'Snort_NetRefresh' -Action $netAction -Trigger $netTriggers -Settings $netSettings -Principal $netPrincipal -Force | Out-Null
+# Guardar el GUID del adaptador para detectar cambios de NIC en el proximo refresco.
+try { [System.IO.File]::WriteAllText((Join-Path $SnortDir 'etc\.npf-guid'), [string]$lan.Guid, (New-Object System.Text.UTF8Encoding($false))) } catch { }
 
 # Npcap en modo AdminOnly (solo administradores pueden abrir capturas)
 try {
@@ -530,6 +571,32 @@ if (Test-Path $TargetDir) {
     if (Test-Path $intScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $intScript -Create -TargetDir $TargetDir | Out-Null
     }
+}
+
+# A3: ACL restringida para C:\Snort (SYSTEM/Admins Full; LOCAL SERVICE Modify
+# porque Snort_Notify_Watcher corre como LOCAL SERVICE; sin Users/Authenticated/Everyone).
+Write-Step 'Aplicando ACL restringida a la carpeta de Snort...'
+try {
+    $snortAclArgs = @($SnortDir, '/inheritance:r', '/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-20', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-19:(OI)(CI)M', '/T', '/C')
+    $snortAclOut = (& icacls.exe @snortAclArgs 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { throw ('icacls en ' + $SnortDir + ' devolvio codigo ' + $LASTEXITCODE + ': ' + $snortAclOut) }
+    $snortAcl = Get-Acl -LiteralPath $SnortDir -ErrorAction Stop
+    if (-not $snortAcl.AreAccessRulesProtected) { throw ('La herencia de ' + $SnortDir + ' sigue activa.') }
+    $snortAllowSids = @()
+    foreach ($rule in @($snortAcl.Access)) {
+        if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+        $sid = ''
+        try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$rule.IdentityReference }
+        if ($snortAllowSids -notcontains $sid) { $snortAllowSids += $sid }
+    }
+    foreach ($requiredSnortSid in @('S-1-5-18', 'S-1-5-32-544')) {
+        if ($snortAllowSids -notcontains $requiredSnortSid) { throw ('Falta ACE explicito para ' + $requiredSnortSid + ' en ' + $SnortDir) }
+    }
+    $unexpectedSnortSids = @($snortAllowSids | Where-Object { $_ -notin @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-19') })
+    if ($unexpectedSnortSids.Count -gt 0) { throw ('SIDs no permitidos en ' + $SnortDir + ': ' + ($unexpectedSnortSids -join ',')) }
+    Write-Host ('  -> ACL Snort verificada (SIDs=' + ($snortAllowSids -join ',') + ').') -ForegroundColor Green
+} catch {
+    throw ('No se pudo endurecer la ACL de ' + $SnortDir + ': ' + $_.Exception.Message)
 }
 
 Write-Host '[OK] Integracion de Snort IDS completada.' -ForegroundColor Green

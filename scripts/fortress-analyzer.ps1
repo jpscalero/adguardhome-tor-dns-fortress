@@ -333,7 +333,30 @@ function Invoke-AnalyzerCycle {
 
     $repairs = New-Object System.Collections.Generic.List[string]
     $bridgeFailures = if ($bridgeRequired -and -not $bridgeHealthy) { $prevBridgeFailures + 1 } else { 0 }
+    # A5: las reparaciones comparten Global\FortressWatchdog (orden primero) y
+    # Global\FortressStateLock con watchdog/failsafe para no contradecir cambios.
+    $repairLockError = ''
+    $analyzerWatchdogMutex = $null
+    $analyzerStateLockHeld = $false
     if ($Repair) {
+        try {
+            if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+                $analyzerWatchdogMutex = New-FortressSharedMutex -Name 'Global\FortressWatchdog'
+                $wdGot = $false
+                try { $wdGot = $analyzerWatchdogMutex.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $wdGot = $true } catch { $wdGot = $false }
+                if (-not $wdGot) {
+                    try { $analyzerWatchdogMutex.Dispose() } catch { }
+                    $analyzerWatchdogMutex = $null
+                    $repairLockError = 'watchdog-busy'
+                }
+            }
+            if ((-not $repairLockError) -and (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) {
+                $analyzerStateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
+                if (-not $analyzerStateLockHeld) { $repairLockError = 'state-lock-busy' }
+            }
+        } catch { $repairLockError = 'lock-error' }
+    }
+    if ($Repair -and (-not $repairLockError)) {
         if ($badDns.Count -gt 0) {
             $n = Set-SystemDnsLoopback -Adapters $adapters
             if ($n -gt 0) { [void]$repairs.Add('DNS 127.0.0.1 reaplicado en ' + $n + ' adaptador(es)') }
@@ -398,6 +421,13 @@ function Invoke-AnalyzerCycle {
             Clear-DnsClientCache -ErrorAction SilentlyContinue
         }
     }
+    if ($analyzerStateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+    if ($analyzerWatchdogMutex) {
+        try { $analyzerWatchdogMutex.ReleaseMutex() } catch { }
+        try { $analyzerWatchdogMutex.Dispose() } catch { }
+        $analyzerWatchdogMutex = $null
+    }
+    if ($repairLockError) { Write-AnalyzerLog 'WARN' ('Reparacion omitida por concurrencia: ' + $repairLockError) }
 
     if ($repairs.Count -gt 0) {
         foreach ($r in $repairs) { Write-AnalyzerLog 'HEAL' $r }

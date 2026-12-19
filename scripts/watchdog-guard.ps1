@@ -44,6 +44,7 @@ $guardTask = 'AdGuardHome_Fortress_Guard'
 $watchdog = Join-Path $TargetDir 'watchdog.ps1'
 $integrity = Join-Path $TargetDir 'integrity-check.ps1'
 $actions = @()
+$servicesRestarted = @()
 
 function Write-GuardLog {
     param([string]$Level, [string]$Message)
@@ -85,7 +86,8 @@ function Ensure-Service {
     if (-not $svc) { return }
     if ($svc.Status -ne 'Running') {
         Start-Service -Name $Name -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 2
+        # B4: sin Start-Sleep dentro del cerrojo; la espera se hace fuera.
+        $script:servicesRestarted += $Name
         $script:actions += ('service_' + $Name + '_restarted')
     }
 }
@@ -175,6 +177,14 @@ if ($aghSvcState -and $aghSvcState.Status -eq 'Running') {
             $script:actions += ('rule_' + $name + '_restored')
         }
     }
+    # B4: comprobar resolucion DNS real, no solo que el servicio este Running.
+    if (Get-Command Test-FortressDnsQuery -ErrorAction SilentlyContinue) {
+        $dnsProbe = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 8000
+        if (-not $dnsProbe.Success) {
+            Write-GuardLog 'WARN' ('AdGuardHome Running pero la resolucion DNS real falla: ' + [string]$dnsProbe.Error)
+            $script:actions += 'adguard_dns_probe_failed'
+        }
+    }
     if ($activeProfileGuard -eq 'privacy') {
         $unboundExeGuard = ''
         if (Get-Command Resolve-FortressUnboundExe -ErrorAction SilentlyContinue) {
@@ -212,7 +222,16 @@ if ($aghSvcState -and $aghSvcState.Status -eq 'Running') {
     }
 }
 
-# 4. Integridad del codigo.
+} finally {
+    if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+}
+
+# B4: las esperas por servicios reiniciados se hacen fuera del cerrojo.
+if ($servicesRestarted.Count -gt 0) {
+    Start-Sleep -Seconds 2
+}
+
+# 4. Integridad del codigo: fuera del cerrojo de estado (proceso propio).
 if (Test-Path $integrity) {
     $verifyOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Verify -TargetDir $TargetDir 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
@@ -256,8 +275,4 @@ if ($actions.Count -gt 0) {
 } elseif (Test-Path $logFile) {
     Write-GuardLog 'INFO' 'Sin intervenciones.'
 }
-} finally {
-    if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
-}
-
 exit 0

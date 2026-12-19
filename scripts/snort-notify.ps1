@@ -452,7 +452,9 @@ function Invoke-NtfyTorPush {
         # Crear el fichero vacio, blindar la ACL y solo entonces escribir credenciales.
         $utf8NoBomCfg = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($cfgFile, '', $utf8NoBomCfg)
-        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:R' 2>&1 | Out-Null
+        # A2: el watcher corre como LOCAL SERVICE y escribe el .curlcfg; necesita
+        # Modify (no solo Read) o se autobloquea. Nunca Users ni Everyone.
+        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:M' 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) {
             try { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
             return [pscustomobject]@{ Sent = $false; Error = ('acl-failed-' + $LASTEXITCODE) }

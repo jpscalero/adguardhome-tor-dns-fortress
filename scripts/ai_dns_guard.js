@@ -990,15 +990,36 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
 }
 
 // ─── Block Domain & Quarantine TTL in AdGuard Home ──────────────────────────
+const QUARANTINE_BACKUP_PATH = QUARANTINE_PATH + '.bak';
+
+function parseQuarantinePayload(raw) {
+  const parsed = JSON.parse(raw);
+  if (parsed && typeof parsed.blocked === 'object' && parsed.blocked !== null) {
+    return { ...parsed.blocked };
+  }
+  throw new Error('estructura de cuarentena invalida');
+}
+
+// B14: un JSON corrupto no puede devolver {} en silencio (un guardado posterior
+// vaciaria la cuarentena). Se intenta el respaldo .bak y, si tambien falla, se
+// propaga el error; nunca se sobrescribe el fichero corrupto.
 function loadQuarantine() {
+  if (!fs.existsSync(QUARANTINE_PATH)) return {};
   try {
-    if (!fs.existsSync(QUARANTINE_PATH)) return {};
-    const parsed = JSON.parse(fs.readFileSync(QUARANTINE_PATH, 'utf8'));
-    if (parsed && typeof parsed.blocked === 'object' && parsed.blocked !== null) {
-      return { ...parsed.blocked };
+    return parseQuarantinePayload(fs.readFileSync(QUARANTINE_PATH, 'utf8'));
+  } catch (primaryErr) {
+    log(`⚠️ AVISO: cuarentena corrupta en ${QUARANTINE_PATH}: ${primaryErr.message}. Intentando respaldo.`);
+  }
+  if (fs.existsSync(QUARANTINE_BACKUP_PATH)) {
+    try {
+      const recovered = parseQuarantinePayload(fs.readFileSync(QUARANTINE_BACKUP_PATH, 'utf8'));
+      log('⚠️ Cuarentena recuperada desde el respaldo .bak.');
+      return recovered;
+    } catch (backupErr) {
+      log(`❌ ERROR: respaldo de cuarentena tambien corrupto: ${backupErr.message}.`);
     }
-  } catch (e) { /* silent */ }
-  return {};
+  }
+  throw new Error('cuarentena corrupta y sin respaldo valido; no se modifica');
 }
 
 function saveQuarantine(blockedObj) {
@@ -1007,9 +1028,21 @@ function saveQuarantine(blockedObj) {
     updatedAt: new Date().toISOString(),
     blocked: blockedObj || {}
   };
+  const json = JSON.stringify(payload, null, 2);
   // No se captura el error: la cuarentena es estado critico y debe informarse.
-  writeFileAtomic(QUARANTINE_PATH, JSON.stringify(payload, null, 2));
+  writeFileAtomic(QUARANTINE_PATH, json);
+  try {
+    writeFileAtomic(QUARANTINE_BACKUP_PATH, json);
+  } catch (backupErr) {
+    log(`⚠️ AVISO: no se pudo actualizar el respaldo de cuarentena: ${backupErr.message}`);
+  }
   return payload;
+}
+
+// B13: el ruido Decoy DNS usa nombres d<10 hex>. No debe entrar en las
+// heuristicas de beaconing/DGA ni enviarse a Gemini.
+function isDecoyDomain(name) {
+  return /^d[a-f0-9]{10}\./.test(String(name || '').toLowerCase());
 }
 
 function reconcileQuarantineWithRules(quarantineObj, currentRules = []) {
@@ -1198,7 +1231,16 @@ async function unblockDomainCli(domain) {
     console.error('Error actualizando AdGuard Home: ' + e.message);
     return 1;
   }
-  const quarantine = loadQuarantine();
+  let quarantine;
+  try {
+    quarantine = loadQuarantine();
+  } catch (qErr) {
+    if (rulesChanged && originalRules) {
+      await rollbackFilteringRules(originalRules, 'tras fallo leyendo cuarentena (desbloqueo)');
+    }
+    console.error('ERROR leyendo cuarentena tras desbloqueo: ' + qErr.message);
+    return 1;
+  }
   const existed = Boolean(quarantine[target]);
   if (existed) {
     const nextQuarantine = { ...quarantine };
@@ -1276,6 +1318,9 @@ async function scanRecentQueries() {
     for (const item of logs) {
       const qname = item.question?.name?.toLowerCase()?.trim();
       if (!qname) continue;
+
+      // B13: excluir el ruido Decoy DNS antes de registrar timestamps o analizar.
+      if (isDecoyDomain(qname)) continue;
 
       // Skip local, arpa, root, Tor hidden services, and known benign domains
       if (
@@ -1367,7 +1412,13 @@ async function scanRecentQueries() {
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--list-blocked')) {
-    const q = loadQuarantine();
+    let q;
+    try {
+      q = loadQuarantine();
+    } catch (e) {
+      console.error('ERROR leyendo cuarentena: ' + e.message);
+      process.exit(1);
+    }
     const keys = Object.keys(q);
     if (keys.length === 0) {
       console.log('Cuarentena IA vacia.');
@@ -1442,6 +1493,7 @@ module.exports = {
   isPunycodeLabel,
   isSafeDomainName,
   formatDomainForLog,
+  isDecoyDomain,
   detectBeaconing,
   recordDomainTimestamp,
   isKnownBenign,

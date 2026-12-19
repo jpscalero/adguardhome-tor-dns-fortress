@@ -278,6 +278,15 @@ if ($DryRun) {
     exit 0
 }
 
+# A5: serializar las mutaciones de DNS/upstream con el cerrojo global.
+$stateLockHeld = $false
+if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+    $stateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
+    if (-not $stateLockHeld) {
+        Write-Error 'Otro proceso mantiene Global\\FortressStateLock; no se aplica el perfil DNS.'
+        exit 2
+    }
+}
 $backup = $configPath + '.bak-profile-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
 Copy-Item -Path $configPath -Destination $backup -Force
 Write-Step ("Respaldo creado en {0}" -f $backup)
@@ -336,6 +345,8 @@ try {
         Start-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
     }
     exit 4
+} finally {
+    if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
 }
 
 Write-Host ''

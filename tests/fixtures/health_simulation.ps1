@@ -11,7 +11,7 @@ if ((Get-FortressEnvValue -Text 'DNS_PROFILE=censorship' -Key 'DNS_PROFILE') -ne
 if ((Get-FortressEnvValue -Text ("FAILSAFE_ALLOW_FAILOPEN=`"1`"`r`n") -Key 'FAILSAFE_ALLOW_FAILOPEN') -ne '1') { throw 'valor entrecomillado CRLF no parseado' }
 Write-Output 'OK env_crlf_parse'
 
-# 2. Mutex compartido con DACL SYSTEM/Admins/Usuarios/LocalService y contencion entre procesos
+# 2. Mutex compartido con DACL SYSTEM/Admins/LocalService (sin BUILTIN\Users, A4)
 if (-not $MutexName) { $MutexName = 'Global\FortressTestMutex_' + [guid]::NewGuid().ToString('N') }
 $m = New-FortressSharedMutex -Name $MutexName
 $acl = $m.GetAccessControl()
@@ -21,10 +21,10 @@ foreach ($ace in @($acl.Access)) {
     $sids += ($sid + ':' + $ace.MutexRights.ToString() + ':' + $ace.AccessControlType.ToString())
 }
 $sids = @($sids | Sort-Object)
-foreach ($need in @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-32-545', 'S-1-5-19')) {
+foreach ($need in @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-19')) {
     if (-not ($sids | Where-Object { $_ -like ($need + ':*') })) { throw ("Falta ACE para " + $need + ": " + ($sids -join ';')) }
 }
-if (-not ($sids | Where-Object { $_ -like 'S-1-5-32-545:*Modify*Synchronize*' })) { throw ('Usuarios sin Modify+Synchronize: ' + ($sids -join ';')) }
+if ($sids | Where-Object { $_ -like 'S-1-5-32-545:*' }) { throw ('Usuarios no debe tener ACE en el mutex: ' + ($sids -join ';')) }
 if (-not ($sids | Where-Object { $_ -like 'S-1-5-19:*Modify*Synchronize*' })) { throw ('LocalService sin Modify+Synchronize: ' + ($sids -join ';')) }
 Write-Output ('OK mutex_acl=' + ($sids -join ';'))
 if (-not $m.WaitOne(0)) { throw 'No se pudo adquirir el mutex libre' }

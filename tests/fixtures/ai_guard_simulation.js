@@ -69,6 +69,7 @@ function resetState() {
   failNextPost = 0;
   quarantineAtPost = null;
   try { fs.rmSync(quarantinePath, { force: true }); } catch (e) { /* ignore */ }
+  try { fs.rmSync(quarantinePath + '.bak', { force: true }); } catch (e) { /* ignore */ }
 }
 function writeQuarantine(blocked) {
   fs.writeFileSync(quarantinePath, JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), blocked }, null, 2), 'utf8');
@@ -267,6 +268,23 @@ function noTempLeftovers() {
     timeout: 15000
   });
   eq('cli_invalid_domain_code', cliInvalid.status, 2);
+
+  // L. B13: filtro de nombres Decoy (d<10 hex>.) y exclusion de ruido
+  ok('decoy_pattern_detected', guard.isDecoyDomain('d0123456789.example.com'));
+  ok('decoy_pattern_not_normal', !guard.isDecoyDomain('dominio.example.com') && !guard.isDecoyDomain('d012345678.example.com'));
+
+  // M. B14: cuarentena corrupta usa respaldo .bak; sin respaldo lanza error y no se sobrescribe
+  resetState();
+  guard.saveQuarantine({ 'respaldo.ejemplo.com': { addedAt: new Date().toISOString(), expiresAt: Date.now() + 86400000, reason: 't' } });
+  fs.writeFileSync(quarantinePath, '{corrupto', 'utf8');
+  const recoveredQ = guard.loadQuarantine();
+  ok('quarantine_corrupt_recovers_backup', Boolean(recoveredQ['respaldo.ejemplo.com']));
+  fs.rmSync(quarantinePath + '.bak', { force: true });
+  let corruptThrew = false;
+  try { guard.loadQuarantine(); } catch (e) { corruptThrew = true; }
+  ok('quarantine_corrupt_no_backup_throws', corruptThrew);
+  eq('quarantine_corrupt_file_kept', fs.readFileSync(quarantinePath, 'utf8'), '{corrupto');
+  resetState();
 
   results.forEach((r) => console.log(r));
   console.log('ALL_AI_GUARD_TESTS_OK');

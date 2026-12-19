@@ -52,7 +52,7 @@ function Write-Step {
 }
 
 # 1. Tareas programadas de Snort
-foreach ($taskName in @('Snort_Notify_Watcher', 'Snort_LogRotate', 'Snort_Health', 'SnortIDS_Start')) {
+foreach ($taskName in @('Snort_Notify_Watcher', 'Snort_LogRotate', 'Snort_Health', 'Snort_NetRefresh', 'SnortIDS_Start')) {
     $t = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
     if ($t) {
         Write-Step "Deteniendo y eliminando tarea programada: $taskName"
@@ -104,6 +104,13 @@ foreach ($svcName in @('SnortIDS', 'SnortLoopback', 'SnortNotify', 'Snort')) {
 }
 
 Get-Process -Name 'snort' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+# A1: retirar el setup-snort.ps1 desplegado en AdGuardHome por install_fortress.ps1.
+$deployedSetup = Join-Path $AdGuardDir 'setup-snort.ps1'
+if (Test-Path -LiteralPath $deployedSetup) {
+    Write-Step "Eliminando script desplegado $deployedSetup..."
+    Remove-Item -LiteralPath $deployedSetup -Force -ErrorAction SilentlyContinue
+}
 
 # 4. Reglas de firewall exclusivas de Snort (si existieran)
 $fwRules = @(Get-NetFirewallRule -Name 'Snort_*' -ErrorAction SilentlyContinue)

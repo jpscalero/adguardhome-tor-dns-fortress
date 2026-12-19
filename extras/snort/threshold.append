@@ -46,3 +46,16 @@ event_filter gen_id 1, sig_id 1000112, type limit, track by_src, count 1, second
 event_filter gen_id 1, sig_id 1000113, type limit, track by_src, count 1, seconds 60
 event_filter gen_id 1, sig_id 1000050, type limit, track by_src, count 1, seconds 120
 event_filter gen_id 1, sig_id 1000051, type limit, track by_src, count 1, seconds 120
+# --- The Fortress: filtros anti-ruido Fase 4 (C4) ---
+event_filter gen_id 1, sig_id 1000020, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000021, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000022, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000023, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000024, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000025, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000026, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000027, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000028, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000030, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000080, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000081, type limit, track by_src, count 1, seconds 120

@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) { Write-Output 'SKIP_ACL_NOT_ADMIN'; exit 0 }
+if (-not $isAdmin) { Write-Output 'SKIP_ACL_NOT_ADMIN'; exit 3 }
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $base = Join-Path $env:TEMP ('fortress-acl-' + [guid]::NewGuid().ToString('N'))
 $target = Join-Path $base 'AdGuardHome'

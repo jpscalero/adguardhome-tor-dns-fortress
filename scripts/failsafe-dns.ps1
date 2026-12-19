@@ -873,7 +873,15 @@ function Invoke-FailsafeMain {
         if ((-not $skip) -and (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) {
             $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000
             if (-not $stateLockHeld) {
-                Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; se omite este ciclo.'
+                Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; no se declara exito (B2).'
+                if (-not $DryRun) {
+                    $exitCode = 2
+                    $pendingAlerts += [pscustomobject]@{
+                        Code = 'FAILSAFE_STATE_LOCK_BUSY'
+                        Level = 'CRITICAL'
+                        Message = 'Failsafe no pudo adquirir Global\\FortressStateLock; ciclo omitido sin declarar exito.'
+                    }
+                }
                 $skip = $true
             }
         }

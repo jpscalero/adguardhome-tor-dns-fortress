@@ -33,9 +33,10 @@ function Grant-Acl {
                 $grantArgs = @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-32-545:(OI)(CI)RX')
             } else {
                 $grantArgs = @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
-                # Las ACE explicitas de Usuarios/Authenticated/Everyone que dejaron
-                # versiones anteriores deben desaparecer.
-                $removeArgs = @('/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0')
+                # B10: retirar cualquier ACE explicita no privilegiada que dejaron
+                # versiones anteriores (Users, Authenticated, Everyone, Interactive,
+                # SERVICE, LOCAL SERVICE, NETWORK SERVICE).
+                $removeArgs = @('/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20')
             }
             $icaclsArgs = @($Path, '/inheritance:r') + $removeArgs + @('/grant:r') + $grantArgs + @('/C')
         } else {
@@ -43,7 +44,7 @@ function Grant-Acl {
                 $grantArgs = @('*S-1-5-18:F', '*S-1-5-32-544:F', '*S-1-5-32-545:RX')
             } else {
                 $grantArgs = @('*S-1-5-18:F', '*S-1-5-32-544:F')
-                $removeArgs = @('/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0')
+                $removeArgs = @('/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20')
             }
             $icaclsArgs = @($Path, '/inheritance:r') + $removeArgs + @('/grant:r') + $grantArgs + @('/C')
         }
@@ -109,8 +110,14 @@ foreach ($sub in @('node', 'scripts', 'launchers')) {
 foreach ($sub in @('config', 'data', 'logs')) {
     Grant-AclTree -RootPath (Join-Path $dir $sub)
 }
-foreach ($f in @('AdGuardHome.yaml', 'AdGuardHome.exe', 'AdGuardHome.log', 'watchdog.log',
-                 'doh-bridge.log', 'failsafe.log', 'analyzer.log', 'guard.log',
+# B9: configuracion (AdGuardHome.yaml) y logs sensibles solo SYSTEM/Admins.
+$restrictedFiles = @('AdGuardHome.yaml', 'AdGuardHome.log', 'watchdog.log',
+                     'doh-bridge.log', 'failsafe.log', 'analyzer.log', 'guard.log',
+                     'watchdog.heartbeat')
+foreach ($f in $restrictedFiles) {
+    Grant-Acl -Path (Join-Path $dir $f)
+}
+foreach ($f in @('AdGuardHome.exe',
                  'console-utf8.ps1', 'watchdog.ps1', 'fortress-health.ps1',
                  'fortress-analyzer.ps1', 'fortress-doctor.ps1', 'test_fortress.ps1',
                  'integrity-check.ps1', 'protect-fortress.ps1', 'watchdog-guard.ps1',
@@ -118,7 +125,7 @@ foreach ($f in @('AdGuardHome.yaml', 'AdGuardHome.exe', 'AdGuardHome.log', 'watc
                  'doh-tor-bridge.js', 'decoy_dns.js', 'dns-probe.js',
                  'ai_dns_guard.js', 'set-adguard-upstreams.js', 'failsafe-dns.ps1',
                  'fortress.manifest.json', 'edition-hardening.report.json',
-                 'network-hardening.state.json', 'watchdog.heartbeat')) {
+                 'network-hardening.state.json')) {
     Grant-Acl -Path (Join-Path $dir $f) -UsersRead
 }
 Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue |
