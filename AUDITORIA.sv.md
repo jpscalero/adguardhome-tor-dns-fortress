@@ -275,3 +275,9 @@ Rättelser från den andra revisionen på grenen `auditoria/integral-20261219` (
 - **Tester**: nya beteendetester (A3, A1, A5, B4, B12, B13) körs i `npm test`. Simuleringar som kräver Administratör (`health_simulation.ps1`, `acl_simulation.ps1`, verklig Snort-ACL) körs INTE i `npm test`: använd `npm run test:admin` i förhöjd shell. `npm test` ska klara en vanlig icke-förhöjd shell; `npm run test:all` kör båda.
 - **Begränsningar**: PSL hoppar över interna `*`-regler, söker i O(N) och uppdateras inte automatiskt; Snort 2.9 inspekterar inte HTTP/3 eller ECH; validering statisk och simulerad, inte verklig.
 - **Kvarstående begränsningar**: Snort 2.9 inspekterar inte HTTP/3 eller ECH; `Snort_NetRefresh` körs var 15:e minut, så en DHCP-ändring kan vänta upp till det intervallet; profilen `privacy` ger inte Tor-anonymitet; dynamiska tester är simulering och verklig DNS, brandvägg, tjänster eller uppgifter ändrades inte; PSL är en nedladdad ögonblicksbild som måste uppdateras; om AdGuard är otillgänglig under en regelrollback i AI DNS Guard loggas en kvarstående risk. Dessa anteckningar uppdaterar föregående avsnitts begränsningar om manuell PSL och statiska nätverksvariabler.
+
+### Bilaga fas 4c — rättning av C1 och C2 som avslöjades av distributionen av 4075f12
+
+- **C1 rättad**: `protect-fortress.ps1` bygger `$grantArgs` med varje `icacls`-behörighet inom parentes, så arrayen innehåller separata SID:er i stället för ett sammanfogat argument; om `icacls` returnerar en kod som inte är 0 kastas felet och skriptet avslutas med kod 1.
+- **C2 rättad**: `setup-snort.ps1` jämför de upplösta käll- och målvägarna för `revert_snort.ps1`; om de är lika skriver den `Write-Verbose` och hoppar över kopian i stället för att misslyckas.
+- **Tester**: `npm test` innehåller beteendetester för C1 (separata behörigheter och fel när `icacls` inte är 0) och C2 (källa lika med mål utan fel); testerna använder tillfälliga kataloger och ändrar inte värden.

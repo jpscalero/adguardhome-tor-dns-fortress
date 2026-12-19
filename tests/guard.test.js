@@ -1240,3 +1240,45 @@ test('regresion fase 4b (docs 12 idiomas): anexo Fase 4b y aviso de tests Admin-
     assert.ok(text.includes('npm test'), file + ' sin aviso sobre npm test');
   }
 });
+
+// ---------------------------------------------------------------------------
+// Fase 4c: correccion de C1 y C2 expuestos por el deploy de 4075f12
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4c (C1): protect-fortress separa concesiones icacls y falla explicitamente si icacls devuelve distinto de 0', { skip: process.platform !== 'win32' }, () => {
+  const root = path.resolve(__dirname, '..');
+  const protect = fs.readFileSync(path.join(root, 'scripts', 'protect-fortress.ps1'), 'utf8');
+  assert.ok(protect.includes("('*S-1-5-18:' + $suffix + 'F')"), 'concesion SYSTEM debe ir entre parentesis');
+  assert.ok(protect.includes("('*S-1-5-32-544:' + $suffix + 'F')"), 'concesion Administradores debe ir entre parentesis');
+  assert.ok(protect.includes("('*S-1-5-32-545:' + $suffix + 'RX')"), 'concesion Usuarios debe ir entre parentesis');
+  assert.ok(protect.includes("if ($LASTEXITCODE -ne 0) { throw ('icacls codigo ' + $LASTEXITCODE + ': ' + $out) }"), 'debe verificar LASTEXITCODE y lanzar error');
+  assert.ok(protect.includes("if ($script:AclFailures -gt 0) {"), 'debe fallar al final si hay errores de ACL');
+  const fixture = path.join(__dirname, 'fixtures', 'fase4c_c1.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4C_C1_OK/);
+});
+
+test('regresion fase 4c (C2): setup-snort omite la autocopia cuando origen y destino de revert_snort.ps1 coinciden', { skip: process.platform !== 'win32' }, () => {
+  const root = path.resolve(__dirname, '..');
+  const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
+  assert.ok(setup.includes('function Copy-SnortRevertIfNeeded'), 'debe existir el helper de copia segura');
+  assert.ok(setup.includes('Copy-SnortRevertIfNeeded -SourcePath $revSrc -TargetDir $TargetDir'), 'el flujo debe usar el helper');
+  assert.ok(!setup.includes("if ($revSrc) { Copy-Item -Path $revSrc -Destination (Join-Path $TargetDir 'revert_snort.ps1') -Force }"), 'sin autocopia directa');
+  const fixture = path.join(__dirname, 'fixtures', 'fase4c_c2.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4C_C2_OK/);
+});
+
+test('regresion fase 4c (docs 12 idiomas): anexo Fase 4c en los 12 AUDITORIA', () => {
+  const root = path.resolve(__dirname, '..');
+  const docs = fs.readdirSync(root).filter((f) => /^AUDITORIA(\.[a-z]{2})?\.md$/.test(f));
+  assert.strictEqual(docs.length, 12);
+  for (const file of docs) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.match(text, /^### .*4c.*$/m, file + ' sin anexo Fase 4c');
+    assert.ok(text.includes('C1') && text.includes('C2'), file + ' sin C1/C2');
+    assert.ok(text.includes('icacls'), file + ' sin referencia a icacls');
+  }
+});

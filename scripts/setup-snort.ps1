@@ -130,6 +130,28 @@ function Get-SnortRevertPath {
         (Join-Path $PSScriptRoot 'revert_snort.ps1')
     ))
 }
+function Copy-SnortRevertIfNeeded {
+    param(
+        [string]$SourcePath,
+        [string]$TargetDir
+    )
+    if (-not $SourcePath) { return }
+    $destPath = Join-Path $TargetDir 'revert_snort.ps1'
+    $samePath = $false
+    try {
+        $samePath = [string]::Equals(
+            [System.IO.Path]::GetFullPath($SourcePath),
+            [System.IO.Path]::GetFullPath($destPath),
+            [System.StringComparison]::OrdinalIgnoreCase)
+    } catch {
+        $samePath = $false
+    }
+    if ($samePath) {
+        Write-Verbose ('Origen y destino de revert_snort.ps1 coinciden; se omite la copia: ' + $destPath)
+        return
+    }
+    Copy-Item -Path $SourcePath -Destination $destPath -Force
+}
 
 function Get-LanNetworkContext {
     param([string]$PreferredAlias = '')
@@ -556,7 +578,7 @@ if (Test-Path $TargetDir) {
     if (Test-Path $wdSrc) { Copy-Item -Path $wdSrc -Destination $wdDst -Force }
 
     $revSrc = Get-SnortRevertPath
-    if ($revSrc) { Copy-Item -Path $revSrc -Destination (Join-Path $TargetDir 'revert_snort.ps1') -Force }
+    if ($revSrc) { Copy-SnortRevertIfNeeded -SourcePath $revSrc -TargetDir $TargetDir }
 
     $intScript = Join-Path $TargetDir 'integrity-check.ps1'
     if (Test-Path $intScript) {

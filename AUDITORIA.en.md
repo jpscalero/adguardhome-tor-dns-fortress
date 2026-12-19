@@ -281,3 +281,9 @@ Fixes from the second audit on branch `auditoria/integral-20261219` (base `8419c
 - **Tests**: new behavior tests (A3, A1, A5, B4, B12, B13) run in `npm test`. Simulations that need Administrator (`health_simulation.ps1`, `acl_simulation.ps1`, real Snort ACL) are NOT run by `npm test`: run them with `npm run test:admin` in an elevated shell. `npm test` must pass in a standard non-elevated shell; `npm run test:all` runs both.
 - **Limitations**: the PSL skips internal `*` rules, uses O(N) lookup and does not auto-update; Snort 2.9 does not inspect HTTP/3 or ECH; validation was static and simulated, not real.
 - **Residual limitations**: Snort 2.9 does not inspect HTTP/3 or ECH; `Snort_NetRefresh` runs every 15 minutes, so a DHCP change may take up to that interval; the `privacy` profile does not provide Tor anonymity; dynamic tests use simulation only and real DNS, firewall, services and tasks were not changed; the PSL is a downloaded snapshot that must be refreshed; if AdGuard is unreachable during an AI DNS Guard rule rollback, a residual risk is logged. These notes update the previous section limitations about the manual PSL and static network variables.
+
+### Annex Phase 4c — correction of C1 and C2 exposed by the 4075f12 deployment
+
+- **C1 fixed**: `protect-fortress.ps1` builds `$grantArgs` with each `icacls` grant in parentheses, so the array holds separate SIDs instead of one concatenated argument; if `icacls` returns a code other than 0, the error is thrown and the script exits with code 1.
+- **C2 fixed**: `setup-snort.ps1` compares the resolved source and destination paths of `revert_snort.ps1`; if they are equal, it writes a `Write-Verbose` message and skips the copy instead of failing.
+- **Tests**: `npm test` includes behavior tests for C1 (separate grants and failure when `icacls` is not 0) and C2 (source equal to destination without error); the tests use temporary directories and do not change the host.

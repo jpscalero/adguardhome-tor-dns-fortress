@@ -87,10 +87,20 @@ function Set-RestrictedAcl {
         $suffix = if ($Directory) { '(OI)(CI)' } else { '' }
         $grantArgs = @()
         $removeArgs = @()
+        # La coma tiene mas precedencia que + en PowerShell: cada concesion debe ir
+        # entre parentesis para que el array contenga SIDs separados y no un solo
+        # argumento concatenado (icacls codigo 87, parametro no valido).
         if ($UsersRead) {
-            $grantArgs = @('*S-1-5-18:' + $suffix + 'F', '*S-1-5-32-544:' + $suffix + 'F', '*S-1-5-32-545:' + $suffix + 'RX')
+            $grantArgs = @(
+                ('*S-1-5-18:' + $suffix + 'F'),
+                ('*S-1-5-32-544:' + $suffix + 'F'),
+                ('*S-1-5-32-545:' + $suffix + 'RX')
+            )
         } else {
-            $grantArgs = @('*S-1-5-18:' + $suffix + 'F', '*S-1-5-32-544:' + $suffix + 'F')
+            $grantArgs = @(
+                ('*S-1-5-18:' + $suffix + 'F'),
+                ('*S-1-5-32-544:' + $suffix + 'F')
+            )
             $removeArgs = @('/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20')
         }
         $icaclsArgs = @($Path, '/inheritance:r') + $removeArgs + @('/grant:r') + $grantArgs + @('/C')

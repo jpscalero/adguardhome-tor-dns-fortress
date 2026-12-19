@@ -277,3 +277,9 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **测试**：新的行为测试（A3、A1、A5、B4、B12、B13）包含在 `npm test`。需要管理员权限的模拟（`health_simulation.ps1`、`acl_simulation.ps1`、真实 Snort ACL）不在 `npm test` 中：请在提升的 shell 中运行 `npm run test:admin`。`npm test` 必须在普通非提升 shell 中通过；`npm run test:all` 运行两者。
 - **限制**：PSL 跳过内部 `*` 规则，O(N) 查找且不自动更新；Snort 2.9 不检查 HTTP/3 和 ECH；验证为静态和模拟，非真实环境。
 - **剩余限制**：Snort 2.9 不检查 HTTP/3 和 ECH；`Snort_NetRefresh` 每 15 分钟运行一次，因此 DHCP 变更最多需等待该间隔；`privacy` 配置不提供 Tor 级别的匿名性；动态测试仅限模拟，未修改真实 DNS、防火墙、服务或任务；PSL 是下载的快照，需要定期更新；AI DNS Guard 回滚规则时若 AdGuard 不可用，剩余风险会记录到日志。本节更新了上一节关于手动 PSL 和静态网络变量的限制说明。
+
+### 附录 阶段 4c — 修复 4075f12 部署暴露的 C1 和 C2
+
+- **C1 已修复**：`protect-fortress.ps1` 在构建 `$grantArgs` 时给每个 `icacls` 授权加括号，使数组包含独立的 SID，而不是一个拼接参数；如果 `icacls` 返回非 0 代码，则抛出错误并以代码 1 退出。
+- **C2 已修复**：`setup-snort.ps1` 比较 `revert_snort.ps1` 解析后的源路径和目标路径；如果相同，则写入 `Write-Verbose` 消息并跳过复制，而不是失败。
+- **测试**：`npm test` 包含 C1（独立授权及 `icacls` 非 0 时明确失败）和 C2（源等于目标时不报错）的行为测试；测试使用临时目录，不修改主机。
