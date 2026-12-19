@@ -2,6 +2,8 @@
 
 [English](SNORT_WINDOWS_INTEGRATION.en.md) · [Español](SNORT_WINDOWS_INTEGRATION.md) · [Français](SNORT_WINDOWS_INTEGRATION.fr.md) · [Deutsch](SNORT_WINDOWS_INTEGRATION.de.md) · [Português](SNORT_WINDOWS_INTEGRATION.pt.md) · [Italiano](SNORT_WINDOWS_INTEGRATION.it.md) · [Polski](SNORT_WINDOWS_INTEGRATION.pl.md) · [Русский](SNORT_WINDOWS_INTEGRATION.ru.md) · [中文](SNORT_WINDOWS_INTEGRATION.zh.md) · [العربية](SNORT_WINDOWS_INTEGRATION.ar.md) · [Ελληνικά](SNORT_WINDOWS_INTEGRATION.el.md) · [Svenska](SNORT_WINDOWS_INTEGRATION.sv.md)
 
+> إصدارات مرجعية: v2.2.10 و v2.2.9 مع AdGuard Home v1.0.2.
+
 > **الحالة:**:: مراقبة ودمج العمليات بطريقة سلبية في نظام المعلومات الإنمائية الدولية إلى شركة Windows 11 AdGuard Home (`127.0.0.1:53` / `::1:53` (تور) SOCKS5 (`127.0.0.1:9050` و GoodbyeDPI (`WinDivert64.sys`).
 
 > **Repository and Reissue dedicated to Snort:** [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress) (يرجى) `v1.0.0`, `snort-fortress-v1.0.0.zip` طردك `INSTALAR_SNORT.cmd` Installer works in two ways that are automatically detectable:
@@ -12,6 +14,10 @@
 > هذه الوثيقة تصف الاندماج في مستودع القلعة الشبحي يحتوي على الدليل الكامل للطريقتين.
 
 ---
+
+> v2.2.10.
+
+> v2.2.9.
 
 ## 1 الزيارات والمكونات
 
@@ -33,7 +39,7 @@
 
 - **شخير غير مكتمل ومتكامل:** `scripts/setup-snort.ps1` (مكيف نشط للشبكة المحلية، وشبكة فرعية، وشبكة الإنترنت المحلية، وبوابة ومسار الجبهة الوطنية القومية الليبرية) `-DryRun` و `-Undo`).
 - **نموذج الثقة:** `config/snort.conf.template` (generates `C:\Snort\etc\snort.conf`).
-- **القواعد المحلية** `config/local.rules` و `extras/snort/local.rules` (صفارة جاهزة) **55 قاعدة** in ASCII, SID `1000001` - `1000112` مع `$HOME_NET`, `$LOCAL_IP` و `$GATEWAY_IP` المتغيرات) تشمل `1000072` for `/wpad.dat` والقواعد الجديدة الـ 23 الواردة في 2-2-7.
+- **القواعد المحلية**`config/local.rules` و `extras/snort/local.rules` (صفارة جاهزة)**55 قاعدة** in ASCII, SID `1000001` - `1000112` مع `$HOME_NET`, `$LOCAL_IP` و `$GATEWAY_IP` المتغيرات) تشمل `1000072` for `/wpad.dat` والقواعد الجديدة الـ 23 الواردة في 2-2-7.
 - **Watcher push secure (`ntfy`):** `scripts/snort-notify.ps1` (منشور في `C:\Snort\snort-notify.ps1`).
 - **التناوب:** `scripts/snort-logrotate.ps1` (نُشر في) `C:\Snort\snort-logrotate.ps1`).
 - **شاهد من الحصن** `scripts/watchdog.ps1` (نُشر في) `C:\AdGuardHome\watchdog.ps1`).
@@ -87,8 +93,8 @@
 
 | الدور | واجهة نموذجية | NPF route | الاستخدام |
 | :---: | :--- | :--- | :--- |
-| **Main** | عامل تكييف بدني نشط`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **Service `SnortIDS`**: `<SUBRED_LAN>` subnetwork, outsourced traffic, DNS / DoT leaks, LAN discovery |
-| **Optional** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **Under demand**: `127.0.0.1` traffic (AdGuard `127.0.0.1:53`, Tor `9050`, local tests against `<IP_LOCAL>`) |
+| **Main**| عامل تكييف بدني نشط`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` |**Service `SnortIDS`**: `<SUBRED_LAN>` subnetwork, outsourced traffic, DNS / DoT leaks, LAN discovery |
+| **Optional**| `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` |**Under demand**: `127.0.0.1` traffic (AdGuard `127.0.0.1:53`, Tor `9050`, local tests against `<IP_LOCAL>`) |
 
 ### الملاحظات والقيود التقنية الموثقة
 
@@ -102,7 +108,7 @@
    Pop-Location
    ```
 
-4.  **Promiscuo Mode at WiFi (802.11 Managed Mode):** مع Npcap عن وي - فاي `Dot11Support=0` (سنورت) يلتقط حركة المرور الفعلية من أطراف ثالثة **متعددة البث/البث التلفزيوني/الصف الثاني** of the LAN (checked with models) mDNS IPv4 / IPv6 from other local network equipment to `224.0.0.251:5353` / `ff02::fb:5353` في و - فاي في البنية التحتية بدون *مرصد مودي* أو كابل Ethernet, firmware 802.11 discard unicast intended exclusively for other LAN MACs.
+4.  **Promiscuo Mode at WiFi (802.11 Managed Mode):**مع Npcap عن وي - فاي `Dot11Support=0` (سنورت) يلتقط حركة المرور الفعلية من أطراف ثالثة**متعددة البث/البث التلفزيوني/الصف الثاني** of the LAN (checked with models) mDNS IPv4 / IPv6 from other local network equipment to `224.0.0.251:5353` / `ff02::fb:5353` في و - فاي في البنية التحتية بدون *مرصد مودي* أو كابل Ethernet, firmware 802.11 discard unicast intended exclusively for other LAN MACs.
 5. **Interaction with Windows Firewall (WFP) and AdGuard Home:**
    - The `AdGuard_Block_Outbound_DNS_UDP/TCP` القواعد تمنع المشاورات التي أجراها برنامج الأغذية العالمي قبل الوصول إلى Npcap سائق لو دبليو دبليو، الشخير يعمل ككشافة ثانية إذا كان الجدار الناري معاقاً أو بعيد المنال.
    - (أ) إنشاء مساحات من طراز AdGuard Home عن طريق إعادة `0.0.0.0` إلى DNS (`127.0.0.1:53`)؛ If a client tries IP-directly HTTP / HTTPS with monitoring `Host` or SNI, Snort detects it even with active `GoodbyeDPI`.
@@ -146,9 +152,9 @@
 | 3(و) | الاكتشافات المحلية WPAD | **PASS** |  `SID 1000060` (mDNS المسؤولية، `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD UDP, `SID 1000071` (WPAD `Host: wpad` في `http_header` و `SID 1000072` (WPAD `/wpad.dat` في `http_uri` المسجلة `alert.ids`  |
 | 4 | طريقة/حركة غير محلية | **PASS (حد أقصى 802.11)** | الحفر المتعددة السواتل mDNS IPv4 / IPv6 from passively caught third parties Unicast 802.11 among third parties limited by autoFi firmware without Monitor Mode |
 | 5 | `C:\Snort\log\alert.ids` and rotation | **PASS** | `alert.ids` activated and growing during testing `snort-logrotate.ps1` (`ExitCode: 0`) and verified `C:\Snort\log\archive\alert-*.ids.zip` compressed file |
-| 6 | خدمات النوافذ ثابتة ومراقبة | **PASS** | `SnortIDS` (`Automatic`, `Running`) after `Stop-Service SnortIDS -Force`, `watchdog.ps1` regained it at **4 s** and registered `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (`49` files) |
+| 6 | خدمات النوافذ ثابتة ومراقبة | **PASS**| `SnortIDS` (`Automatic`, `Running`) after `Stop-Service SnortIDS -Force`, `watchdog.ps1` regained it at**4 s** and registered `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (`49` files) |
 | 7 | إخطارات بالدفع المضمون (`ntfy`) | **PASS** | الاختبار اليدوي`snort-notify.ps1 -Test`تنبيهات فعلية تم تسليمها باستخدام `tor-socks5` (بدعم مباشر من شركة HTTPS) `15 s` و `20 s` / `60 s` SID; Retiered internal pics`LAN(.xxx)`, `LAN-IPv6`) |
-| 8 | التعايش مع القلعة والراحة | **PASS** | `test_fortress.ps1` **28/28 OK** و `verify_snort.ps1` **28/28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS local `40 ms` (دون مخبأ)/ `1 ms` (الصراصير) `223 ms` الناتج |
+| 8 | التعايش مع القلعة والراحة | **PASS**| `test_fortress.ps1`**28/28 OK**و `verify_snort.ps1`**28/28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS local `40 ms` (دون مخبأ)/ `1 ms` (الصراصير) `223 ms` الناتج |
 
 > **مذكرة تكرار:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`:: يحد كل طرف من الدول الجزرية الصغيرة النامية من 60 إلى 300 غرام إذا كان `verify_snort.ps1` ويجرى مرة أخرى داخل تلك النافذة، وبعض الدول الجزرية الصغيرة غير مسجلة، ويظهر الشيك AVSO. `SnortIDS` من أجل مرور واضح
 

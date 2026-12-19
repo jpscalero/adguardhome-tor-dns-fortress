@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Comprueba la version instalada de AdGuardHome.exe en <TargetDir>. Si falta
-    o es inferior a la version objetivo (por defecto v1.0.0), descarga el ZIP
+    o es inferior a la version objetivo (por defecto v1.0.2), descarga el ZIP
     oficial desde github.com/AdguardTeam/AdGuardHome, comprueba su SHA-256
     contra el hash fijado (o checksums.txt de la release si se pide -Latest /
     otra version) y sustituye AdGuardHome.exe sin tocar AdGuardHome.yaml,
@@ -16,13 +16,13 @@
     actualiza con el nuevo hash para que test_fortress.ps1 siga en verde.
 
 .PARAMETER Version
-    Tag objetivo de AdGuard Home (por defecto v1.0.0).
+    Tag objetivo de AdGuard Home (por defecto v1.0.2).
 
 .PARAMETER TargetDir
     Carpeta de AdGuard Home. Por defecto FORTRESS_DIR o C:\AdGuardHome.
 
 .PARAMETER Latest
-    Consulta la ultima release publicada en GitHub en lugar de usar v1.0.0.
+    Consulta la ultima release publicada en GitHub en lugar de usar v1.0.2.
 
 .PARAMETER Force
     Reinstala aunque la version instalada ya sea igual o superior.
@@ -39,7 +39,7 @@
 
 [CmdletBinding()]
 param(
-    [string]$Version = 'v1.0.0',
+    [string]$Version = 'v1.0.2',
     [string]$TargetDir = '',
     [switch]$Latest,
     [switch]$Force,
@@ -63,12 +63,12 @@ try {
     Write-Verbose $_.Exception.Message
 }
 
-$PinnedVersion = 'v1.0.0'
+$PinnedVersion = 'v1.0.2'
 $PinnedChecksums = @{
-    'v1.0.0' = @{
-        'AdGuardHome_windows_amd64.zip' = '538f3863db11a054087e8b31eb7417a2c4b09a4cb689e29d59a49105dad45521'
-        'AdGuardHome_windows_arm64.zip' = '9fe6a71250599666c48a6a6a79f9d05069cb43490be0c39923fae14b81c69a48'
-        'AdGuardHome_windows_386.zip'   = 'a8cdec83f2d0c5bf9e1c1ea0875c862f39834b05ea2b7900c04a378deb5ac57f'
+    'v1.0.2' = @{
+        'AdGuardHome_windows_amd64.zip' = '3ebb7126f159271870586c591a5506225f9e3aeea933b3b9a21f0a00cf13c04a'
+        'AdGuardHome_windows_arm64.zip' = 'e5d19389b3399818532b2cf3aa3aaea28888594fc563bd564f5ca06d889634c9'
+        'AdGuardHome_windows_386.zip'   = '6c2525c05c40a588d97144ab82e520b214efc0eb8cc96ea418e36ba0b5586bd4'
     }
 }
 

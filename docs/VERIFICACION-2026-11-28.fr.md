@@ -11,11 +11,11 @@ La suite complète terminée aux tests **23 / 23 avancés** après correction
 
 - **Avant:** 20 / 23.
 - **après:** 23 / 23.
-- Système DNS **:** `127.0.0.1` (AdGuard Home).
+- **Système DNS:** `127.0.0.1` (AdGuard Home).
 - **Internet: L'exploitation de** par AdGuard / Tor `example.com` résout.
-- Services **:** AdGuard Home, Tor SOCKS5 `9050`, DNS natif de Tor `5350`,
+- **Services:** AdGuard Home, Tor SOCKS5 `9050`, DNS natif de Tor `5350`,
 DoH Pont `5336` et chien de garde actif.
-- Manifeste **:** 38 fichiers, régénérés et lisibles.
+- **Manifeste:** 38 fichiers, régénérés et lisibles.
 - **NetBIOS / SMBv1:** désactivé une remise à zéro reste en suspens pour
 NetBIOS reste pleinement efficace.
 
@@ -85,7 +85,7 @@ attribué écrire aux administrateurs et lire aux utilisateurs tout en maintenan
 - L'état ACL a été corrigé et exécuté
 `harden-network-protocols.ps1 -TargetDir C:\AdGuardHome` avec sortie 0.
 - Adapté LLMNR, WPAD, NetBIOS sur le serveur TCP / IP (1 adaptateur) et SMBv1.
-- Boucles d'oreilles **:** Reboot pour avoir NetBIOS et SMBv1 complètement
+- **Boucles d'oreilles:** Reboot pour avoir NetBIOS et SMBv1 complètement
 Personnel militaire Le statut de l'inscription a déjà raison.
 
 ### 4. Essais DNS fragiles (essais 4, 5, 6 et 18)

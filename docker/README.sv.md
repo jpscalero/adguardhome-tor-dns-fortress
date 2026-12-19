@@ -14,7 +14,7 @@ docker compose up -d --build
 
 - Panel: <http://127.0.0.1:3000>.
 
-> **Skapa administratören före första starten.** Med `users: []` **stänger**
+> **Skapa administratören före första starten.**Med `users: []`**stänger**
 > AdGuard Home **av autentiseringen** (det är vad `--check-config` svarar), så
 > panelen blir utan inloggning. Den lyssnar bara på `127.0.0.1`, men stäng den
 > ändå:
@@ -43,6 +43,8 @@ servera DNS till hela nätet.
 
 Därför använder profilen `docker/AdGuardHome.yaml` (med `0.0.0.0` + `tor:9050`)
 och **inte** `config/AdGuardHome.template.yaml`, som är Windows-filen och lyssnar
+
+Därför använder denna profil `docker/AdGuardHome.yaml` med delad nätverksnamnrymd (`network_mode: "service:tor"`) med `doh-bridge` (`127.0.0.1:5336` -> `127.0.0.1:9050`), vilket garanterar noll DNS-läckor utanför Tor och `fallback_dns: []`.
 på loopback.
 
 ## Skillnader mot Windows-installationen

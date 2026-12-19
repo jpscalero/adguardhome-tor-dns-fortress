@@ -43,6 +43,8 @@ DNS всей сети.
 
 Поэтому этот профиль использует `docker/AdGuardHome.yaml` (с `0.0.0.0` +
 `tor:9050`) и **не** `config/AdGuardHome.template.yaml`: это файл для Windows,
+
+Поэтому этот профиль использует `docker/AdGuardHome.yaml`, разделяя сетевое пространство имён (`network_mode: "service:tor"`) с `doh-bridge` (`127.0.0.1:5336` -> `127.0.0.1:9050`), что гарантирует отсутствие утечек DNS вне Tor и `fallback_dns: []`.
 он слушает loopback.
 
 ## Отличия от установки в Windows

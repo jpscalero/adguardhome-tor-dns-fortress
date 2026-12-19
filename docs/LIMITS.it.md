@@ -74,7 +74,7 @@ respinta.
 
 - **DoH browser's own**: Chrome, Edge e Firefox possono attivare il proprio
 DoH e saltare AdGuard. Mitigazione a `scripts/harden-browser-doh.ps1`.
-- Applicazioni DNS integrate ****: alcuni clienti (giochi, VPN commerciale,
+- **Applicazioni DNS integrate:** alcuni clienti (giochi, VPN commerciale,
 alcuni software di sicurezza) risolvere in modo indipendente. Le regole del firewall
 `53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` e
 `443` TCP / UDP porta direttamente alla nota risoluzione DoH pubblica
@@ -96,7 +96,7 @@ Qualcuno promette "Dunp DNS instantaneo e anonimo", sta mentendo in uno di loro.
 
 Se ci sono malware con privilegi di amministratore, **può** spegnere il
 guardare cane, regole firewall e servizio: un amministratore ha l'ultimo
-parola. Quella fortezza protegge il mantello DNS ****, non sostituisce un EDR.
+parola. Quella fortezza protegge il mantello DNS , non sostituisce un EDR.
 
 - Mitigazione implementata (`scripts/protect-fortress.ps1`, `watchdog-guard.ps1`,
 `integrity-check.ps1`): ACL non letto, recupero automatico da

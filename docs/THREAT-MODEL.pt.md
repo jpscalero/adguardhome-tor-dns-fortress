@@ -22,6 +22,7 @@
 | Malware local com administrador | Tudo | ACL, recuperação de serviços, watchdog com repetição, guardião, integridade SHA256 e firewall de entrada. **Não é invencível**: ver `LIMITS.md` |
 | Site visitado | Vê sessão, cookies, fingerprint | Fingerprint uniforme (RFP), cookies isolados e WebRTC desligado; uma sessão iniciada continua a identificar |
 | Aplicação empacotada do sistema | Lê ficheiros com ACL herdada | O SID `S-1-15-3-...` é removido do `.env` |
+| Reconhecimento ou fugas na LAN | Varrimento Nmap, SSH/RDP, WPAD, mDNS/LLMNR ou fuga `:53`/`:853` | Endurecimento LLMNR/NBT-NS/WPAD + deteção passiva Snort IDS (`config/local.rules`) com aviso limitado via Tor |
 | Observador de rede do edifício | Padrões de tráfego | Padding do Tor; latência não ocultável |
 
 ## Superfície de ataque do próprio projeto

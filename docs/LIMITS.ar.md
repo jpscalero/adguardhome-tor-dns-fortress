@@ -74,7 +74,7 @@ The `tor` نبذة صحيحة من طراز Quad9/ CloudFlare؛ والجسر ل�
 
 - **DoH browser الخاصة**: الكروم، إدج وفايرفوكس يمكن أن ينشطوا أنفسهم
 DoH و تخطى (أدغارد) التخفيف `scripts/harden-browser-doh.ps1`.
-- **** embedded DNS applications: بعض الزبائن
+- **embedded DNS applications:** بعض الزبائن
 بعض البرمجيات الأمنية تحل بشكل مستقل قواعد الجدار الناري
 `53/UDP`, `53/TCP`, DoT `853/TCP`دوك `853/UDP`, mDNS `5353` و
 `443` TCP / UDP port directly to known public DoH resolution

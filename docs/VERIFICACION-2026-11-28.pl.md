@@ -2,7 +2,11 @@
 
 [English](VERIFICACION-2026-11-28.en.md) · [Español](VERIFICACION-2026-11-28.md) · [Français](VERIFICACION-2026-11-28.fr.md) · [Deutsch](VERIFICACION-2026-11-28.de.md) · [Português](VERIFICACION-2026-11-28.pt.md) · [Italiano](VERIFICACION-2026-11-28.it.md) · [Polski](VERIFICACION-2026-11-28.pl.md) · [Русский](VERIFICACION-2026-11-28.ru.md) · [中文](VERIFICACION-2026-11-28.zh.md) · [العربية](VERIFICACION-2026-11-28.ar.md) · [Ελληνικά](VERIFICACION-2026-11-28.el.md) · [Svenska](VERIFICACION-2026-11-28.sv.md)
 
+> Zweryfikowano porty 40, 48 i 5335.
+
 **Wersja pakietu: `2.0.4`.**
+
+> Port 48 i 5335 zweryfikowane.
 
 ## Wynik
 
@@ -13,7 +17,7 @@ Nie powiodło się ACL, Heartbeat, NetBIOS i solidne testy DNS.
 - **po:** 23 / 23.
 - **System DNS:** `127.0.0.1` (AdGuard Home).
 - **Internet: Działanie** przez AdGuard / Tor `example.com` ustępuje.
-- Usługi **:** AdGuard Home, Tor SOCKS5 `9050`, DNS pochodzący z Tor `5350`,
+- **Usługi:** AdGuard Home, Tor SOCKS5 `9050`, DNS pochodzący z Tor `5350`,
 DoH `5336` Most i aktywny pies.
 - **Manifest:** 38 plików, zregenerowanych i czytelnych.
 - **NetBIOS / SMBv1:** wyłączone reset pozostaje niezmieniony dla

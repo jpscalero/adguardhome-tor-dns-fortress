@@ -6,7 +6,7 @@ Este documento explica quais módulos fortress são ativados em * * Windows Home
 Pro, Educação e Empresa
 O computador é conectado pelo cabo **Ethernet** em vez de WiFi.
 
-> Resumo da **:** o DNS / Tor / firewall / falha / núcleo cão relógio é idêntico em tudo
+> **Resumo:** o DNS / Tor / firewall / falha / núcleo cão relógio é idêntico em tudo
 > edições. O que muda é o arrojado nativo do Windows que pode ser
 > adicionar acima. Home permanece no perfil básico Pro, Educação e Empresa
 > adicionar módulos de auditoria e verificação, nunca automático
@@ -94,7 +94,7 @@ Legenda: ✅ é aplicado ou verificado; - Foi omitido.
 | **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, filtros, cache, firewall anti-escape, Failsafe, cão de guarda, navegador DoH e `.env` ACL. |
 | **Firewall Record** | — | ✅ | ✅ | ✅ | Ele ativa o registro de pacotes bloqueados em Domain / Private / Public profiles. |
 | **registo DNS cliente** | — | ✅ | ✅ | ✅ | Activa o canal `Microsoft-Windows-DNS-Client/Operational` para diagnóstico. |
-| **Defender na Auditoria** | — | ✅ | ✅ | ✅ | ASR, Proteção de Rede e Acesso de Pasta Controlada no modo de auditoria ****, sem bloquear aplicações. |
+| **Defender na Auditoria** | — | ✅ | ✅ | ✅ | ASR, Proteção de Rede e Acesso de Pasta Controlada no modo de auditoria , sem bloquear aplicações. |
 | **App Control / WDAC** | — | ✅ | ✅ | ✅ | Verifique as políticas `.cip` ativas Não as altere. |
 | **BitLocker** | — | ✅ | ✅ | ✅ | Verifique se o status da cifra não ativa BitLocker ou gera chaves. |
 | **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | Verifique se as características estão disponíveis Não as coloque. |

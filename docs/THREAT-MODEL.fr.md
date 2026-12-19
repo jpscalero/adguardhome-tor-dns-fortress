@@ -22,6 +22,7 @@
 | Logiciel malveillant local avec administrateur | Tout | ACL, récupération des services, watchdog avec répétition, gardien, intégrité SHA256 et pare-feu entrant. **Pas invincible** : voir `LIMITS.md` |
 | Site web visité | Voit la session, les cookies, l'empreinte | Empreinte uniforme (RFP), cookies isolés et WebRTC désactivé ; une session ouverte identifie encore |
 | Application empaquetée du système | Lit les fichiers avec ACL héritée | Le SID `S-1-15-3-...` est retiré du `.env` |
+| Reconnaissance ou fuites sur le LAN | Analyse Nmap, SSH/RDP, WPAD, mDNS/LLMNR ou fuite `:53`/`:853` | Durcissement LLMNR/NBT-NS/WPAD + détection passive Snort IDS (`config/local.rules`) avec alerte limitée via Tor |
 | Observateur réseau du bâtiment | Motifs de trafic | Padding de Tor ; latence non masquable |
 
 ## Surface d'attaque du projet lui-même

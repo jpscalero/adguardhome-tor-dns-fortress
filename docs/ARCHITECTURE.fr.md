@@ -9,47 +9,47 @@ flowchart TD
     subgraph Host ["💻 Hôte local (Windows 11)"]
         Browser["🌐 Navigateur (Brave / Chrome / Firefox)"]
         Decoy["🎲 Bruit DNS leurre (decoy_dns.js)"]
-        Apps["📦 Applications du système"]
+        Apps["📦 Applications système"]
 
-        Browser -->|Requête DNS UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Trafic leurre jitter| AGH
-        Apps -->|Requête DNS UDP 0ms| AGH
+        Browser -->|Requête UDP/TCP 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Jitter du trafic leurre 20-55 s| AGH
+        Apps -->|Requête UDP/TCP 0 ms| AGH
 
         subgraph LocalDefense ["🧠 Modules de défense locale"]
-            Centinela["🤖 Sentinelle AI (ai_dns_guard.js)<br/>• Analyse d'entropie DGA<br/>• Détection de beacons C2"]
+            Centinela["🤖 Sentinelle IA (ai_dns_guard.js)<br/>• Entropie DGA de Shannon<br/>• Détection de balises C2<br/>• Injection de règles NXDOMAIN"]
             Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Scans Nmap, SSH, RDP<br/>• Fuites DNS/DoT, WPAD, mDNS"]
-            Watchdog["🐕 Watchdog auto-réparant (watchdog.ps1)<br/>• Supervision des services et SnortIDS<br/>• Arbitrage du port 53"]
-            Cache["⚡ Cache RAM optimiste (32MB / 100k+ domaines)"]
+            Watchdog["🐕 Watchdog auto-réparant (watchdog.ps1)<br/>• Surveillance des services (Tor, AGH, GDPI, SnortIDS)<br/>• Arbitrage du port 53"]
+            Cache["⚡ Cache RAM optimiste<br/>• 32 Mo de RAM (~100k entrées)<br/>• TTL optimiste 1 min - 24 h"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Supervise et répare| AGH
-        Watchdog -.->|Supervise et répare| TorProxy
-        Watchdog -.->|Supervise et répare| GDPI
-        Watchdog -.->|Supervise et répare| Snort
+        Watchdog -.->|Surveille et répare automatiquement| AGH
+        Watchdog -.->|Surveille et répare automatiquement| TorProxy
+        Watchdog -.->|Surveille et répare automatiquement| GDPI
+        Watchdog -.->|Surveille et répare automatiquement| Snort
         Snort -->|Alertes DPAPI via SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Couche anti-inspection (GoodbyeDPI)"]
-        GDPI["⚡ Pilote WinDivert<br/>• Segmentation TCP<br/>• Faux en-tête Host<br/>• Obfuscation SNI"]
+    subgraph EvasionLayer ["🛡️ Couche anti-inspection (espace noyau)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• Segmentation TCP des paquets SNI<br/>• En-tête Host factice<br/>• Obfuscation SNI"]
     end
 
-    subgraph AnonymityLayer ["🧅 Couche d'anonymisation (Tor)"]
+    subgraph AnonymityLayer ["🧅 Couche d'anonymisation (réseau Tor)"]
         DoHBridge["🔌 Pont DoH/Tor (127.0.0.1:5336)"]
-        TorProxy["🧅 Service Tor (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Résolveur DNS Tor (127.0.0.1:5350)"]
+        TorProxy["🧅 Passerelle Tor SOCKS5 (127.0.0.1:9050)"]
+        OnionDNS["🧅 Résolveur DNS natif Tor (127.0.0.1:5350)"]
     end
 
     subgraph Internet ["🌍 Réseau externe (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primaire + Cloudflare en secours via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (secours Cloudflare)<br/>• EDNS0 Padding + DNSSEC validé"]
+        Resolvers["🔒 Quad9 principal + Cloudflare secours via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + DNSSEC validé"]
         OnionNet["🧅 Réseau Tor (services cachés .onion)"]
     end
 
-    AGH -->|DNS loopback 5336| DoHBridge
+    AGH -->|Boucle DNS 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
     AGH -->|Requêtes .onion| OnionDNS
-    TorProxy -->|Tunnel 3 sauts chiffrés| Resolvers
+    TorProxy -->|Tunnel chiffré à 3 sauts| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -167,4 +167,4 @@ l'interface physique LAN via **Npcap** (`LoopbackSupport=1`), sans conflit avec
   SOCKS5 (`127.0.0.1:9050`).
 - **Vérification et retour arrière** : `COMPROBAR_SNORT.cmd` / `verify_snort.ps1`
   et `revert_snort.ps1` (détails dans
-  [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+  [SNORT_WINDOWS_INTEGRATION.fr.md](../SNORT_WINDOWS_INTEGRATION.fr.md)).

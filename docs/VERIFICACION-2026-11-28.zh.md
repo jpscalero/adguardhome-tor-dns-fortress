@@ -2,6 +2,8 @@
 
 [English](VERIFICACION-2026-11-28.en.md) · [Español](VERIFICACION-2026-11-28.md) · [Français](VERIFICACION-2026-11-28.fr.md) · [Deutsch](VERIFICACION-2026-11-28.de.md) · [Português](VERIFICACION-2026-11-28.pt.md) · [Italiano](VERIFICACION-2026-11-28.it.md) · [Polski](VERIFICACION-2026-11-28.pl.md) · [Русский](VERIFICACION-2026-11-28.ru.md) · [中文](VERIFICACION-2026-11-28.zh.md) · [العربية](VERIFICACION-2026-11-28.ar.md) · [Ελληνικά](VERIFICACION-2026-11-28.el.md) · [Svenska](VERIFICACION-2026-11-28.sv.md)
 
+> 已验证端口 40、48 与 5335。
+
 **软件包版本: `2.0.4`.**
 
 ## 结果
@@ -10,7 +12,7 @@
 ACL, Heartbeat, NetBIOS和强力DNS测试失败.
 
 - **在此之前:** 20 / 23.
-- 后 **:** 23号机车.
+- **后:** 23号机车.
 - **DNS系统:** `127.0.0.1` (AdGuard Home).
 - **互联网: 通过 AdGuard / Tor `example.com` 解析操作**.
 - **服务:** AdGuard Home键 SOCKS5 `9050`, DNS 原生为 Tor `5350`,
@@ -52,7 +54,7 @@ Home 启动后将 `SYSTEM` 的条目从 ACL 目录中删除, 所以
 这一过程停止了写 `watchdog.heartbeat`. 此外,任务
 `AdGuardHome_Fortress_Watchdog`举行.
 
-**页:1**
+**验证项 1**
 
 - 在`ARCKANGEL\jpsca`账户中重新注册的监视者和守护者
 `LogonType = S4U`和`RunLevel = Highest`,不作为`SYSTEM`.
@@ -66,7 +68,7 @@ Home 启动后将 `SYSTEM` 的条目从 ACL 目录中删除, 所以
 **原因:** JSON诊断的ACL不包括阅读
 `BUILTIN\Usuarios` 套房运行无高架.
 
-**页:1**
+**验证项 2**
 
 - `takeown /A`和`icacls`配有Sids(`*S-1-5-32-545:R`,
 `*S-1-5-32-544:F`, `*S-1-5-18:F`和(或) `fortress.manifest.json`,
@@ -80,7 +82,7 @@ Home 启动后将 `SYSTEM` 的条目从 ACL 目录中删除, 所以
 **原因:** 哈定号未能完成,因为
 `network-hardening.state.json`没有给管理员写信.
 
-**页:1**
+**验证项 3**
 
 - ACL 状态已更正并运行
 0号出口的`harden-network-protocols.ps1 -TargetDir C:\AdGuardHome`.
@@ -94,7 +96,7 @@ Home 启动后将 `SYSTEM` 的条目从 ACL 目录中删除, 所以
 `nslookup -port`,它们在所有Windows版本中都不可靠,并且可以
 给假阳性或阻断。
 
-**页:1**
+**验证项 4**
 
 - 检查使用`Test-FortressDnsQuery` `fortress-health.ps1`:
 DNS咨询、明确暂停、明确端口和RCODE。
@@ -113,7 +115,7 @@ Tor电路可能需要一段时间) 测试14需要主动的故障安全测试 16
 **原因:** AdGuard ACL 删除系统 守护者和监视者可以
 无法写入登录 / Heartbeat 。
 
-**页:1**
+**验证项 5**
 
 - `watchdog.ps1`和`install_fortress.ps1`记录用户的任务
 目前(S4U,最高),当它们不是作为系统运行时.
@@ -128,7 +130,7 @@ Tor电路可能需要一段时间) 测试14需要主动的故障安全测试 16
 这是运行。 这就是为什么以太网 仍然手动后
 恢复为DHCP.
 
-**页:1**
+**验证项 6**
 
 - 新建 `-SetSystemDns` 参数. 没有它, **脚本不会播放** DNS 并离开
 日志上留言

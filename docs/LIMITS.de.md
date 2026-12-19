@@ -74,7 +74,7 @@ abgelehnt.
 
 - **DoH Browser eigenen**: Chrome, Edge und Firefox können ihre eigenen aktivieren
 DoH und überspringen AdGuard. Mitigation bei `scripts/harden-browser-doh.ps1`.
-- **** integrierte DNS-Anwendungen: einige Kunden (Spiele, kommerzielles VPN,
+- **integrierte DNS-Anwendungen:** einige Kunden (Spiele, kommerzielles VPN,
 einige Sicherheitssoftware) unabhängig lösen. Die Firewall Regeln
 `53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` und
 `443` TCP / UDP Port direkt zu bekannten öffentlichen DoH Auflösung
@@ -121,7 +121,7 @@ Windows Mobile Access Point * *. Das USB-Tipping bleibt funktionsfähig.
 - Captive Portale (Hotels, Flughäfen, Universitätscampus) und VPNs
 Inkompatibel mit `:53` / *Kill-Switch* Blockade kann das Netzwerk bis zu
 Temporäre Pause der Festung (Überwachungsaufgaben + `scripts/failsafe-dns.ps1 -Restore`)
-Überprüfen Sie das Schritt-für-Schritt-Verfahren bei [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.de.md#nutzung-an-universitäten-arbeitsplätzen-und-mit-vpn).
+Überprüfen Sie das Schritt-für-Schritt-Verfahren bei [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.de.md#nutzung-an-universitäten-büroumgebungen-und-mit-vpn).
 - Wenn `safe_search` aktiviert ist, werden Suchanfragen durch Design durchgesickert.
 
 ## 9. Rechtlicher Anwendungsbereich

@@ -29,7 +29,7 @@ Du behöver inte veta hur du programmerar: Bara ladda ner, dekomprimera och dubb
 | **GoodbyeDPI** | Det hjälper dig att din operatör inte blockerar trafikinspektionssidor (DPI). | Rekommenderas |
 | **Node.js portabel** | Det matar mejlen som upptäcker misstänkta domäner och duetttrafikgeneratorn. | Rekommenderas |
 
-Viktig **:** denna fästning skyddar **DNS konsultationer** ("
+**Viktig:**denna fästning skyddar**DNS konsultationer** ("
 Och inte all din surfning. Din vanliga webbtrafik och
 Videor går inte igenom Tor. Vad du får är din operatör inte ser vad
 domäner lösa och att reklam och skadlig kod blockeras innan
@@ -96,7 +96,7 @@ Använd `C:\fortaleza`: Installeraren fungerar från någon mapp.
 
 1. Öppna denna adress till din webbläsare:
 <https://github.com/jpscalero/adguardhome-tor-dns-fortress>
-2. Tryck på den gröna knappen **`Code`** och välj **`Download ZIP`**.
+2. Tryck på den gröna knappen **`Code`**och välj**`Download ZIP`**.
 3. Öppna din mapp **Loads**. Se en fil som heter
 `adguardhome-tor-dns-fortress-main.zip`.
 4. Högerklicka och välj **för att extrahera allt.**. På Windows 11 kan
@@ -113,7 +113,7 @@ Var inuti **Visa fler** alternativ.
 
 > Om inuti `C:\fortaleza` ser du en annan mapp som kallas
 > `adguardhome-tor-dns-fortress-main`, gå in i den och flytta * alla hans
-> Innehåll ** en uppnivå, så att `C:\fortaleza\INSTALAR.cmd` existerar.
+> Innehåll  en uppnivå, så att `C:\fortaleza\INSTALAR.cmd` existerar.
 > Installatören behöver den exakta vägen.
 
 Inget GitHub-konto eller installera något mer för detta steg.
@@ -127,7 +127,7 @@ Wizard skapar panelens lösenord Fortets installatör
 Återanvändning.
 
 > Om du föredrar att inte ladda ner den för hand kan `INSTALAR.cmd` också ladda ner eller
-> uppdatera `AdGuardHome.exe` (`v1.0.0`, kontrollerad av SHA-256) automatiskt
+> uppdatera `AdGuardHome.exe` (`v1.0.2`, kontrollerad av SHA-256) automatiskt
 > På `C:\AdGuardHome` och låt dig veta hur du öppnar din assistent.
 
 1. Öppna <https://github.com/AdguardTeam/AdGuardHome/releases/latest>.
@@ -153,7 +153,7 @@ Unloaded från GitHub utan kommersiell signatur.
 webbläsare.
 9. Slutföra en assistent:
    - Det skapar en **-användare** (t.ex. `admin`).
-   - Skapa ett **lösenord** och **registrera dig för**. Du behöver henne dubbelt så mycket.
+   - Skapa ett **lösenord**och**registrera dig för**. Du behöver henne dubbelt så mycket.
    - Lämna de alternativ som kommer som standard.
    - Om du frågar om DNS-port och säger 53: s upptagen, välj
 **5353** fortsätter. Installationsprogrammet fixar dem senare.
@@ -171,7 +171,7 @@ Fråga om du vill avsluta arbetet med batch, säg ja.
 ## Steg 3 - Uncompress Tor på `C:\Tor`
 
 1. Öppna <https://www.torproject.org/download/tor/>.
-2. I **Expert Bundy** Section, ladda ner **Windows** version. Ingen
+2. I **Expert Bundy**Section, ladda ner**Windows** version. Ingen
 Ladda ner Tor Browser: för denna guide behöver du *Expert Bundle*, som
 inkluderar `tor.exe`.
 3. Unzip ZIP.
@@ -219,10 +219,10 @@ Håll skydda dig själv.
 ## Steg 5 - Kör installatören
 
 1. Öppna `C:\fortaleza`.
-2. Gör **dubbelklicka** i **`INSTALAR.cmd`**.
+2. Gör **dubbelklicka**i**`INSTALAR.cmd`**.
 3. Om Windows visar **"Windows skyddade din dator"**, tryck
 **Mer information → Kör dock**. Noteringen kommer att visas efter
-**användarkontokontroll**: Tryck **Si**. Om meddelandet inte visas,
+**användarkontokontroll**: Tryck**Si**. Om meddelandet inte visas,
 högerklicka på `INSTALAR.cmd` och välj **för att köra som**-chef.
 4. Ett blått fönster öppnas. Det är något med:
 
@@ -233,11 +233,11 @@ högerklicka på `INSTALAR.cmd` och välj **för att köra som**-chef.
    ```
 
 5. Skriv * * samma lösenord som du skapade på AdGuards assistent
-Home ** och tryck på `Enter`. Han måste fråga två gånger för att undvika misstag. medan
+Home  och tryck på `Enter`. Han måste fråga två gånger för att undvika misstag. medan
 Skriv och du kommer inte att ha något på skärmen: Så här skyddar du dem.
 lösenord. Om `config\.env` redan fanns kommer hon aldrig att fråga igen.
 6. Installationsprogrammet gör resten bara:
-   - för att ladda ner eller uppdatera AdGuard Home (`v1.0.0`, kontrollerad av SHA-256) om det saknas eller för närvarande föråldras.
+   - för att ladda ner eller uppdatera AdGuard Home (`v1.0.2`, kontrollerad av SHA-256) om det saknas eller för närvarande föråldras.
    - kopierar din användare till den bepansrade konfigurationen;
    - skapa `config\.env` med dina referenser
    - Ladda ner Node Portable om du saknas
@@ -246,7 +246,7 @@ lösenord. Om `config\.env` redan fanns kommer hon aldrig att fråga igen.
    - skapar anti-escape brandväggsregler;
    - registrera vakthunden, Failsecure, Analyzer och verifierad rotation (opt-in);
    - säker `ControlPort 9051` på Tor för brodiagnoser
-   - lägger till de saknade opt-in 2.2.0-nycklarna till `config\.env` utan att röra dina referenser.
+   - lägger till de saknade opt-in 2.1.0-nycklarna till `config\.env` utan att röra dina referenser.
    - installera och starta tjänster av AdGuard Home och Tor.
    - kör slutlig kontroll (28 poäng).
 
@@ -290,7 +290,7 @@ Bara en valfri modul.
 
 ### Snabba manuella kontroller
 
-Öppna panelen på <http://127.0.0.1:3000>. **** filter bör visas på
+Öppna panelen på <http://127.0.0.1:3000>.  filter bör visas på
 Aktiva listor. Vid **→ DNS** konfiguration bör läget vara `parallel` och
 uppströms bör börja med `https://`.
 
@@ -359,7 +359,7 @@ Om ingen tjänst finns, kör `INSTALAR.cmd` igen.
 ### Sedinel går ut på AVISO och panelen fungerar
 
 Mest troligt att lösenordet som sparas på `config\.env` inte matchar
-Panelen. Öppna `C:\AdGuardHome\config\.env` med **** notblock,
+Panelen. Öppna `C:\AdGuardHome\config\.env` med  notblock,
 fixar och håller `ADGUARD_PASSWORD=`-linjen. Återställ sedan utrustningen till
 Att vakthunden startar meningen med rätt lösenord.
 

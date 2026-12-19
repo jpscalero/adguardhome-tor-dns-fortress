@@ -2,7 +2,7 @@
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
-> **Principe directeur:** Aucune version n'est publiée par date ou par cosmétique Chaque étape n'avance que puisque **tous ses critères de sortie** ont un contrôle automatique CI et Suite (`scripts/test_fortress.ps1`) réel, sans sacrifier la stabilité ou promettre de fausses garanties chez [docs/LIMITS.md](LIMITS.fr.md).
+> **Principe directeur:**Aucune version n'est publiée par date ou par cosmétique Chaque étape n'avance que puisque**tous ses critères de sortie** ont un contrôle automatique CI et Suite (`scripts/test_fortress.ps1`) réel, sans sacrifier la stabilité ou promettre de fausses garanties chez [docs/LIMITS.md](LIMITS.fr.md).
 
 ## Situation actuelle (base de production `2.2.4`)
 
@@ -12,7 +12,7 @@ Le noyau actuel résout actuellement le plan DNS avec des garanties vérifiées:
 - **Surveillance et secrets de Harden**: `CookieAuthentication 1` requis à Tor (`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`), cryptage DPAPI `LocalMachine` en `config/.env` (`protect-env-secrets.ps1`), blocus anti-dépass DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` et IPS DoH en `443`, Chrome / Edge / Brave / Firefox sans DoH ou WebRTC direct, pichets sans regarder vers le haut dangereux `PATH` et conteneurs Docker durcis (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **A et une signalisation privée**: consultations avec Gemini, tunisées par Tor SOCKS5 (`AI_USE_TOR=1`, Fail-fermé), HMAC (`data/checked_domains.json`), quarantaine temporaire avec TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), guérisseur de liste externe (`audit-filter-lists.ps1`) et générateur de larmes avec CSPRNG (`crypto.randomInt`) et distribution triangulaire.
 - IDS **de l'hôte et de l'écran** sans friction: Snort 2.9.x Win64 en mode passif (`2.2.3`, 27 règles, service `SnortIDS`, alertes `ntfy` via Tor, rotation et reversion) et installation en double clic (`2.2.4`, `INSTALAR-TODO.cmd`, téléchargements officiels et assistance API AdGuard).
-- **Chaîne d'approvisionnement vérifiée**: tous les GitHub Actions établis par SHA immuable, SLSA Provenance cryptographic atstation Reforms, **CodeQL** JS, détection AST des collisions `[switch]`, validation de sirène et **Suite 28** vérifications.
+- **Chaîne d'approvisionnement vérifiée**: tous les GitHub Actions établis par SHA immuable, SLSA Provenance cryptographic atstation Reforms,**CodeQL**JS, détection AST des collisions `[switch]`, validation de sirène et**Suite 28** vérifications.
 
 ---
 
@@ -20,12 +20,12 @@ Le noyau actuel résout actuellement le plan DNS avec des garanties vérifiées:
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Actual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>Observabilidad Loopback"]
-    V23 --> V24["v2.4.0<br/>SBOM + Reproducible +<br/>Sandbox CI + Fuzzing"]
-    V24 --> V30["v3.0.0<br/>Paridad Linux systemd +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>Sharding Multi-DoH +<br/>ODoH + Post-Cuántico"]
-    V35 --> V40["v4.0.0<br/>WFP Kernel Killswitch +<br/>Hora Tor + Anti-Forense"]
-    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>Pasarela Hyper-V Whonix"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Actuel)"] --> V23["v2.3.0<br/>Point de terminaison Windows +<br/>observabilité loopback"]
+    V23 --> V24["v2.4.0<br/>SBOM + builds reproductibles +<br/>bac à sable CI + fuzzing"]
+    V24 --> V30["v3.0.0<br/>Parité Linux systemd +<br/>AllSigned + HMAC"]
+    V30 --> V35["v3.5.0<br/>Sharding multi-DoH +<br/>ODoH + post-quantique"]
+    V35 --> V40["v4.0.0<br/>Killswitch noyau WFP +<br/>heure Tor + anti-forensique"]
+    V40 --> V50["v5.0.0<br/>Arti en Rust + Vanguards +<br/>passerelle Hyper-V Whonix"]
 ```
 
 ---
@@ -39,7 +39,7 @@ flowchart LR
 | **3.0.0** | Parité Linux / Ruster et privilège minimum | `systemd`, VLAN / Unités ouvertes, `NT SERVICE`, comptes `AllSigned`, collecteur HMAC |
 | **3.5.0** | Redistribué DNS et cryptographie post-quantique | Sciages multiopératoires, ODOH RFC 9230, épinglage SPKI, `X25519MLKEM768` |
 | **4.0.0** | Killswitch à partir du noyau (PAM) et l'hôte anti-forensique complet | `default-deny` coupé en noyau, heure par Tor / NTS, sans `hiberfil.sys` / NCSI, randomisé MAC |
-| **5.0.0** | Maximum des compartiments autonomes forteresse | **Arti** (Rust) + moteur `vanguards`, isolé Type de support Hyper-V Whonix, RAM-only, eBPF Linux, A 100% local |
+| **5.0.0**| Maximum des compartiments autonomes forteresse |**Arti** (Rust) + moteur `vanguards`, isolé Type de support Hyper-V Whonix, RAM-only, eBPF Linux, A 100% local |
 
 ---
 
@@ -57,7 +57,7 @@ Fermer les fuites natives que Windows lui-même apporte sur DNS et donner une vi
   - Panneau statique local HTML + JSON et Prométhée Exportateur Loopback optionnel (`METRICS_PORT` à `127.0.0.1`, jamais exposé au LAN).
 - [ ] **Suite Pester + surveillance de la puissance**: Essais automatiques de `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor` / `privacy`), `-DryRun` et double exécution de `install_fortress.ps1` sans duplication des tâches et des règles.
 
-**Critères de sortie (2.3.0):** SMHNR et proxy / hôtes surveillés à `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` testé avec fermeture automatique réelle, Panel / Prométhée vérifié uniquement à `127.0.0.1` et pester Suite Green en CI (`windows-latest`).
+**Critères de sortie (2.3.0):**SMHNR et proxy / hôtes surveillés à `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` testé avec fermeture automatique réelle, Panel / Prométhée vérifié uniquement à `127.0.0.1` et pester Suite Green en CI (`windows-latest`).
 
 ---
 
@@ -65,7 +65,7 @@ Fermer les fuites natives que Windows lui-même apporte sur DNS et donner une vi
 
 Étendre la confiance de l'origine des binaires externes à la reproduction et aux tests négatifs continus.
 
-- [ ] **Unified cryptographic binaire (`scripts/bootstrap-binaries.ps1`)** télécharger et vérifier: une vérification officielle de la signalisation **GPG à Tor Project** (Tor Expert Bundle), `SHASUMS256.txt.sig` officielle **Node.js** et signé des hachages / signatures de collecteur pour AdGuard Home, Unbound et GoodbyeDPI (un arrêt en mode fermé en cas de panne).
+- [ ] **Unified cryptographic binaire (`scripts/bootstrap-binaries.ps1`)**télécharger et vérifier: une vérification officielle de la signalisation**GPG à Tor Project**(Tor Expert Bundle), `SHASUMS256.txt.sig` officielle**Node.js** et signé des hachages / signatures de collecteur pour AdGuard Home, Unbound et GoodbyeDPI (un arrêt en mode fermé en cas de panne).
 - [ ] **SBOM CycloneDX + Reducibles**: générer `fortress-vX.Y.Z.sbom.json` à `release.yml`, emballer ZIP avec ordre et dates canoniques (`SOURCE_DATE_EPOCH`) pour la surveillance bit-a-bit `SHA256` et publier les deux artefacts avec SLSA Provenance atstation.
 - [ ] **OpenSSF Scherecard + engagements et tags** signés: intégrer Scherecard dans CI avec la cible `>= 8.5`, document SSH / GPG flux de signature nécessaire pour les règles de maintenance et de protection à `main`.
 - [ ] **Mise à feu de l'analyseur DNS et frappe RFC 8467**: Batterie automatisée (`fuzz-dns.js`) en libérant des milliers de paquets DNS malformés, tablettes cycliques pointant, longueurs de bordures et boucles corrompues SOCKS5 sur `doh-tor-bridge.js`.
@@ -100,7 +100,7 @@ Transforme la forteresse en une plate-forme multi-système avec une stricte sép
 
 Élimine le point d'observation unique en amont et protège les sessions DoH contre la capture et le déchiffrement quantiques futurs.
 
-- [ ] **Partage multidéterministe Multi-résolution**: Retrait de chaque domaine en utilisant HMAC avec sel à un ensemble rotatif d'agents de résolution dans des juridictions indépendantes (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard et LibreDNS) utilisant des circuits Tor décomposés par le fournisseur afin que **n'ait pas de résolution unique** pour façonner toutes vos consultations.
+- [ ] **Partage multidéterministe Multi-résolution**: Retrait de chaque domaine en utilisant HMAC avec sel à un ensemble rotatif d'agents de résolution dans des juridictions indépendantes (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard et LibreDNS) utilisant des circuits Tor décomposés par le fournisseur afin que**n'ait pas de résolution unique** pour façonner toutes vos consultations.
 - [ ] **Fermé DoH (OdoH - RFC 9230) au-dessus de Tor**: Support `doh-tor-bridge.js` pour le cryptage HpKE de bout en bout pour cibler passant par un relais OdoH différent (le relax voit le circuit Tor de sortie mais ne les consulte pas) La cible indique la consultation mais ne connaît pas le relais d'entrée et votre circuit).
 - [ ] **Pinning SPKI cryptographique + TLS post quantique (`X25519MLKEM768`) Négociations**:
   - Remplir les empreintes SPKI SHA-256 (primaire + sauvegarde) de chaque DoH / ODOH en amont pour neutraliser les CA et les nœuds défectueux.
@@ -150,12 +150,12 @@ Production architecturale visant à résister même aux engagements dans l'espac
 - [ ] **Comprehensive Certification v5.0 (60 + vérifications et audit indépendant)**:
   - Suite complète de surveillance en direct couvrant l'isolement Hyper-V, les politiques du PAM dans le noyau, Arti / vangardes, OdoH, épinglage SPKI, rotation MAC, temps anonyme, disque et intégrité HMAC-AllSigné.
 
-**Critères de sortie (5.0.0):** Démonstration de résistance de contournement reductible à partir d'un processus utilisateur non privilégié et d'un navigateur dédié sous Hyper-V + compartiments PAM mémoire céro-disque en mode testé amnésique; 0 dépenses claires et dépendances cloud requises Suite **60 / 60** vert avec Windows et Linux.
+**Critères de sortie (5.0.0):**Démonstration de résistance de contournement reductible à partir d'un processus utilisateur non privilégié et d'un navigateur dédié sous Hyper-V + compartiments PAM mémoire céro-disque en mode testé amnésique; 0 dépenses claires et dépendances cloud requises Suite**60 / 60** vert avec Windows et Linux.
 
 ---
 
 ## Idées évaluées et rejetées (ou énumérées par modèle)
 
-- **Pour bloquer QUIC (`443/UDP`) globalement sans distinction de procédé / IP**: Dégrader YouTube, HTTP / 3 et les appels vidéo légitimes. Dans `2.2.x` Nous bloquez **`443/UDP` juste pour les photos DoH information publique** et `853/UDP` (DOQ) sélectionner la surveillance par application arrive à `4.0.0`.
+- **Pour bloquer QUIC (`443/UDP`) globalement sans distinction de procédé / IP**: Dégrader YouTube, HTTP / 3 et les appels vidéo légitimes. Dans `2.2.x` Nous bloquez**`443/UDP` juste pour les photos DoH information publique** et `853/UDP` (DOQ) sélectionner la surveillance par application arrive à `4.0.0`.
 - **Double VPN commercial sur Tor sans compartiments**: ajoute la latence et la surface de confiance centrale sans améliorer l'anonymat au circuit Tor 3-leapt.
 - **Poignée DLL protégée du système (`ServiceDll` / `ipnathlp.dll.disabled`)**: Il viole les principes de [SECURITY.md](../SECURITY.fr.md) et conduit à des ruptures après Windows Update. L'arbitrage du port `53` est effectué exclusivement par configuration native (`IcsDnsEnabled = 0`) ou par compartimentation PAM/Hyper-V.

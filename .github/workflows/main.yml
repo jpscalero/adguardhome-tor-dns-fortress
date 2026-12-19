@@ -209,3 +209,6 @@ jobs:
 
       - name: Cobertura i18n (12 idiomas por familia)
         run: python3 tools/check-i18n.py
+
+      - name: Calidad Markdown multiidioma (repo)
+        run: python3 tools/check-md-quality.py

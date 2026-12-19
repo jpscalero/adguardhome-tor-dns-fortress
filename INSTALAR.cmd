@@ -27,7 +27,7 @@ echo.
 echo Esta ventana hara todo el trabajo. No la cierres.
 echo.
 
-echo [0/5] Comprobando/actualizando AdGuard Home (v1.0.0)...
+echo [0/5] Comprobando/actualizando AdGuard Home (v1.0.2)...
 %PS% -File "%~dp0scripts\bootstrap-adguard-home.ps1" -TargetDir "%TARGET%"
 if errorlevel 1 goto :error
 echo.

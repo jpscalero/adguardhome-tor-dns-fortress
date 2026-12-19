@@ -33,7 +33,7 @@
 
 - **Snort Installateur und Integrator:** `scripts/setup-snort.ps1` (autodetect active LAN adapter, subnetwork, local IP, NPF gateway and path) unterstützt `-DryRun` und `-Undo`.
 - **Configure Template:** `config/snort.conf.template` (erzeugt `C:\Snort\etc\snort.conf`).
-- **Lokale Regeln** `config/local.rules` und `extras/snort/local.rules` (gleiche Regeln wie **55 Regeln** in ASCII, SID `1000001` - `1000112` mit `$HOME_NET`, `$LOCAL_IP` und `$GATEWAY_IP` Variablen) schließen `1000072` für `/wpad.dat` und die 23 neuen Regeln von 2.2.7 ein.
+- **Lokale Regeln**`config/local.rules` und `extras/snort/local.rules` (gleiche Regeln wie**55 Regeln** in ASCII, SID `1000001` - `1000112` mit `$HOME_NET`, `$LOCAL_IP` und `$GATEWAY_IP` Variablen) schließen `1000072` für `/wpad.dat` und die 23 neuen Regeln von 2.2.7 ein.
 - **Watcher push secure (`ntfy`):** `scripts/snort-notify.ps1` (im Einsatz bei `C:\Snort\snort-notify.ps1`).
 - **Log Rotation:** `scripts/snort-logrotate.ps1` (im Einsatz bei `C:\Snort\snort-logrotate.ps1`).
 - **Watchdog von der Festung:** `scripts/watchdog.ps1` (im Einsatz bei `C:\AdGuardHome\watchdog.ps1`).
@@ -87,8 +87,8 @@ Wichtige Liste von `snort -W` (erfordert `C:\Windows\System32\Npcap` und `C:\Sno
 
 | Rolle | Typische Schnittstelle | NPF-Route | Verwendung |
 | :---: | :--- | :--- | :--- |
-| **Haupt-** | Aktiver physischer Adapter (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **Service `SnortIDS`**: `<SUBRED_LAN>` Subnetzwerk, ausgelagerter Traffic, DNS / DoT Leaks, LAN Discovery |
-| **Optional** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **Unter Nachfrage**: `127.0.0.1`-Verkehr (AdGuard `127.0.0.1:53`, Tor `9050`, lokale Tests gegen `<IP_LOCAL>`) |
+| **Haupt-**| Aktiver physischer Adapter (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` |**Service `SnortIDS`**: `<SUBRED_LAN>` Subnetzwerk, ausgelagerter Traffic, DNS / DoT Leaks, LAN Discovery |
+| **Optional**| `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` |**Unter Nachfrage**: `127.0.0.1`-Verkehr (AdGuard `127.0.0.1:53`, Tor `9050`, lokale Tests gegen `<IP_LOCAL>`) |
 
 ### Dokumentierte technische Anmerkungen und Einschränkungen
 
@@ -102,7 +102,7 @@ Wichtige Liste von `snort -W` (erfordert `C:\Windows\System32\Npcap` und `C:\Sno
    Pop-Location
    ```
 
-4. **Promiscuo Mode bei WiFi (802.11 Managed Mode):** mit Npcap über Wi-Fi (`Dot11Support=0`), Snort fängt den tatsächlichen Datenverkehr von Dritten bei **Multicast / Roadcast / Cape 2** des LAN (überprüft mit Modellen) mDNS IPv4 / IPv6 von anderen lokalen Netzwerkgeräten zu `224.0.0.251:5353` / `ff02::fb:5353`. Bei Wi-Fi im Infrastrukturmodus ohne *Mode Monitor* oder Ethernet-Kabel verwirft die Firmware 802.11 Unicast, die ausschließlich für andere LAN-MACs gedacht ist.
+4. **Promiscuo Mode bei WiFi (802.11 Managed Mode):**mit Npcap über Wi-Fi (`Dot11Support=0`), Snort fängt den tatsächlichen Datenverkehr von Dritten bei**Multicast / Roadcast / Cape 2** des LAN (überprüft mit Modellen) mDNS IPv4 / IPv6 von anderen lokalen Netzwerkgeräten zu `224.0.0.251:5353` / `ff02::fb:5353`. Bei Wi-Fi im Infrastrukturmodus ohne *Mode Monitor* oder Ethernet-Kabel verwirft die Firmware 802.11 Unicast, die ausschließlich für andere LAN-MACs gedacht ist.
 5. **Interaktion mit Windows Firewall (WFP) und AdGuard Home:**
    - Die `AdGuard_Block_Outbound_DNS_UDP/TCP`-Regeln blockieren ausgehende WFP-DNS-Konsultationen, bevor sie den Npcap-LWF-Treiber erreichen. Snort fungiert als zweiter Detektor, wenn die Firewall deaktiviert oder ausgeblendet wurde.
    - AdGuard Home blockiert etablierte Domains durch Rückgabe von `0.0.0.0` an DNS (`127.0.0.1:53`); Wenn ein Client IP-direkt HTTP / HTTPS mit der Überwachung von `Host` oder SNI versucht, erkennt Snort dies auch bei aktivem `GoodbyeDPI`.
@@ -146,9 +146,9 @@ Wichtige Liste von `snort -W` (erfordert `C:\Windows\System32\Npcap` und `C:\Sno
 | 3f | Lokale Entdeckung und WPAD | **PASS** | `SID 1000060` (mDNS-Haftung), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD UDP), `SID 1000071` (WPAD `Host: wpad` in `http_header`) und `SID 1000072` (WPAD `/wpad.dat` in `http_uri`) registriert bei `alert.ids` |
 | 4 | Promiscuous Mode / Traffic außer LAN | **PASS (Grenze 802.11)** | Multicast-Pits mDNS IPv4 / IPv6 von passiv gefangenen Dritten Unicast 802.11 unter Dritten, die durch AutoFi-Firmware ohne Monitor-Modus eingeschränkt sind |
 | 5 | `C:\Snort\log\alert.ids` und Rotation | **PASS** | `alert.ids` aktiviert und wächst während des Tests von `snort-logrotate.ps1` (`ExitCode: 0`) und verifiziert `C:\Snort\log\archive\alert-*.ids.zip` komprimierte Datei |
-| 6 | Windows-Dienst persistent und Watchdog | **PASS** | `SnortIDS` (`Automatic`, `Running`) nach `Stop-Service SnortIDS -Force`, `watchdog.ps1` gewann es an **4 s** zurück und registrierte `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (`49` Dateien) |
+| 6 | Windows-Dienst persistent und Watchdog | **PASS**| `SnortIDS` (`Automatic`, `Running`) nach `Stop-Service SnortIDS -Force`, `watchdog.ps1` gewann es an**4 s** zurück und registrierte `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (`49` Dateien) |
 | 7 | Sichere Push-Benachrichtigungen (`ntfy`) | **PASS** | Manueller Test (`snort-notify.ps1 -Test`) und tatsächliche Warnungen, die mit `tor-socks5` (mit direktem HTTPS-Backup) geliefert werden Farmen, die auf 6 Sendungen / `15 s` und `20 s` / `60 s` durch SID begrenzt sind; Retiered interne Bilder (`LAN(.xxx)`, `LAN-IPv6`) |
-| 8 | Koexistenz mit der Festung und Latenz | **PASS** | `test_fortress.ps1` **28 / 28 OK** und `verify_snort.ps1` **28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS local `40 ms` (ohne Cache) / `1 ms` (Cache) Tor `223 ms` output |
+| 8 | Koexistenz mit der Festung und Latenz | **PASS**| `test_fortress.ps1`**28 / 28 OK**und `verify_snort.ps1`**28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS local `40 ms` (ohne Cache) / `1 ms` (Cache) Tor `223 ms` output |
 
 > **Wiederholungshinweis:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`) begrenzt jede SID nach Herkunft von 60 bis 300 g. Wenn `verify_snort.ps1` innerhalb dieses Fensters erneut ausgeführt wird, werden einige SID nicht registriert und der Check zeigt AVSO an. Warten Sie 5 Minuten oder setzen Sie `SnortIDS` für einen klaren Pass zurück.
 

@@ -22,6 +22,7 @@
 | Lokal skadlig kod med administratör | Allt | ACL, återställning av tjänster, watchdog med upprepning, väktare, SHA256-integritet och ingående brandvägg. **Inte oövervinnerligt**: se `LIMITS.md` |
 | Besökt webbplats | Ser session, cookies, fingerprint | Enhetligt fingerprint (RFP), isolerade cookies och WebRTC av; en inloggad session identifierar fortfarande |
 | Paketerad systemapp | Läser filer med ärvd ACL | SID `S-1-15-3-...` tas bort från `.env` |
+| LAN-spaning eller DNS-läckor | Nmap-skanning, SSH/RDP, WPAD, mDNS/LLMNR eller `:53`/`:853`-läcka | Härdning av LLMNR/NBT-NS/WPAD + passiv Snort IDS-detektering (`config/local.rules`) med hastighetsbegränsat larm via Tor |
 | Nätverksobservatör i byggnaden | Trafikmönster | Tor-padding; latens går inte att dölja |
 
 ## Projektets egen attackyta

@@ -4,20 +4,20 @@
 
 > **以:** 如果你的第一次,请使用 [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd)数字: 下载 AdGuard Home、 托尔和 GoodbyeDPI 使用 SHA-256 检查,创建您的面板用户而不在命令行中显示密码,并在单步中应用要塞. 指南: [docs/INSTALACION-FACIL.md](docs/INSTALACION-FACIL.zh.md).
 
-> **目前版本:2.2.10** - 审计终结:纠正 `asistente-adguard.ps1` (小组密码在 `PANEL-CREDENCIALES.txt` 现在从记忆中可以清楚看到 `icacls`),验证时间文件的ACL `.curlcfg` 页:1 `snort-notify.ps1` 实际特别服务指数 `S-1-5-32-544` 和 `S-1-5-18` / `S-1-5-19`)并排除 `node_modules` / `dist` 输入 `lint:ps` 和 SSA 中,添加交互式暂停 `test_fortress.ps1` 哈顿 `check-i18n.py` 并充分翻译文档和维基文库 **12种语言** 维护 2.2.9(通知失败,安装器SHA-256 / Authenticode 容忍,55条规则 和哑巴Snort。
+> **目前版本:2.2.10**- 审计终结:纠正 `asistente-adguard.ps1` (小组密码在 `PANEL-CREDENCIALES.txt` 现在从记忆中可以清楚看到 `icacls`),验证时间文件的ACL `.curlcfg` 与 `snort-notify.ps1` 实际特别服务指数 `S-1-5-32-544` 和 `S-1-5-18` / `S-1-5-19`)并排除 `node_modules` / `dist` 输入 `lint:ps` 和 SSA 中,添加交互式暂停 `test_fortress.ps1` 哈顿 `check-i18n.py` 并充分翻译文档和维基文库**12种语言** 维护 2.2.9(通知失败,安装器SHA-256 / Authenticode 容忍,55条规则 和哑巴Snort。
 
 > [!IMPORTANT]
-> **二独立释.** DNS(AdGuard Home +托尔+ Unbound + GoodbyeDPI)在本寄存器中发表。 **鼻音标识** 拥有自己的存储和发布库: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)。 。 。 。 Snort 操作 **仅限** (自主,无AdGuard / Tor). GoodbyeDPI)或(或) **与堡垒** (与 ntfy (通过Tor)。 模式被自动检测. 在这里,Snort仍然与 `INSTALAR-TODO.cmd` 并发行了Fortaleza DNS.
+> **二独立释.**DNS(AdGuard Home +托尔+ Unbound + GoodbyeDPI)在本寄存器中发表。**鼻音标识**拥有自己的存储和发布库: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)。 。 。 。 Snort 操作**仅限**(自主,无AdGuard / Tor). GoodbyeDPI)或(或)**与堡垒** (与 ntfy (通过Tor)。 模式被自动检测. 在这里,Snort仍然与 `INSTALAR-TODO.cmd` 并发行了Fortaleza DNS.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
-[![DNS: DoH + Tor + Unbound + DNSSEC](https://img.shields.io/badge/DNS-DoH%20%2B%20Tor%20%2B%20Unbound%20%2B%20DNSSEC-brightgreen.svg)]()
-[![Evasion: GoodbyeDPI](https://img.shields.io/badge/Evasion-GoodbyeDPI-orange.svg)]()
-[![Defense: AI Sentinel](https://img.shields.io/badge/Defense-AI%20Sentinel%20%2B%20Decoy-purple.svg)]()
+[![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]
+[![DNS: DoH + Tor + Unbound + DNSSEC](https://img.shields.io/badge/DNS-DoH%20%2B%20Tor%20%2B%20Unbound%20%2B%20DNSSEC-brightgreen.svg)]
+[![Evasion: GoodbyeDPI](https://img.shields.io/badge/Evasion-GoodbyeDPI-orange.svg)]
+[![Defense: AI Sentinel](https://img.shields.io/badge/Defense-AI%20Sentinel%20%2B%20Decoy-purple.svg)]
 [![CI / Security Audit](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/main.yml/badge.svg)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/main.yml)
 
 > **Windows 11/10的最大隐私和反审查架构:**
-> 本地 DNS 服务器 **AdGuard Home** 超装甲,100%通过 **托尔 SOCKS5** 与逃避 **GoodbyeDPI** 监视器 **实时**, **海水** 和 **可自动修复的表狗**.
+> 本地 DNS 服务器 **AdGuard Home**超装甲,100%通过**托尔 SOCKS5**与逃避**GoodbyeDPI**监视器**实时**,**海水**和**可自动修复的表狗**.
 
 > [!TIP]
 > 🔰 **你从来没有使用过 GitHub 或 PowerShell?**
@@ -36,50 +36,50 @@
 
 ```mermaid
 flowchart TD
-    subgraph Host ["💻 Host Local (Windows 11)"]
-        Browser["🌐 Navegador (Brave / Chrome / Firefox)"]
-        Decoy["🎲 Decoy DNS Noise (decoy_dns.js)"]
-        Apps["📦 Aplicaciones del Sistema"]
-        
-        Browser -->|Petición DNS UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Tráfico Señuelo Jitter| AGH
-        Apps -->|Petición DNS UDP 0ms| AGH
+    subgraph Host ["💻 本地主机 (Windows 11)"]
+        Browser["🌐 浏览器 (Brave / Chrome / Firefox)"]
+        Decoy["🎲 诱饵 DNS 噪声 (decoy_dns.js)"]
+        Apps["📦 系统应用"]
 
-        subgraph LocalDefense ["🧠 Módulos de Defensa Local"]
-            Centinela["🤖 Centinela AI (ai_dns_guard.js)<br/>• Análisis de Entropía DGA<br/>• Detección de Beacons C2"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Escaneos Nmap, SSH, RDP<br/>• Fugas DNS/DoT, WPAD, mDNS"]
-            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Supervisión de Servicios y SnortIDS<br/>• Arbitraje Puerto 53"]
-            Cache["⚡ RAM Optimistic Cache (32MB / 100k+ dominios)"]
+        Browser -->|UDP/TCP 请求 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|诱饵流量抖动 20-55 秒| AGH
+        Apps -->|UDP/TCP 请求 0 ms| AGH
+
+        subgraph LocalDefense ["🧠 本地防御模块"]
+            Centinela["🤖 AI 哨兵 (ai_dns_guard.js)<br/>• Shannon DGA 熵值<br/>• C2 信标检测<br/>• NXDOMAIN 规则注入"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap、SSH、RDP 扫描<br/>• DNS/DoT 泄漏、WPAD、mDNS"]
+            Watchdog["🐕 自愈看门狗 (watchdog.ps1)<br/>• 服务监控 (Tor、AGH、GDPI、SnortIDS)<br/>• 53 端口仲裁"]
+            Cache["⚡ 乐观 RAM 缓存<br/>• 32 MB 内存（约 10 万条记录）<br/>• 乐观 TTL 1 分钟 - 24 小时"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Supervisa y Repara| AGH
-        Watchdog -.->|Supervisa y Repara| TorProxy
-        Watchdog -.->|Supervisa y Repara| GDPI
-        Watchdog -.->|Supervisa y Repara| Snort
-        Snort -->|Alertas DPAPI vía SOCKS5| TorProxy
+        Watchdog -.->|监控并自动修复| AGH
+        Watchdog -.->|监控并自动修复| TorProxy
+        Watchdog -.->|监控并自动修复| GDPI
+        Watchdog -.->|监控并自动修复| Snort
+        Snort -->|通过 SOCKS5 发送 DPAPI 告警| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Capa Anti-Inspección (GoodbyeDPI)"]
-        GDPI["⚡ WinDivert Driver<br/>• TCP Segmentation<br/>• Fake Host Header<br/>• SNI Obfuscation"]
+    subgraph EvasionLayer ["🛡️ 反深度包检测层（内核空间）"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• SNI 数据包的 TCP 分段<br/>• 伪造 Host 请求头<br/>• SNI 混淆"]
     end
 
-    subgraph AnonymityLayer ["🧅 Capa de Anonimización (Tor)"]
-        DoHBridge["🔌 Puente DoH/Tor (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor Service (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Tor DNS Resolver (127.0.0.1:5350)"]
+    subgraph AnonymityLayer ["🧅 匿名层（Tor 网络）"]
+        DoHBridge["🔌 DoH/Tor 桥接 (127.0.0.1:5336)"]
+        TorProxy["🧅 Tor SOCKS5 网关 (127.0.0.1:9050)"]
+        OnionDNS["🧅 Tor 原生 DNS 解析器 (127.0.0.1:5350)"]
     end
 
-    subgraph Internet ["🌍 Red Externa (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primario + Cloudflare respaldo vía Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare fallback)<br/>• EDNS0 Padding + DNSSEC validado"]
-        OnionNet["🧅 Red Tor (.onion Hidden Services)"]
+    subgraph Internet ["🌍 外部网络（DNS-over-HTTPS）"]
+        Resolvers["🔒 Quad9 主用 + Cloudflare 备用，经 Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + 已验证 DNSSEC"]
+        OnionNet["🧅 Tor 网络（.onion 隐藏服务）"]
     end
 
-    AGH -->|DNS loopback 5336| DoHBridge
+    AGH -->|DNS 回环 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|Consultas .onion| OnionDNS
-    TorProxy -->|Túnel 3 Saltos Cifrados| Resolvers
+    AGH -->|.onion 查询| OnionDNS
+    TorProxy -->|加密 3 跳隧道| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -92,7 +92,7 @@ flowchart TD
 | **🧅隧道 Tor SOCKS5综合** | AdGuard Home不与互联网对话: 使用Tor `127.0.0.1:5350`的DNSPort(推荐)或`127.0.0.1:5336`局部桥作为上游. 你的IPA没有看到域或解析器. |
 | **📈 实时分析器** | `fortress-analyzer.ps1`检查每分钟的服务,DNS UDP / TCP,Tor,适配器,反逃逸规则,CPU /RAM / 盘和直接泄漏. 改革服务,DNS,防火墙以及两个bugs Reboot AdGuard之后的上游. `data/analyzer-state.json`现状和`data/analyzer-events.jsonl`事件. |
 | **🌍 DoH 使用 Tor 的 Quad9 + 云光** | 该桥采用一级四方9(`9.9.9.9` / `149.112.112.112`与Cloudflare后退(`1.1.1.1` / `1.0.0.1`,带有有效的 TLS 证书,添加 *EDNS0 铺设* RFC 8467 并发送 DO 位(可配置于 `DOH_UPSTREAMS`). |
-| **⚡** 高速优化卡切 | 32 MB 内存,用于超过10万个域. 经常域以 0 ms 的即时响应, 在背景中刷新而无用户空闲度 。 |
+| **⚡ 高速优化卡切** | 32 MB 内存,用于超过10万个域. 经常域以 0 ms 的即时响应, 在背景中刷新而无用户空闲度 。 |
 | **🛡️ DPI (GoodbyeDPI)** 官方网站 | 安全级别 分解TCP包 和SNI effusion 以避免政府防火墙, 深刻监测IPS和审查。 |
 | **🛠️ 本地解决方案端口 53 Windows 11** | 它包括一个仲裁剧本, 消除劫持 `0.0.0.0:53 UDP` 编辑 `SharedAccess` 服务(ICS / Hyper-V 默认切换). |
 | 实时 **🤖 哨兵AI** | 分析直播查询日志的Node.js脚本,计算香农的entropy(DGA恶意软件检测),并监视普通的C2信标. |
@@ -103,7 +103,7 @@ flowchart TD
 | **🕵️ 浏览器隐私** | Firefox带有统一的指纹(UTC时区,en-US语言)和隔热饼干Chrome / Edge没有第三方饼干或直接WebRTC. |
 | **🔗 本地**协议 | 解除LLMNR,NetBIOS关于TCP / IP,WPAD和SMBv1(服务器和客户端),关闭名称中毒和NTLM在局域网的中继. 与`-Undo`可逆转. |
 | **🪟 窗口** 编辑配置文件 | 它检测Home, Pro, Education 或 Entertainment, 并且只应用本版支持的硬化,而不突破DNS / Tor核心. |
-| **🔎 2.9.x 鼻涕虫 Win64 IDS(可选的)** | 被动网络监控 `C:\Snort` 轨迹 Npcap 与 WinDivert (`scripts/setup-snort.ps1`), **55 本地规则** (`config/local.rules`)并存, 利用 Tor (`scripts/snort-notify.ps1`), 控制台管理器 (`GESTOR_SNORT.cmd`), 1 点击 (`COMPROBAR_SNORT.cmd`) 和 reversion (`revert_snort.ps1`) 推进 `ntfy`的微博. 作为一个独立的项目和发布: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (自治和联合). |
+| **🔎 2.9.x 鼻涕虫 Win64 IDS(可选的)**| 被动网络监控 `C:\Snort` 轨迹 Npcap 与 WinDivert (`scripts/setup-snort.ps1`),**55 本地规则** (`config/local.rules`)并存, 利用 Tor (`scripts/snort-notify.ps1`), 控制台管理器 (`GESTOR_SNORT.cmd`), 1 点击 (`COMPROBAR_SNORT.cmd`) 和 reversion (`revert_snort.ps1`) 推进 `ntfy`的微博. 作为一个独立的项目和发布: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (自治和联合). |
 
 ---
 
@@ -307,20 +307,20 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 - **外部密码** 日志: `instalar-todo.log` 不再包含小组的密码。 仅存于 `C:\AdGuardHome\PANEL-CREDENCIALES.txt` 和 `config\.env`.
 - **`LEEME-PRIMERO.txt`** 包件内部有4个安装步骤.
 
-## 🔎 2.2.8新闻 - `test_fortress.ps1` 没有管理员
+## 🔎 2.2.8 新闻 - `test_fortress.ps1` 没有管理员
 
 - **测试自动化(`scripts/test_fortress.ps1`)**: 如果它不是作为管理员运行,它会被重新放入一个带有UAC(`-NoExit`以保留结果)的提升窗口,并以代码1结尾. 如果UAC被取消,请解释如何运行(`COMPROBAR.cmd`或PowerShell担任管理员).
 - **没有假的** 权限: 刚才 `C:\AdGuardHome`'" ACL在14,16,20,21和23(21/28)的检查中激起"拒绝访问",即使设备是正确的. 检查16种用途 `$env:FORTRESS_DIR` (默认) `C:\AdGuardHome`和 `Test-Path -LiteralPath... -ErrorAction SilentlyContinue`.
 - **检查**: `test_fortress.ps1` 28 / 28在高,`integrity-check.ps1 -Verify` 49未修改文件,并重生成复数(`-Create`). 详见`CHANGELOG.md`和`AUDITORIA.md` H8.
 
-## 🔎 2.2.7的消息 - 更强的鼻音和完整的管理器
+## 🔎 2.2.7 的消息 - 更强的鼻音和完整的管理器
 
 -  **55项地方规则(`config/local.rules`, `extras/snort/local.rules`)** 数字: 23条新规则(`SID 1000090` – `1000112` 针对SSH/RDP总力,ICMP扫描仪和洪水,远离局域网外,Telnet/FTP/SMB/RDP/VNC/SSDP到互联网,后门/C2端口(C2端口). `1337, 4444, 4445, 6667, 31337`),高 ICMP 过滤,用户代理(`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`)和下载 `.exe` / `.ps1` / `.bat` 由HTTP编辑.
 - **减 Faked 阳性**: `HOME_NET`包括当地多播的`224.0.0.0/4`. LAN SSDP/UPnP(`239.255.255.250:1900`)停止标记`1000100`. 所有新的DII按来源(60或120 s)有`event_filter`.
 - **鼻音管理器(`GESTOR_SNORT.cmd`,`snort-manager.ps1`)**: 控制台程序有12个选项(状态,警报,规则和SID的搜索,配置,校验,服务,旋转,ntfy通知,完整性,完整报告,任务和详细帮助)和`-Opcion N`直接自动化模式.
 - **热查**: `snort -T`有55条规则,实际射击`1000090`,`1000101`,`1000105`和`1000110`,测试经理和`verify_snort.ps1` 28/28.
 
-## 🔎 2.2.3新闻-Snort 2.9.x Win64 本地身份证
+## 🔎 2.2.3 新闻-Snort 2.9.x Win64 本地身份证
 
 - **自动化(`scripts/setup-snort.ps1`,`config/snort.conf.template`,`config/local.rules`)**: Snort 2.9.x在被动模式下将Win64通过**Npcap**(`LoopbackSupport=1`,`checksum_mode: none`)与`WinDivert`(GoodbyeDPI)并存,不干扰端口`53`.
 - **27 本地规则(`SID 1000001` – `1000081`)**: 它们检测到被监测域,局域网的CRI pings,Nmap扫描(SYN / FIN / XMAS / NULL / 有效载荷),SSH(`:22`)和RDP(`:3389`),AdGuard外的DNS/DoT /Tor流量mDNS /LLMNR /NBT-NS以及攻击WPAD.
@@ -339,11 +339,13 @@ powershell -ExecutionPolicy Bypass -File revert_snort.ps1
 
 ## 🛡️ 新型 2.2.0 - 密码学和供应链
 
+> 网络与 Tor 加固 2.1.0。
+
 - **桥 DoH / Tor 不打印 + *EDNS0铺设* (`scripts/doh-tor-bridge.js`)**: 删除独特的`User-Agent`,以128字节(RFC 8467)填充DNS包,每10分钟与`IsolateSOCKSAuth`旋转SOCKS5电路.
 - **控制 `9051`认证(`CookieAuthentication 1`)**: 在`watchdog.ps1`和`tor-bridges.ps1`通过cookie / 密码自动认证时,将本地的非特权查询屏蔽到 Tor。
 - **Anti-bypass DoQ(`853/UDP`)和公开的DoH(`443`)**: 在Windows防火墙和`nftables`协调规则(并在紧急情况下被`failsafe-dns.ps1`暂时禁用).
 - **`.env` 密件有Windows DPAPI(`scripts/protect-env-secrets.ps1`)**和`ai_dns_guard.js`到双子座协商,由Tor SOCKS5(`AI_USE_TOR=1`,*失败关闭的*)进行.
-- **完整性 Authenticode + CI /** 装甲释放: 在关键二进制中签名验证,由不可移动的SHA,**CodeQL** JS和**SLSA 证明**在释放中设定的行动.
+- **完整性 Authenticode + CI /**装甲释放: 在关键二进制中签名验证,由不可移动的SHA,**CodeQL**JS和**SLSA 证明**在释放中设定的行动.
 
 ```powershell
 # Ver estado o cifrar secretos de config\.env con Windows DPAPI (como Administrador)
@@ -398,7 +400,7 @@ powershell -ExecutionPolicy Bypass -File scripts\fortress-alerts.ps1 -Status
    - 一些现代电子游戏反陷阱系统(如. *范达德*, *轻松的反热*, *蝙蝠眼组织*)或企业EDR解决方案可以检测是否存在或注入 WinDivert 软件包作为异常活动或钩线冲突。如果遇到不兼容情况,可以暂停或解开 GoodbyeDPI Tor提供的服务不影响本地 DNS 分辨率。
 2. **Tor 的初始 DNS 解析间隔**:
    - DNS协商通过Tor网络的三跃而过,在第一次协商时,在**200 ms和800 ms的**之间经历了典型的空隙(cache miss).
-   - 尽管如此,与 **RAM的卡切乐观主义者** (32 MB / 100 000 + logs),共同域后协商在 **0分钟**,在背景中刷新而不惩罚用户的浏览体验.
+   - 尽管如此,与 **RAM的卡切乐观主义者**(32 MB / 100 000 + logs),共同域后协商在**0分钟**,在背景中刷新而不惩罚用户的浏览体验.
 3. **高风险TLDS(`.zip`,`.mov`等)**预防性封锁:
    - 使用 TLDS 的默认配置块域, 经常与 phying 和 文件扩展 suplanting 运动相关(`.zip`, `.mov`, `.country`, `.kim`, `.gdn`, `.stream`),如果您必须能够访问这些TLD下的一些合法的公司网站,您可以在其中添加一条例外规则。 `Filtros -> Reglas personalizadas` 编辑 AdGuard Home (ej: (中文(简体)). `@@||ejemplo.zip^`).
 4. **大学和公司网络、附属门户和VPN**:
@@ -520,7 +522,7 @@ GitHub 软件 **发起人** 按钮使用在
 * **Jpscalero** - [GitHub](https://github.com/jpscalero) (中文(简体)).
 
 ## 📄 许可证和政策
-* **** 许可证: 麻省理工学院执照. 详见[LICENSE](LICENSE)文件.
+* **许可证:** 麻省理工学院执照. 详见[LICENSE](LICENSE)文件.
 * **历史**变化: 请检查date=中的日期值 (帮助) [CHANGELOG.md](CHANGELOG.zh.md).
 * **安全及**报告: 请检查date=中的日期值 (帮助) [SECURITY.md](SECURITY.zh.md).
 * **贡献指南**数字: 检查 [CONTRIBUTING.md](CONTRIBUTING.zh.md).

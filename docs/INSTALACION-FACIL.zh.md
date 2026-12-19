@@ -2,6 +2,8 @@
 
 [English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md) · [Français](INSTALACION-FACIL.fr.md) · [Deutsch](INSTALACION-FACIL.de.md) · [Português](INSTALACION-FACIL.pt.md) · [Italiano](INSTALACION-FACIL.it.md) · [Polski](INSTALACION-FACIL.pl.md) · [Русский](INSTALACION-FACIL.ru.md) · [中文](INSTALACION-FACIL.zh.md) · [العربية](INSTALACION-FACIL.ar.md) · [Ελληνικά](INSTALACION-FACIL.el.md) · [Svenska](INSTALACION-FACIL.sv.md)
 
+> 本指南说明端口 53、5353 与 5336 的配置。
+
 该指南针对的是**从未使用过GitHub,PowerShell和Tor**的人.
 不需要知道如何编程: 只是下载,解压和双击。
 
@@ -29,7 +31,7 @@
 | **GoodbyeDPI** | 帮助操作员不屏蔽交通检查页面(DPI). | 建议 |
 | **便携式节点Js** | 它为探测可疑域的哨兵和二重奏交通发电机提供食物。 | 建议 |
 
-重要的 **:** 这一堡垒保护**DNS磋商**(The)
+**重要的:**这一堡垒保护**DNS磋商**(The)
 ),而不是所有的浏览。 您的正常网络流量和
 视频不会通过Tor。 你得到的是你的接线员看不到什么
 域解析,广告和恶意软件在
@@ -127,7 +129,7 @@ AdGuard Home是过滤DNS的程序. 我们把他们放在第一位,因为他们
 复用诸法.
 
 > 如果您不愿手动下载, `INSTALAR.cmd` 也可以下载或
-> 更新 `AdGuardHome.exe`(`v1.0.0`, 由 SHA-256 自动检查)
+> 更新 `AdGuardHome.exe`(`v1.0.2`, 由 SHA-256 自动检查)
 > 在`C:\AdGuardHome`,让你知道如何打开你的助手.
 
 1. 打开 <https://github.com/AdguardTeam/AdGuardHome/releases/latest>.
@@ -153,7 +155,7 @@ AdGuard Home是过滤DNS的程序. 我们把他们放在第一位,因为他们
 浏览器.
 9. 完成一个助理:
    - 它创建了**用户**(例如. (原始内容存档于2019-09-22). `admin`.
-   - 创建 **密码** 和 **为** 签名. 你会需要她的两倍。
+   - 创建 **密码**和**为** 签名. 你会需要她的两倍。
    - 留下默认选项 。
    - 如果你问到DNS端口,说53忙,请选择
 **5353**并继续进行. 安装器稍后修复.
@@ -219,10 +221,10 @@ BattlEye),GoodbyeDPI可能干扰. 这就是你的想法: DNS 和 Tor 数据
 ## 步骤5 - 运行安装器
 
 1. 打开 `C:\fortaleza`.
-2. Do **双击** in **`INSTALAR.cmd`**.
+2. Do **双击**in**`INSTALAR.cmd`**.
 3. 如果 Windows 显示 **“ Windows 保护您的PC”**, 请按
 **更多信息 → 不过运行**。 。 。 。 通知将在
-**用户账户控制**编号: 新闻 **对**。 。 。 。 如果通知没出现
+**用户账户控制**编号: 新闻**对**。 。 。 。 如果通知没出现
 右键单击 `INSTALAR.cmd`,选择 **作为** 管理器运行.
 4. 蓝色的窗户会打开的 这是关于:
 
@@ -237,16 +239,16 @@ BattlEye),GoodbyeDPI可能干扰. 这就是你的想法: DNS 和 Tor 数据
 写字后,屏幕上将没有任何内容: 这就是保护他们的方法。
 密码 若为 `config\.env` 已经存在了 她再也不会问了
 6. 安装器将只进行其余操作:
-   - 如果缺失或目前过时,下载或更新AdGuard Home(`v1.0.0`,由SHA-256检查);
+   - 如果缺失或目前过时,下载或更新AdGuard Home(`v1.0.2`,由SHA-256检查);
    - 将用户复制到装甲配置;
    - 使用您的证书创建 `config\.env`
    - 缺失时下载可移植节点
-   - 解除53号港口的劫持事件
+   - 解除53 号端口的劫持事件
    - 配置设备的 DNS 到 `127.0.0.1`
    - 制定反逃逸防火墙规则;
    - 记录监督员、无保障者、分析员和经核实的旋转(选择进入);
    - 安全 `ControlPort 9051` 在Tor进行桥梁诊断
-   - 将缺失的选入 2. 0. 0 密钥添加到 `config\.env` 而不触碰您的证书 。
+   - 将缺失的选入 2.1.0 密钥添加到 `config\.env` 而不触碰您的证书 。
    - 安装并启动AdGuard Home和Tor的服务.
    - 运行最后检查(28分)。
 
@@ -290,7 +292,7 @@ BattlEye),GoodbyeDPI可能干扰. 这就是你的想法: DNS 和 Tor 数据
 
 ### 快速人工检查
 
-在<http://127.0.0.1:3000>打开面板. ****过滤器应出现在
+在<http://127.0.0.1:3000>打开面板. 过滤器应出现在
 活动列表. 在**→ DNS**配置中,模式应为`parallel`和
 上游应从`https://`开始.
 
@@ -359,7 +361,7 @@ Start-Service AdGuardHome
 ### 在AVISO的哨兵 和面板工作
 
 密码很可能保存在 `config\.env` 不对劲
-小组。 `C:\AdGuardHome\config\.env` 与 **** 音符块,
+小组。 `C:\AdGuardHome\config\.env` 与  音符块,
 修正并保留 `ADGUARD_PASSWORD=` 然后将设备重置到
 监视者用正确的密码启动哨兵
 

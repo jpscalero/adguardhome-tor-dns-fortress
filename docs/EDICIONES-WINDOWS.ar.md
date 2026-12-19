@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Ed
 | **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, filters, cache, anti-escape firewall, Failsafe, watch dog, DoH browser and `.env` ACL. |
 | **Firewall Record** | — | ✅ | ✅ | ✅ | وهو ينشط تسجيل الطرود المسدودة في Domain/ Private / Public profiles. |
 | **تسجيل موكلي شركة DNS** | — | ✅ | ✅ | ✅ | إنه ينشط `Microsoft-Windows-DNS-Client/Operational` قناة للتشخيص |
-| **Defend in** Audit | — | ✅ | ✅ | ✅ | ASR, Network Protection and Controlled Folder Access in **** أسلوب مراجعة الحسابات، دون إعاقة التطبيقات. |
+| **Defend in**Audit | — | ✅ | ✅ | ✅ | ASR, Network Protection and Controlled Folder Access in**أسلوب** مراجعة الحسابات، دون إعاقة التطبيقات. |
 | **App Control / WDAC** | — | ✅ | ✅ | ✅ | تحقق من النشاط `.cip` السياسات لا تغيرها |
 | **BitLocker** | — | ✅ | ✅ | ✅ | تحقق من حالة الشفرة لا تنشط (بيتلوكر) أو تولد مفاتيح |
 | **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | تحقق إذا كانت الخصائص متاحة لا تضعها |
@@ -298,7 +298,7 @@ AdGuard also sets up the VPN DNS to `127.0.0.1`.
 
  **المنزل يفقد وظائف الخصوصية؟** رقم فقدان وحدات تصعيد السكان الأصليين
 النوافذ التي لا يملكها البيت (أبوكر، الحرس الإبداعي، بيتلكير، هايبر-ف)
-() ولكن الحفاظ على كامل DNS / Tor /  firewall / الفشل /  watchdog core.
+ ولكن الحفاظ على كامل DNS / Tor /  firewall / الفشل /  watchdog core.
 
  **هل (إنتربرايز) أكثر أماناً للحصن؟** إضافة إلى مراجعة الحسابات وإبرازها
 لا مزيد من مجهولة الإخفاء يعتمد على تور وتشكيلة

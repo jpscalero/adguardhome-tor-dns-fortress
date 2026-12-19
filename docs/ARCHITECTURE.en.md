@@ -6,50 +6,50 @@
 
 ```mermaid
 flowchart TD
-    subgraph Host ["💻 Local Host (Windows 11)"]
+    subgraph Host ["💻 Local host (Windows 11)"]
         Browser["🌐 Browser (Brave / Chrome / Firefox)"]
         Decoy["🎲 Decoy DNS Noise (decoy_dns.js)"]
-        Apps["📦 System Applications"]
-        
-        Browser -->|DNS request UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Decoy Traffic Jitter| AGH
-        Apps -->|DNS request UDP 0ms| AGH
+        Apps["📦 System applications"]
 
-        subgraph LocalDefense ["🧠 Local Defense Modules"]
-            Centinela["🤖 AI Sentinel (ai_dns_guard.js)<br/>• DGA Entropy Analysis<br/>• C2 Beacon Detection"]
+        Browser -->|UDP/TCP request 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Decoy traffic jitter 20-55 s| AGH
+        Apps -->|UDP/TCP request 0 ms| AGH
+
+        subgraph LocalDefense ["🧠 Local defense modules"]
+            Centinela["🤖 AI Sentinel (ai_dns_guard.js)<br/>• Shannon DGA entropy<br/>• C2 beacon detection<br/>• NXDOMAIN rule injection"]
             Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap, SSH, RDP scans<br/>• DNS/DoT leaks, WPAD, mDNS"]
-            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Service & SnortIDS Supervision<br/>• Port 53 Arbitration"]
-            Cache["⚡ RAM Optimistic Cache (32MB / 100k+ domains)"]
+            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Service monitor (Tor, AGH, GDPI, SnortIDS)<br/>• Port 53 arbitration"]
+            Cache["⚡ RAM Optimistic Cache<br/>• 32 MB RAM (~100k records)<br/>• Optimistic TTL 1m-24h"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Monitors and Repairs| AGH
-        Watchdog -.->|Monitors and Repairs| TorProxy
-        Watchdog -.->|Monitors and Repairs| GDPI
-        Watchdog -.->|Monitors and Repairs| Snort
-        Snort -->|DPAPI alerts over SOCKS5| TorProxy
+        Watchdog -.->|Monitors and auto-repairs| AGH
+        Watchdog -.->|Monitors and auto-repairs| TorProxy
+        Watchdog -.->|Monitors and auto-repairs| GDPI
+        Watchdog -.->|Monitors and auto-repairs| Snort
+        Snort -->|DPAPI alerts via SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Anti-Inspection Layer (GoodbyeDPI)"]
-        GDPI["⚡ WinDivert Driver<br/>• TCP Segmentation<br/>• Fake Host Header<br/>• SNI Obfuscation"]
+    subgraph EvasionLayer ["🛡️ Anti-inspection layer (Kernel Space)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• TCP segmentation of SNI packets<br/>• Fake Host header<br/>• SNI obfuscation"]
     end
 
-    subgraph AnonymityLayer ["🧅 Anonymization Layer (Tor)"]
-        DoHBridge["🔌 DoH/Tor Bridge (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor Service (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Tor DNS Resolver (127.0.0.1:5350)"]
+    subgraph AnonymityLayer ["🧅 Anonymization layer (Tor network)"]
+        DoHBridge["🔌 DoH/Tor bridge (127.0.0.1:5336)"]
+        TorProxy["🧅 Tor SOCKS5 gateway (127.0.0.1:9050)"]
+        OnionDNS["🧅 Tor native DNS resolver (127.0.0.1:5350)"]
     end
 
-    subgraph Internet ["🌍 External Network (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primary + Cloudflare fallback via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare fallback)<br/>• EDNS0 Padding + DNSSEC validated"]
-        OnionNet["🧅 Tor Network (.onion Hidden Services)"]
+    subgraph Internet ["🌍 External network (DNS-over-HTTPS)"]
+        Resolvers["🔒 Quad9 primary + Cloudflare backup via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + validated DNSSEC"]
+        OnionNet["🧅 Tor network (.onion hidden services)"]
     end
 
     AGH -->|DNS loopback 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|.onion queries| OnionDNS
-    TorProxy -->|Encrypted 3-Hop Tunnel| Resolvers
+    AGH -->|Queries .onion| OnionDNS
+    TorProxy -->|Encrypted 3-hop tunnel| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -145,9 +145,9 @@ do is remove the trivial paths and leave a trail in `guard.log`.
 
 ## Passive Network IDS (Snort 2.9.x Win64)
 
-As an optional perimeter visibility layer on Windows 11 (`scripts/setup-snort.ps1`), **Snort 2.9.x Win64** runs in passive IDS mode on the physical LAN adapter via **Npcap** (`LoopbackSupport=1`), coexisting with `WinDivert` (GoodbyeDPI) without touching port `53`:
+As an optional perimeter visibility layer on Windows 11 (`scripts/setup-snort.ps1`), **Snort 2.9.x Win64**runs in passive IDS mode on the physical LAN adapter via**Npcap** (`LoopbackSupport=1`), coexisting with `WinDivert` (GoodbyeDPI) without touching port `53`:
 
 - **Local rules (`config/local.rules`, 27 rules `SID 1000001`–`1000081`)**: detect monitored domains, LAN ICMP pings, Nmap scans (SYN/FIN/XMAS/NULL/Payload), SSH (`:22`) and RDP (`:3389`) attempts, DNS (`:53`) / DoT (`:853`) leaks outside AdGuard/Tor, local discovery traffic (mDNS/LLMNR/NBT-NS), and WPAD attacks.
 - **Persistence and rotation**: `SnortIDS` NSSM Windows service (`AppDirectory=C:\Snort\bin`, dependent on `npcap`), supervised by `watchdog.ps1` and rotated automatically via `scripts/snort-logrotate.ps1`.
-- **Private push notifications (`scripts/snort-notify.ps1`)**: watches `C:\Snort\log\alert.ids` under least-privilege account `S-1-5-19`, protects the high-entropy `ntfy` topic/token with Windows **DPAPI** (`C:\Snort\etc\notify.env`), sanitizes internal IPv4/IPv6 endpoints, applies per-SID rate-limiting/burst grouping, and routes pushes preferentially over Tor SOCKS5 (`127.0.0.1:9050`).
-- **Verification and rollback**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` and `revert_snort.ps1` (full details in [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+- **Private push notifications (`scripts/snort-notify.ps1`)**: watches `C:\Snort\log\alert.ids` under least-privilege account `S-1-5-19`, protects the high-entropy `ntfy` topic/token with Windows**DPAPI** (`C:\Snort\etc\notify.env`), sanitizes internal IPv4/IPv6 endpoints, applies per-SID rate-limiting/burst grouping, and routes pushes preferentially over Tor SOCKS5 (`127.0.0.1:9050`).
+- **Verification and rollback**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` and `revert_snort.ps1` (full details in [SNORT_WINDOWS_INTEGRATION.en.md](../SNORT_WINDOWS_INTEGRATION.en.md)).

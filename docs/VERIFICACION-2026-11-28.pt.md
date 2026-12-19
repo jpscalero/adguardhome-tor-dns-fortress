@@ -13,7 +13,7 @@ Falha ACL, Heartbeat, NetBIOS e testes DNS robustos.
 - **após:** 23 / 23.
 - Sistema **DNS:** `127.0.0.1` (AdGuard Home).
 - **Internet: Operando** através de AdGuard / Tor `example.com` resolve.
-- Serviços **:** AdGuard Home, Tor SOCKS5 `9050`, DNS nativo de Tor `5350`,
+- **Serviços:** AdGuard Home, Tor SOCKS5 `9050`, DNS nativo de Tor `5350`,
 DoH `5336` ponte e cão de guarda ativo.
 - Manifesto de **: Arquivos** 38, regenerados e legíveis.
 - **NetBIOS / SMBv1:** desactivado uma redefinição permanece pendente para
@@ -52,7 +52,7 @@ Home remove a entrada do `SYSTEM` do diretório ACL após iniciar, então
 Que o processo parou de escrever `watchdog.heartbeat`. Além disso, a tarefa
 `AdGuardHome_Fortress_Watchdog` foi realizada.
 
-Corrigenda **:**
+**Corrigenda:**
 
 - Watchdog e Guardian reregistados com conta `ARCKANGEL\jpsca` com
 `LogonType = S4U` e `RunLevel = Highest`, não como `SYSTEM`.
@@ -63,10 +63,10 @@ escrever para SISTEMA.
 
 ### 2. Acesso rejeitado ao manifesto e relatório (teste 21)
 
-Causa do **:** O diagnóstico de JSON teve um LCA que não incluiu leitura para
+**Causa:** O diagnóstico de JSON teve um LCA que não incluiu leitura para
 `BUILTIN\Usuarios` A suite funciona sem elevação.
 
-Corrigenda **:**
+**Corrigenda:**
 
 - `takeown /A` e `icacls` com Sids (`*S-1-5-32-545:R`,
 `*S-1-5-32-544:F`, `*S-1-5-18:F`) e `fortress.manifest.json`,
@@ -77,10 +77,10 @@ Corrigenda **:**
 
 ### 3. NetBIOS pendentes (teste 22)
 
-Causa do **:** o endurecimento tinha sido incapaz de completar porque
+**Causa:** o endurecimento tinha sido incapaz de completar porque
 O `network-hardening.state.json` não tinha escrita para Administradores.
 
-Corrigenda **:**
+**Corrigenda:**
 
 - O status ACL foi corrigido e executado
 `harden-network-protocols.ps1 -TargetDir C:\AdGuardHome` com saída 0.
@@ -90,11 +90,11 @@ Militares O status de registro já está certo.
 
 ### 4. Ensaios de DNS frágeis (ensaios 4, 5, 6 e 18)
 
-Causa do **:** A Suite Usada `Resolve-DnsName -QuickTimeout` e
+**Causa:** A Suite Usada `Resolve-DnsName -QuickTimeout` e
 `nslookup -port`, eles não são confiáveis em todas as versões do Windows e poderia
 dar falso positivo ou bloqueio.
 
-Corrigenda **:**
+**Corrigenda:**
 
 - Os controlos utilizam `Test-FortressDnsQuery` `fortress-health.ps1`:
 Consulta DNS, tempo limite explícito, porto explícito e RCODE.
@@ -110,10 +110,10 @@ O teste 21 deficiente indica se o `integrity-check.ps1` permanece.
 
 ### 5. Cão de guarda e Guardião como SISTEMA
 
-Causa do **:** AdGuard ACL remove SISTEMA O Guardião e o cão de guarda poderiam
+**Causa:** AdGuard ACL remove SISTEMA O Guardião e o cão de guarda poderiam
 ficar sem permissão para escrever login / Heartbeat.
 
-Corrigenda **:**
+**Corrigenda:**
 
 - `watchdog.ps1` e `install_fortress.ps1` registram tarefas com usuários
 atualmente (S4U, Highest) quando não são executados como SISTEMA.
@@ -128,7 +128,7 @@ Causa do **: O script** anexou `127.0.0.1` a todos os adaptadores IPv4 sempre
 Foi corrido. Foi por isso que Ethernet permaneceu manual depois
 Uma restauração do DHCP.
 
-Corrigenda **:**
+**Corrigenda:**
 
 - Novo parâmetro `-SetSystemDns`. Sem ele, o script **não joga o** DNS e sai
 Uma mensagem no registo.
@@ -157,7 +157,7 @@ e `RemotePort = 53` Eles bloqueiam todos os DNS, mas o loopback que o AdGuard at
 `AdGuardHome_DNS_Failsafe` (excepto `AdGuardHome_Fortress_Failsafe`, que
 ) Reaplicar a cada poucos minutos.
 
-Decisão **:** não desactiva essa porta Failsafe ou aberta 53 sem revisão
+**Decisão:** não desactiva essa porta Failsafe ou aberta 53 sem revisão
 privacidade Para fazer isso iria deixar o sistema sem resolução ou permitir vazamentos.
 
 ### 8. Ensaio DHCP de controlo (17: 48)

@@ -31,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1
 ```
 
 Предупреждение: с отключенным `SharedAccess` * * Windows mobile shortcut
-работает **. USB-накопитель сделал это.
+работает . USB-накопитель сделал это.
 
 ## DNS работает, но домены `.onion` не работают.
 
@@ -252,8 +252,8 @@ Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 
 Снорт работает в пассивных ИДС и **не** блокировать веб-страницы. Если браузер отображает `ERR_ADDRESS_INVALID`, AdGuard Home Отвечает `0.0.0.0` Потому что служба появляется в `filtering.blocked_services.ids` или `C:\AdGuardHome\AdGuardHome.yaml` Правило блокировки.
 
-1. Проверьте, какие правила блокируют их на веб-панели (`http://127.0.0.1:3000` -> *Filters ->* или ** Consultation Record).
-2. Вывод соответствующего сервиса из ** Closed Services и очистка кэша DNS Windows (`Clear-DnsClientCache`) и перезагрузка с `Ctrl+F5`.
+1. Проверьте, какие правила блокируют их на веб-панели (`http://127.0.0.1:3000` -> *Filters ->* или  Consultation Record).
+2. Вывод соответствующего сервиса из  Closed Services и очистка кэша DNS Windows (`Clear-DnsClientCache`) и перезагрузка с `Ctrl+F5`.
 
 ## `snort.exe -V` или `SnortIDS` не работают с DLs x86 или `Npcap`
 
@@ -269,11 +269,11 @@ Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 
 ```mermaid
 flowchart TD
-    Red["🏫 Red Universitaria / VPN"] --> Gate{"¿Portal cautivo o bloqueo Tor/53?"}
-    Gate -->|"Portal cautivo / Sin internet previo"| Fail1["⚠️ Failsafe ve 127.0.0.1:53 TCP vivo<br/>No pasa a EMERGENCIA; Firewall bloquea :53 DHCP"]
-    Gate -->|"Firewall NGFW bloquea Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloqueados<br/>Puente 5336 devuelve SERVFAIL"]
-    Gate -->|"VPN Split-DNS o Kill-Switch activa"| Fail3["⚠️ failsafe/analyzer fuerzan 127.0.0.1 en NIC VPN<br/>Bloqueo :53/NRPT rompe intranet o Kill-Switch"]
-    Gate -->|"Filtro HaGeZi + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 bloquea host VPN o WinDivert<br/>fragmenta paquetes con MTU bajo"]
+    Red["🏫 Университетская сеть / VPN"] --> Gate{"Captive portal или блокировка Tor/53?"}
+    Gate -->|"Captive portal / нет доступа в интернет"| Fail1["⚠️ Failsafe видит активный 127.0.0.1:53 TCP<br/>Не переходит в EMERGENCY; межсетевой экран блокирует :53 DHCP"]
+    Gate -->|"Межсетевой экран NGFW блокирует Tor или UDP :53"| Fail2["⚠️ Tor 9050 или Unbound 5335 заблокирован<br/>Мост 5336 возвращает SERVFAIL"]
+    Gate -->|"Split-DNS VPN или активен kill-switch"| Fail3["⚠️ failsafe/analyzer принудительно ставят 127.0.0.1 на VPN-адаптере<br/>Блокировка :53/NRPT ломает интрасеть или kill-switch"]
+    Gate -->|"Фильтр HaGeZi + MTU GoodbyeDPI"| Fail4["⚠️ filter_52 блокирует VPN-хост или WinDivert фрагментирует пакеты при низком MTU"]
 ```
 
 ### Сценарий 1: Интернет в университете / центре, используя только DNS крепости
@@ -287,7 +287,7 @@ flowchart TD
 2. Файрволы **University, которые блокируют прямые узлы или публичные** Tor DoH:
    - Во многих кампусах используются брандмауэры NFW / IPS, которые блокируют порты или принты TLS Tor (`9001`, `9030`, каталоги Tor) и блокируют публичные фотографии DoH.
    - Симптомы: Windows указывает на ограниченный доступ или *без доступа* к Интернету, `127.0.0.1:53` прослушивает, но несделанные консультации истекают (`upstream_timeout: 5s` в `AdGuardHome.yaml` истекает еще до того, как `12s` с моста `doh-tor-bridge.js`).
-   - решение: активированные мосты **(`snowflake` или `obfs4`)** с `scripts\tor-bridges.ps1` и использовать профиль **`censorship`** (`upstream_timeout: 10s`).
+   - решение: активированные мосты **(`snowflake` или `obfs4`)**с `scripts\tor-bridges.ps1` и использовать профиль**`censorship`** (`upstream_timeout: 10s`).
 3. **Inspection TLS (институциональный прокси MITM) или WPAD / PAC**:
    - `doh-tor-bridge.js` строго действителен с сертификатом сервера TLS DoH remote (`dns.quad9.net`, `cloudflare-dns.com`) от DoH a Fixed pics on SOCKS5. Если центр вынуждает HTTPS-прокси с собственным сертификатом перед выходом или запрашивает SSL без функционального Tor-моста, соединение TLS не закрывается.
    - Также `scripts/harden-network-protocols.ps1` устанавливает `AutoDetect = 0` и `DisableWpad = 1`: Если центр требует автоматического обнаружения WPAD / PAC для предоставления вывода HTTP / HTTPS браузерам, веб-навигация будет заблокирована, даже если DNS ответил.
@@ -298,7 +298,7 @@ flowchart TD
 
 ### Сценарий 2: Отключение интернета с помощью VPN + крепость DNS
 
-Если активировать а **VPN** (университет как *Cisco AnyConnect*, *Компания Palo Alto GlobalProect*, *FortiClient*, *OpenVPN*, *WireGuard* или коммерческим как *Маллвад*, *ПронВПН*, *Хвостовой масштаб*) выше **Крепость** Они могут столкнуться **Семь механизмов одновременно** и вырезать как интранет центра, так и интернет:
+Если активировать а **VPN** (университет как *Cisco AnyConnect*, *Компания Palo Alto GlobalProect*, *FortiClient*, *OpenVPN*, *WireGuard* или коммерческим как *Маллвад*, *ПронВПН*, *Хвостовой масштаб*) выше **Крепость**Они могут столкнуться**Семь механизмов одновременно** и вырезать как интранет центра, так и интернет:
 
 1. **Виртуальный адаптер VPN угон `failsafe-dns.ps1` и `fortress-analyzer.ps1`**:
    - Как `Get-TargetAdapters` (`failsafe-dns.ps1`), так и `Get-FortressAdapters` (`fortress-analyzer.ps1`) перечисляют все адаптеры (`Get-NetAdapter -IncludeHidden`) с IP и без имени `*Loopback*`, что **включает виртуальную карту VPN** (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
@@ -364,7 +364,7 @@ curl.exe --socks5-hostname 127.0.0.1:9050 -I --max-time 12 https://check.torproj
 
 #### Вариант В: Чистое время (каптивные порталы, WPAD)
 
-> Важный **:** Недостаточно бегать `failsafe-dns.ps1 -Restore`Потому что `AdGuardHome_Fortress_Analyzer` 1 мин., `AdGuardHome_Fortress_Failsafe` (2 минуты), `AdGuardHome_Fortress_Watchdog` (5 минут) и `AdGuardHome_Fortress_Guard` (10 минут) Восстановление `127.0.0.1` И брандмауэр будет работать автоматически через несколько минут.
+> **Важный:** Недостаточно бегать `failsafe-dns.ps1 -Restore`Потому что `AdGuardHome_Fortress_Analyzer` 1 мин., `AdGuardHome_Fortress_Failsafe` (2 минуты), `AdGuardHome_Fortress_Watchdog` (5 минут) и `AdGuardHome_Fortress_Guard` (10 минут) Восстановление `127.0.0.1` И брандмауэр будет работать автоматически через несколько минут.
 
 **1.Займите крепость для аутентификации захваченного портала или используйте несовместимый корпоративный VPN:**
 ```powershell
@@ -415,15 +415,15 @@ powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 
 | Причина суда | Типичные симптомы | Большая диагностика | Резолюция |
 |---|---|---|---|
-| **Отель / аэропорт / портал** | Wi-Fi говорит «Подключен без Интернета» Браузер не открывает страницу доступа HTTPS или веб-сайты. | `failsafe-dns.ps1` видит `127.0.0.1:53` живым и блокирует UDP `:53` в DHCP маршрутизатора. | Временно запустить **Option B (Clean Template)** из предыдущего раздела для аутентификации портала и повторной активации позже. |
-| **Fold System Watch (NTP / CMOS / двойная загрузка)** | Почти **все** домены не работают (`SERVFAIL`) и Tor не завершает загрузочную ловушку, даже если физическая сеть имеет выход. | Проверьте время с `Get-Date` и `w32tm /query /status`. Tor отвергает консенсус вне окна, а DNSSEC (`enable_dnssec: true`) аннулирует действительные подписи `RRSIG`. | Синхронизация вручную (`w32tm /resync /force` или Windows Time Adjustments) и сброс `tor` и `AdGuardHome`. |
+| **Отель / аэропорт / портал**| Wi-Fi говорит «Подключен без Интернета» Браузер не открывает страницу доступа HTTPS или веб-сайты. | `failsafe-dns.ps1` видит `127.0.0.1:53` живым и блокирует UDP `:53` в DHCP маршрутизатора. | Временно запустить**Option B (Clean Template)** из предыдущего раздела для аутентификации портала и повторной активации позже. |
+| **Fold System Watch (NTP / CMOS / двойная загрузка)**| Почти**все** домены не работают (`SERVFAIL`) и Tor не завершает загрузочную ловушку, даже если физическая сеть имеет выход. | Проверьте время с `Get-Date` и `w32tm /query /status`. Tor отвергает консенсус вне окна, а DNSSEC (`enable_dnssec: true`) аннулирует действительные подписи `RRSIG`. | Синхронизация вручную (`w32tm /resync /force` или Windows Time Настройки) и сброс `tor` и `AdGuardHome`. |
 | **профиль `privacy` (Unbound `5335`) в ИСП/фильтрация маршрутизаторов `:53` исходить** | При переходе на `-Profile privacy` вся навигация теряется сразу. `tor` возвращается | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` прекращает свое существование: Сеть ярлыков UDP/TCP `:53` напрямую от Unbound. | Вернемся к профилю `tor`: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart`. |
 | **Network IPv6-only или RDNSS `fec0:...` с `aaaa_disabled: true`** | Мобильные сети или кампусы с двумя остановками присваивают только функциональный IPv6 или другой сервер DHCPv6. | `Get-DnsClientServerAddress -AddressFamily IPv6` отображает ошибки пути оператора DNS или IPv4 в `Get-NetRoute`. | В сетях с фактическим нативным и нерабочим стеком IPv6 проверьте `ClientUseIPv6` в `torrc` и `aaaa_disabled` в `AdGuardHome.yaml` или остановитесь с опцией B. |
 | **Fast Switch WiFi ↔ Ethernet / USB Dock или** Hibernation Awaking | После возобновления работы ноутбука или захвата адаптера Ethernet USB-C (`Ethernet 2`) все выдает тайм-аут на 30-90 с или не решает. | `watchdog.ps1` синхронизирует только `bind_hosts` для дословных псевдонимов `Wi-Fi` и `Ethernet`, а предыдущие сессии TCP / TLS Tor и `doh-tor-bridge.js` висят. | `Restart-Service tor -Force`, сбросить задачи `AdGuardHome_Fortress_DoHBridge`, `Clear-DnsClientCache` и `brave://restart`/`chrome://restart`. |
 | **Мост DoH Тор `5336` остановленный или насыщенный** | `AdGuardHome` отвечает на `:53` TCP, но каждый необработанный запрос возвращает `SERVFAIL`. | `Test-NetConnection 127.0.0.1 -Port 5336` проваливается или `Get-Content C:\AdGuardHome\doh-bridge.log -Tail 30` показывает последовательный TLS SOCKS5 ошибки. | Запустите `powershell -ExecutionPolicy Bypass -File scripts\fortress-analyzer.ps1 -Once` или вручную сбросьте `AdGuardHome_Fortress_DoHBridge`. |
 | **Ручное закрытие / крах `AdGuardHome` перед запуском Failsecure (2 минуты)** | Навигация внезапно разрезается после остановки AdGuard вручную. | `Get-Service AdGuardHome` - это `Stopped`, а `AdGuard_Block_Outbound_DNS_UDP/TCP` остается в `Enabled=True`. | Запустите `Start-Service AdGuardHome` или запустите `powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\failsafe-dns.ps1 -Trace` немедленно. |
 |  **несовместимость с `GoodbyeDPI` с EDR, античидами или IPS**  | `Resolve-DnsName github.com -Server 127.0.0.1` работает, но браузер не работает с `ERR_CONNECTION_RESET` или бесконечной нагрузкой. | При остановке сервиса `GoodbyeDPI` страница загружается сразу. | `Stop-Service GoodbyeDPI -Force` (если вырез сохраняется при сбросе, заданном режиме в обслуживании или обслуживании DNS/Tor без `WinDivert`). |
-| **Ложный избирательный блок ()`ERR_ADDRESS_INVALID` / HaGeZi / Списки Sentinel AI** | Один или несколько конкретных законных сайтов перестают открываться с частичным падением. | В `http://127.0.0.1:3000` (*Запись консультаций*) домен был заблокирован (`0.0.0.0` по `blocked_services` или правилу `ai_dns_guard.js`). | Разблокировать сервис или добавить исключение `@@||dominio^$important` и запустить `Clear-DnsClientCache` + `Ctrl+F5`. |
+| **Ложный избирательный блок `ERR_ADDRESS_INVALID` / HaGeZi / Списки Sentinel AI** | Один или несколько конкретных законных сайтов перестают открываться с частичным падением. | В `http://127.0.0.1:3000` (*Запись консультаций*) домен был заблокирован (`0.0.0.0` по `blocked_services` или правилу `ai_dns_guard.js`). | Разблокировать сервис или добавить исключение `@@||dominio^$important` и запустить `Clear-DnsClientCache` + `Ctrl+F5`. |
 | **Охранник входа Тора упал или задушен** | Tor's `Running` и `9050` слушают, но `curl.exe --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/` плохой и плохой. | `scripts\tor-bridges.ps1 -Check` сообщает о постоянном выходном сбое или застойном бутстрапе. | Вращайте схему или активируйте мост `snowflake`/`obfs4`: `scripts\tor-bridges.ps1 -Apply snowflake -Restart`. |
 
 ---

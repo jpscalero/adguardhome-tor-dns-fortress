@@ -1,53 +1,46 @@
-# Politique de sécurité
+﻿# Politique de sécurité
 
 [English](SECURITY.en.md) · [Español](SECURITY.md) · [Français](SECURITY.fr.md) · [Deutsch](SECURITY.de.md) · [Português](SECURITY.pt.md) · [Italiano](SECURITY.it.md) · [Polski](SECURITY.pl.md) · [Русский](SECURITY.ru.md) · [中文](SECURITY.zh.md) · [العربية](SECURITY.ar.md) · [Ελληνικά](SECURITY.el.md) · [Svenska](SECURITY.sv.md)
 
 ## Versions prises en charge
 
-| Version | Prise en charge |
-| ------- | ------------------ |
-| 2.x     | :white_check_mark: |
-| 1.0.x   | Corrections critiques uniquement |
-| < 1.0   | :x:                |
+| Version | Support |
+|---|---|
+| 2.2.x | Oui (`Latest`) |
+| 2.0.x - 2.1.x | Correctifs critiques uniquement |
+| 1.x | Non |
 
-## Signaler une vulnérabilité
+## Comment signaler une vulnérabilité
 
-Le projet AdGuard Home DNS Fortress prend très au sérieux la sécurité de son pipeline de confidentialité et d'anti-censure.
+N'ouvrez pas de ticket public avec des détails exploitables. Utilisez l'avis privé (`Security > Report a vulnerability`) et indiquez les étapes de reproduction, l'impact et la version concernée. Nous répondons sous 72 heures ouvrées environ.
 
-Si vous découvrez une vulnérabilité de sécurité, une fuite DNS, un mécanisme de contournement ou un problème d'exposition d'identifiants :
+Si vous trouvez une fuite DNS, un contournement d'ACL ou une exécution de code, ne le publiez pas avant qu'un correctif existe. Appliquez ces mesures immédiates :
 
-1. **N'ouvrez PAS** d'issue publique sur GitHub.
-2. Signalez la vulnérabilité en privé via [GitHub Security Advisories](https://github.com/jpscalero/adguardhome-tor-dns-fortress/security/advisories/new) ou en contactant le mainteneur du dépôt.
-3. Fournissez des étapes de reproduction détaillées, y compris la version de PowerShell/Node.js, la build de Windows et les extraits de journaux pertinents (identifiants et IP masqués).
+1. Désactivez la redirection de ports du routeur vers cet ordinateur.
+2. Vérifiez que `config/.env` n'est lisible que par les administrateurs et SYSTEM.
+3. Exécutez `COMPROBAR.cmd` et conservez `logs/` avant de modifier la configuration.
 
-### Principes d'architecture de sécurité
+## Principes de conception
 
-- **Aucune fuite DNS non chiffrée** : tout le trafic sortant des upstreams doit passer par Tor SOCKS5 ou par des protocoles chiffrés (DoH, DoT, DoQ).
-- **Intégration Windows non destructive** : nous ne désactivons pas les services essentiels de Windows et nous ne modifions pas les mappages de DLL système protégées.
-- **Zéro secret dans le dépôt** : aucun identifiant, clé privée ou jeton personnel n'est commité dans le contrôle de version.
+- **Fail-closed par défaut** : si Tor est indisponible, le profil `tor` n'utilise pas de DNS public ; `fallback_dns: []` et la résolution sort par `127.0.0.1:9050` (SOCKS5) via le pont DoH local. Si `privacy` est activé, Unbound résout récursivement avec `qname-minimisation`.
+- **Privilège minimal** : les services s'exécutent avec des comptes dédiés, les tâches SYSTEM ne lancent que des scripts avec ACL administrateur et le panneau écoute sur `127.0.0.1`.
+- **Secrets hors de Git** : `config/.env` stocke les identifiants et les clés ; il n'est jamais versionné. Renouvelez `TOR_CONTROL_PASSWORD`, `ADGUARD_PASSWORD` et `GEMINI_API_KEY` en cas de suspicion d'exposition.
 
-## Périmètre
+## Portée et limites
 
-Les éléments suivants sont considérés comme des vulnérabilités de ce projet :
+Ce projet réduit la surveillance passive et le détournement DNS, mais il n'est pas un anonymat absolu. Hors périmètre :
 
-- exécution de code non désirée via les scripts ou les lanceurs ;
-- exposition d'identifiants (`ADGUARD_PASSWORD`, `GEMINI_API_KEY`, sel de hachage) ;
-- fuites DNS que la documentation prétend empêcher ;
-- élévation de privilèges depuis les tâches planifiées ou les services ;
-- déni de service local provoqué par le watchdog ou le failsafe.
+- Un attaquant disposant des droits administrateur local ou d'un accès physique à l'ordinateur.
+- Des identifiants divulgués par l'utilisateur (par exemple en collant `ADGUARD_PASSWORD`, `GEMINI_API_KEY` ou `TOR_CONTROL_PASSWORD` dans une conversation).
+- Les sites qui relient votre session connectée à votre identité.
+- Les applications empaquetées qui conservent des accès hérités sur `data/` ou `logs/`.
+- Les failles du firmware du routeur, les VPN tiers ou les navigateurs sans isolation.
 
-**Hors périmètre** : les vulnérabilités d'AdGuard Home, de Tor ou de GoodbyeDPI (signalez-les à leurs projets), et les décisions de configuration documentées dans `docs/LIMITS.md`.
+Les limites détaillées et le modèle de menaces se trouvent dans `docs/LIMITS.fr.md` et `docs/THREAT-MODEL.fr.md`.
 
-## Versions prises en charge
+## Engagement de divulgation coordonnée
 
-| Version | Prise en charge |
-| --- | --- |
-| 2.x | Oui |
-| 1.0.x | Corrections critiques uniquement |
-
-## Engagements
-
-- Accusé de réception sous 72 heures.
-- Aucune issue publique n'est ouverte tant qu'un correctif ou une atténuation n'existe pas.
-- Le rapporteur est crédité sauf s'il demande le contraire.
-- Ce projet est maintenu à but non lucratif et sans garantie (voir `LICENSE`).
+- Nous accusons réception du signalement sous 3 jours ouvrés au maximum.
+- Nous préparons un correctif et un test de régression avant de publier les détails.
+- Nous créditons le chercheur sur demande, sauf s'il préfère l'anonymat.
+- Nous publions l'avis et le correctif sous la licence du projet (`LICENSE`).

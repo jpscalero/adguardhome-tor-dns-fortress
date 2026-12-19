@@ -2,7 +2,7 @@
 
 [English](SNORT_WINDOWS_INTEGRATION.en.md) · [Español](SNORT_WINDOWS_INTEGRATION.md) · [Français](SNORT_WINDOWS_INTEGRATION.fr.md) · [Deutsch](SNORT_WINDOWS_INTEGRATION.de.md) · [Português](SNORT_WINDOWS_INTEGRATION.pt.md) · [Italiano](SNORT_WINDOWS_INTEGRATION.it.md) · [Polski](SNORT_WINDOWS_INTEGRATION.pl.md) · [Русский](SNORT_WINDOWS_INTEGRATION.ru.md) · [中文](SNORT_WINDOWS_INTEGRATION.zh.md) · [العربية](SNORT_WINDOWS_INTEGRATION.ar.md) · [Ελληνικά](SNORT_WINDOWS_INTEGRATION.el.md) · [Svenska](SNORT_WINDOWS_INTEGRATION.sv.md)
 
-> Estado do **:** Integração controlada e operativa no modo IDS passivo no Windows 11 Pro sem interferir com AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`) e GoodbyeDPI (`WinDivert64.sys`).
+> **Estado:** Integração controlada e operativa no modo IDS passivo no Windows 11 Pro sem interferir com AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`) e GoodbyeDPI (`WinDivert64.sys`).
 
 > Repositório **e Reedição dedicado ao Snort:** [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress) (pacote de libertação `v1.0.0`, `snort-fortress-v1.0.0.zip`). Seu instalador `INSTALAR_SNORT.cmd` funciona de duas maneiras que são automaticamente detectáveis:
 >
@@ -17,7 +17,7 @@
 
 | Componente | Versão / Verificação de Compilação | Rota / Serviço |
 | :--- | :--- | :--- |
-| Sistema operativo **** | Microsoft Windows 11 Pro `10.0.26300` (64 bits) | Janelas da máquina |
+| Sistema operativo  | Microsoft Windows 11 Pro `10.0.26300` (64 bits) | Janelas da máquina |
 | **Snort ids** | `2.9.20-WIN64 GRE (Build 82)` (`PCRE 8.10`, `ZLIB 1.2.11`) | `C:\Snort\bin\snort.exe` |
 | **Npcap** | `1.89` (`npcap.sys 1.89`, `wpcap.dll 1.10.7`) | `C:\Windows\System32\Npcap\` · `LoopbackSupport=1`, `WinPcapCompatible=0` |
 | **NSSM** | `2.24-101-g897c7ad` (64 bits) | `C:\Snort\tools\nssm.exe` |
@@ -32,23 +32,23 @@
 ### Ficheiros no repositório
 
 - **Snort instalador e integrador:** `scripts/setup-snort.ps1` (autodetectar adaptador ativo LAN, subrede, IP local, gateway NPF e caminho) suporta `-DryRun` e `-Undo`).
-- Modelo de Configuração do **:** `config/snort.conf.template` (gera `C:\Snort\etc\snort.conf`).
-- **Regras locais** `config/local.rules` e `extras/snort/local.rules` (mesmo conjunto como **55 regras** em ASCII, SID `1000001` - `1000112` com `$HOME_NET`, `$LOCAL_IP` e `$GATEWAY_IP`) inclui `1000072` para `/wpad.dat` e as 23 novas regras de 2.2.7).
+- **Modelo de Configuração:** `config/snort.conf.template` (gera `C:\Snort\etc\snort.conf`).
+- **Regras locais**`config/local.rules` e `extras/snort/local.rules` (mesmo conjunto como**55 regras** em ASCII, SID `1000001` - `1000112` com `$HOME_NET`, `$LOCAL_IP` e `$GATEWAY_IP`) inclui `1000072` para `/wpad.dat` e as 23 novas regras de 2.2.7).
 - **Watcher push secure (`ntfy`):** `scripts/snort-notify.ps1` (empregado em `C:\Snort\snort-notify.ps1`).
-- Rotação de Log **:** `scripts/snort-logrotate.ps1` (empregado em `C:\Snort\snort-logrotate.ps1`).
+- **Rotação de Log:** `scripts/snort-logrotate.ps1` (empregado em `C:\Snort\snort-logrotate.ps1`).
 - **cão de guarda da Fortaleza:** `scripts/watchdog.ps1` (empregado em `C:\AdGuardHome\watchdog.ps1`).
 - Verificação **1- clique:** `COMPROBAR_SNORT.cmd` + `verify_snort.ps1`.
 - **Snort Manager:** `GESTOR_SNORT.cmd` + `snort-manager.ps1` (12 opções: estado, alertas, regras, configuração, verificação, serviço, rotação, notificações, integridade, relatório, tarefas e ajuda).
-- Reversão completa do **:** `revert_snort.ps1`.
+- **Reversão completa:** `revert_snort.ps1`.
 
 ### Ficheiros em produção (`C:\Snort` e `C:\AdGuardHome`)
 
-- Snort binário **:** `C:\Snort\bin\snort.exe` (O DLS do Winpchap x86 incluído no pacote Snort foi movido para `C:\Snort\bin\legacy-x86-winpcap-bak\` para carregar o DLS do Npcap x64).
-- Configuração do **:** `C:\Snort\etc\snort.conf` (repouso original em `C:\Snort\etc\snort.conf.orig`).
-- Regras locais do **:** `C:\Snort\rules\local.rules`.
-- Pré- processadores **:** `C:\Snort\lib\snort_dynamicengine\sf_engine.dll` e `C:\Snort\lib\snort_dynamicpreprocessor\sf_*.dll`.
+- **Snort binário:** `C:\Snort\bin\snort.exe` (O DLS do Winpchap x86 incluído no pacote Snort foi movido para `C:\Snort\bin\legacy-x86-winpcap-bak\` para carregar o DLS do Npcap x64).
+- **Configuração:** `C:\Snort\etc\snort.conf` (repouso original em `C:\Snort\etc\snort.conf.orig`).
+- **Regras locais:** `C:\Snort\rules\local.rules`.
+- **Pré- processadores:** `C:\Snort\lib\snort_dynamicengine\sf_engine.dll` e `C:\Snort\lib\snort_dynamicpreprocessor\sf_*.dll`.
 - **Log of alertas (fonte da verdade):** `C:\Snort\log\alert.ids`.
-- Ficheiro de rotação comprimido **:** `C:\Snort\log\archive\alert-*.ids.zip`.
+- **Ficheiro de rotação comprimido:** `C:\Snort\log\archive\alert-*.ids.zip`.
 - **Criptografia DPAPI de ntfy:** `C:\Snort\etc\notify.env` (ACL restrito a `SYSTEM`, `Administradores` e `SERVICIO LOCAL` / `S-1-5-19`).
 - **Log do observador:** `C:\Snort\log\notify\snort-notify.log`.
 - **Aposentadoria e variedade:** `C:\AdGuardHome\backup-pre-snort\` e `C:\AdGuardHome\fortress.manifest.json`.
@@ -87,8 +87,8 @@ Lista importante de `snort -W` (requer `C:\Windows\System32\Npcap` e `C:\Snort\b
 
 | Papel | Interface típica | Rota NPF | Utilização |
 | :---: | :--- | :--- | :--- |
-| **Principal** | Adaptador físico ativo (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **Service `SnortIDS`**: Subrede `<SUBRED_LAN>`, tráfego terceirizado, vazamentos de DNS / DoT, descoberta de LAN |
-| **Opcional** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **Sob demanda**: Tráfego `127.0.0.1` (AdGuard `127.0.0.1:53`, Tor `9050`, testes locais contra `<IP_LOCAL>`) |
+| **Principal**| Adaptador físico ativo (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` |**Service `SnortIDS`**: Subrede `<SUBRED_LAN>`, tráfego terceirizado, vazamentos de DNS / DoT, descoberta de LAN |
+| **Opcional**| `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` |**Sob demanda**: Tráfego `127.0.0.1` (AdGuard `127.0.0.1:53`, Tor `9050`, testes locais contra `<IP_LOCAL>`) |
 
 ### Notas técnicas e restrições documentadas
 
@@ -102,7 +102,7 @@ Lista importante de `snort -W` (requer `C:\Windows\System32\Npcap` e `C:\Snort\b
    Pop-Location
    ```
 
-4. Modo Promiscuo **no WiFi (802.11 Modo gerenciado):** com Npcap sobre Wi-Fi (`Dot11Support=0`), Snort captura tráfego real de terceiros em **multicast / Roadcast / cape 2** da LAN (verificado com modelos) mDNS IPv4 / IPv6 de outros equipamentos de rede local para `224.0.0.251:5353` / `ff02::fb:5353`). No Wi-Fi em modo de infraestrutura sem monitor de modo ** ou cabo Ethernet, o firmware 802.11 descarta unicast destinado exclusivamente a outras LAN MACs.
+4. Modo Promiscuo no WiFi (802.11 Modo gerenciado):com Npcap sobre Wi-Fi (`Dot11Support=0`), Snort captura tráfego real de terceiros emmulticast / Roadcast / cape 2da LAN (verificado com modelos) mDNS IPv4 / IPv6 de outros equipamentos de rede local para `224.0.0.251:5353` / `ff02::fb:5353`). No Wi-Fi em modo de infraestrutura sem monitor de modo ou cabo Ethernet, o firmware 802.11 descarta unicast destinado exclusivamente a outras LAN MACs.
 5. **Interação com o Windows Firewall (WFP) e AdGuard Home:**
    - As regras `AdGuard_Block_Outbound_DNS_UDP/TCP` bloqueiam as consultas de DNS do PAM antes de chegar ao driver Npcap LWF. Snort atua como um segundo detector se o firewall foi desativado ou iludido.
    - Os blocos AdGuard Home estabeleceram domínios devolvendo `0.0.0.0` ao DNS (`127.0.0.1:53`); Se um cliente tenta IP diretamente HTTP / HTTPS com monitoramento `Host` ou SNI, Snort detecta-o mesmo com `GoodbyeDPI` ativo.
@@ -146,11 +146,11 @@ Lista importante de `snort -W` (requer `C:\Windows\System32\Npcap` e `C:\Snort\b
 | 3f | Descoberta local e WPAD | **PASS** | `SID 1000060` (responsabilidade mDNS), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD UDP), `SID 1000071` (WPAD `Host: wpad` em `http_header`) e `SID 1000072` (WPAD `/wpad.dat` em `http_uri`) registados na `alert.ids` |
 | 4 | Modo / tráfego promíscuo que não seja LAN | **PASS (limite 802.11)** | Poços multicast mDNS IPv4 / IPv6 de terceiros passivamente capturados Unicast 802.11 entre terceiros limitados por firmware autoFi sem modo de monitor |
 | 5 | `C:\Snort\log\alert.ids` e rotação | **PASS** | `alert.ids` ativado e crescendo durante o teste `snort-logrotate.ps1` (`ExitCode: 0`) e verificado arquivo comprimido `C:\Snort\log\archive\alert-*.ids.zip` |
-| 6 | Serviço Windows persistente e cão de guarda | **PASS** | `SnortIDS` (`Automatic`, `Running`) após `Stop-Service SnortIDS -Force`, `watchdog.ps1` recuperou-o no **4 s** e registou `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (arquivos `49`) |
+| 6 | Serviço Windows persistente e cão de guarda | **PASS**| `SnortIDS` (`Automatic`, `Running`) após `Stop-Service SnortIDS -Force`, `watchdog.ps1` recuperou-o no**4 s** e registou `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (arquivos `49`) |
 | 7 | Notificações de push seguras (`ntfy`) | **PASS** | Teste manual (`snort-notify.ps1 -Test`) e alertas reais entregues usando `tor-socks5` (com backup direto HTTPS) Fazendas limitadas a 6 remessas / `15 s` e `20 s` / `60 s` por SID; Imagem interna atualizada (`LAN(.xxx)`, `LAN-IPv6`) |
-| 8 | Coexistência com A Fortaleza e latência | **PASS** | `test_fortress.ps1` **28 / 28 OK** e `verify_snort.ps1` **28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS local `40 ms` (sem cache) / `1 ms` Tor. `223 ms` saída |
+| 8 | Coexistência com A Fortaleza e latência | **PASS**| `test_fortress.ps1`**28 / 28 OK**e `verify_snort.ps1`**28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS local `40 ms` (sem cache) / `1 ms` Tor. `223 ms` saída |
 
-> Nota de repetição de **:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`) limita cada SID por origem de 60 a 300 g. Se o `verify_snort.ps1` for executado novamente dentro dessa janela, alguns SID não são registrados e a verificação mostra AVSO. Espere 5 minutos ou reset `SnortIDS` para uma passagem clara.
+> **Nota de repetição:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`) limita cada SID por origem de 60 a 300 g. Se o `verify_snort.ps1` for executado novamente dentro dessa janela, alguns SID não são registrados e a verificação mostra AVSO. Espere 5 minutos ou reset `SnortIDS` para uma passagem clara.
 
 ---
 

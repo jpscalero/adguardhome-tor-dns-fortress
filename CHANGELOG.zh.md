@@ -2,6 +2,8 @@
 
 [English](CHANGELOG.en.md) · [Español](CHANGELOG.md) · [Français](CHANGELOG.fr.md) · [Deutsch](CHANGELOG.de.md) · [Português](CHANGELOG.pt.md) · [Italiano](CHANGELOG.it.md) · [Polski](CHANGELOG.pl.md) · [Русский](CHANGELOG.ru.md) · [中文](CHANGELOG.zh.md) · [العربية](CHANGELOG.ar.md) · [Ελληνικά](CHANGELOG.el.md) · [Svenska](CHANGELOG.sv.md)
 
+> 历史记录：Snort 2.9.x，端口 4444，版本 2.0.7。
+
 该项目的所有显著变化都将记录在本文件中。
 
 该格式基于[Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0/),本项目坚持[语义版](https://semver.org/spec/v2.0.0.html).
@@ -25,12 +27,12 @@
 ### 更正(安全和隐私)
 
 - **`scripts/snort-notify.ps1`失败 - 关闭的**: 与主动`ViaTor`不再使`https-direct`无声回落(实际IP泄露给`ntfy`). 直接发送需要明确 `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1` 如果托尔失败,有代码的`[WARN]`和有有限重试的未决事件(`--max-time 8`),Socks随机化的证书(`IsolateSOCKSAuth`)和60g冷却的注册有未决代码和事件. `config/.env.example`文件`SNORT_NTFY_STRICT_TOR=1`.
-- **加密验证安装器(`scripts/descargar-componentes.ps1`)**: 报告版本和SHA-256(AdGuard Home v1.0.0,Tor Expert Bundy 16.0.4,GoodbyeDPI 02.2)和Authenticode验证`AdGuardHome.exe`(`Adguard Software Limited`)事务所在退出或部署任何与代码1不一致的中止之前,先撤销或部署.
+- **加密验证安装器(`scripts/descargar-componentes.ps1`)**: 报告版本和SHA-256(AdGuard Home v1.0.0,Tor Expert Bundy 16.0.4,GoodbyeDPI 0.2.2)和Authenticode验证`AdGuardHome.exe`(`Adguard Software Limited`)事务所在退出或部署任何与代码1不一致的中止之前,先撤销或部署.
 - **0 隐藏在线命令**: `instalar-todo.ps1`, `asistente-adguard.ps1` 和 `preparar-config-inicial.ps1` 获得带有 ACL 的 ephemeral 文件密码 `SYSTEM` / `Administradores` 销毁时间 `finally`. `PANEL-CREDENCIALES.txt` 和 `.env` 出生于受限制的ACL. 它会删除 `-SkipEnvAcl`.
 - **稳定(`scripts/failsafe-dns.ps1`)**: 实际使用`TimeoutMs=6500`(比`upstream_timeout`)的UDP DNS,在开启反逃逸规则前,使用`ProbeAttempts` / `ProbeDelaySeconds`和额外服务检查和SOCKS 9050的几轮.
 - **鼻音统一**: `1000103` (`dsize:>512`和 `1000110` - `1000112` (`pcre` (以实际延长为准) `snort-logrotate.ps1` purga 登录NSSM(保留 10) 并断开 `snort-notify.log` 变种 `Global\FortressSnortService` 介于 `watchdog.ps1` 和 `snort-health.ps1` `setup-snort.ps1` 登记册 `Snort_Health` 和 `AdminOnly=1` 时间 Npcap `extras/snort/*` 已经 `scripts/` 包装 `verify_snort.ps1` 和 `snort-manager.ps1` 与 `jpscalero/snort-fortress` v1.1.0 (英语).
 - **CI和PSSA**: 通用BOM UTF-8,`PSAvoidUsingPlainTextForPassword` / `PSAvoidAssignmentToAutomaticVariable` / `PSPossibleIncorrectComparisonWithNull` / `PSReviewUnusedParameter` 0,`tools/check-version.py`,`tools/check-links.py`和`tools/check-i18n.py`集成.
-- **文档**数字: 反应链接(E)`ROADMAP`, `LIMITS`),一致性版本2.2.9和 **覆盖 12** 21个文献系和维基语系的语言。
+- **文档**数字: 反应链接(E)`ROADMAP`, `LIMITS`),一致性版本2.2.9和**覆盖 12** 21个文献系和维基语系的语言。
 
 ## [2.2.8] - 2026-12-18
 
@@ -40,13 +42,13 @@
 
 ### 检查
 
-- **实际设备(2026-12-18)**数字: 有高剧本, `test_fortress.ps1` **28 / 28** 和 `integrity-check.ps1 -Verify` **49个未更改的文件** `integrity-check.ps1 -Create` 重生成 `fortress.manifest.json` 和 `config\baseline` 部署后 `C:\AdGuardHome\test_fortress.ps1`。 。 。 。 CI 和 CodeQL 绿色在 `main` (`e3487c3`).
+- **实际设备(2026-12-18)**数字: 有高剧本, `test_fortress.ps1`**28 / 28**和 `integrity-check.ps1 -Verify`**49个未更改的文件** `integrity-check.ps1 -Create` 重生成 `fortress.manifest.json` 和 `config\baseline` 部署后 `C:\AdGuardHome\test_fortress.ps1`。 。 。 。 CI 和 CodeQL 绿色在 `main` (`e3487c3`).
 
 ## [2.2.7] - 2026-12-18
 
 ### 已添加
 
--  **23项新的地方规则(`SID 1000090` – `1000112` 订正(1)** 数字: SSH 毛额 `1000090`)和RDP(`1000091`),常见端口扫描(`1000092`),SYN(英语: `1000093` 和洪水综合防治方案(ICMP) `1000094` 与受保护的机器相对应,从局域网以外远程进入(`1000095` ·; 因特网支出,按Telnet分列 `1000096`),FTP (中文(简体)). `1000097`),SMB (中文(简体)). `1000098`),区域发展方案(`1000099`), SSDP / UPnP (英语: `1000100`)和VNC(英语: `1000104` ·; 后门端口 / C2 退出(`1000101`)和innings(英语: `1000102` ·; 高(`1000103` ·; 用户 `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108` 和 `Go-http-client` (`1000109` ·; 下载 `.exe` (`1000110`), `.ps1` (`1000111` 和 `.bat` (`1000112`),由HTTP编写. 共计: **55条** 输入 `config/local.rules` 和 `extras/snort/local.rules`.
+-  **23项新的地方规则(`SID 1000090` – `1000112` 订正(1)**数字: SSH 毛额 `1000090`)和RDP(`1000091`),常见端口扫描(`1000092`),SYN(英语: `1000093` 和洪水综合防治方案(ICMP) `1000094` 与受保护的机器相对应,从局域网以外远程进入(`1000095` ·; 因特网支出,按Telnet分列 `1000096`),FTP (中文(简体)). `1000097`),SMB (中文(简体)). `1000098`),区域发展方案(`1000099`), SSDP / UPnP (英语: `1000100`)和VNC(英语: `1000104` ·; 后门端口 / C2 退出(`1000101`)和innings(英语: `1000102` ·; 高(`1000103` ·; 用户 `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108` 和 `Go-http-client` (`1000109` ·; 下载 `.exe` (`1000110`), `.ps1` (`1000111` 和 `.bat` (`1000112`),由HTTP编写. 共计:**55条** 输入 `config/local.rules` 和 `extras/snort/local.rules`.
 - **Snort IDS管理器(`GESTOR_SNORT.cmd`,`snort-manager.ps1`)**: 控制台程序有12个选项(状态,警报,规则和SID的搜索,配置,验证,服务,旋转,ntfy通知,完整性,完整报告,任务和详细帮助),`-Opcion N`直接与`-Lineas`,`-Sid`和`-VerifyArgs`.
 - **新的**规则的防噪过滤器: `extras/snort/threshold.append`和`C:\Snort\etc\threshold.conf`按来源限制每个新的IAD(`1000090` - `1000095`60克,`1000096` - `1000112`120克).
 - **本地多播时间 `HOME_NET`**: `config/snort.conf.template` 用途 `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]` 使局域网SSDP/UPnP不与 `!$HOME_NET` 而不标记 `1000100` 规则。
@@ -57,7 +59,7 @@
 
 ### 检查
 
-- 生产中的**Snort 2.9.20 (2026-12-18)**: `snort -T` OK 与 **55 规则**; `SnortIDS` `Running`和据报实际射击`1000090`(SSH 毛力于Loopback),`1000101`(第4444号港),`1000105`(用户-代理卷曲)和`1000110`(下载)`.exe`; 当地SSDP不再产生`1000100`警报; `verify_snort.ps1` **28 / 28 OK**和直接测试管理器(选项1-4,10-12),并带有交互式菜单.
+- 生产中的**Snort 2.9.20 (2026-12-18)**: `snort -T` OK 与**55 规则**; `SnortIDS` `Running`和据报实际射击`1000090`(SSH 毛力于Loopback),`1000101`(第4444号港),`1000105`(用户-代理卷曲)和`1000110`(下载)`.exe`; 当地SSDP不再产生`1000100`警报; `verify_snort.ps1`**28 / 28 OK**和直接测试管理器(选项1-4,10-12),并带有交互式菜单.
 
 ## [2.2.6] - 2026-12-18
 
@@ -68,7 +70,7 @@
 
 ### 检查
 
-- **Snort 2.9.20生产(2026-12-18)**: `SnortIDS`服务(`Automatic`,`Running`),`snort.exe`启动,`alert.ids`增长,`Snort_Health`,`Snort_LogRotate`和`Snort_Notify_Watcher`任务正确,`integrity-check.ps1 -Verify` OK(49个文件)和`verify_snort.ps1` **28/28 OK**. `C:\Snort\snort-notify.ps1`的继承许可被恢复(只允许`SERVICIO LOCAL`和屏蔽手动推力测试).
+- **Snort 2.9.20生产(2026-12-18)**: `SnortIDS`服务(`Automatic`,`Running`),`snort.exe`启动,`alert.ids`增长,`Snort_Health`,`Snort_LogRotate`和`Snort_Notify_Watcher`任务正确,`integrity-check.ps1 -Verify` OK(49个文件)和`verify_snort.ps1`**28/28 OK**. `C:\Snort\snort-notify.ps1`的继承许可被恢复(只允许`SERVICIO LOCAL`和屏蔽手动推力测试).
 
 ## [2.2.5] - 2026-12-18
 
@@ -79,7 +81,7 @@
 
 ### 检查
 
-- **实际设备(2026-12-18)**数字: 该 `scripts/test_fortress.ps1` 套房达 **28 / 28**。 。 。 。 之前版本之后的重新部署脚本(Q)`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`更新了SHA-256号卫星。 `integrity-check.ps1 -Create` (49份文件)已重新生成, `data\adguard-home.sha256` 更新到签名的二进制 AdGuard Home v1.0.2 (中文(简体)). DNS, HTTPS, Tor, (英语). DoH 桥梁和监视器在运行中测试。
+- **实际设备(2026-12-18)**数字: 该 `scripts/test_fortress.ps1` 套房达**28 / 28**。 。 。 。 之前版本之后的重新部署脚本(Q)`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`更新了SHA-256号卫星。 `integrity-check.ps1 -Create` (49份文件)已重新生成, `data\adguard-home.sha256` 更新到签名的二进制 AdGuard Home v1.0.2 (中文(简体)). DNS, HTTPS, Tor, (英语). DoH 桥梁和监视器在运行中测试。
 
 ## [2.2.4] - 2026-12-14
 
@@ -97,7 +99,7 @@ Tor Expert Bundle and GoodbyeDPI. (原始内容存档于2019-03-09). 无力支�
 (原始内容存档于2017-09-21). `C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
 - **`scripts/instalar-todo.ps1`**: Q: 运行全部八步并写入
 (原始内容存档于2017-09-21). `instalar-todo.log`.
-- **`scripts/instalar-snort-opcional.ps1`** 和 **`extras\snort\`**编号: 整合
+- **`scripts/instalar-snort-opcional.ps1`**和**`extras\snort\`**编号: 整合
 只有已经安装时才会吸 如果它不见了,他们会显示 向导,他们不会错过。
 - **`LEEME-PRIMERO.txt`**: Q: 四步简介 内包。
 
@@ -155,7 +157,7 @@ Tor Expert Bundle and GoodbyeDPI. (原始内容存档于2019-03-09). 无力支�
 
 -  **新路线图统一到 `5.0.0` (`docs/ROADMAP-5.0.0.md`, `docs/ROADMAP-5.0.0.en.md`)** 数字: 替换并删除旧的 `docs/ROADMAP*.md` 和 `docs/ROADMAP-3.0.0*.md`,加强所有里程碑和退出标准 `2.3.0` → `2.4.0` → `3.0.0` → `3.5.0` → `4.0.0` → `5.0.0`).
 
-## [2.0.0] - 2026-12-01
+## [2.2.0] - 2026-12-01
 
 ### 已添加
 
@@ -195,7 +197,7 @@ CI中的JavaScript和自动图维特美人鱼.
 - **套件扩充为28张检查(`scripts/test_fortress.ps1`)**: 添加
 检查 28 (`ControlPort` 认证 + `DOQ_853` / `DOH_IPs` 规则)。
 
-## [2.0.0] - 2026-12-01
+## [2.1.0] - 2026-12-01
 
 ### 已添加
 
@@ -386,7 +388,7 @@ Hash 缺失 测试 19 警告 如果守望狗/监护人 被禁用 测试
 作为系统,因为Adguard的 `permcheck` 从ACL中删除系统.
 - **`repair-system.ps1`**仅使用`-SetSystemDns`更改系统DNS.
 之前把他关起来了 `127.0.0.1` 在每次运行。
-- **** 安装器复制 `fortress-health.ps1`,`fortress-doctor.ps1`,
+-  **安装器复制** `fortress-health.ps1`,`fortress-doctor.ps1`,
 `dns-probe.js`和`set-adguard-upstreams.js`,并登记表
 经常账户。
 - **测试 17** 如果DNS是自动的,则返回WRNA: 这就是激活。
@@ -403,7 +405,7 @@ Hash 缺失 测试 19 警告 如果守望狗/监护人 被禁用 测试
 为管理员服务 `harden-network-protocols.ps1` ExIT 0 (英语). 需求
 重启总效果。
 
-### 页:1
+### 已修复
 
 - 自动 DNS (DHCP) 启动规则时不解决
 `AdGuard_Block_Outbound_DNS_UDP/TCP`(方案=任意,远程端口=53)状态
@@ -448,12 +450,12 @@ AdGuard在53 / 443 / 853号没有直接建立连接.
 
 ### 已更改
 
-- ****安装器: 新 `-SkipNetworkHardening` 修改器硬化
+- **安装器:** 新 `-SkipNetworkHardening` 修改器硬化
 网络在浏览器隐私后被应用. DNS 简介
 进入`tor`并记录`AdGuardHome_Fortress_DoHBridge`任务
 每5分钟重复一次 `-SkipUnbound` 目前仅省略 Unbound,而不是
 DNS简介.
-- **** Uninstaller: Q: 网络收紧并取消其地位
+- **Uninstaller:** Q: 网络收紧并取消其地位
 (原始内容存档于2017-09-21). `-RemoveData`.
 - **测试套件**数字: 21至23次检查(22次当地网络检查,23次)
 DoH / Tor桥和直接泄漏).
@@ -522,12 +524,12 @@ AdGuardHome、Tor、GoodbyeDPI和无约束监督,每5分钟重复一次;
 - **发布(`release.yml`)**: `workflow_dispatch` 需要一个 `vX.Y.Z` 标记
 已存在的、 进行精确的检查、 拒绝分支、 计算标题
 `# Fortaleza DNS <tag>`和在出版前验证ZIP内容.
-- ****安装器: 新的 `-Profile`, `-SkipUnbound` 修改器,
+- **安装器:** 新的 `-Profile`, `-SkipUnbound` 修改器,
 `-SkipProtection`和`-SkipBrowserPrivacy` 守望犬登记在
 退休后和监护人一起展示
-- **** Uninstaller: Q: 尊重保护、浏览器隐私和Unbound,以及
+- **Uninstaller:** Q: 尊重保护、浏览器隐私和Unbound,以及
 删除新的条目规则。
-- **** 软件包版本: `2.0.2`.
+- **软件包版本:** `2.0.2`.
 
 ### 已更正
 

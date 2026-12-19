@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File scripts\apply-edition-hardening.ps1 -Ed
 | **DNS / 托尔** | ✅ | ✅ | ✅ | ✅ | AdGuard Home,Tor SOCKS5,DoH,DNSPort `.onion`,过滤器,缓存,反逃逸防火墙,Failsafe,表狗,DoH浏览器和`.env` ACL. |
 | **防火墙记录** | — | ✅ | ✅ | ✅ | 它激活了域名 / Private / Public 剖面图中被封封包的注册. |
 | **注册 DNS客户端** | — | ✅ | ✅ | ✅ | 它激活了`Microsoft-Windows-DNS-Client/Operational`的诊断通道. |
-| **保卫** 审计 | — | ✅ | ✅ | ✅ | ASR,网络保护和受控文件夹访问 **** 审计模式,不屏蔽应用程序. |
+| **保卫** 审计 | — | ✅ | ✅ | ✅ | ASR,网络保护和受控文件夹访问  审计模式,不屏蔽应用程序. |
 | **应用控制/ WDAC** | — | ✅ | ✅ | ✅ | 检查活动 `.cip` 不要改变政策 |
 | **比特洛克语Name** | — | ✅ | ✅ | ✅ | 检查密码状态不会激活 BitLocker 或生成密钥 。 |
 | **超V / 沙盒** | — | ✅ | ✅ | ✅ | 请检查date=中的日期值 (帮助) |

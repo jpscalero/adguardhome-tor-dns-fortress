@@ -11,9 +11,9 @@ ACL, Heartbeat, NetBIOS e test DNS robusti.
 
 - **Prima:** 20 / 23.
 - **dopo:** 23 / 23.
-- Sistema DNS **:** `127.0.0.1` (AdGuard Home).
+- **Sistema DNS:** `127.0.0.1` (AdGuard Home).
 - Internet **: Funzionamento** tramite AdGuard / Tor `example.com` si risolve.
-- Servizi **:** AdGuard Home, Tor SOCKS5 `9050`, DNS nativo di Tor `5350`,
+- **Servizi:** AdGuard Home, Tor SOCKS5 `9050`, DNS nativo di Tor `5350`,
 DoH `5336` ponte e cane orologio attivo.
 - Manifesto **: File** 38, rigenerati e leggibili.
 - **NetBIOS / SMBv1:** disattivato un reset rimane eccezionale per
@@ -52,7 +52,7 @@ Home rimuove l'ingresso di `SYSTEM` dalla directory ACL dopo l'avvio, quindi
 Che il processo ha smesso di scrivere `watchdog.heartbeat`. Inoltre, il compito
 `AdGuardHome_Fortress_Watchdog` è stato tenuto.
 
-Corrigendum **:**
+**Corrigendum:**
 
 - Watchdog e Guardian Registri con account `ARCKANGEL\jpsca` con
 `LogonType = S4U` e `RunLevel = Highest`, non `SYSTEM`.
@@ -63,10 +63,10 @@ scrivere per SYSTEM.
 
 ### 2. Accesso respinto al manifesto e al rapporto (test 21)
 
-Causa **:** La diagnosi JSON aveva un ACL che non includeva la lettura per
+**Causa:** La diagnosi JSON aveva un ACL che non includeva la lettura per
 `BUILTIN\Usuarios` La suite funziona senza elevazione.
 
-Corrigendum **:**
+**Corrigendum:**
 
 - `takeown /A` e `icacls` con Sids (`*S-1-5-32-545:R`,
 `*S-1-5-32-544:F`, `*S-1-5-18:F`) e `fortress.manifest.json`
@@ -77,24 +77,24 @@ Corrigendum **:**
 
 ### 3. NetBIOS eccezionale (test 22)
 
-Causa **:** l'indurimento non era stato in grado di completare perché
+**Causa:** l'indurimento non era stato in grado di completare perché
 `network-hardening.state.json` non ha scritto per gli amministratori.
 
-Corrigendum **:**
+**Corrigendum:**
 
 - Lo stato ACL è stato corretto ed eseguito
 `harden-network-protocols.ps1 -TargetDir C:\AdGuardHome` con uscita 0.
 - montato LLMNR, WPAD, NetBIOS su TCP / IP (1 adattatore) e server SMBv1.
-- Orecchini **:** Reboot per avere NetBIOS e SMBv1 completamente
+- **Orecchini:** Reboot per avere NetBIOS e SMBv1 completamente
 Personale militare Lo stato della registrazione ha già ragione.
 
 ### 4. Test Fragile DNS (test 4, 5, 6 e 18)
 
-Causa **:** La Suite Usava `Resolve-DnsName -QuickTimeout` e
+**Causa:** La Suite Usava `Resolve-DnsName -QuickTimeout` e
 `nslookup -port`, sono inaffidabili in tutte le versioni di Windows e potrebbero
 dare falso positivo o blocco.
 
-Corrigendum **:**
+**Corrigendum:**
 
 - I controlli utilizzano `Test-FortressDnsQuery` `fortress-health.ps1`:
 reale consultazione DNS, timeout esplicito, porta esplicita e RCODE.
@@ -110,10 +110,10 @@ test 21 indica se rimane `integrity-check.ps1`.
 
 ### 5. Watchdog e Guardian come SISTEMA
 
-Causa **:** AdGuard ACL rimuove SYSTEM Il Guardian e il Watchdog potrebbero
+**Causa:** AdGuard ACL rimuove SYSTEM Il Guardian e il Watchdog potrebbero
 esaurisce il permesso di scrivere login / Heartbeat.
 
-Corrigendum **:**
+**Corrigendum:**
 
 - `watchdog.ps1` e `install_fortress.ps1` compiti record con gli utenti
 Attualmente (S4U, Più alto) quando non vengono eseguiti come SISTEMA.
@@ -128,7 +128,7 @@ Causa **: Lo script** ha attaccato `127.0.0.1` a tutti gli adattatori IPv4 ogni 
 E' scappato. Ecco perché Ethernet rimase manuale dopo
 Un restauro al DHCP.
 
-Corrigendum **:**
+**Corrigendum:**
 
 - Nuovo parametro `-SetSystemDns`. Senza di essa, lo script **non riproduce il DNS** e lascia
 Un messaggio al registro.
@@ -157,7 +157,7 @@ Ecco perché lo stato funzionale è `127.0.0.1`. La Failsafe
 `AdGuardHome_DNS_Failsafe` (diversi da `AdGuardHome_Fortress_Failsafe`, che
 ) Riapplicare ogni pochi minuti.
 
-Decisione **:** non disattiva la Failsafe o la porta aperta 53 senza una recensione
+**Decisione:** non disattiva la Failsafe o la porta aperta 53 senza una recensione
 privacy Per farlo lascerebbe il sistema senza risoluzione o consentire perdite.
 
 ### 8. Control DHCP Test (17: 48)

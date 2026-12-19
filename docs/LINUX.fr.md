@@ -37,7 +37,7 @@ sudo systemctl restart AdGuardHome
 | DNS du système | `Set-DnsClientServerAddress` | `/etc/resolv.conf` ou NetworkManager |
 | Règles anti-fuite | `New-NetFirewallRule` | `nftables`/`iptables` |
 | Services | Planificateur de tâches | `systemd` (`Restart=always`) |
-| Watchdog/failsafe | PowerShell | Pas encore portés (voir `ROADMAP-5.0.0.md`) |
+| Watchdog/failsafe | PowerShell | Pas encore portés (voir `ROADMAP-5.0.0.md`, jalon `3.0.0`) |
 | GoodbyeDPI | Oui | Non applicable |
 
 ## Règles anti-fuite avec `nftables` (`scripts/linux/nftables-fortress.sh`)
@@ -64,12 +64,12 @@ sudo ./scripts/linux/nftables-fortress.sh --remove
 
 Options disponibles : `--dry-run`, `--check`, `--apply`, `--remove`, `--status`,
 `--tor-uid N`, `--tor-user UTILISATEUR` (ou variables `FORTRESS_TOR_UID` /
-`FORTRESS_TOR_USER`). Le script **ne** modifie **pas** `/etc/nftables.conf`
+`FORTRESS_TOR_USER`). Le script **ne**modifie**pas** `/etc/nftables.conf`
 automatiquement ; pour le rendre persistant après redémarrage, ajoutez manuellement
 `include "/etc/nftables.d/fortress.nft"` dans `/etc/nftables.conf` et activez le
 service avec `sudo systemctl enable --now nftables`.
 
 ## Avertissement
 
-Le profil Linux **n'**est **pas** testé avec la même profondeur que celui de Windows.
+Le profil Linux **n'**est**pas** testé avec la même profondeur que celui de Windows.
 Si vous l'utilisez en production, ouvrez un issue avec ce qui échoue.

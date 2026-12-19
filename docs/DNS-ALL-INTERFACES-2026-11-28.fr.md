@@ -3,7 +3,7 @@
 [English](DNS-ALL-INTERFACES-2026-11-28.en.md) · [Español](DNS-ALL-INTERFACES-2026-11-28.md) · [Français](DNS-ALL-INTERFACES-2026-11-28.fr.md) · [Deutsch](DNS-ALL-INTERFACES-2026-11-28.de.md) · [Português](DNS-ALL-INTERFACES-2026-11-28.pt.md) · [Italiano](DNS-ALL-INTERFACES-2026-11-28.it.md) · [Polski](DNS-ALL-INTERFACES-2026-11-28.pl.md) · [Русский](DNS-ALL-INTERFACES-2026-11-28.ru.md) · [中文](DNS-ALL-INTERFACES-2026-11-28.zh.md) · [العربية](DNS-ALL-INTERFACES-2026-11-28.ar.md) · [Ελληνικά](DNS-ALL-INTERFACES-2026-11-28.el.md) · [Svenska](DNS-ALL-INTERFACES-2026-11-28.sv.md)
 
 **Date:** 2026-11-28
-Mise à jour de **:** 2026-11-30
+**Mise à jour:** 2026-11-30
 **Portée:** Windows 11, AdGuard Home + Tor + DoH / Tor pont
 
 > **Statut actuel:** cet ordinateur a IPv6 désactivé par la politique
@@ -117,12 +117,12 @@ L'équipe. La suite complète passe 23 / 23 avec contrôle 17 adapté à ce
 
 - **Loopback:** est exclu de la configuration. Ce n'est pas une sortie.
 - Interfaces **sans IP:** ne peut pas être touché car ils ne peuvent pas être résolus.
-- VPN **:** un VPN peut appliquer son propre DNS en se connectant. Si c'est le cas, nous devons
+- **VPN:** un VPN peut appliquer son propre DNS en se connectant. Si c'est le cas, nous devons
 examinez vos paramètres ou ajoutez une exclusion explicite.
-- Mode d'urgence **:** si AdGuard arrête de répondre, Failsecure met IPv4
+- **Mode d'urgence:** si AdGuard arrête de répondre, Failsecure met IPv4
 public pour récupérer le réseau et désactiver les règles anti-évasion. C'est un moyen
 récupération, pas état normal.
-- Réseaux uniquement IPv6 de **:** nécessite IPv6 activé et un IPv6 accessible en amont
+- **Réseaux uniquement IPv6:** nécessite IPv6 activé et un IPv6 accessible en amont
 Le profil actuel utilise le pont local DoH / Tor ou Tor DNSPort pour IPv4.
 - **IPv6 désactivé:** n'est pas configuré `::1` parce qu'il n'y a pas de direction
 IPv6 utilisable Aucune évasion de ce protocole.

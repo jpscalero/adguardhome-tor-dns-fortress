@@ -74,7 +74,7 @@ UTC和语言 at -US),隔离cookie和失效WebRTC. 铬/边缘块
 
 - **DoH 浏览器本身**编号: Chrome、Edge和Firefox可以激活它们自己
 DoH并跳过AdGuard. 在`scripts/harden-browser-doh.ps1`缓解.
-- ****嵌入式DNS应用程序: 一些顾客(游戏,商业VPN,
+- **嵌入式DNS应用程序:** 一些顾客(游戏,商业VPN,
 一些安全软件)独立解决. 防火墙规则
 `53/UDP`, `53/TCP`, DoT `853/TCP`显示 `853/UDP`, mDNS `5353` 和
 `443` TCP / UDP 端口直接面向已知公众 DoH 决议

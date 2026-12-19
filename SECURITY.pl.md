@@ -1,53 +1,46 @@
-# Polityka bezpieczeństwa
+﻿# Polityka bezpieczeństwa
 
 [English](SECURITY.en.md) · [Español](SECURITY.md) · [Français](SECURITY.fr.md) · [Deutsch](SECURITY.de.md) · [Português](SECURITY.pt.md) · [Italiano](SECURITY.it.md) · [Polski](SECURITY.pl.md) · [Русский](SECURITY.ru.md) · [中文](SECURITY.zh.md) · [العربية](SECURITY.ar.md) · [Ελληνικά](SECURITY.el.md) · [Svenska](SECURITY.sv.md)
 
 ## Obsługiwane wersje
 
-| Wersja | Obsługa |
-| ------- | ------------------ |
-| 2.x     | :white_check_mark: |
-| 1.0.x   | Tylko poprawki krytyczne |
-| < 1.0   | :x:                |
+| Wersja | Wsparcie |
+|---|---|
+| 2.2.x | Tak (`Latest`) |
+| 2.0.x - 2.1.x | Tylko poprawki krytyczne |
+| 1.x | Nie |
 
-## Zgłaszanie podatności
+## Jak zgłosić podatność
 
-Projekt AdGuard Home DNS Fortress bardzo poważnie traktuje bezpieczeństwo swojego potoku prywatności i przeciwdziałania cenzurze.
+Nie otwieraj publicznego zgłoszenia z możliwymi do wykorzystania szczegółami. Użyj prywatnego powiadomienia (`Security > Report a vulnerability`) i podaj kroki odtworzenia, wpływ oraz dotkniętą wersję. Odpowiadamy w ciągu około 72 godzin roboczych.
 
-Jeśli odkryjesz podatność bezpieczeństwa, wyciek DNS, mechanizm obejścia lub ujawnienie danych uwierzytelniających:
+Jeśli znajdziesz wyciek DNS, obejście ACL lub wykonanie kodu, nie publikuj tego przed poprawką. Zastosuj natychmiast te środki:
 
-1. **NIE** otwieraj publicznego zgłoszenia na GitHubie.
-2. Zgłoś podatność prywatnie przez [GitHub Security Advisories](https://github.com/jpscalero/adguardhome-tor-dns-fortress/security/advisories/new) lub kontaktując się z opiekunem repozytorium.
-3. Podaj szczegółowe kroki reprodukcji, w tym wersję PowerShell/Node.js, kompilację Windows i odpowiednie fragmenty logów (dane uwierzytelniające i adresy IP zanonimizowane).
+1. Wyłącz przekierowanie portów routera na ten komputer.
+2. Sprawdź, że `config/.env` mogą czytać tylko administratorzy i SYSTEM.
+3. Uruchom `COMPROBAR.cmd` i zachowaj `logs/` przed zmianą konfiguracji.
 
-### Zasady architektury bezpieczeństwa
+## Zasady projektowe
 
-- **Brak niezaszyfrowanych wycieków DNS**: cały ruch wychodzący do upstreamów musi być tunelowany przez Tor SOCKS5 lub protokoły szyfrowane (DoH, DoT, DoQ).
-- **Nieniszcząca integracja z Windows**: nie wyłączamy podstawowych usług Windows ani nie zmieniamy mapowań chronionych bibliotek DLL systemu.
-- **Zero sekretów w repozytorium**: żadne dane uwierzytelniające, klucze prywatne ani osobiste tokeny nie są commitowane do kontroli wersji.
+- **Fail-closed domyślnie**: gdy Tor jest niedostępny, profil `tor` nie używa publicznego DNS; `fallback_dns: []`, a rozwiązywanie wychodzi przez `127.0.0.1:9050` (SOCKS5) przez lokalny mostek DoH. Po włączeniu `privacy` Unbound rozwiązuje rekurencyjnie z `qname-minimisation`.
+- **Najmniejsze uprawnienia**: usługi działają na dedykowanych kontach, zadania SYSTEM uruchamiają tylko skrypty z ACL administratora, a panel nasłuchuje na `127.0.0.1`.
+- **Sekrety poza Git**: `config/.env` przechowuje dane logowania i klucze; nigdy nie trafia do wersjonowania. Zmień `TOR_CONTROL_PASSWORD`, `ADGUARD_PASSWORD` i `GEMINI_API_KEY`, jeśli podejrzewasz wyciek.
 
-## Zakres
+## Zakres i ograniczenia
 
-Za podatności tego projektu uznaje się:
+Projekt ogranicza pasywną inwigilację i przechwytywanie DNS, ale nie jest pełną anonimowością. Poza zakresem:
 
-- niepożądane wykonanie kodu przez skrypty lub launchery;
-- ujawnienie danych uwierzytelniających (`ADGUARD_PASSWORD`, `GEMINI_API_KEY`, sól hasha);
-- wycieki DNS, których zapobieganie deklaruje dokumentacja;
-- eskalację uprawnień z zaplanowanych zadań lub usług;
-- lokalną odmowę usługi wywołaną przez watchdog lub failsafe.
+- Atakujący z lokalnymi uprawnieniami administratora lub fizycznym dostępem do komputera.
+- Poświadczenia ujawnione przez użytkownika (np. wklejenie `ADGUARD_PASSWORD`, `GEMINI_API_KEY` lub `TOR_CONTROL_PASSWORD` w czacie).
+- Witryny łączące zalogowaną sesję z Twoją tożsamością.
+- Spakowane aplikacje zachowujące dziedziczony dostęp do `data/` lub `logs/`.
+- Błędy firmware routera, zewnętrzne VPN lub przeglądarki bez izolacji.
 
-**Poza zakresem**: podatności AdGuard Home, Tor lub GoodbyeDPI (zgłoś je ich projektom) oraz decyzje konfiguracyjne udokumentowane w `docs/LIMITS.md`.
+Szczegółowe ograniczenia i model zagrożeń są w `docs/LIMITS.pl.md` i `docs/THREAT-MODEL.pl.md`.
 
-## Obsługiwane wersje
+## Zobowiązanie do skoordynowanego ujawniania
 
-| Wersja | Obsługa |
-| --- | --- |
-| 2.x | Tak |
-| 1.0.x | Tylko poprawki krytyczne |
-
-## Zobowiązania
-
-- Potwierdzenie odbioru w ciągu 72 godzin.
-- Publiczne zgłoszenie nie zostanie otwarte, dopóki nie istnieje poprawka lub mitygacja.
-- Zgłaszający jest wymieniany, chyba że poprosi o inaczej.
-- Projekt jest utrzymywany non-profit i bez gwarancji (zob. `LICENSE`).
+- Potwierdzamy zgłoszenie w ciągu maksymalnie 3 dni roboczych.
+- Przygotowujemy poprawkę i test regresji przed publikacją szczegółów.
+- Podajemy autora zgłoszenia na życzenie, chyba że woli anonimowość.
+- Publikujemy powiadomienie i poprawkę na licencji projektu (`LICENSE`).

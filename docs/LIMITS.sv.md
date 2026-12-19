@@ -30,8 +30,8 @@ enkla långa sessioner, men de observerar de domäner som rådfrågas på det
 krets. Bron löser inte namn utanför Tor och använder inte direkt nedgång: Ja.
 Han är nere, DNS är stängd.
 
-- tredjepartsbegränsning DoH: `privacy`-profil med ** Unbound-rekursiv
-egen ** (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), som
+- tredjepartsbegränsning DoH: `privacy`-profil med  Unbound-rekursiv
+egen  (`scripts/setup-unbound.ps1` + `scripts/apply-dns-profile.ps1`), som
 från roten till lokala DNSSEC och delegerar inte till någon DoH-leverantör.
 `.onion` av `DNSPort` (utan tredje part).
 - **Actual profil engagemang `privacy`**: Unbound bedriver samråd med
@@ -74,7 +74,7 @@ förkastade.
 
 - **DoH webbläsarens egen**: Chrome, Edge och Firefox kan aktivera sin egen
 DoH och hoppa över AdGuard. Mitigation på `scripts/harden-browser-doh.ps1`.
-- **** inbäddade DNS-program: Vissa kunder (spel, kommersiell VPN,
+- **inbäddade DNS-program:** Vissa kunder (spel, kommersiell VPN,
 vissa säkerhetsprogram) lösa självständigt. Brandväggsreglerna
 `53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` och
 `443` TCP / UDP-port direkt till känd offentlig DoH-upplösning
@@ -116,8 +116,8 @@ Håll ett fall från att bryta ditt nät.
 
 ## 8. Kända biverkningar
 
-- `SharedAccess` inaktiverad (nödvändigt till fri port 53) ** rasterport
-Windows mobil åtkomstpunkt ** USB-tippningen fungerar fortfarande.
+- `SharedAccess` inaktiverad (nödvändigt till fri port 53)  rasterport
+Windows mobil åtkomstpunkt  USB-tippningen fungerar fortfarande.
 - fångna portaler (hotell, flygplatser, universitetscampus) och VPN
 Inkompatibel med `:53` / *Kill-Switch* blockad kan skära nätverket upp till
 Tillfällig pausning av fästningen (övervakningsuppgifter + `scripts/failsafe-dns.ps1 -Restore`)

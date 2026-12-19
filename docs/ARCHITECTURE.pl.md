@@ -6,50 +6,50 @@
 
 ```mermaid
 flowchart TD
-    subgraph Host ["💻 Host lokalny (Windows 11)"]
+    subgraph Host ["💻 Lokalny host (Windows 11)"]
         Browser["🌐 Przeglądarka (Brave / Chrome / Firefox)"]
         Decoy["🎲 Szum DNS wabika (decoy_dns.js)"]
         Apps["📦 Aplikacje systemowe"]
 
-        Browser -->|Zapytanie DNS UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Ruch wabika jitter| AGH
-        Apps -->|Zapytanie DNS UDP 0ms| AGH
+        Browser -->|Zapytanie UDP/TCP 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Jitter ruchu wabika 20-55 s| AGH
+        Apps -->|Zapytanie UDP/TCP 0 ms| AGH
 
-        subgraph LocalDefense ["🧠 Moduły obrony lokalnej"]
-            Centinela["🤖 Strażnik AI (ai_dns_guard.js)<br/>• Analiza entropii DGA<br/>• Wykrywanie beaconów C2"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Skany Nmap, SSH, RDP<br/>• Wycieki DNS/DoT, WPAD, mDNS"]
-            Watchdog["🐕 Samonaprawiający watchdog (watchdog.ps1)<br/>• Nadzór usług i SnortIDS<br/>• Arbitraż portu 53"]
-            Cache["⚡ Optymistyczna pamięć RAM (32MB / 100k+ domen)"]
+        subgraph LocalDefense ["🧠 Lokalne moduły obrony"]
+            Centinela["🤖 Strażnik AI (ai_dns_guard.js)<br/>• Entropia DGA Shannona<br/>• Wykrywanie beaconów C2<br/>• Wstrzykiwanie reguł NXDOMAIN"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Skanowanie Nmap, SSH, RDP<br/>• Wycieki DNS/DoT, WPAD, mDNS"]
+            Watchdog["🐕 Samonaprawiający watchdog (watchdog.ps1)<br/>• Monitor usług (Tor, AGH, GDPI, SnortIDS)<br/>• Arbitraż portu 53"]
+            Cache["⚡ Optymistyczny cache RAM<br/>• 32 MB RAM (~100 tys. wpisów)<br/>• Optymistyczny TTL 1 min - 24 h"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Nadzoruje i naprawia| AGH
-        Watchdog -.->|Nadzoruje i naprawia| TorProxy
-        Watchdog -.->|Nadzoruje i naprawia| GDPI
-        Watchdog -.->|Nadzoruje i naprawia| Snort
-        Snort -->|Alerty DPAPI przez SOCKS5| TorProxy
+        Watchdog -.->|Monitoruje i naprawia automatycznie| AGH
+        Watchdog -.->|Monitoruje i naprawia automatycznie| TorProxy
+        Watchdog -.->|Monitoruje i naprawia automatycznie| GDPI
+        Watchdog -.->|Monitoruje i naprawia automatycznie| Snort
+        Snort -->|Powiadomienia DPAPI przez SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Warstwa antyinspekcyjna (GoodbyeDPI)"]
-        GDPI["⚡ Sterownik WinDivert<br/>• Segmentacja TCP<br/>• Fałszywy nagłówek Host<br/>• Obfuskacja SNI"]
+    subgraph EvasionLayer ["🛡️ Warstwa antyinspekcji (przestrzeń jądra)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• Segmentacja TCP pakietów SNI<br/>• Fałszywy nagłówek Host<br/>• Zaciemnianie SNI"]
     end
 
-    subgraph AnonymityLayer ["🧅 Warstwa anonimizacji (Tor)"]
+    subgraph AnonymityLayer ["🧅 Warstwa anonimizacji (sieć Tor)"]
         DoHBridge["🔌 Most DoH/Tor (127.0.0.1:5336)"]
-        TorProxy["🧅 Usługa Tor (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Resolver DNS Tor (127.0.0.1:5350)"]
+        TorProxy["🧅 Brama Tor SOCKS5 (127.0.0.1:9050)"]
+        OnionDNS["🧅 Natywny resolver DNS Tor (127.0.0.1:5350)"]
     end
 
     subgraph Internet ["🌍 Sieć zewnętrzna (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 główny + Cloudflare zapasowy przez Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (zapas Cloudflare)<br/>• EDNS0 Padding + zweryfikowany DNSSEC"]
+        Resolvers["🔒 Quad9 główny + zapasowy Cloudflare przez Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + zweryfikowany DNSSEC"]
         OnionNet["🧅 Sieć Tor (usługi ukryte .onion)"]
     end
 
-    AGH -->|DNS loopback 5336| DoHBridge
+    AGH -->|Pętla DNS 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
     AGH -->|Zapytania .onion| OnionDNS
-    TorProxy -->|Szyfrowany tunel 3 skoków| Resolvers
+    TorProxy -->|Zaszyfrowany tunel 3 przeskoków| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -167,4 +167,4 @@ fizycznym interfejsie LAN przez **Npcap** (`LoopbackSupport=1`), bez konfliktu z
   (`127.0.0.1:9050`).
 - **Sprawdzanie i wycofanie**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` oraz
   `revert_snort.ps1` (szczegóły w
-  [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+  [SNORT_WINDOWS_INTEGRATION.pl.md](../SNORT_WINDOWS_INTEGRATION.pl.md)).

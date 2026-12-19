@@ -4,6 +4,13 @@
 
 > **Status:** Verified and operational integration in passive IDS mode on Windows 11 Pro without interfering with AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`), or GoodbyeDPI (`WinDivert64.sys`).
 
+> **Snort dedicated repository and release:** [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress) (release `v1.0.0`, package `snort-fortress-v1.0.0.zip`). Its installer `INSTALAR_SNORT.cmd` works in two automatically detected modes:
+>
+> - **Standalone (Snort only):** does not require AdGuard Home, Tor or GoodbyeDPI; direct HTTPS ntfy notifications and 23 checks (`verify_snort.ps1 -Standalone`).
+> - **Joint (with The Fortress):** ntfy through Tor with direct HTTPS fallback, persistent fail-closed queue in `C:\Snort\state\notify-queue.json`, watchdog/manifest backup in `C:\AdGuardHome\backup-pre-snort` and 28 checks.
+>
+> The project pins AdGuard Home `v1.0.2` in the installer and Docker profile; Snort rules since 2.2.7 cover `224.0.0.0/4` as local multicast.
+
 ---
 
 ## 1. Deployed Versions and Components
@@ -79,8 +86,8 @@ Relevant output from `snort -W` (requires `C:\Windows\System32\Npcap` and `C:\Sn
 
 | Role | Typical Interface | NPF Path | Purpose |
 | :---: | :--- | :--- | :--- |
-| **Primary** | Active physical adapter (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **`SnortIDS` service**: `<SUBRED_LAN>` subnet, outbound traffic, DNS/DoT leaks, LAN discovery |
-| **Optional** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **On-demand**: `127.0.0.1` traffic (AdGuard `127.0.0.1:53`, Tor `9050`, local tests against `<IP_LOCAL>`) |
+| **Primary**| Active physical adapter (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` |**`SnortIDS` service**: `<SUBRED_LAN>` subnet, outbound traffic, DNS/DoT leaks, LAN discovery |
+| **Optional**| `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` |**On-demand**: `127.0.0.1` traffic (AdGuard `127.0.0.1:53`, Tor `9050`, local tests against `<IP_LOCAL>`) |
 
 ### Technical notes and documented limitations
 
@@ -94,7 +101,9 @@ Relevant output from `snort -W` (requires `C:\Windows\System32\Npcap` and `C:\Sn
    Pop-Location
    ```
 
-4. **Promiscuous mode on Wi-Fi (802.11 Managed Mode):** With Npcap on Wi-Fi (`Dot11Support=0`), Snort passively captures real third-party **multicast/broadcast/Layer-2** traffic on the LAN (verified via third-party IPv4/IPv6 mDNS frames to `224.0.0.251:5353` / `ff02::fb:5353`). Under 802.11 infrastructure mode without Monitor Mode or wired Ethernet, Wi-Fi firmware drops unicast traffic addressed solely to other LAN MACs.
+5. **Local multicast in `HOME_NET` (2.2.7):** `HOME_NET` includes `224.0.0.0/4` in addition to the LAN and `127.0.0.1/32`, so LAN SSDP/UPnP and mDNS do not match `!$HOME_NET` and stop raising "towards Internet" alerts (rule `1000100`); suspicious multicast remains covered by specific rules. Ports `1900`, `21`, `23`, `445` and `5900` have explicit rules.
+
+4. **Promiscuous mode on Wi-Fi (802.11 Managed Mode):**With Npcap on Wi-Fi (`Dot11Support=0`), Snort passively captures real third-party**multicast/broadcast/Layer-2** traffic on the LAN (verified via third-party IPv4/IPv6 mDNS frames to `224.0.0.251:5353` / `ff02::fb:5353`). Under 802.11 infrastructure mode without Monitor Mode or wired Ethernet, Wi-Fi firmware drops unicast traffic addressed solely to other LAN MACs.
 5. **Interaction with Windows Firewall (WFP) and AdGuard Home:**
    - `AdGuard_Block_Outbound_DNS_UDP/TCP` rules block outbound DNS at the WFP layer before reaching Npcap's LWF driver; Snort serves as a second detection layer if the firewall is ever disabled or bypassed.
    - AdGuard Home blocks configured domains by returning `0.0.0.0` at DNS (`127.0.0.1:53`); if a client attempts direct HTTP/HTTPS connections by IP with a monitored `Host` header or SNI, Snort still detects it even with `GoodbyeDPI` active.
@@ -131,9 +140,9 @@ Relevant output from `snort -W` (requires `C:\Windows\System32\Npcap` and `C:\Sn
 | 3f | Local discovery & WPAD | **PASS** | `SID 1000060` (passive LAN mDNS), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070`, and `SID 1000071` (WPAD UDP/TCP) logged in `alert.ids` |
 | 4 | Promiscuous mode / third-party LAN traffic | **PASS (802.11 limit)** | Third-party IPv4/IPv6 mDNS multicast frames captured passively; 802.11 third-party unicast limited by Wi-Fi firmware without Monitor Mode |
 | 5 | `C:\Snort\log\alert.ids` & rotation | **PASS** | `alert.ids` active and growing during tests; `snort-logrotate.ps1` (`ExitCode: 0`) and zip archive `C:\Snort\log\archive\alert-*.ids.zip` verified |
-| 6 | Persistent Windows service & Watchdog | **PASS** | `SnortIDS` (`Automatic`, `Running`); after `Stop-Service SnortIDS -Force`, `watchdog.ps1` recovered it in **4 s** and logged `SNORT_RESTART`; `integrity-check.ps1 -Verify` OK (`49` files) |
+| 6 | Persistent Windows service & Watchdog | **PASS**| `SnortIDS` (`Automatic`, `Running`); after `Stop-Service SnortIDS -Force`, `watchdog.ps1` recovered it in**4 s** and logged `SNORT_RESTART`; `integrity-check.ps1 -Verify` OK (`49` files) |
 | 7 | Secure push notifications (`ntfy`) | **PASS** | Manual test (`snort-notify.ps1 -Test`) and real alerts delivered via `tor-socks5` (with direct HTTPS fallback); burst-capped at 6 sends/`15 s` and `20 s`/`60 s` per SID; internal IPs sanitized (`LAN(.xxx)`, `LAN-IPv6`) |
-| 8 | Coexistence with The Fortress & latency | **PASS** | `test_fortress.ps1` **28/28 OK** and `verify_snort.ps1` **28/28 OK**; `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running`; local DNS `40 ms` (uncached) / `1 ms` (cached); Tor exit `223 ms` |
+| 8 | Coexistence with The Fortress & latency | **PASS**| `test_fortress.ps1`**28/28 OK**and `verify_snort.ps1`**28/28 OK**; `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running`; local DNS `40 ms` (uncached) / `1 ms` (cached); Tor exit `223 ms` |
 
 ---
 
@@ -163,7 +172,37 @@ The high-entropy random topic (`fortress-snort-<32 hex>`) is encrypted using **D
 
 ---
 
-## 8. Full Rollback
+## 8. Snort Manager (`GESTOR_SNORT.cmd` / `snort-manager.ps1`)
+
+Console menu program to operate Snort without remembering commands. The `GESTOR_SNORT.cmd` launcher requests elevation (UAC) and opens `snort-manager.ps1`. It also supports direct mode for automation:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 1
+powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 2 -Lineas 30
+powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 3 -Sid 1000090
+powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
+```
+
+| Option | Function | Detail |
+| :---: | :--- | :--- |
+| 1 | General status | Services, `snort.exe` process (PID, uptime, CPU, memory), `alert.ids`, 24 h alerts, tasks, watchdog, notifications, rotation and configuration |
+| 2 | Alerts | Summary by SID (top 15) and latest N alerts with time, SID, protocol and source -> destination; `-Sid` and `-Lineas` filters |
+| 3 | Rules and filters | All 55 rules (SID, revision, protocol, message), the 41 `event_filter` entries and lookup of a rule by SID |
+| 4 | Configuration | Network variables, `checksum_mode`, `logdir`, `detection`, includes, 17 preprocessors, service and key files |
+| 5 | Verification | Runs `verify_snort.ps1` (full, without ntfy, without Loopback or with `-TestRecovery`) |
+| 6 | Service | View status, start, stop or restart `SnortIDS` |
+| 7 | Rotation | Status of `alert.ids`, files in `log\archive` and captures `snort.log.*`; runs `snort-logrotate.ps1 -Force` |
+| 8 | Notifications | Watcher status, latest log lines, test push, view topic or rotate topic |
+| 9 | Integrity | `integrity-check.ps1 -Verify` and/or `test_fortress.ps1` |
+| 10 | Report | Generates `C:\Snort\log\informe-snort-<date>.txt` with status, alerts, rules, filters, configuration, tasks and notifications |
+| 11 | Tasks | `Snort_*` and `AdGuardHome_Fortress_*` tasks with status, last run, result and next run |
+| 12 | Help | Detailed guide to options, files, rules, filters and troubleshooting |
+
+> The manager only reads status and alerts in informative options. Options 5–10 run real actions (verification, service, rotation, ntfy push, integrity and report). If you repeat verification within 5 minutes, the `event_filter` entries can return WARNINGS.
+
+---
+
+## 9. Full Rollback
 
 To cleanly remove the Snort integration (services, scheduled tasks, watcher process, added `PATH` entries, `C:\Snort` folder, and restore original `watchdog.ps1` + `fortress.manifest.json`) without touching `AdGuardHome`, `tor`, `GoodbyeDPI`, `WinDivert`, or `Npcap`:
 

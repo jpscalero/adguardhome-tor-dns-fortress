@@ -4,7 +4,7 @@
 
 Todas as alterações notáveis deste projeto serão documentadas neste arquivo.
 
-O formato é baseado em [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0/), e este projeto adere à versão semântica [](https://semver.org/spec/v2.0.0.html).
+O formato é baseado em [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0/), e este projeto adere à versão semântica [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.2.10] - 2026-12-18
 
@@ -30,7 +30,7 @@ O formato é baseado em [Keep to Changelog](https://keepachangelog.com/es-ES/1.0
 - **Estabilidade (`scripts/failsafe-dns.ps1`)**: DNS UDP real com `TimeoutMs=6500` (maior que `upstream_timeout`), várias rodadas com `ProbeAttempts` / `ProbeDelaySeconds` e verificação de serviço extra e SOCKS 9050 antes de abrir regras anti-escape.
 - **Snort unificado**: `1000103` (`dsize:>512`) e `1000110` - `1000112` (`pcre` regras ligadas à extensão real) `snort-logrotate.ps1` purga login NSSM (conserva 10) e quebrado `snort-notify.log` mutex `Global\FortressSnortService` entre `watchdog.ps1` e `snort-health.ps1` `setup-snort.ps1` registos `Snort_Health` e `AdminOnly=1` em Npcap `extras/snort/*` são `scripts/` embalagens `verify_snort.ps1` e `snort-manager.ps1` alinhado com `jpscalero/snort-fortress` v1.1.0.
 - **CI e PSSA**: Universal BOM UTF-8, `PSAvoidUsingPlainTextForPassword` / `PSAvoidAssignmentToAutomaticVariable` / `PSPossibleIncorrectComparisonWithNull` / `PSReviewUnusedParameter` em 0, `tools/check-version.py`, `tools/check-links.py` e `tools/check-i18n.py` integrado.
-- Documentação ****: Links reagidos (`ROADMAP`, `LIMITS`), versão consistente 2.2.9 e **cobrem 12 idiomas** nas 21 famílias documentais e no Wiki.
+- **Documentação:**Links reagidos (`ROADMAP`, `LIMITS`), versão consistente 2.2.9 e**cobrem 12 idiomas** nas 21 famílias documentais e no Wiki.
 
 ## [2.2.8] - 2026-12-18
 
@@ -40,13 +40,13 @@ O formato é baseado em [Keep to Changelog](https://keepachangelog.com/es-ES/1.0
 
 ### Verificar
 
-- **Equipamento real (2026-12-18)**: com script alto, `test_fortress.ps1` **28 / 28** e `integrity-check.ps1 -Verify` **49 arquivos inalterados** `integrity-check.ps1 -Create` regeneraram `fortress.manifest.json` e `config\baseline` após a implantação `C:\AdGuardHome\test_fortress.ps1`. CI e CodeQL verde em `main` (`e3487c3`).
+- **Equipamento real (2026-12-18)**: com script alto, `test_fortress.ps1`**28 / 28**e `integrity-check.ps1 -Verify`**49 arquivos inalterados** `integrity-check.ps1 -Create` regeneraram `fortress.manifest.json` e `config\baseline` após a implantação `C:\AdGuardHome\test_fortress.ps1`. CI e CodeQL verde em `main` (`e3487c3`).
 
 ## [2.2.7] - 2026-12-18
 
 ### Adicionado
 
--  **23 novas regras locais (`SID 1000090` – `1000112` Rev (1)**: Força bruta SSH (`1000090`) e PDR (`1000091`), varredura de portas comuns (`1000092`), SYN (`1000093`) e Inundações ICMP (`1000094`) contra a máquina protegida, acesso remoto de fora da LAN (`1000095`); Despesas com a Internet por Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP / UPnP (`1000100`) e VNC (`1000104`); porta traseira / saída C2 (`1000101`) e entradas (`1000102`); alta (`1000103`); usuários `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) e `Go-http-client` (`1000109`); downloads `.exe` (`1000110`), `.ps1` (`1000111`) e `.bat` (`1000112`) por HTTP. Total: **55 regras** em `config/local.rules` e `extras/snort/local.rules`.
+-  **23 novas regras locais (`SID 1000090` – `1000112` Rev (1)**: Força bruta SSH (`1000090`) e PDR (`1000091`), varredura de portas comuns (`1000092`), SYN (`1000093`) e Inundações ICMP (`1000094`) contra a máquina protegida, acesso remoto de fora da LAN (`1000095`); Despesas com a Internet por Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP / UPnP (`1000100`) e VNC (`1000104`); porta traseira / saída C2 (`1000101`) e entradas (`1000102`); alta (`1000103`); usuários `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) e `Go-http-client` (`1000109`); downloads `.exe` (`1000110`), `.ps1` (`1000111`) e `.bat` (`1000112`) por HTTP. Total:**55 regras** em `config/local.rules` e `extras/snort/local.rules`.
 - **Snort IDS Manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: programa de console com 12 opções (status, alertas, regras e busca por SID, configuração, verificação, serviço, rotação, notificações ntfy, integridade, relatório completo, tarefas e ajuda detalhada) e `-Opcion N` diretamente com `-Lineas`, `-Sid` e `-VerifyArgs`.
 - Filtros anti- ruído **para novas regras**: `extras/snort/threshold.append` e `C:\Snort\etc\threshold.conf` limitam cada novo DAI por fonte (60 g para `1000090` - `1000095`, 120 g para `1000096` - `1000112`).
 - **Multicast local em `HOME_NET`**: `config/snort.conf.template` usa `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]` para que o SSDP / UPnP da LAN não coincida com `!$HOME_NET` e não marque a regra `1000100`.
@@ -57,7 +57,7 @@ O formato é baseado em [Keep to Changelog](https://keepachangelog.com/es-ES/1.0
 
 ### Verificar
 
-- **Snort 2.9.20 em produção (2026-12-18)**: `snort -T` OK com **55 regras**; `SnortIDS` `Running` e reportado tiroteio real de `1000090` (força bruta SSH em Loopback), `1000101` (porto 4444), `1000105` (cacho de agente do utilizador) e `1000110` (download) `.exe`); SSDP local não gera mais alertas `1000100`; `verify_snort.ps1` **28 / 28 OK** e gerente diretamente testado (opções 1-4, 10-12) e com menu interativo.
+- **Snort 2.9.20 em produção (2026-12-18)**: `snort -T` OK com**55 regras**; `SnortIDS` `Running` e reportado tiroteio real de `1000090` (força bruta SSH em Loopback), `1000101` (porto 4444), `1000105` (cacho de agente do utilizador) e `1000110` (download) `.exe`); SSDP local não gera mais alertas `1000100`; `verify_snort.ps1`**28 / 28 OK** e gerente diretamente testado (opções 1-4, 10-12) e com menu interativo.
 
 ## [2.2.6] - 2026-12-18
 
@@ -68,18 +68,18 @@ O formato é baseado em [Keep to Changelog](https://keepachangelog.com/es-ES/1.0
 
 ### Verificar
 
-- **Snort 2.9.20 produção (2026-12-18)**: `SnortIDS` (`Automatic`, `Running`), `snort.exe` ativado, `alert.ids` crescendo, `Snort_Health`, `Snort_LogRotate` e `Snort_Notify_Watcher` tarefas corretas, `integrity-check.ps1 -Verify` OK (49 arquivos) e `verify_snort.ps1` **28 / 28 OK**. As permissões herdadas do `C:\Snort\snort-notify.ps1` foram restauradas (apenas o `SERVICIO LOCAL` permitido e o teste manual bloqueado).
+- **Snort 2.9.20 produção (2026-12-18)**: `SnortIDS` (`Automatic`, `Running`), `snort.exe` ativado, `alert.ids` crescendo, `Snort_Health`, `Snort_LogRotate` e `Snort_Notify_Watcher` tarefas corretas, `integrity-check.ps1 -Verify` OK (49 arquivos) e `verify_snort.ps1`**28 / 28 OK**. As permissões herdadas do `C:\Snort\snort-notify.ps1` foram restauradas (apenas o `SERVICIO LOCAL` autorizado e o teste manual barrado).
 
 ## [2.2.5] - 2026-12-18
 
 ### Corrigido
 
-- **Failsafe DNS com sonda de resolução real (`scripts/failsafe-dns.ps1`)**: além de verificar se o AdGuard Home abre a porta 53 (TCP), faz uma consulta DNS real (UDP 53 para `127.0.0.1`) de nomes conhecidos. Se o AdGuard responder, mas não resolver (DoH / Tor bridge), mude para o modo de emergência **** (DNS público `1.1.1.1` / `1.0.0.1` e regras anti-leaking) para evitar deixar o equipamento sem a Internet. mais uma vez, restaure apenas o modo fortaleza (`127.0.0.1` + regras). Antes, uma queda de Tor com AdGuard vivo deixou o DNS sem resposta e o computador sem Internet sem emergência ativada.
+- **Failsafe DNS com sonda de resolução real (`scripts/failsafe-dns.ps1`)**: além de verificar se o AdGuard Home abre a porta 53 (TCP), faz uma consulta DNS real (UDP 53 para `127.0.0.1`) de nomes conhecidos. Se o AdGuard responder, mas não resolver (DoH / Tor bridge), mude para o modo de emergência  (DNS público `1.1.1.1` / `1.0.0.1` e regras anti-leaking) para evitar deixar o equipamento sem a Internet. mais uma vez, restaure apenas o modo fortaleza (`127.0.0.1` + regras). Antes, uma queda de Tor com AdGuard vivo deixou o DNS sem resposta e o computador sem Internet sem emergência ativada.
 - **Reiniciation of Tor by Failed Output (`scripts/watchdog.ps1`)**: se uma auditoria de ponta a ponta detectar a saída de Tor em 2 auditorias consecutivas (embora a porta SOCKS5 9050 permaneça aberta), reinicie o serviço `tor` com uma espera de 5 minutos entre o reinício. Uma vez que foi reiniciado apenas se a porta 9050 foi fechada.
 
 ### Verificar
 
-- **Equipamento real (2026-12-18)**: `scripts/test_fortress.ps1` Suite da **28 / 28**. Os scripts redeployed que seguiram versões anteriores (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) foram atualizados, o SHA-256 com `integrity-check.ps1 -Create` (49 arquivos) foi regenerado e `data\adguard-home.sha256` foi atualizado para o binário assinado AdGuard Home v1.0.2. DNS, HTTPS, Tor, DoH bridge e watchdog testados em operação.
+- **Equipamento real (2026-12-18)**: `scripts/test_fortress.ps1` Suite da**28 / 28**. Os scripts redeployed que seguiram versões anteriores (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) foram atualizados, o SHA-256 com `integrity-check.ps1 -Create` (49 arquivos) foi regenerado e `data\adguard-home.sha256` foi atualizado para o binário assinado AdGuard Home v1.0.2. DNS, HTTPS, Tor, DoH bridge e watchdog testados em operação.
 
 ## [2.2.4] - 2026-12-14
 
@@ -97,7 +97,7 @@ com `/control/install/configure` e mantém as credenciais em
 `C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
 - **`scripts/instalar-todo.ps1`**: executar todos os 8 passos e escrever
 `instalar-todo.log`.
-- **`scripts/instalar-snort-opcional.ps1`** e **`extras\snort\`**: integrar
+- **`scripts/instalar-snort-opcional.ps1`**e**`extras\snort\`**: integrar
 Snort só se já estiver instalado. Se faltar, mostram o guia e não falham.
 - **`LEEME-PRIMERO.txt`**: 4 passo breve dentro pacote.
 
@@ -155,7 +155,7 @@ Snort só se já estiver instalado. Se faltar, mostram o guia e não falham.
 
 -  **Novo Roteiro Unificado para `5.0.0` (`docs/ROADMAP-5.0.0.md`, `docs/ROADMAP-5.0.0.en.md`)**: substitui e remove antigos `docs/ROADMAP*.md` e `docs/ROADMAP-3.0.0*.md`, reforço de todas as etapas e critérios de saída (`2.3.0` → `2.4.0` → `3.0.0` → `3.5.0` → `4.0.0` → `5.0.0`).
 
-## [2.0.0] - 2026-12-01
+## [2.2.0] - 2026-12-01
 
 ### Adicionado
 
@@ -195,7 +195,7 @@ Sereia Valtifier JavaScript e Auto Diagrama em IC.
 - **Suite aumentada para 28 verificações (`scripts/test_fortress.ps1`)**: adiciona
 verificar 28 (regras `ControlPort` autenticadas + regras `DOQ_853` / `DOH_IPs`).
 
-## [2.0.0] - 2026-12-01
+## [2.1.0] - 2026-12-01
 
 ### Adicionado
 
@@ -310,7 +310,7 @@ Servidor de DNS O analisador deixa os alertas em
 - **Analyzer (`scripts/fortress-analyzer.ps1`)**: remove parâmetro
 `-NoEmail` e todas as dependências do canal de e- mail. Reparações, status
 e os eventos não mudam.
-- Versão do pacote ****: `2.0.6`.
+- **Versão do pacote:** `2.0.6`.
 
 ## [2.0.5] - 2026-11-30
 
@@ -337,7 +337,7 @@ Nem a validação do AdGuard de uma ponte legada quebrada será bloqueada.
 - Teste **`AdGuardHome_Fortress_Analyzer`**: registo a cada minuto na S4U,
 escondido com uma instância única e um limite de cinco minutos. Está eliminado em...
 Desinstalar.
-- Versão do pacote ****: `2.0.5`.
+- **Versão do pacote:** `2.0.5`.
 
 ### Corrigido
 
@@ -386,7 +386,7 @@ Todas as reformas da `repair-system.ps1` que tenham falhado / warn saem 1 se o D
 como sistema, porque `permcheck` do AdGuard remove o sistema de ACL.
 - **`repair-system.ps1`** só altera o sistema DNS com `-SetSystemDns`
 Antes colocá-lo em `127.0.0.1` em cada corrida.
-- **** cópias do instalador `fortress-health.ps1`, `fortress-doctor.ps1`,
+-  **cópias** do instalador `fortress-health.ps1`, `fortress-doctor.ps1`,
 `dns-probe.js` e `set-adguard-upstreams.js`, e registrar o relógio com
 Conta corrente.
 - O teste **17** devolve o WRNA se o DNS for automático: É a activação.
@@ -412,7 +412,7 @@ Desactivar sem um plano alternativo.
 - O teste controlado de DHCP confirmou que o roteador `192.168.0.1` rejeita
 DNS mesmo com um status de usuário de firewall aberto aprovado
 `127.0.0.1` final.
-- Versão do pacote ****: `2.0.4`.
+- **Versão do pacote:** `2.0.4`.
 - Suíte Final: **23 / 23**. Publicado no ramo `main` de
 `github.com/jpscalero/adguardhome-tor-dns-fortress` com
 2.0.4. Nenhuma tag foi criada ou liberada automaticamente.
@@ -448,16 +448,16 @@ O AdGuard não tem conexões diretas estabelecidas em 53/443/853.
 
 ### Alterado
 
-- **** instalador: novo modificador `-SkipNetworkHardening` Endurecimento
+- **instalador:** novo modificador `-SkipNetworkHardening` Endurecimento
 A rede é aplicada após a privacidade do navegador. O perfil DNS por
 defeito passa para `tor` e registra tarefa `AdGuardHome_Fortress_DoHBridge`
 com repetição a cada 5 minutos. `-SkipUnbound` atualmente omite apenas Unbound, não a
 Perfil do DNS.
-- **** Desinstalador: revere aperto de rede e apagar seu status com
+- **Desinstalador:** revere aperto de rede e apagar seu status com
 `-RemoveData`.
 - **Test Suite**: de 21 a 23 controlos (22 rede local, 23
 DoH / Ponte Tor e fugas directas).
-- Versão do pacote ****: `2.0.3`.
+- **Versão do pacote:** `2.0.3`.
 
 ### Corrigido
 
@@ -522,12 +522,12 @@ um ZIP incompleto nunca mais será publicado.
 - **Liberação (`release.yml`)**: `workflow_dispatch` requer uma etiqueta `vX.Y.Z`
 um existente, faz check out exato, rejeita branches, calcula o título
 `# Fortaleza DNS <tag>` e verifica o conteúdo ZIP antes de publicar.
-- **** instalador: novo `-Profile`, `-SkipUnbound` modificadores,
+- **instalador:** novo `-Profile`, `-SkipUnbound` modificadores,
 `-SkipProtection` e `-SkipBrowserPrivacy` O cão de guarda está registado com
 Aposentadoria e o guardião vai com a exibição.
-- **** Desinstalador: Revere proteção, privacidade do navegador e Unbound, e
+- **Desinstalador:** Revere proteção, privacidade do navegador e Unbound, e
 remove novas regras de entrada.
-- Versão do pacote ****: `2.0.2`.
+- **Versão do pacote:** `2.0.2`.
 
 ### Corrigido
 
@@ -607,7 +607,7 @@ restaurar essa cópia ou remover apenas `DNSOverHTTPS` sem excluir outras polít
 - **Services (`instalar-servicios.ps1`)**: AdGuard Home instala a partir da sua
 pasta própria e script já não falha se Tor, AdGuard ou GoodbyeDPI foram
 e pode ser repetido com certeza.
-- Documentação ****: A saída do modelo de Readme reflete 16
+- **Documentação:** A saída do modelo de Readme reflete 16
 controlos reais, a descrição dos resolvedores coincide com
 modelo e aviso da isca são documentados como `AVISO`, e não como `FAILED`.
 
@@ -655,7 +655,7 @@ caligrafia local e heurísticas com `node --test`.
 - **CI real**: Fluxo de trabalho PowerShell (sintaxe + PSScriptAnalyzer), Nó
 (sintaxe + testes), invariantes de configuração, gitleaks, actionlint e
 Markdownlint. Lançamento automático por tag com `SHA256SUMS`.
-- Modelos ****: problemas de bug e atualização, modelo PR, `CODEOWNERS`,
+- **Modelos:** problemas de bug e atualização, modelo PR, `CODEOWNERS`,
 `dependabot.yml`, terceiros `NOTICE` e `docs/LIMITS.md`.
 - **Perfil Docker / Linux** em `docker/` (AdGuard Home + Tor) e `docs/LINUX.md`.
 

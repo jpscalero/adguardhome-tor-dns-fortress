@@ -2,6 +2,8 @@
 
 [English](TROUBLESHOOTING.en.md) · [Español](TROUBLESHOOTING.md) · [Français](TROUBLESHOOTING.fr.md) · [Deutsch](TROUBLESHOOTING.de.md) · [Português](TROUBLESHOOTING.pt.md) · [Italiano](TROUBLESHOOTING.it.md) · [Polski](TROUBLESHOOTING.pl.md) · [Русский](TROUBLESHOOTING.ru.md) · [中文](TROUBLESHOOTING.zh.md) · [العربية](TROUBLESHOOTING.ar.md) · [Ελληνικά](TROUBLESHOOTING.el.md) · [Svenska](TROUBLESHOOTING.sv.md)
 
+> 本指南涵盖 1.0.0 至 2.0.0 及后续版本。
+
 ## 安装后没有互联网
 
 1. 请检查access-date=中的日期值 (帮助) AdGuard回应:
@@ -252,8 +254,8 @@ Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 
 Snort在被动式IDS中工作,**不使用**屏蔽网页. 如果浏览器显示`ERR_ADDRESS_INVALID`,则AdGuard Home正在响应`0.0.0.0`,因为服务出现在`filtering.blocked_services.ids`或一个`C:\AdGuardHome\AdGuardHome.yaml`阻断规则中.
 
-1. 请检查web 面板上设置什么规则(`http://127.0.0.1:3000` - > *过滤器 - >* 或 ** 咨询记录)。
-2. 从**闭塞服务中撤回相应的服务,并清理Windows DNS缓存(`Clear-DnsClientCache`),再用`Ctrl+F5`重新装入.
+1. 请检查web 面板上设置什么规则(`http://127.0.0.1:3000` - > *过滤器 - >* 或  咨询记录)。
+2. 从闭塞服务中撤回相应的服务,并清理Windows DNS缓存(`Clear-DnsClientCache`),再用`Ctrl+F5`重新装入.
 
 ## `snort.exe -V` 或 `SnortIDS` 与 DLs x86 或 `Npcap` 失败
 
@@ -269,11 +271,11 @@ Snort在被动式IDS中工作,**不使用**屏蔽网页. 如果浏览器显示`E
 
 ```mermaid
 flowchart TD
-    Red["🏫 Red Universitaria / VPN"] --> Gate{"¿Portal cautivo o bloqueo Tor/53?"}
-    Gate -->|"Portal cautivo / Sin internet previo"| Fail1["⚠️ Failsafe ve 127.0.0.1:53 TCP vivo<br/>No pasa a EMERGENCIA; Firewall bloquea :53 DHCP"]
-    Gate -->|"Firewall NGFW bloquea Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloqueados<br/>Puente 5336 devuelve SERVFAIL"]
-    Gate -->|"VPN Split-DNS o Kill-Switch activa"| Fail3["⚠️ failsafe/analyzer fuerzan 127.0.0.1 en NIC VPN<br/>Bloqueo :53/NRPT rompe intranet o Kill-Switch"]
-    Gate -->|"Filtro HaGeZi + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 bloquea host VPN o WinDivert<br/>fragmenta paquetes con MTU bajo"]
+    Red["🏫 大学网络 / VPN"] --> Gate{"强制门户还是 Tor/53 被封锁？"}
+    Gate -->|"强制门户 / 之前无法上网"| Fail1["⚠️ Failsafe 发现 127.0.0.1:53 TCP 存活<br/>不进入 EMERGENCY；防火墙封锁 :53 DHCP"]
+    Gate -->|"NGFW 防火墙封锁 Tor 或 UDP :53"| Fail2["⚠️ Tor 9050 或 Unbound 5335 被封锁<br/>桥接 5336 返回 SERVFAIL"]
+    Gate -->|"Split-DNS VPN 或终止开关启用"| Fail3["⚠️ failsafe/analyzer 在 VPN 网卡上强制 127.0.0.1<br/>:53/NRPT 封锁导致内网或终止开关中断"]
+    Gate -->|"HaGeZi 过滤 + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 封锁 VPN 主机，或 WinDivert 在低 MTU 下分片数据包"]
 ```
 
 ### 设想1: 在大学/中心只使用堡垒的 DNS 网络剪切
@@ -287,7 +289,7 @@ flowchart TD
 2. **大学防火墙 阻断直接节点或公共** Tor DoH:
    - 许多校园使用NFW / IPS防火墙屏蔽Tor的TLS端口或打印(`9001`,`9030`,Tor目录),并屏蔽DoH公共图片.
    - 症状: Windows 表示访问有限或 *无* 因特网接入 `127.0.0.1:53` 倾听,但非蛋糕性咨询到期(`upstream_timeout: 5s` 时间 `AdGuardHome.yaml` 过期甚至于 `12s` 从 `doh-tor-bridge.js` (原始内容存档于2018-09-25). Bridge).
-   - 解决方案: 激活 **桥梁(`snowflake` 或 `obfs4`)** 与 `scripts\tor-bridges.ps1` 并使用配置文件 **`censorship`** (`upstream_timeout: 10s`).
+   - 解决方案: 激活 **桥梁(`snowflake` 或 `obfs4`)**与 `scripts\tor-bridges.ps1` 并使用配置文件**`censorship`** (`upstream_timeout: 10s`).
 3. **检查 TLS(机构代理MITM)或 WPAD /常设咨询委员会**:
    - `doh-tor-bridge.js`与服务器TLS证书DoH远程(`dns.quad9.net`,`cloudflare-dns.com`)在SOCKS5上由DoH a固定图片严格有效. 如果中心用自己的证书强制一个HTTPS代理,然后离开或干扰没有功能的Tor桥的SSL,则TLS连接失败.
    - 另外,`scripts/harden-network-protocols.ps1`设定了`AutoDetect = 0`和`DisableWpad = 1`: 如果中心要求WPAD / PAC 自动发现器将 HTTP / HTTPS 输出给浏览器,即使DNS响应,网页导航也会被屏蔽.
@@ -298,7 +300,7 @@ flowchart TD
 
 ### 设想2: 使用 VPN + 堡垒 DNS 的网络剪切
 
-当激活 a **虚拟网络** (大学为 *Cisco AnyConnect 游戏*, *Palo Alto 全球保护组织*, *堡垒*, *打开VPN*, *线导* 或商业 *穆尔瓦德*, *PrononVPN 计划*, *缩放* 页:1 **堡垒** 它们会碰撞 **7个机制同时进行** 并切断中心的内联网和互联网:
+当激活 a **虚拟网络** (大学为 *Cisco AnyConnect 游戏*, *Palo Alto 全球保护组织*, *堡垒*, *打开VPN*, *线导* 或商业 *穆尔瓦德*, *PrononVPN 计划*, *缩放* 劫持**堡垒**并与**7个机制同时进行** 并切断中心的内联网和互联网:
 
 1. **VPN 虚拟适配器劫持 `failsafe-dns.ps1` 和 `fortress-analyzer.ps1`**:
    - 两者 `Get-TargetAdapters` (`failsafe-dns.ps1` 作为 `Get-FortressAdapters` (`fortress-analyzer.ps1`)列出所有适配器(`Get-NetAdapter -IncludeHidden`)带有IP且无名称 `*Loopback*`,怎样 **包括 VPN 虚拟卡** (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
@@ -364,7 +366,7 @@ curl.exe --socks5-hostname 127.0.0.1:9050 -I --max-time 12 https://check.torproj
 
 #### 备选案文B: 清洁时间(封顶门户,WPAD)
 
-> 重要 **:** 跑还不够 `failsafe-dns.ps1 -Restore`,因为 `AdGuardHome_Fortress_Analyzer` (1分钟), `AdGuardHome_Fortress_Failsafe` (2分钟), `AdGuardHome_Fortress_Watchdog` (5分钟)和 `AdGuardHome_Fortress_Guard` (10分钟)任务将恢复 `127.0.0.1` 和防火墙在几分钟后自动规则。
+> **重要:** 跑还不够 `failsafe-dns.ps1 -Restore`,因为 `AdGuardHome_Fortress_Analyzer` (1分钟), `AdGuardHome_Fortress_Failsafe` (2分钟), `AdGuardHome_Fortress_Watchdog` (5分钟)和 `AdGuardHome_Fortress_Guard` (10分钟)任务将恢复 `127.0.0.1` 和防火墙在几分钟后自动规则。
 
 **1. 联合国 借出堡垒来认证被扣押的门户或使用不兼容的公司VPN:**
 ```powershell
@@ -415,8 +417,8 @@ powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 
 | 法院事由 | 典型症状 | 诊断程度 | 决议 |
 |---|---|---|---|
-| **酒店/机场/列车专用门户** | Wi-Fi表示"连接无互联网",浏览器不打开HTTPS访问页面或网站. | `failsafe-dns.ps1`看到`127.0.0.1:53`活着,将UDP `:53`阻塞到路由器的DHCP上. | 从上一个科临时运行**选项B(Clean Template)**,以认证该门户,并在稍后重新激活. |
-| **Fold系统监视器(NTP / CMOS / 双启动)** | 几乎**所有**域失败(`SERVFAIL`),Tor即使物理网络有输出,也不完成靴子陷阱. | 检查时间与`Get-Date`和`w32tm /query /status`. Tor拒绝窗口外的共识,DNSSEC(`enable_dnssec: true`)无效有效的`RRSIG`签名. | 手动同步(S)`w32tm /resync /force` 或 Windows 时间调整)和重置 `tor` 和 `AdGuardHome`. |
+| **酒店/机场/列车专用门户**| Wi-Fi表示"连接无互联网",浏览器不打开HTTPS访问页面或网站. | `failsafe-dns.ps1`看到`127.0.0.1:53`活着,将UDP `:53`阻塞到路由器的DHCP上. | 从上一个科临时运行**选项B(Clean Template)**,以认证该门户,并在稍后重新激活. |
+| **Fold系统监视器(NTP / CMOS / 双启动)**| 几乎**所有**域失败(`SERVFAIL`),Tor即使物理网络有输出,也不完成靴子陷阱. | 检查时间与`Get-Date`和`w32tm /query /status`. Tor拒绝窗口外的共识,DNSSEC(`enable_dnssec: true`)无效有效的`RRSIG`签名. | 手动同步(S)`w32tm /resync /force` 或 Windows 时间调整)和重置 `tor` 和 `AdGuardHome`. |
 | **简介 `privacy`(Unbound `5335`)在ISP/路由器过滤 `:53`出局** | 路过时 `-Profile privacy` 所有导航同时丢失 。 `tor` 回来 | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` 退出时间: UDP/技术方案 `:53` 快捷键网络直接从 Unbound. | 回到 `tor` 简介: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart` (英语). |
 | **网络 IPv6 或 RDNSS `fec0:...` 与 `aaaa_disabled: true`** | 移动网络或双站校园只分配功能性的IPv6或其他DHCPv6服务器. | `Get-DnsClientServerAddress -AddressFamily IPv6`在`Get-NetRoute`显示操作员DNS或IPv4路径错误. | 在有实际本地和非操作IPv6堆栈的网络中,检查 `ClientUseIPv6` 时间 `torrc` 和 `aaaa_disabled` 时间 `AdGuardHome.yaml`,或暂停选项B。 |
 | **快速切换无线网络 ↔ 以太网/ USB 停靠点或** 休眠 | 恢复笔记本电脑或扣押以太网USB-C(`Ethernet 2`)适配器,万物给出30-90 s的超时或者不解. | `watchdog.ps1`只同步`bind_hosts`的`Wi-Fi`和`Ethernet`的逐字记录化名,以及Tor和`doh-tor-bridge.js`以前的TCP/TLS会话被挂起. | `Restart-Service tor -Force`,重置`AdGuardHome_Fortress_DoHBridge`,`Clear-DnsClientCache`和`brave://restart` / `chrome://restart`任务. |

@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md) · [Ελληνικά](README.el.md) · [Svenska](README.sv.md)
 
-قلب الحصن على Linux: **AdGuard Home + جسر DoH/HTTP2 + Tor**، مع إتاحة DNS واللوحة **من
+قلب الحصن على Linux: **AdGuard Home + جسر DoH/HTTP2 + Tor**، مع إتاحة DNS واللوحة**من
 `127.0.0.1` في المضيف فقط**.
 
 ## التشغيل
@@ -41,6 +41,8 @@ docker compose up -d --build
 
 لهذا يستخدم هذا الملف `docker/AdGuardHome.yaml` (مع `0.0.0.0` + `tor:9050`)
 و**ليس** `config/AdGuardHome.template.yaml`، فهو ملف Windows ويستمع على
+
+لذلك يستخدم هذا الملف التعريفي `docker/AdGuardHome.yaml` مع مشاركة مساحة أسماء الشبكة (`network_mode: "service:tor"`) مع `doh-bridge` (`127.0.0.1:5336` -> `127.0.0.1:9050`)، ما يضمن صفر تسريبات DNS خارج Tor و`fallback_dns: []`.
 loopback.
 
 ## الفروق مع تثبيت Windows

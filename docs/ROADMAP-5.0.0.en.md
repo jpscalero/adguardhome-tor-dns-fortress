@@ -2,17 +2,17 @@
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
-> **Governing principle:** no version ships by calendar date or cosmetics; each milestone advances only when **every** exit criterion has automated CI verification and real checks in `scripts/test_fortress.ps1`, without sacrificing stability or overstating guarantees documented in [docs/LIMITS.en.md](LIMITS.en.md).
+> **Governing principle:**no version ships by calendar date or cosmetics; each milestone advances only when**every** exit criterion has automated CI verification and real checks in `scripts/test_fortress.ps1`, without sacrificing stability or overstating guarantees documented in [docs/LIMITS.en.md](LIMITS.en.md).
 
 ## Current baseline (`2.2.4` in production)
 
 The current core already protects the DNS plane with verified guarantees:
 
-- **Hardened DNS pipeline (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, 1 h RAM-only `querylog`, 24 h `statistics`) wired to `doh-tor-bridge.js` (no static `User-Agent`, 128 B RFC 8467 EDNS0 Padding, RFC 1929 `IsolateSOCKSAuth` credential rotation, Quad9 primary + Cloudflare fallback) or to **own recursive Unbound** (`127.0.0.1:5335`, `private-address:` anti-rebinding, `deny-any: yes`, profile-aware firewall sync and Linux `--unbound-uid`).
+- **Hardened DNS pipeline (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, 1 h RAM-only `querylog`, 24 h `statistics`) wired to `doh-tor-bridge.js` (no static `User-Agent`, 128 B RFC 8467 EDNS0 Padding, RFC 1929 `IsolateSOCKSAuth` credential rotation, Quad9 primary + Cloudflare fallback) or to**own recursive Unbound** (`127.0.0.1:5335`, `private-address:` anti-rebinding, `deny-any: yes`, profile-aware firewall sync and Linux `--unbound-uid`).
 - **Protected control & secrets**: mandatory `CookieAuthentication 1` on Tor `ControlPort 9051` (`NumEntryGuards 1`, `MaxCircuitDirtiness 600`), Windows DPAPI `LocalMachine` encryption for `config/.env` (`protect-env-secrets.ps1`), outbound blocking for DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` and public DoH IPs on `443`, Chrome/Edge/Brave/Firefox anti-DoH & WebRTC policies, PATH-hijack-proof launchers, and hardened Docker containers (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **Privacy-preserving AI Sentinel & Decoy**: Gemini API calls tunneled through Tor SOCKS5 (`AI_USE_TOR=1`, fail-closed), HMAC-only domain cache (`data/checked_domains.json`), TTL-bounded quarantine (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), external filter list auditor (`audit-filter-lists.ps1`), and CSPRNG (`crypto.randomInt`) triangular-jitter decoy generator.
 - **Host IDS and frictionless deployment**: passive Snort 2.9.x Win64 (`2.2.3`, 27 rules, `SnortIDS` service, Tor-routed `ntfy` alerts, rotation and rollback) and one-double-click install (`2.2.4`, `INSTALAR-TODO.cmd`, official downloads and the AdGuard wizard through the API).
-- **Verified supply chain**: all GitHub Actions pinned by immutable commit SHA, SLSA Provenance cryptographic attestations on releases, **CodeQL** JS scanning, AST `[switch]` collision checker, Mermaid CI validator, and **28-check** suite.
+- **Verified supply chain**: all GitHub Actions pinned by immutable commit SHA, SLSA Provenance cryptographic attestations on releases,**CodeQL**JS scanning, AST `[switch]` collision checker, Mermaid CI validator, and**28-check** suite.
 
 ---
 
@@ -20,12 +20,12 @@ The current core already protects the DNS plane with verified guarantees:
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Current)"] --> V23["v2.3.0<br/>Windows Endpoint +<br/>Loopback Observability"]
-    V23 --> V24["v2.4.0<br/>Verified Supply Chain +<br/>Sandbox CI + Fuzzing"]
-    V24 --> V30["v3.0.0<br/>Linux systemd Parity +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>Multi-DoH Sharding +<br/>ODoH + Post-Quantum"]
-    V35 --> V40["v4.0.0<br/>WFP Kernel Killswitch +<br/>Tor Time + Anti-Forensics"]
-    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>Hyper-V Whonix Gateway"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Current)"] --> V23["v2.3.0<br/>Windows endpoint +<br/>loopback observability"]
+    V23 --> V24["v2.4.0<br/>SBOM + reproducible builds +<br/>CI sandbox + fuzzing"]
+    V24 --> V30["v3.0.0<br/>Linux systemd parity +<br/>AllSigned + HMAC"]
+    V30 --> V35["v3.5.0<br/>Multi-DoH sharding +<br/>ODoH + post-quantum"]
+    V35 --> V40["v4.0.0<br/>WFP kernel killswitch +<br/>Tor time + anti-forensics"]
+    V40 --> V50["v5.0.0<br/>Rust Arti + Vanguards +<br/>Hyper-V Whonix gateway"]
 ```
 
 ---
@@ -39,7 +39,7 @@ flowchart LR
 | **3.0.0** | Native Linux/Router parity & least privilege | `systemd` units, OpenWrt/VLAN gateway, `NT SERVICE` accounts, `AllSigned`, HMAC manifest |
 | **3.5.0** | Distributed DNS anonymity & post-quantum crypto | Multi-resolver sharding, ODoH RFC 9230, SPKI pinning, `X25519MLKEM768` |
 | **4.0.0** | Kernel-level killswitch (WFP) & full host anti-forensics | Kernel `default-deny` egress, Tor/NTS time sync, no `hiberfil.sys`/NCSI, MAC randomization |
-| **5.0.0** | Maximum autonomous compartmentalized fortress | **Arti** (Rust) + `vanguards`, Hyper-V Whonix-style Tor gateway VM, RAM-only amnesic mode, Linux eBPF, 100% local AI |
+| **5.0.0**| Maximum autonomous compartmentalized fortress |**Arti** (Rust) + `vanguards`, Hyper-V Whonix-style Tor gateway VM, RAM-only amnesic mode, Linux eBPF, 100% local AI |
 
 ---
 
@@ -57,7 +57,7 @@ Closes native Windows leaks around the DNS layer and exposes 100% local visibili
   - Static HTML+JSON dashboard and opt-in Prometheus loopback exporter (`METRICS_PORT` bound strictly to `127.0.0.1`).
 - [ ] **Pester test suite & installer idempotency**: automated CI tests for `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor`/`privacy`), `-DryRun`, and back-to-back `install_fortress.ps1` runs verifying zero duplicate tasks/rules.
 
-**Exit criteria (2.3.0):** SMHNR and proxy/hosts verified in `test_fortress.ps1` (**32/32**), `captive-portal.ps1` auto-rearm tested, dashboard/metrics bound solely to `127.0.0.1`, and Pester suite green on CI (`windows-latest`).
+**Exit criteria (2.3.0):**SMHNR and proxy/hosts verified in `test_fortress.ps1` (**32/32**), `captive-portal.ps1` auto-rearm tested, dashboard/metrics bound solely to `127.0.0.1`, and Pester suite green on CI (`windows-latest`).
 
 ---
 
@@ -65,7 +65,7 @@ Closes native Windows leaks around the DNS layer and exposes 100% local visibili
 
 Extends origin trust from third-party binaries through deterministic packaging and continuous adversarial fuzzing.
 
-- [ ] **Cryptographic binary bootstrapper (`scripts/bootstrap-binaries.ps1`)**: automated **Tor Project GPG signature** check (Tor Expert Bundle), **Node.js `SHASUMS256.txt.sig`** verification, and pinned signed digests for AdGuard Home, Unbound and GoodbyeDPI (fail-closed on any mismatch).
+- [ ] **Cryptographic binary bootstrapper (`scripts/bootstrap-binaries.ps1`)**: automated**Tor Project GPG signature**check (Tor Expert Bundle),**Node.js `SHASUMS256.txt.sig`** verification, and pinned signed digests for AdGuard Home, Unbound and GoodbyeDPI (fail-closed on any mismatch).
 - [ ] **CycloneDX SBOM + Deterministic Reproducible Builds**: emit `fortress-vX.Y.Z.sbom.json` in `release.yml`, build deterministic ZIP archives with normalized timestamps (`SOURCE_DATE_EPOCH`) and canonical ordering, and publish with SLSA Provenance attestations.
 - [ ] **OpenSSF Scorecard + signed commits/tags**: integrate Scorecard in CI (target `>= 8.5`), enforce signed Git tags/commits workflow and protected `main` branch rules.
 - [ ] **DNS parser & RFC 8467 padding fuzzer**: continuous fuzz suite (`fuzz-dns.js`) hammering `doh-tor-bridge.js` with malformed DNS headers, cyclic compression pointers, boundary lengths and broken SOCKS5 frames.
@@ -100,12 +100,12 @@ Evolves the fortress into a multi-OS platform with strict privilege separation a
 
 Eliminates any single upstream observer and protects DoH sessions against future quantum decryption.
 
-- [ ] **Deterministic multi-resolver sharding**: partition domains consistently via salted HMAC across multiple independent jurisdictions (Quad9 Switzerland, Mullvad Sweden, DNS.SB Germany, Wikimedia, AdGuard, LibreDNS) over disjoint Tor circuits so **no single DoH provider** ever sees the complete browsing profile.
+- [ ] **Deterministic multi-resolver sharding**: partition domains consistently via salted HMAC across multiple independent jurisdictions (Quad9 Switzerland, Mullvad Sweden, DNS.SB Germany, Wikimedia, AdGuard, LibreDNS) over disjoint Tor circuits so**no single DoH provider** ever sees the complete browsing profile.
 - [ ] **Oblivious DoH (ODoH — RFC 9230) over Tor**: HPKE end-to-end encrypted DNS queries inside `doh-tor-bridge.js` routed via separate ODoH relay and target servers (the relay sees only the Tor exit without the query; the target sees only the query without origin/circuit linkage).
 - [ ] **SPKI Cryptographic Pinning + Post-Quantum Hybrid TLS (`X25519MLKEM768`)**:
   - Pin primary + backup SHA-256 SPKI hashes per upstream to stop rogue CAs or compromised Tor exit nodes.
   - Prefer hybrid post-quantum key exchange wherever supported by Node/OpenSSL against *"harvest now, decrypt later"*.
-- [ ] **Bridge-level anti-rebinding + jittered decoupled TTL cache**: drop RFC1918/ULA private IPs returned for public domains even in `tor` mode, and smooth optimistic cache refresh timings at the bridge layer.
+- [ ] **Bridge-level anti-rebinding + jittered decoupled TTL cache**: drop RFC1918/ULA private IPs (`127.0.0.0/8`, `169.254.0.0/16`) returned for public domains even in `tor` mode, and smooth optimistic cache refresh timings at the bridge layer.
 - [ ] **2nd-Gen realistic Decoy**: diurnal activity curves, realistic bursts (*page domain + real CDN subresources*), and per-install cryptographic PRNG seeding so every fortress node emits a distinct traffic signature.
 
 **Exit criteria (3.5.0):** automated RFC 9230 ODoH & negative SPKI pinning tests, bridge anti-rebinding verified, and multi-provider sharding with zero single-provider visibility.
@@ -147,12 +147,12 @@ Architectural culmination engineered to withstand even user-space compromise on 
 - [ ] **Comprehensive v5.0 Certification Suite (60+ checks + External Audit)**:
   - End-to-end live audit covering Hyper-V isolation, WFP kernel policy, Arti/vanguards, ODoH, SPKI pinning, MAC randomization, Tor time sync, zero disk writes and `AllSigned` + HMAC integrity.
 
-**Exit criteria (5.0.0):** reproducible bypass resistance against unprivileged host processes and compromised browsers under Hyper-V + WFP isolation; zero-disk-write verification in amnesic mode; zero external cleartext or mandatory cloud calls; **60/60** suite green across Windows and Linux.
+**Exit criteria (5.0.0):**reproducible bypass resistance against unprivileged host processes and compromised browsers under Hyper-V + WFP isolation; zero-disk-write verification in amnesic mode; zero external cleartext or mandatory cloud calls;**60/60** suite green across Windows and Linux.
 
 ---
 
 ## Evaluated & Rejected (or Strictly Scoped) Ideas
 
-- **Unconditional global blocking of `443/UDP` (all QUIC)**: breaks YouTube, HTTP/3 and legitimate video conferencing. Since `2.2.x`, **`443/UDP` is blocked strictly for known public DoH IPs** alongside `853/UDP` (DoQ); per-app QUIC policy lands in `4.0.0`.
+- **Unconditional global blocking of `443/UDP` (all QUIC)**: breaks YouTube, HTTP/3 and legitimate video conferencing. Since `2.2.x`,**`443/UDP` is blocked strictly for known public DoH IPs** alongside `853/UDP` (DoQ); per-app QUIC policy lands in `4.0.0`.
 - **Dual commercial VPN over Tor without compartmentalization**: increases latency and introduces a centralized trust point without improving anonymity over 3-hop Tor circuits.
 - **Mutating protected Windows system DLL mappings (`ServiceDll` / `ipnathlp.dll.disabled`)**: violates [SECURITY.en.md](../SECURITY.en.md) and breaks across Windows Updates. Port `53` arbitration strictly uses native `SharedAccess` DNS settings (`IcsDnsEnabled = 0`) or WFP/Hyper-V compartmentalization.

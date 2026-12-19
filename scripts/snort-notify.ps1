@@ -14,11 +14,18 @@
     explicitamente SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1 (expone la IP real al
     servidor ntfy) o si SNORT_NTFY_VIA_TOR=0 (modo autonomo sin Tor).
 
-    Cada intento por Tor usa un tiempo maximo acotado y, si falla, reintenta una
-    vez con credenciales SOCKS5 efimeras (--proxy-user) para forzar un circuito
-    distinto en Tor (IsolateSOCKSAuth). La URL del topic y el token nunca se
-    pasan en la linea de comandos: van en un fichero temporal de configuracion
-    de curl con ACL restringida que se borra en finally.
+    Cada intento por Tor usa un tiempo maximo acotado (20 s, conexion 12 s) y,
+    si falla, reintenta una vez con credenciales SOCKS5 efimeras (--proxy-user)
+    para forzar un circuito distinto en Tor (IsolateSOCKSAuth). La URL del topic
+    y el token nunca se pasan en la linea de comandos: van en un fichero
+    temporal de configuracion de curl con ACL restringida que se borra en
+    finally.
+
+    Cola persistente fail-closed: si Tor falla, el evento se encola en
+    C:\Snort\state\notify-queue.json (ACL restringida a SYSTEM y Administrators,
+    maximo 200 eventos FIFO) y se drena en orden cuando Tor SOCKS5 se recupera,
+    incluso tras reinicios del script o del equipo. Nunca se pierde el contador
+    de eventos agrupados: al fallar un envio se restaura $suppressedBySid.
 
     El topic de alta entropia se almacena cifrado con DPAPI en
     C:\Snort\etc\notify.env.
@@ -29,6 +36,7 @@ param(
     [string]$AlertFile = 'C:\Snort\log\alert.ids',
     [string]$EnvFile = 'C:\Snort\etc\notify.env',
     [string]$StateDir = 'C:\Snort\log\notify',
+    [string]$QueueFile = 'C:\Snort\state\notify-queue.json',
     [int]$PollMs = 500,
     [int]$DefaultCooldownSeconds = 20,
     [int]$DiscoveryCooldownSeconds = 60,
@@ -47,9 +55,13 @@ try {
 } catch { $null = $_ }
 
 $script:DpapiEntropy = [System.Text.Encoding]::ASCII.GetBytes('Fortress-Snort-Notify-DPAPI-v1')
-$script:TorMaxTimeSeconds = 8
+$script:TorMaxTimeSeconds = 20
+$script:TorConnectTimeoutSeconds = 12
 $script:TorAttempts = 2
 $script:TorBackoffSeconds = 60
+$script:QueueMaxEvents = 200
+$script:QueueDrainBatch = 10
+$script:SuppressedCap = 9999
 $script:CurlPath = if (Test-Path (Join-Path $env:SystemRoot 'System32\curl.exe')) { Join-Path $env:SystemRoot 'System32\curl.exe' } else { 'curl.exe' }
 
 function Protect-DpapiSecret {
@@ -190,6 +202,170 @@ if ($ShowTopic) {
     exit 0
 }
 
+function Initialize-NotifyQueue {
+    param([string]$Path)
+    $dir = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    & icacls $dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)F' 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw ('No se pudo aplicar la ACL restrictiva al directorio de cola {0} (icacls salio con codigo {1}).' -f $dir, $LASTEXITCODE)
+    }
+    if (-not (Test-Path -LiteralPath $Path)) {
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($Path, '[]', $utf8)
+    }
+    & icacls $Path /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:F' 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw ('No se pudo aplicar la ACL restrictiva a la cola {0} (icacls salio con codigo {1}).' -f $Path, $LASTEXITCODE)
+    }
+}
+
+function Read-NotifyQueue {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return @() }
+    try {
+        $raw = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+        if ([string]::IsNullOrWhiteSpace($raw)) { return @() }
+        $parsed = $raw | ConvertFrom-Json -ErrorAction Stop
+        if ($null -eq $parsed) { return @() }
+        $items = @($parsed)
+        return @($items | Where-Object { $_ -and $_.Title -and $_.Body } | Select-Object -Last $script:QueueMaxEvents)
+    } catch {
+        Write-NotifyLog 'WARN' "Cola fail-closed corrupta en $Path; se conserva copia .corrupt y se reinicia vacia."
+        try {
+            $corrupt = $Path + '.corrupt'
+            if (Test-Path -LiteralPath $corrupt) { Remove-Item -LiteralPath $corrupt -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $Path -Destination $corrupt -Force -ErrorAction SilentlyContinue
+        } catch { $null = $_ }
+        return @()
+    }
+}
+
+function Save-NotifyQueue {
+    param(
+        [string]$Path,
+        [object[]]$Events
+    )
+    $list = @($Events)
+    if ($list.Count -gt $script:QueueMaxEvents) {
+        $list = @($list | Select-Object -Last $script:QueueMaxEvents)
+    }
+    $json = if ($list.Count -eq 0) { '[]' } else { '[ ' + (($list | ForEach-Object { $_ | ConvertTo-Json -Depth 4 -Compress }) -join ', ') + ' ]' }
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $tmp = $Path + '.tmp'
+    [System.IO.File]::WriteAllText($tmp, '[]', $utf8)
+    & icacls $tmp /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:F' 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        try { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+        throw ('No se pudo aplicar la ACL restrictiva a la cola temporal {0} (icacls codigo {1}).' -f $tmp, $LASTEXITCODE)
+    }
+    [System.IO.File]::WriteAllText($tmp, $json, $utf8)
+    Move-Item -LiteralPath $tmp -Destination $Path -Force
+}
+
+function Add-NotifyQueueEvent {
+    param(
+        [string]$Path,
+        [string]$Title,
+        [string]$Body,
+        [string]$Priority,
+        [string]$Tags,
+        [string]$Sid,
+        [int]$Prio,
+        [string]$Source = 'tor-failed'
+    )
+    $items = @(Read-NotifyQueue -Path $Path)
+    $queuedEvent = [pscustomobject]@{
+        EnqueuedUtc = [DateTime]::UtcNow.ToString('o')
+        Title = $Title
+        Body = $Body
+        Priority = $Priority
+        Tags = $Tags
+        Sid = $Sid
+        Prio = $Prio
+        Source = $Source
+    }
+    $items += $queuedEvent
+    if ($items.Count -gt $script:QueueMaxEvents) {
+        $items = @($items | Select-Object -Last $script:QueueMaxEvents)
+    }
+    Save-NotifyQueue -Path $Path -Events $items
+    Write-NotifyLog 'WARN' "Evento SID=$Sid encolado en cola fail-closed ($($items.Count)/$($script:QueueMaxEvents))."
+}
+
+function New-SnortNtfyPayload {
+    param(
+        [string]$Msg,
+        [int]$Prio,
+        [string]$Proto,
+        [string]$SrcSafe,
+        [string]$DstSafe,
+        [string]$Sid,
+        [int]$SupCount = 0
+    )
+    $supNote = if ($SupCount -gt 0) { " (+$SupCount eventos agrupados)" } else { '' }
+    $ntfyPriority = switch ($Prio) {
+        1 { 'urgent' }
+        2 { 'high' }
+        default { 'default' }
+    }
+    $ntfyTags = switch ($Prio) {
+        1 { 'rotating_light,shield' }
+        2 { 'warning,shield' }
+        default { 'shield' }
+    }
+    return [pscustomobject]@{
+        Title = "Fortaleza IDS [SID $Sid] Prio $Prio"
+        Body = "$Msg$supNote | $Proto | $SrcSafe -> $DstSafe | $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss')) UTC"
+        Priority = $ntfyPriority
+        Tags = $ntfyTags
+    }
+}
+
+function Invoke-NotifyQueueDrain {
+    param(
+        [string]$QueuePath,
+        $Config,
+        [ref]$BackoffUntil,
+        [ref]$Pending,
+        [hashtable]$LastSentBySid
+    )
+    $drained = 0
+    while ($drained -lt $script:QueueDrainBatch) {
+        $items = @(Read-NotifyQueue -Path $QueuePath)
+        if ($items.Count -eq 0) { break }
+        $now = Get-Date
+        if ($now -lt $BackoffUntil.Value) { break }
+        $item = $items[0]
+        $push = Send-SnortNtfyPush -Title ([string]$item.Title) -Body ([string]$item.Body) -Priority ([string]$item.Priority) -Tags ([string]$item.Tags) -Config $Config
+        if (-not $push.Sent) {
+            $BackoffUntil.Value = $now.AddSeconds($script:TorBackoffSeconds)
+            if ($push.TorBlocked) {
+                Write-NotifyLog 'WARN' "Drenado de cola detenido: Tor bloqueado ($($push.Error)); fail-closed, se conservan $($items.Count) evento(s) en cola."
+            } else {
+                Write-NotifyLog 'WARN' "Drenado de cola detenido ($($push.Transport): $($push.Error)); se conservan $($items.Count) evento(s) en cola."
+            }
+            break
+        }
+        $remaining = @($items | Select-Object -Skip 1)
+        Save-NotifyQueue -Path $QueuePath -Events $remaining
+        $drained++
+        $Pending.Value = [Math]::Max(0, [int]$Pending.Value - 1)
+        if ($push.Fallback) {
+            Write-NotifyLog 'WARN' "Fallback https-direct por fallo Tor ($($push.Error)) al drenar cola; IP real expuesta al destino ntfy."
+        }
+        $sidItem = [string]$item.Sid
+        if ($sidItem) {
+            $LastSentBySid[$sidItem] = $now
+            try { [void]$recentSendTimestamps.Add($now) } catch { $null = $_ }
+        }
+        Write-NotifyLog 'ALERT' "Cola drenada en orden ($($push.Transport)) SID=$sidItem; restantes=$($remaining.Count)."
+    }
+    return $drained
+}
+
 function Protect-SnortEndpoint {
     param([string]$Endpoint)
     if ([string]::IsNullOrWhiteSpace($Endpoint)) { return 'desconocido' }
@@ -255,7 +431,8 @@ function Invoke-NtfyTorPush {
         [string]$Priority,
         [string]$Tags,
         [string]$IsolationUser = '',
-        [int]$MaxTimeSeconds = 8
+        [int]$MaxTimeSeconds = 20,
+        [int]$ConnectTimeoutSeconds = 12
     )
     $cfgFile = Join-Path $env:TEMP ('fortress-ntfy-' + [guid]::NewGuid().ToString('N') + '.curlcfg')
     $proc = $null
@@ -285,7 +462,7 @@ function Invoke-NtfyTorPush {
             '-sS',
             '--socks5-hostname', '127.0.0.1:9050',
             '--max-time', [string]$MaxTimeSeconds,
-            '--connect-timeout', '5',
+            '--connect-timeout', [string]$ConnectTimeoutSeconds,
             '-K', $cfgFile,
             '--data-binary', '@-'
         )
@@ -363,7 +540,7 @@ function Send-SnortNtfyPush {
         if (Test-TorSocksUp) {
             for ($attempt = 1; $attempt -le $script:TorAttempts; $attempt++) {
                 $isoUser = if ($attempt -eq 1) { '' } else { 'fg' + ([guid]::NewGuid().ToString('N').Substring(0, 12)) }
-                $r = Invoke-NtfyTorPush -Url $Config.Url -Token $Config.Token -SafeTitle $safeTitle -Body $Body -Priority $Priority -Tags $Tags -IsolationUser $isoUser -MaxTimeSeconds $script:TorMaxTimeSeconds
+                $r = Invoke-NtfyTorPush -Url $Config.Url -Token $Config.Token -SafeTitle $safeTitle -Body $Body -Priority $Priority -Tags $Tags -IsolationUser $isoUser -MaxTimeSeconds $script:TorMaxTimeSeconds -ConnectTimeoutSeconds $script:TorConnectTimeoutSeconds
                 if ($r.Sent) {
                     return [pscustomobject]@{ Sent = $true; Transport = 'tor-socks5'; Error = $null; TorBlocked = $false; Fallback = $false }
                 }
@@ -431,6 +608,12 @@ if (-not $acquired) {
     exit 0
 }
 
+Initialize-NotifyQueue -Path $QueueFile
+$queueAtStart = @(Read-NotifyQueue -Path $QueueFile).Count
+if ($queueAtStart -gt 0) {
+    Write-NotifyLog 'WARN' "Cola fail-closed con $queueAtStart evento(s) pendientes al iniciar; se drenaran en orden al recuperarse Tor."
+}
+
 $policyLabel = if ($cfg.ViaTor) {
     if ($cfg.AllowDirectFallback) { 'Tor con fallback directo autorizado (opt-in)' } else { 'fail-closed: solo Tor, sin fallback directo' }
 } else { 'autonomo: HTTPS directo' }
@@ -450,6 +633,13 @@ $alertPattern = '^(?<ts>\S+)\s+\[\*\*\]\s+\[(?<gid>\d+):(?<sid>\d+):(?<rev>\d+)\
 
 while ($true) {
     try {
+        # Drenar primero la cola persistente FIFO cuando el backoff haya expirado.
+        if ((Get-Date) -ge $torBackoffUntil) {
+            $drainedNow = Invoke-NotifyQueueDrain -QueuePath $QueueFile -Config $cfg -BackoffUntil ([ref]$torBackoffUntil) -Pending ([ref]$pendingDuringBackoff) -LastSentBySid $lastSentBySid
+            if ($drainedNow -gt 0) {
+                Write-NotifyLog 'INFO' "Cola fail-closed: $drainedNow evento(s) entregados en orden."
+            }
+        }
         if (Test-Path $AlertFile) {
             $fi = Get-Item -Path $AlertFile -ErrorAction SilentlyContinue
             if ($fi) {
@@ -495,11 +685,14 @@ while ($true) {
                         }
 
                         # Backoff breve tras fallo de Tor: no bloquear el bucle 20 s por cada alerta acumulada.
+                        # Los eventos nuevos se encolan en disco para no perderlos entre reintentos.
                         if ($now -lt $torBackoffUntil) {
-                            $suppressedBySid[$sid] = ([int]$suppressedBySid[$sid]) + 1
+                            $suppressedBySid[$sid] = [Math]::Min($script:SuppressedCap, ([int]$suppressedBySid[$sid]) + 1)
                             $pendingDuringBackoff++
+                            $queuedPayload = New-SnortNtfyPayload -Msg $msg -Prio $prio -Proto $proto -SrcSafe $srcSafe -DstSafe $dstSafe -Sid $sid -SupCount ([int]$suppressedBySid[$sid])
+                            Add-NotifyQueueEvent -Path $QueueFile -Title $queuedPayload.Title -Body $queuedPayload.Body -Priority $queuedPayload.Priority -Tags $queuedPayload.Tags -Sid $sid -Prio $prio -Source 'tor-backoff'
                             if (($pendingDuringBackoff % 5) -eq 1) {
-                                Write-NotifyLog 'WARN' ("Tor en backoff hasta {0:HH:mm:ss}Z; eventos pendientes={1}; sin fallback directo." -f $torBackoffUntil.ToUniversalTime(), $pendingDuringBackoff)
+                                Write-NotifyLog 'WARN' ("Tor en backoff hasta {0:HH:mm:ss}Z; eventos pendientes={1}; encolados fail-closed sin fallback directo." -f $torBackoffUntil.ToUniversalTime(), $pendingDuringBackoff)
                             }
                             continue
                         }
@@ -516,21 +709,12 @@ while ($true) {
 
                         $supCount = [int]$suppressedBySid[$sid]
                         $suppressedBySid[$sid] = 0
+                        $payload = New-SnortNtfyPayload -Msg $msg -Prio $prio -Proto $proto -SrcSafe $srcSafe -DstSafe $dstSafe -Sid $sid -SupCount $supCount
+                        $title = $payload.Title
+                        $body = $payload.Body
+                        $ntfyPrio = $payload.Priority
+                        $ntfyTags = $payload.Tags
                         $supNote = if ($supCount -gt 0) { " (+$supCount eventos agrupados)" } else { '' }
-
-                        $ntfyPrio = switch ($prio) {
-                            1 { 'urgent' }
-                            2 { 'high' }
-                            default { 'default' }
-                        }
-                        $ntfyTags = switch ($prio) {
-                            1 { 'rotating_light,shield' }
-                            2 { 'warning,shield' }
-                            default { 'shield' }
-                        }
-
-                        $title = "Fortaleza IDS [SID $sid] Prio $prio"
-                        $body = "$msg$supNote | $proto | $srcSafe -> $dstSafe | $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss')) UTC"
                         $push = Send-SnortNtfyPush -Title $title -Body $body -Priority $ntfyPrio -Tags $ntfyTags -Config $cfg
                         if ($push.Sent) {
                             if ($push.Fallback) {
@@ -540,11 +724,17 @@ while ($true) {
                             [void]$recentSendTimestamps.Add($now)
                             $pendingDuringBackoff = 0
                             Write-NotifyLog 'ALERT' "Push enviado ($($push.Transport)) SID=$sid Prio=$prio $srcSafe->$dstSafe$supNote"
-                        } elseif ($push.TorBlocked) {
-                            $torBackoffUntil = $now.AddSeconds($script:TorBackoffSeconds)
-                            Write-NotifyLog 'WARN' "Envio por Tor fallido ($($push.Error)); fail-closed activo (sin fallback https-direct). Backoff ${script:TorBackoffSeconds}s; eventos pendientes=$pendingDuringBackoff (SID=$sid)."
                         } else {
-                            Write-NotifyLog 'WARN' "Error enviando push SID=$sid ($($push.Transport)): $($push.Error)"
+                            # Preservar contadores agrupados y encolar el evento en disco (fail-closed).
+                            $suppressedBySid[$sid] = [Math]::Min($script:SuppressedCap, ([int]$suppressedBySid[$sid]) + 1 + $supCount)
+                            $torBackoffUntil = $now.AddSeconds($script:TorBackoffSeconds)
+                            $pendingDuringBackoff++
+                            Add-NotifyQueueEvent -Path $QueueFile -Title $title -Body $body -Priority $ntfyPrio -Tags $ntfyTags -Sid $sid -Prio $prio -Source $push.Transport
+                            if ($push.TorBlocked) {
+                                Write-NotifyLog 'WARN' "Envio por Tor fallido ($($push.Error)); fail-closed activo (sin fallback https-direct). Evento SID=$sid encolado; suppressedBySid[$sid]=$($suppressedBySid[$sid]). Backoff ${script:TorBackoffSeconds}s; eventos pendientes=$pendingDuringBackoff."
+                            } else {
+                                Write-NotifyLog 'WARN' "Error enviando push SID=$sid ($($push.Transport)): $($push.Error); evento encolado fail-closed, suppressedBySid[$sid]=$($suppressedBySid[$sid]), backoff ${script:TorBackoffSeconds}s."
+                            }
                         }
                     }
                 }

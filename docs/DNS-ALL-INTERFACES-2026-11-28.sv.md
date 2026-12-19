@@ -22,7 +22,7 @@ En koppling kan lösa utanför AdGuard.
 ## Scope tillämpad
 
 * Alla gränssnitt med minst ett
-eller IPv6 ** adress, även om de är kopplade. Detta inkluderar:
+eller IPv6  adress, även om de är kopplade. Detta inkluderar:
 
 - Ethernet och WiFi.
 - Virtuella och dolda adaptrar, till exempel virtuella WiFi-gränssnitt.

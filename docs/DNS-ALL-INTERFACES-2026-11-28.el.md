@@ -2,9 +2,9 @@
 
 [English](DNS-ALL-INTERFACES-2026-11-28.en.md) · [Español](DNS-ALL-INTERFACES-2026-11-28.md) · [Français](DNS-ALL-INTERFACES-2026-11-28.fr.md) · [Deutsch](DNS-ALL-INTERFACES-2026-11-28.de.md) · [Português](DNS-ALL-INTERFACES-2026-11-28.pt.md) · [Italiano](DNS-ALL-INTERFACES-2026-11-28.it.md) · [Polski](DNS-ALL-INTERFACES-2026-11-28.pl.md) · [Русский](DNS-ALL-INTERFACES-2026-11-28.ru.md) · [中文](DNS-ALL-INTERFACES-2026-11-28.zh.md) · [العربية](DNS-ALL-INTERFACES-2026-11-28.ar.md) · [Ελληνικά](DNS-ALL-INTERFACES-2026-11-28.el.md) · [Svenska](DNS-ALL-INTERFACES-2026-11-28.sv.md)
 
-Ημερομηνία **:** 2026-11-28
-Ενημέρωση **:** 2026-11-30
-Πεδίο εφαρμογής **:** Windows 11, AdGuard Home + Tor + DoH / Tor γέφυρα
+**Ημερομηνία:** 2026-11-28
+**Ενημέρωση:** 2026-11-30
+**Πεδίο εφαρμογής:** Windows 11, AdGuard Home + Tor + DoH / Tor γέφυρα
 
 > **Τρέχουσα κατάσταση:** αυτός ο υπολογιστής έχει IPv6 απενεργοποιημένο από την πολιτική
 > (`DisabledComponents=255`) και δεν υπάρχουν διευθύνσεις IPv6 στις διεπαφές. Για
@@ -119,7 +119,7 @@ powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\test_fortress.ps1
 - Διασυνδέσεις **χωρίς IP: Το** δεν μπορεί να αγγιχτεί επειδή δεν μπορούν να λυθούν.
 - **VPN:** ένα VPN μπορεί να επιβάλει το δικό του DNS μέσω σύνδεσης. Αν το κάνει, πρέπει να το κάνουμε.
 αναθεωρήστε τις ρυθμίσεις σας ή προσθέστε έναν σαφή αποκλεισμό.
-- Λειτουργία έκτακτης ανάγκης **:** αν το AdGuard σταματήσει να ανταποκρίνεται, το Failsecure τοποθετεί το IPv4
+- **Λειτουργία έκτακτης ανάγκης:** αν το AdGuard σταματήσει να ανταποκρίνεται, το Failsecure τοποθετεί το IPv4
 κοινό για να ανακτήσει το δίκτυο και να απενεργοποιήσει τους κανόνες αντι-αποφυγής. Αυτός είναι ένας τρόπος.
 ανάκτηση, όχι κανονική κατάσταση.
 - Μόνο δίκτυα **IPv6-:** απαιτούν IPv6 ενεργοποιημένο και ένα προσβάσιμο IPv6 ανάντη

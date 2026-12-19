@@ -2,6 +2,8 @@
 
 [English](SNORT_WINDOWS_INTEGRATION.en.md) · [Español](SNORT_WINDOWS_INTEGRATION.md) · [Français](SNORT_WINDOWS_INTEGRATION.fr.md) · [Deutsch](SNORT_WINDOWS_INTEGRATION.de.md) · [Português](SNORT_WINDOWS_INTEGRATION.pt.md) · [Italiano](SNORT_WINDOWS_INTEGRATION.it.md) · [Polski](SNORT_WINDOWS_INTEGRATION.pl.md) · [Русский](SNORT_WINDOWS_INTEGRATION.ru.md) · [中文](SNORT_WINDOWS_INTEGRATION.zh.md) · [العربية](SNORT_WINDOWS_INTEGRATION.ar.md) · [Ελληνικά](SNORT_WINDOWS_INTEGRATION.el.md) · [Svenska](SNORT_WINDOWS_INTEGRATION.sv.md)
 
+> 参考版本：v2.2.10、v2.2.9、v1.1.0，以及 AdGuard Home v1.0.2。
+
 > **状态:**在被动的IDS模式下,在不干扰AdGuard Home(`127.0.0.1:53` / `::1:53`),Tor SOCKS5(`127.0.0.1:9050`)和GoodbyeDPI(`WinDivert64.sys`)的情况下,在Windows 11 Pro上控制并运行集成.
 
 > **专供 Snort 使用的仓库和重新印发:** [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)(释放`v1.0.0`,`snort-fortress-v1.0.0.zip`包件). 您的 `INSTALAR_SNORT.cmd` 安装器以两种自动可探测的方式工作:
@@ -33,7 +35,7 @@
 
 - **Snort 安装器和集成器:** `scripts/setup-snort.ps1`(自发活动局域网适配器,子网络,本地IP,NPF网关和路径)支持`-DryRun`和`-Undo`.
 - **配置模板:** `config/snort.conf.template` (基因组) `C:\Snort\etc\snort.conf`).
-- **当地规则** `config/local.rules` 和 `extras/snort/local.rules` (设置为 **55条** 在ASCII中,电离层 `1000001` - `1000112` 与 `$HOME_NET`, `$LOCAL_IP` 和 `$GATEWAY_IP` 变量)包括 `1000072` (单位:千美元) `/wpad.dat` 以及第2.2.7条的23条新规则。
+- **当地规则**`config/local.rules` 和 `extras/snort/local.rules` (设置为**55条** 在ASCII中,电离层 `1000001` - `1000112` 与 `$HOME_NET`, `$LOCAL_IP` 和 `$GATEWAY_IP` 变量)包括 `1000072` (单位:千美元) `/wpad.dat` 以及第2.2.7条的23条新规则。
 - **监视器推进安全性(O)`ntfy`):** `scripts/snort-notify.ps1` (部署在 `C:\Snort\snort-notify.ps1`).
 - **日志旋转:** `scripts/snort-logrotate.ps1` (部署在 `C:\Snort\snort-logrotate.ps1`).
 - **堡垒的守望者:** `scripts/watchdog.ps1` (部署在 `C:\AdGuardHome\watchdog.ps1`).
@@ -87,8 +89,8 @@
 
 | 作用 | 典型接口 | NPF 路线 | 使用 |
 | :---: | :--- | :--- | :--- |
-| **主要** | 主动物理适配器(`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **服务 `SnortIDS`**: `<SUBRED_LAN>`子网络,外包流量,DNS/DoT泄漏,局域网发现 |
-| **可选** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **需求**: `127.0.0.1` 交通(阿德卫德) `127.0.0.1:53`键 `9050`,针对 `<IP_LOCAL>`) |
+| **主要**| 主动物理适配器(`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` |**服务 `SnortIDS`**: `<SUBRED_LAN>`子网络,外包流量,DNS/DoT泄漏,局域网发现 |
+| **可选**| `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` |**需求**: `127.0.0.1` 交通(阿德卫德) `127.0.0.1:53`键 `9050`,针对 `<IP_LOCAL>`) |
 
 ### 有文件记载的技术说明和制约因素
 
@@ -102,7 +104,7 @@
    Pop-Location
    ```
 
-4.  **WiFi的Promiscuo Mode(802.11 管理模式):** 与 Npcap 关于Wi-Fi(`Dot11Support=0`),Snort捕获到第三方的实际流量 **多播/路播/披风2** (与模型核对) mDNS IPv4 / IPv6 从其它本地网络设备到 `224.0.0.251:5353` / `ff02::fb:5353`) (中文(简体)). 在无线无线基础设施模式下 *模式监视器* 或以太网电缆,固件802.11 专门供其他局域网MAC使用的独播装置。
+4.  **WiFi的Promiscuo Mode(802.11 管理模式):**与 Npcap 关于Wi-Fi(`Dot11Support=0`),Snort捕获到第三方的实际流量**多播/路播/披风2** (与模型核对) mDNS IPv4 / IPv6 从其它本地网络设备到 `224.0.0.251:5353` / `ff02::fb:5353`) (中文(简体)). 在无线无线基础设施模式下 *模式监视器* 或以太网电缆,固件802.11 专门供其他局域网MAC使用的独播装置。
 5. **与Windows防火墙(粮食计划署)和 AdGuard Home:**
    - 该 `AdGuard_Block_Outbound_DNS_UDP/TCP` 规则阻止粮食署在达成 Npcap LWF 驱动程序。 如果防火墙被禁用或隐藏, Snort 充当第二个探测器 。
    - AdGuard Home块通过返回`0.0.0.0`到DNS(`127.0.0.1:53`)来建立域; 如果一个客户端通过监控`Host`或SNI来直接尝试IP-Directly HTTP / HTTPS,Snort甚至用活动`GoodbyeDPI`来检测.
@@ -139,16 +141,16 @@
 | 1 | `snort -V`和`snort -W` | **辅助人员** | `Version 2.9.20-WIN64 GRE (Build 82)` → 10个列出的NPF接口(物理适配器 + `NPF_Loopback`) |
 | 2 | `snort -T -c C:\Snort\etc\snort.conf` | **辅助人员** | `55 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3个a | 审委会规则`ping` (在门口) | **辅助人员** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` 注册于 `C:\Snort\log\alert.ids` |
-| 页:1 | Nmap 规则(SYN、FIN、XMAS、NULL、有效载荷)和SSH `:22` | **辅助人员** | `SID 1000020`, `1000030` TCP 套接字发射 `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081` 射入物理适配器(`alert.ids`)使用L2为 `wpcap.dll` |
+| 3b | Nmap 规则(SYN、FIN、XMAS、NULL、有效载荷)和SSH `:22` | **辅助人员** | `SID 1000020`, `1000030` TCP 套接字发射 `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081` 射入物理适配器(`alert.ids`)使用L2为 `wpcap.dll` |
 | 联合国 | RDP规则(`:3389`) | **辅助人员** | `SID 1000040`: `"Intento de conexión RDP"` TCP 套接字发射到 `$LOCAL_IP:3389` 被俘地点: `\Device\NPF_Loopback` (连接主机本身不会跨越物理NIC). |
 | 第3款d项 | 监测领域(`facebook`、`instagram`、`tiktok`、`pastebin.com`) | **辅助人员** | `SID 1000001`,`1000003`,`1000004`,`1000005`在Loopback使用HTTP TCP `:80`和`SID 1000002`(DNS UDP `:53`)发射. |
 | 3个e | Fuga DNS (法语)`:53`和 DoT (`:853`) | **辅助人员** | 粮食计划署的防火墙街区清除UDP `:53` 在到达物理适配器前插座 。 `SID 1000050`, `1000051` 和 `1000080` 经核实 `alert.ids` 使用 `wpcap.dll` |
-| 页:1 | 当地发现和WPAD | **辅助人员** |  `SID 1000060` (mDNS 负债), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD 联合民主党, `SID 1000071` (WPAD `Host: wpad` 输入 `http_header` 和(或) `SID 1000072` (WPAD `/wpad.dat` 输入 `http_uri` 登记在 `alert.ids`  |
+| 3f | 当地发现和WPAD | **辅助人员** |  `SID 1000060` (mDNS 负债), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD 联合民主党, `SID 1000071` (WPAD `Host: wpad` 输入 `http_header` 和(或) `SID 1000072` (WPAD `/wpad.dat` 输入 `http_uri` 登记在 `alert.ids`  |
 | 4 | 除局域网外的精确模式/流量 | **PASS(限额802.11)** | 多播坑 mDNS IPv4 / IPv6 来自被动捕捉到的第三方 Unicast 802.11 在第三方中受AutoFi 固件限制,无监视模式 |
 | 5 | `C:\Snort\log\alert.ids` 和旋转 | **辅助人员** | `alert.ids`在测试`snort-logrotate.ps1`(`ExitCode: 0`)时激活并生长,并验证了`C:\Snort\log\archive\alert-*.ids.zip`压缩文件. |
-| 6 | Windows 服务持久和监视 | **辅助人员** | `SnortIDS`(`Automatic`,`Running`)在`Stop-Service SnortIDS -Force`之后,`watchdog.ps1`在**4 s**重获并注册了`SNORT_RESTART`. `integrity-check.ps1 -Verify` OK(`49` 文件) 存档副本 |
+| 6 | Windows 服务持久和监视 | **辅助人员**| `SnortIDS`(`Automatic`,`Running`)在`Stop-Service SnortIDS -Force`之后,`watchdog.ps1`在**4 s**重获并注册了`SNORT_RESTART`. `integrity-check.ps1 -Verify` OK(`49` 文件) 存档副本 |
 | 7 | 安全推进通知(`ntfy`) | **辅助人员** | 手动测试(`snort-notify.ps1 -Test`)以及使用`tor-socks5`(有直接的HTTPS备份)农场发送的实际警报,由SID限定为6批货物/`15 s`和`20 s`/`60 s`; 重新分级的内部图片(`LAN(.xxx)`,`LAN-IPv6`) |
-| 8 | 与堡垒共存 | **辅助人员** | `test_fortress.ps1` **28 / 28 问好** 和 `verify_snort.ps1` **28 / 28 问好** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS 当地 `40 ms` (无缓存) / `1 ms` (缓存) Tor `223 ms` 产出 |
+| 8 | 与堡垒共存 | **辅助人员**| `test_fortress.ps1`**28 / 28 问好**和 `verify_snort.ps1`**28 / 28 问好** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS 当地 `40 ms` (无缓存) / `1 ms` (缓存) Tor `223 ms` 产出 |
 
 > **重复注释:** `C:\Snort\etc\threshold.conf`(`extras/snort/threshold.append`)按原产地限制每个SID从60克到300克. 如果`verify_snort.ps1`再次在该窗口内运行,则一些SID没有注册,检查显示AVSO. 等待5分钟或重置`SnortIDS`,以明确通过.
 

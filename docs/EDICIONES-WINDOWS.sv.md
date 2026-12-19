@@ -94,7 +94,7 @@ Legend: ✅ tillämpas eller kontrolleras; lt har utelämnats.
 | **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, filter, cache, anti-escape brandvägg, Failsafe, vaka hund, DoH webbläsare och `.env` ACL. |
 | **Firewall Record** | — | ✅ | ✅ | ✅ | Det aktiverar registreringen av blockerade paket i Domän / Privata / Offentliga profiler. |
 | **registrering DNS klient** | — | ✅ | ✅ | ✅ | Den aktiverar `Microsoft-Windows-DNS-Client/Operational`-kanalen för diagnos. |
-| **försvar i** Audit | — | ✅ | ✅ | ✅ | ASR, Network Protection och Controlled Folder Access i **** revisionsläge, utan att blockera applikationer. |
+| **försvar i**Audit | — | ✅ | ✅ | ✅ | ASR, Network Protection och Controlled Folder Access i**revisionsläge**, utan att blockera applikationer. |
 | **App Control / WDAC** | — | ✅ | ✅ | ✅ | Kontrollera aktiv `.cip` Politik ändrar inte dem. |
 | **BitLocker** | — | ✅ | ✅ | ✅ | Kontrollera chifferstatusen aktiverar inte BitLocker eller genererar nycklar. |
 | **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | Kontrollera om egenskaperna är tillgängliga Lägg inte upp dem. |
@@ -131,7 +131,7 @@ För `-Undo`.
 `AuditMode`, aktiverat nätverksskydd i revisionsläge (`2`) och kontrollerat
 Mapparåtkomst i revisionsläge (`2`). **No** sätter ingenting i block.
 - * AppLocker, App Control / WDAC, Creative Guard, BitLocker, Hyper-V, Sandbox och
-Ansökningsgardet **: Bara att läsa. Han har rapporterats och hans status är oförändrad.
+Ansökningsgardet : Bara att läsa. Han har rapporterats och hans status är oförändrad.
 - **Enterprise rapporterar**: JSON med profil, tillämpade moduler, moduler
 och varningar.
 

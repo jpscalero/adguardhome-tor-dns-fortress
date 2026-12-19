@@ -17,7 +17,7 @@ policies, operational risks and a formal changelog.
 ## 🔴 CRITICAL (they break the installation or security)
 
 ### C1. `install_fortress.ps1` cannot run — no BOM, PowerShell 5.1 breaks — `[FIXED]`
-- **Implemented solution:** All PowerShell scripts (`scripts/install_fortress.ps1`, `scripts/watchdog.ps1`, `scripts/test_fortress.ps1`) were converted to **UTF-8 with BOM** (`0xEF, 0xBB, 0xBF`). A `bom-check` step was also added inside the `scripts` job of GitHub Actions that automatically validates the presence of the header on every commit.
+- **Implemented solution:**All PowerShell scripts (`scripts/install_fortress.ps1`, `scripts/watchdog.ps1`, `scripts/test_fortress.ps1`) were converted to**UTF-8 with BOM** (`0xEF, 0xBB, 0xBF`). A `bom-check` step was also added inside the `scripts` job of GitHub Actions that automatically validates the presence of the header on every commit.
 - **Verification:** `[System.Management.Automation.Language.Parser]::ParseFile()` ran successfully under PowerShell 5.1 and PS 7 with no warnings or errors (0 errors).
 
 ### C2. The master template promises Tor but DNS does not go through Tor — `[FIXED]`
@@ -34,7 +34,7 @@ policies, operational risks and a formal changelog.
   Pure literal IPs were kept in `bootstrap_dns` (`9.9.9.9`, `1.1.1.2`, `149.112.112.112`) and the distinction between `http_proxy` (updates and lists) and `upstream_dns socks5://` (real DNS traffic) was clearly documented in the YAML comments.
 
 ### C3. `docs/WINDOWS_PORT_53_FIX.md` recommends disabling SharedAccess' `ServiceDll` — breaks Windows features — `[FIXED]`
-- **Implemented solution:** The `ServiceDll = ipnathlp.dll.disabled` mutation was completely removed from `scripts/install_fortress.ps1`. In `docs/WINDOWS_PORT_53_FIX.md`, the section on destructive neutralization was removed and a formal **Reversibility and Restoration** section was written, documenting how to revert values in the Windows Registry (`%SystemRoot%\System32\ipnathlp.dll`) and why `IcsDnsEnabled=0` together with trigger removal is the clean, non-invasive method.
+- **Implemented solution:**The `ServiceDll = ipnathlp.dll.disabled` mutation was completely removed from `scripts/install_fortress.ps1`. In `docs/WINDOWS_PORT_53_FIX.md`, the section on destructive neutralization was removed and a formal**Reversibility and Restoration** section was written, documenting how to revert values in the Windows Registry (`%SystemRoot%\System32\ipnathlp.dll`) and why `IcsDnsEnabled=0` together with trigger removal is the clean, non-invasive method.
 
 ### C4. `watchdog.ps1` kills any process occupying port 53 (except AdGuardHome) — `[FIXED]`
 - **Implemented solution:** In `scripts/watchdog.ps1` (Section 2.5), a safe allowlist of system processes was implemented (`AdGuardHome`, `dnscache`, `dnsched`, `wslhost`, `wslrelay`). The watchdog only forces termination (`Stop-Process -Force`) if it is unequivocally verified that the process belongs to `SharedAccess` (ICS) or is bound to the `ipnathlp.dll` file. In any other case, a log entry is emitted without interrupting system processes.
@@ -101,7 +101,7 @@ policies, operational risks and a formal changelog.
 - **Implemented solution:** The `CHANGELOG.md` file was created following the *Keep a Changelog* and *Semantic Versioning* specifications, exhaustively detailing every change introduced in version 1.0.0.
 
 ### M17. The README does not mention GoodbyeDPI's risks — `[FIXED]`
-- **Implemented solution:** The **"⚠️ Known Risks and Operational Limitations"** section was added to `README.md`, explaining the impact of the WinDivert driver on anti-cheat systems (Vanguard, BattlEye), the initial Tor DNS query latency and the preventive filtering of high-risk TLDs.
+- **Implemented solution:**The**"⚠️ Known Risks and Operational Limitations"** section was added to `README.md`, explaining the impact of the WinDivert driver on anti-cheat systems (Vanguard, BattlEye), the initial Tor DNS query latency and the preventive filtering of high-risk TLDs.
 
 ### M18. `torrc.template` is missing an explicit `UseBridges 0` + `ClientTransportPlugin` — `[FIXED]`
 - **Implemented solution:** Directives and explanatory comments on how to enable `obfs4` bridges and pluggable transports for environments with state-level censorship of the Tor network were added to `config/torrc.template`.
@@ -143,7 +143,7 @@ Review of the 18/12/2026 incident (Tor with no exit between 11:42 and 11:52 UTC 
 
 ### H1. The failsafe did not detect "AdGuard alive but not resolving" — `[FIXED]`
 - **Cause:** `scripts/failsafe-dns.ps1` only checked that TCP port 53 was open. With the DoH/Tor bridge down, AdGuard Home accepted the connection but did not resolve names; the computer lost Internet access without switching to emergency mode.
-- **Implemented solution:** the failsafe now sends a real DNS query (UDP 53 to `127.0.0.1`) for known names. If AdGuard answers but does not resolve, it switches to **emergency mode** (public DNS `1.1.1.1`/`1.0.0.1` and anti-leak rules disabled); when resolution returns, it restores fortress mode only (`127.0.0.1` + rules).
+- **Implemented solution:**the failsafe now sends a real DNS query (UDP 53 to `127.0.0.1`) for known names. If AdGuard answers but does not resolve, it switches to**emergency mode** (public DNS `1.1.1.1`/`1.0.0.1` and anti-leak rules disabled); when resolution returns, it restores fortress mode only (`127.0.0.1` + rules).
 - **Verification:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running`; active DNS profile `tor` (DoH bridge 127.0.0.1:5336).
 
 ### H2. The watchdog did not restart Tor when the exit failed with port 9050 open — `[FIXED]`
@@ -153,8 +153,8 @@ Review of the 18/12/2026 incident (Tor with no exit between 11:42 and 11:52 UTC 
 
 ### H3. Outdated deployed scripts and stale integrity manifest — `[FIXED]`
 - **Cause:** `C:\AdGuardHome` had `install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1` and `integrity-check.ps1` from versions older than 2.2.5, and the SHA-256 manifest was from 14/12. The `scripts/test_fortress.ps1` suite scored 26/28: check 16 (binary hash) and check 21 (script hashes) failed.
-- **Implemented solution:** the 4 scripts were updated to the repository version (backups `.bak-20261218-1345`), the manifest was regenerated with `integrity-check.ps1 -Create` (49 files, version 2.2.5), and `data\adguard-home.sha256` was updated to the signed **AdGuard Home v1.0.2** binary (SHA-256 hash `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`; valid Authenticode signature from Adguard Software Limited, thumbprint `32C54BF90362116E5EFE7219DABD1A5FCA64C7B9`).
-- **Verification:** `integrity-check.ps1 -Verify` → "Integridad correcta: 49 ficheros sin cambios"; the `scripts/test_fortress.ps1` suite passes **28/28** on Windows 11 Pro; DNS at `127.0.0.1`, resolution of `example.com`, `www.wikipedia.org` and `www.cloudflare.com`, HTTPS for `example.com` returns 200, and DoH bridge 5336 works.
+- **Implemented solution:**the 4 scripts were updated to the repository version (backups `.bak-20261218-1345`), the manifest was regenerated with `integrity-check.ps1 -Create` (49 files, version 2.2.5), and `data\adguard-home.sha256` was updated to the signed**AdGuard Home v1.0.2** binary (SHA-256 hash `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`; valid Authenticode signature from Adguard Software Limited, thumbprint `32C54BF90362116E5EFE7219DABD1A5FCA64C7B9`).
+- **Verification:**`integrity-check.ps1 -Verify` → "Integridad correcta: 49 ficheros sin cambios"; the `scripts/test_fortress.ps1` suite passes**28/28** on Windows 11 Pro; DNS at `127.0.0.1`, resolution of `example.com`, `www.wikipedia.org` and `www.cloudflare.com`, HTTPS for `example.com` returns 200, and DoH bridge 5336 works.
 
 ### 2.2.5 release evidence
 - `v2.2.5` release published with `fortress-v2.2.5.zip`, `SHA256SUMS` and SLSA attestation.
@@ -178,19 +178,19 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 - `extras/snort/threshold.append` limits each SID per source between 60 and 300 s. Running `verify_snort.ps1` twice inside that window causes WARN messages about SIDs not seen (it is not an IDS failure). After restarting `SnortIDS` or waiting 5 minutes, the full run scores **28/28 OK**.
 
 ### 2.2.6 release evidence
-- `SnortIDS` `Running`, `snort.exe` active, `alert.ids` growing, `Snort_Health`, `Snort_LogRotate` and `Snort_Notify_Watcher` tasks correct, `integrity-check.ps1 -Verify` OK (49 files), `test_fortress.ps1` **28/28** and `verify_snort.ps1` **28/28 OK** (including the `ntfy` push test).
+- `SnortIDS` `Running`, `snort.exe` active, `alert.ids` growing, `Snort_Health`, `Snort_LogRotate` and `Snort_Notify_Watcher` tasks correct, `integrity-check.ps1 -Verify` OK (49 files), `test_fortress.ps1` **28/28**and `verify_snort.ps1`**28/28 OK** (including the `ntfy` push test).
 - Fix commit on `main`; CI and CodeQL green.
 
 ## Annex — 2.2.7 review: expanded Snort and manager (2026-12-18)
 
 ### H6. Limited IDS coverage and SSDP false positive — `[FIXED]`
 - **Cause:** the IDS had only 32 local rules (SID `1000001`–`1000081`), with no SSH/RDP brute force, slow scan, ICMP flood, remote access, insecure protocol, backdoor port, ICMP exfiltration, user-agent or HTTP download detection. In addition, rule `1000100` (SSDP/UPnP to the Internet) flagged legitimate local multicast to `239.255.255.250:1900`, because `!$HOME_NET` did not include the multicast range.
-- **Implemented solution:** 23 new rules (SID `1000090`–`1000112`, rev 1) in `config/local.rules` and `extras/snort/local.rules` (55 total), per-source `event_filter` entries in `extras/snort/threshold.append` and `C:\Snort\etc\threshold.conf` (60 s or 120 s), and `HOME_NET` expanded with `224.0.0.0/4` in `config/snort.conf.template` and in the deployed `snort.conf`. `snort -T` validates with **55 rules**.
+- **Implemented solution:**23 new rules (SID `1000090`–`1000112`, rev 1) in `config/local.rules` and `extras/snort/local.rules` (55 total), per-source `event_filter` entries in `extras/snort/threshold.append` and `C:\Snort\etc\threshold.conf` (60 s or 120 s), and `HOME_NET` expanded with `224.0.0.0/4` in `config/snort.conf.template` and in the deployed `snort.conf`. `snort -T` validates with**55 rules**.
 - **Verification:** live triggers for `1000090` (6+ SYN to `$LOCAL_IP:22` on Loopback), `1000101` (SYN to port 4444), `1000105` (curl User-Agent) and `1000110` (`.exe` URI); local SSDP no longer produces `1000100` alerts.
 
 ### H7. No unified management program — `[ADDED]`
 - **Implemented solution:** `GESTOR_SNORT.cmd` (UAC launcher) and `snort-manager.ps1` (console, ASCII, menu mode and direct mode `-Opcion N` with `-Lineas`, `-Sid` and `-VerifyArgs`) with 12 options: general status, alerts and per-SID summary, rules and filters with SID search, configuration, full verification, service control, rotation, ntfy notifications, integrity and suite, full report in `C:\Snort\log`, scheduled tasks and detailed help.
-- **Verification:** options 1–4, 10–12 in direct mode and interactive menu (12 → 0) with correct output; `verify_snort.ps1` **28/28 OK**.
+- **Verification:**options 1–4, 10–12 in direct mode and interactive menu (12 → 0) with correct output; `verify_snort.ps1`**28/28 OK**.
 
 ### 2.2.7 release evidence
 - `snort -T` OK with **55 rules**; `SnortIDS` `Running`; `alert.ids` growing; manager tested; report generated in `C:\Snort\log\informe-snort-*.txt`; `verify_snort.ps1` **28/28 OK**.
@@ -199,13 +199,13 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 ## Annex — 2.2.8 review: `test_fortress.ps1` without Administrator (2026-12-18)
 
 ### H8. The suite reported false failures when run without privileges — `[FIXED]`
-- **Cause:** `scripts/test_fortress.ps1` did not check whether the session was Administrator. When run from a non-elevated PowerShell (for example, `...\adguard dns\scripts\test_fortress.ps1`), the ACL of `C:\AdGuardHome` denied reading `AdGuardHome.exe`, `Get-Acl` and `integrity-check.ps1`, and the DoH bridge process (SYSTEM) was not visible: the suite reported **21/28** with false errors or warnings in checks 14 (failsafe task "none registered"), 16 (`Test-Path` "Access denied" on `AdGuardHome.exe`), 20 (`Get-Acl`/recovery "invalid operation"), 21 ("hashes altered") and 23 ("bridge stopped"). The service, tasks, bridge and manifest were actually correct.
+- **Cause:**`scripts/test_fortress.ps1` did not check whether the session was Administrator. When run from a non-elevated PowerShell (for example, `...\adguard dns\scripts\test_fortress.ps1`), the ACL of `C:\AdGuardHome` denied reading `AdGuardHome.exe`, `Get-Acl` and `integrity-check.ps1`, and the DoH bridge process (SYSTEM) was not visible: the suite reported**21/28** with false errors or warnings in checks 14 (failsafe task "none registered"), 16 (`Test-Path` "Access denied" on `AdGuardHome.exe`), 20 (`Get-Acl`/recovery "invalid operation"), 21 ("hashes altered") and 23 ("bridge stopped"). The service, tasks, bridge and manifest were actually correct.
 - **Implemented solution:** Administrator check at the start (`WindowsPrincipal.IsInRole`); if not elevated, the script relaunches itself in an elevated UAC window (`Start-Process -Verb RunAs`, `-NoExit`, `-File $PSCommandPath`) and returns code 1; if UAC is cancelled, it explains how to run it (`COMPROBAR.cmd` or PowerShell as Administrator). Check 16 uses `$env:FORTRESS_DIR` with `C:\AdGuardHome` as default and `Test-Path -LiteralPath ... -ErrorAction SilentlyContinue`. No changes to the other checks or to `COMPROBAR.cmd`.
 - **Deployment:** `scripts/test_fortress.ps1` updated on `main` (commit `e3487c3`), copied to `C:\AdGuardHome\test_fortress.ps1` and synced in the local working copy; `integrity-check.ps1 -Create` regenerated `fortress.manifest.json` and `config\baseline` (49 files).
-- **Verification:** `test_fortress.ps1` **28/28** when elevated; `integrity-check.ps1 -Verify` **49 files unchanged**; `snort -T` and `verify_snort.ps1` unchanged; CI and CodeQL green on `e3487c3`. The non-Administrator path (UAC prompt and elevated window) was not launched interactively to avoid opening a UAC prompt in the user's session; syntax was validated with 0 errors and behaviour was validated when elevated.
+- **Verification:**`test_fortress.ps1`**28/28**when elevated; `integrity-check.ps1 -Verify`**49 files unchanged**; `snort -T` and `verify_snort.ps1` unchanged; CI and CodeQL green on `e3487c3`. The non-Administrator path (UAC prompt and elevated window) was not launched interactively to avoid opening a UAC prompt in the user's session; syntax was validated with 0 errors and behaviour was validated when elevated.
 
 ### 2.2.8 release evidence
-- Machine state after the change: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` and `npcap` `Running`; `AdGuardHome_Fortress_Failsafe` task `Ready` (last result 0) and `AdGuardHome_Fortress_DoHBridge` `Running`; `test_fortress.ps1` **28/28**; integrity **49/49**; CI and CodeQL green on `main` (`e3487c3`).
+- Machine state after the change: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` and `npcap` `Running`; `AdGuardHome_Fortress_Failsafe` task `Ready` (last result 0) and `AdGuardHome_Fortress_DoHBridge` `Running`; `test_fortress.ps1` **28/28**; integrity**49/49**; CI and CodeQL green on `main` (`e3487c3`).
 
 ## Audit close-out v2.2.9 (2026-12-18)
 
@@ -223,7 +223,7 @@ Review of the Snort 2.9.20 IDS in production and fix of the verification, the ru
 - **Lint**: `tools/check-ps-syntax.ps1` and `tools/check-ps-param-collisions.ps1` exclude `.git`, `node_modules` and `dist`; `npm run lint:ps` exits 0 with `node_modules` present. PSSA and CI use the same filter.
 - **UX**: `test_fortress.ps1` adds `-Pause` and an automatic pause in interactive runs.
 - **i18n**: `check-i18n.py` forbids summaries, requires ≥80 % heading parity, length/paragraph ratio and current version in `README`, `AUDITORIA`, `CHANGELOG` and `RELEASE-NOTES`; 21/21 families fully translated into 12 languages and 12-language Wiki.
-- **Live operations (verified)**: `C:\AdGuardHome\AdGuardHome.exe` is **v1.0.2** (`--version`), SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`, `Valid` signature by `Adguard Software Limited`; the installer pins AdGuard Home **v1.0.0** (SHA-256 `538f3863...`) for reproducible releases. The difference is documented: the live disk has signed v1.0.2; a fresh install uses verified v1.0.0.
+- **Live operations (verified)**: `C:\AdGuardHome\AdGuardHome.exe` is**v1.0.2**(`--version`), SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`, `Valid` signature by `Adguard Software Limited`; the installer pins AdGuard Home**v1.0.0** (SHA-256 `538f3863...`) for reproducible releases. The difference is documented: the live disk has signed v1.0.2; a fresh install uses verified v1.0.0.
 - **`VER_SNORT.exe`**: unsigned WinForms viewer (`FileVersion 0.0.0.0`, SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`) from `jpscalero/snort-fortress` v1.1.0. Removed from `C:\Snort` after backup; the combined deployment uses `COMPROBAR_SNORT.cmd` and `GESTOR_SNORT.cmd`.
 - **Network alerts**: `1000060`/`1000061`/`1000062`/`1000070` in `alert.ids` are synthetic probes from `verify_snort.ps1` and mDNS from LAN neighbours (`192.168.0.93/.108/.115` and link-local IPv6 `fe80::...` from other hosts; this host has no link-local IPv6). `1000105` (curl User-Agent) comes from curl tests. Local hardening is applied: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` on active adapters and `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL and hashes**: `.gitattributes` pins CRLF for `*.ps1`, `*.cmd` and `*.rules`; the 9 shared files in `C:\Snort` have identical SHA-256 (`match=True`).

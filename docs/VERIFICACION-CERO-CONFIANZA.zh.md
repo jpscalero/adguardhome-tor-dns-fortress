@@ -2,7 +2,7 @@
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-为了在技术上确定**的要塞**是保护实际的包,它不仅仅是显示绿色消息或从缓存中回复,而只是一个内部检查: 结合自动寄存套件与**8外部和破坏性经验测试** 来自**PowerShell作为管理员**.
+为了在技术上确定**的要塞**是保护实际的包,它不仅仅是显示绿色消息或从缓存中回复,而只是一个内部检查: 结合自动寄存套件与**8外部和破坏性经验测试**来自**PowerShell作为管理员**.
 
 ---
 
@@ -67,7 +67,7 @@ Resolve-DnsName 2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion 
 ```
 
 此外,打开外部泄漏的甲骨文作为 **`https://dnsleaktest.com`** (*扩展测试*)或(或) **`https://ipleak.net`**:
-*  **它所显示的:** `check.torproject.org` 一定要回来 `"IsTor":true` 与您实际连接域以外的 IP 连接 `.onion` 必须在内部返回一个合成的 IP `10.192.0.0/10` (`AutomapHostsOnResolve` ·; 和外部网络检测到的 DNS 服务器 **永远** 它们可能属于你的国内IPA或你的实际IP地址.
+*  **它所显示的:**`check.torproject.org` 一定要回来 `"IsTor":true` 与您实际连接域以外的 IP 连接 `.onion` 必须在内部返回一个合成的 IP `10.192.0.0/10` (`AutomapHostsOnResolve` ·; 和外部网络检测到的 DNS 服务器**永远** 它们可能属于你的国内IPA或你的实际IP地址.
 
 ---
 
@@ -92,7 +92,7 @@ Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -Dns
 
 ## 5个 检查浏览器不会跳入系统 DoH
 
-* 时 **颜色/ 边缘/ 勇敢**: 打开 `chrome://policy`, `edge://policy` 或 `brave://policy` 并证实: `DnsOverHttpsMode` 似乎已应用 **`off`** 数值。
+* 时 **颜色/ 边缘/ 勇敢**: 打开 `chrome://policy`, `edge://policy` 或 `brave://policy` 并证实: `DnsOverHttpsMode` 似乎已应用**`off`** 数值。
 * 在**Firefox**: 输入`about:config`,并核实`network.trr.mode`对`0`或`5`有效(授权系统AdGuard Home分辨率).
 
 ---
@@ -115,7 +115,7 @@ Get-Content C:\AdGuardHome\logs\ai_guard.log -Tail 5
 Get-Item C:\AdGuardHome\watchdog.heartbeat | Select-Object LastWriteTime
 ```
 
-*  **它所显示的:** `npcap` 和 `WinDivert` 必须同时显示为 `Running`; `decoy.log` 显示最近的声音 *抖动* 页:1 `20–55 s` 和 `watchdog.heartbeat` 升级每~ `30 s` (`< 120 s`).
+*  **它所显示的:** `npcap` 和 `WinDivert` 必须同时显示为 `Running`; `decoy.log` 显示最近的声音 *抖动* 每 `20–55 s` 和 `watchdog.heartbeat` 升级每~ `30 s` (`< 120 s`).
 
 ---
 

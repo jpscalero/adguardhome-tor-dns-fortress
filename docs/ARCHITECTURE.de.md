@@ -8,47 +8,47 @@
 flowchart TD
     subgraph Host ["💻 Lokaler Host (Windows 11)"]
         Browser["🌐 Browser (Brave / Chrome / Firefox)"]
-        Decoy["🎲 DNS-Täuschungsrauschen (decoy_dns.js)"]
+        Decoy["🎲 Decoy-DNS-Rauschen (decoy_dns.js)"]
         Apps["📦 Systemanwendungen"]
 
-        Browser -->|DNS-Anfrage UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Täuschungsverkehr Jitter| AGH
-        Apps -->|DNS-Anfrage UDP 0ms| AGH
+        Browser -->|UDP/TCP-Anfrage 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Jitter des Decoy-Datenverkehrs 20-55 s| AGH
+        Apps -->|UDP/TCP-Anfrage 0 ms| AGH
 
         subgraph LocalDefense ["🧠 Lokale Verteidigungsmodule"]
-            Centinela["🤖 AI-Wächter (ai_dns_guard.js)<br/>• DGA-Entropieanalyse<br/>• C2-Beacon-Erkennung"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap-, SSH-, RDP-Scans<br/>• DNS/DoT-Lecks, WPAD, mDNS"]
-            Watchdog["🐕 Selbstheilender Watchdog (watchdog.ps1)<br/>• Überwachung von Diensten und SnortIDS<br/>• Port-53-Schlichtung"]
-            Cache["⚡ Optimistischer RAM-Cache (32MB / 100k+ Domains)"]
+            Centinela["🤖 KI-Wächter (ai_dns_guard.js)<br/>• Shannon-DGA-Entropie<br/>• C2-Beacon-Erkennung<br/>• NXDOMAIN-Regelinjektion"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap-, SSH-, RDP-Scans<br/>• DNS/DoT-Leaks, WPAD, mDNS"]
+            Watchdog["🐕 Selbstheilender Watchdog (watchdog.ps1)<br/>• Dienstüberwachung (Tor, AGH, GDPI, SnortIDS)<br/>• Port-53-Arbitrierung"]
+            Cache["⚡ Optimistischer RAM-Cache<br/>• 32 MB RAM (~100k Einträge)<br/>• Optimistisches TTL 1 min - 24 h"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Überwacht und repariert| AGH
-        Watchdog -.->|Überwacht und repariert| TorProxy
-        Watchdog -.->|Überwacht und repariert| GDPI
-        Watchdog -.->|Überwacht und repariert| Snort
-        Snort -->|DPAPI-Warnungen über SOCKS5| TorProxy
+        Watchdog -.->|Überwacht und repariert automatisch| AGH
+        Watchdog -.->|Überwacht und repariert automatisch| TorProxy
+        Watchdog -.->|Überwacht und repariert automatisch| GDPI
+        Watchdog -.->|Überwacht und repariert automatisch| Snort
+        Snort -->|DPAPI-Warnmeldungen über SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Anti-Inspektions-Schicht (GoodbyeDPI)"]
-        GDPI["⚡ WinDivert-Treiber<br/>• TCP-Segmentierung<br/>• Falscher Host-Header<br/>• SNI-Verschleierung"]
+    subgraph EvasionLayer ["🛡️ Anti-Inspektionsschicht (Kernel Space)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• TCP-Segmentierung von SNI-Paketen<br/>• Gefälschter Host-Header<br/>• SNI-Verschleierung"]
     end
 
-    subgraph AnonymityLayer ["🧅 Anonymisierungsschicht (Tor)"]
+    subgraph AnonymityLayer ["🧅 Anonymisierungsschicht (Tor-Netzwerk)"]
         DoHBridge["🔌 DoH/Tor-Brücke (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor-Dienst (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Tor-DNS-Resolver (127.0.0.1:5350)"]
+        TorProxy["🧅 Tor-SOCKS5-Gateway (127.0.0.1:9050)"]
+        OnionDNS["🧅 Nativer Tor-DNS-Resolver (127.0.0.1:5350)"]
     end
 
-    subgraph Internet ["🌍 Externes Netz (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primär + Cloudflare als Ausweichweg über Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare-Ausweichweg)<br/>• EDNS0 Padding + geprüftes DNSSEC"]
-        OnionNet["🧅 Tor-Netz (.onion Hidden Services)"]
+    subgraph Internet ["🌍 Externes Netzwerk (DNS-over-HTTPS)"]
+        Resolvers["🔒 Quad9 primär + Cloudflare-Ersatz über Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + validiertes DNSSEC"]
+        OnionNet["🧅 Tor-Netzwerk (.onion-Hidden-Services)"]
     end
 
-    AGH -->|DNS Loopback 5336| DoHBridge
+    AGH -->|DNS-Loopback 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|.onion-Anfragen| OnionDNS
+    AGH -->|.onion-Abfragen| OnionDNS
     TorProxy -->|Verschlüsselter 3-Hop-Tunnel| Resolvers
     OnionDNS --> OnionNet
 ```
@@ -166,4 +166,4 @@ mit `WinDivert` (GoodbyeDPI) und ohne Port `53` zu berühren:
   (`127.0.0.1:9050`).
 - **Prüfung und Rücknahme**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` und
   `revert_snort.ps1` (Details in
-  [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+  [SNORT_WINDOWS_INTEGRATION.de.md](../SNORT_WINDOWS_INTEGRATION.de.md)).

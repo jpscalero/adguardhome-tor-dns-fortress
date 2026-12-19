@@ -29,7 +29,7 @@ Pas besoin de savoir programmer: il suffit de télécharger, décompresser et do
 | **GoodbyeDPI** | Il aide votre opérateur à ne pas bloquer les pages d'inspection du trafic (DPI). | Recommandation |
 | **Node.js portable** | Il alimente la sentinelle qui détecte les domaines suspects et le générateur de trafic de duo. | Recommandation |
 
-Important **:** cette forteresse protège **DNS consultations** (la «
+**Important:**cette forteresse protège**DNS consultations** (la «
 ) et pas toutes vos navigations. Votre trafic web régulier et
 Les vidéos ne passent pas par Tor. Ce que vous obtenez est que votre opérateur ne voit pas ce que
 domaines résoudre et que la publicité et les logiciels malveillants sont bloqués avant
@@ -42,7 +42,7 @@ Se connecter.
 Vous avez besoin:
 
 - Un PC avec **Windows 10 ou 11 64 bits**.
-- Un compte Windows avec la permission de l'administrateur ****.
+- Un compte Windows avec la permission de l'administrateur .
 - **Connexion Internet** (pour télécharger des programmes).
 - Entre **20 et 40 minutes**.
 - Mot de passe de votre utilisateur Windows, si Windows le veut en téléchargeant
@@ -96,7 +96,7 @@ utilisant `C:\fortaleza`: L'installateur fonctionne depuis n'importe quel dossie
 
 1. Ouvrez cette adresse à votre navigateur:
 <https://github.com/jpscalero/adguardhome-tor-dns-fortress>
-2. Appuyez sur le bouton vert **`Code`** et sélectionnez **`Download ZIP`**.
+2. Appuyez sur le bouton vert **`Code`**et sélectionnez**`Download ZIP`**.
 3. Ouvrez votre dossier **Charge**. Voir un fichier appelé
 `adguardhome-tor-dns-fortress-main.zip`.
 4. Faites un clic droit et choisissez **pour tout extraire...**. Sous Windows 11 peut
@@ -127,7 +127,7 @@ L'assistant crée le mot de passe du panneau L'installateur du fort
 Réutiliser.
 
 > Si vous préférez ne pas le télécharger à la main, `INSTALAR.cmd` peut également télécharger ou
-> mettre à jour `AdGuardHome.exe` (`v1.0.0`, cochée par SHA-256) automatiquement
+> mettre à jour `AdGuardHome.exe` (`v1.0.2`, cochée par SHA-256) automatiquement
 > à `C:\AdGuardHome` et vous dire comment ouvrir votre assistant.
 
 1. Ouvrez <https://github.com/AdguardTeam/AdGuardHome/releases/latest>.
@@ -152,8 +152,8 @@ Décharge de GitHub sans signature commerciale.
 `http://127.0.0.1:3000`. Si elle ne s'ouvre pas elle-même, écrivez cette adresse au
 navigateur.
 9. Remplissez un assistant:
-   - Il crée un utilisateur **** (p. ex. `admin`).
-   - Créer un mot de passe **** et **s'inscrire pour**. Tu auras besoin d'elle deux fois plus.
+   - Il crée un utilisateur  (p. ex. `admin`).
+   - Créer un mot de passe  et **s'inscrire pour**. Tu auras besoin d'elle deux fois plus.
    - Laissez les options qui viennent par défaut.
    - Si vous demandez au sujet du port DNS et dire 53's occupé, choisissez
 **5353** et continue. L'installateur les corrige plus tard.
@@ -171,7 +171,7 @@ Demandez si vous voulez terminer le travail par lot, dites oui.
 ## Étape 3 - Décompresser Tor à `C:\Tor`
 
 1. Ouvrez <https://www.torproject.org/download/tor/>.
-2. Dans la section **Expert Bundy**, téléchargez la version **Windows**. Numéro
+2. Dans la section **Expert Bundy**, téléchargez la version**Windows**. Numéro
 Téléchargez le navigateur Tor: pour ce guide vous avez besoin de *Groupe d'experts*, que
 comprend `tor.exe`.
 3. Décompresser le ZIP.
@@ -219,10 +219,10 @@ Continuez à vous protéger.
 ## Étape 5 - Exécutez l'installateur
 
 1. Ouvrez `C:\fortaleza`.
-2. Do **double clic** dans **`INSTALAR.cmd`**.
+2. Do **double clic**dans**`INSTALAR.cmd`**.
 3. Si Windows affiche **"Windows protégé votre PC"**, appuyez sur
 **Plus d'informations → Exécutez cependant**. L'avis apparaîtra après
-**Contrôle du compte utilisateur**: Appuyez sur **Si**. Si l'avis n'apparaît pas,
+**Contrôle du compte utilisateur**: Appuyez sur**Si**. Si l'avis n'apparaît pas,
 clic droit sur `INSTALAR.cmd` et sélectionnez **pour exécuter en tant que gestionnaire**.
 4. Une fenêtre bleue s'ouvrira. C'est à propos de:
 
@@ -237,7 +237,7 @@ Accueil * * et appuyez sur `Enter`. Il devra demander deux fois pour éviter les
 écrire et vous n'aurez rien à l'écran: Voilà comment les protéger.
 les mots de passe. Si `config\.env` existait déjà, elle ne demandera plus jamais.
 6. L'installateur fera le reste seulement:
-   - pour télécharger ou mettre à jour AdGuard Home (`v1.0.0`, coché par SHA-256) si manquant ou actuellement dépassé;
+   - pour télécharger ou mettre à jour AdGuard Home (`v1.0.2`, coché par SHA-256) si manquant ou actuellement dépassé;
    - copie votre utilisateur à la configuration blindée;
    - créer `config\.env` avec vos identifiants
    - Télécharger Node portable si manquant
@@ -246,7 +246,7 @@ les mots de passe. Si `config\.env` existait déjà, elle ne demandera plus jama
    - crée des règles de pare-feu anti-évasion;
    - enregistrer le chien de garde, l'échec, l'analyseur et la rotation vérifiée (opt-in);
    - `ControlPort 9051` sécurisé à Tor pour les diagnostics de pont
-   - ajoute les touches opt-in 2.2.0 manquantes à `config\.env` sans toucher vos identifiants.
+   - ajoute les touches opt-in 2.1.0 manquantes à `config\.env` sans toucher vos identifiants.
    - installer et démarrer les services de AdGuard Home et Tor.
    - effectuer le contrôle final (28 points).
 
@@ -290,7 +290,7 @@ Juste un module en option.
 
 ### Contrôles manuels rapides
 
-Ouvrez le panneau à <http://127.0.0.1:3000>. Les filtres **** doivent apparaître à
+Ouvrez le panneau à <http://127.0.0.1:3000>. Les filtres  doivent apparaître à
 Listes actives. À la configuration **→ DNS**, le mode doit être `parallel` et
 en amont devrait commencer par `https://`.
 
@@ -359,7 +359,7 @@ Si aucun service n'existe, lancez à nouveau `INSTALAR.cmd`.
 ### La sentinelle sort à AVISO et le panneau fonctionne
 
 Probablement que le mot de passe enregistré à `config\.env` ne correspond pas
-Le Groupe spécial. Ouvrir `C:\AdGuardHome\config\.env` avec **** bloc de note,
+Le Groupe spécial. Ouvrir `C:\AdGuardHome\config\.env` avec  bloc de note,
 corrige et maintient la ligne `ADGUARD_PASSWORD=`. Réinitialisez ensuite l'équipement à
 Que le chien de garde commence le sentinelle avec le bon mot de passe.
 

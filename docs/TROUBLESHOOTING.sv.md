@@ -30,7 +30,7 @@ Reaktiverad (en uppdatering, mobil åtkomstpunkt), re-run:
 powershell -ExecutionPolicy Bypass -File scripts\install_fortress.ps1
 ```
 
-Varning: med `SharedAccess` inaktiverad, ** Windows mobil genväg
+Varning: med `SharedAccess` inaktiverad,  Windows mobil genväg
 fungerar *. USB tipping gjorde.
 
 ## DNS fungerar men `.onion` domäner inte
@@ -252,8 +252,8 @@ Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 
 Snort fungerar i passiva IDS och **gör inte** blockera webbsidor. Om webbläsaren visar `ERR_ADDRESS_INVALID`, AdGuard Home svarar `0.0.0.0` eftersom tjänsten visas i `filtering.blocked_services.ids` eller en `C:\AdGuardHome\AdGuardHome.yaml` blockera regeln.
 
-1. Kontrollera vilken regel som blockerar dem på webbpanelen (`http://127.0.0.1:3000` -> *Filters ->* eller ** Consultation Record).
-2. Uttag motsvarande tjänst från ** Closed Services och rensa Windows DNS cache (`Clear-DnsClientCache`) och ladda om med `Ctrl+F5`.
+1. Kontrollera vilken regel som blockerar dem på webbpanelen (`http://127.0.0.1:3000` -> *Filters ->* eller  Consultation Record).
+2. Uttag motsvarande tjänst från  Closed Services och rensa Windows DNS cache (`Clear-DnsClientCache`) och ladda om med `Ctrl+F5`.
 
 ## `snort.exe -V` eller `SnortIDS` misslyckas med DLs x86 eller `Npcap`
 
@@ -269,11 +269,11 @@ Ansluta en skyddad utrustning med **Fästningen** i ett institutionellt nätverk
 
 ```mermaid
 flowchart TD
-    Red["🏫 Red Universitaria / VPN"] --> Gate{"¿Portal cautivo o bloqueo Tor/53?"}
-    Gate -->|"Portal cautivo / Sin internet previo"| Fail1["⚠️ Failsafe ve 127.0.0.1:53 TCP vivo<br/>No pasa a EMERGENCIA; Firewall bloquea :53 DHCP"]
-    Gate -->|"Firewall NGFW bloquea Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloqueados<br/>Puente 5336 devuelve SERVFAIL"]
-    Gate -->|"VPN Split-DNS o Kill-Switch activa"| Fail3["⚠️ failsafe/analyzer fuerzan 127.0.0.1 en NIC VPN<br/>Bloqueo :53/NRPT rompe intranet o Kill-Switch"]
-    Gate -->|"Filtro HaGeZi + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 bloquea host VPN o WinDivert<br/>fragmenta paquetes con MTU bajo"]
+    Red["🏫 Universitetsnätverk / VPN"] --> Gate{"Captive portal eller Tor/53-blockering?"}
+    Gate -->|"Captive portal / inget tidigare internet"| Fail1["⚠️ Failsafe ser 127.0.0.1:53 TCP aktiv<br/>Går inte till EMERGENCY; brandvägg blockerar :53 DHCP"]
+    Gate -->|"NGFW-brandvägg blockerar Tor eller UDP :53"| Fail2["⚠️ Tor 9050 eller Unbound 5335 blockerad<br/>Brygga 5336 returnerar SERVFAIL"]
+    Gate -->|"Split-DNS VPN eller aktiv kill-switch"| Fail3["⚠️ failsafe/analyzer tvingar 127.0.0.1 på VPN-NIC<br/>:53/NRPT-blockering bryter intranät eller kill-switch"]
+    Gate -->|"HaGeZi-filter + GoodbyeDPI-MTU"| Fail4["⚠️ filter_52 blockerar VPN-värd eller WinDivert fragmenterar paket vid låg MTU"]
 ```
 
 ### Scenario 1: Internet klippt på universitet / centrum med endast fästningens DNS
@@ -287,7 +287,7 @@ flowchart TD
 2. **University brandväggar som blockerar direktnoder eller offentliga** Tor DoH:
    - Många campus använder NFW / IPS brandväggar som blockerar Tors TLS-portar eller utskrifter (`9001`, `9030`, Tor-kataloger) och blockerar DoH offentliga bilder.
    - Symptom: Windows indikerar begränsad åtkomst eller *utan* Internetåtkomst `127.0.0.1:53` lyssnar men icke-kallade konsultationer löper ut (`upstream_timeout: 5s` på `AdGuardHome.yaml` går ut redan innan `12s` från `doh-tor-bridge.js` bro).
-   - lösning: aktiverade **-broar (`snowflake` eller `obfs4`)** med `scripts\tor-bridges.ps1` och använd profilen **`censorship`** (`upstream_timeout: 10s`).
+   - lösning: aktiverade **-broar (`snowflake` eller `obfs4`)**med `scripts\tor-bridges.ps1` och använd profilen**`censorship`** (`upstream_timeout: 10s`).
 3. **Inspection TLS (institutionell proxy MITM) eller WPAD / PAC**:
    - `doh-tor-bridge.js` är strikt giltig med servern TLS certifikat DoH fjärrkontroll (`dns.quad9.net`, `cloudflare-dns.com`) av DoH en fasta bilder på SOCKS5. Om centrum tvingar en HTTPS-proxy med eget certifikat innan du lämnar eller stör SSL utan funktionell Tor-bro, misslyckas TLS-anslutningen.
    - `scripts/harden-network-protocols.ps1` sätter `AutoDetect = 0` och `DisableWpad = 1`: Om centrum kräver WPAD / PAC autodiscovery för att ge HTTP / HTTPS-utgång till webbläsare, kommer webbnavigeringen att blockeras även om DNS svarade.
@@ -298,7 +298,7 @@ flowchart TD
 
 ### Scenario 2: Internet cut med en VPN + fästning DNS
 
-När aktiverar en **VPN VPN VPN** (universitetet som *Cisco AnyConnect*, *Palo Alto GlobalProtect*, *FortiClient*, *OpenVPN*, *WireGuard* och eller kommersiell som *Mullvad*, *PrononVPN*, *Tailscale*) ovan **Fästningen** De kan kollidera **sju mekanismer samtidigt** och skär både centrumets intranät och Internet:
+När aktiverar en **VPN VPN VPN** (universitetet som *Cisco AnyConnect*, *Palo Alto GlobalProtect*, *FortiClient*, *OpenVPN*, *WireGuard* och eller kommersiell som *Mullvad*, *PrononVPN*, *Tailscale*) ovan **Fästningen**De kan kollidera**sju mekanismer samtidigt** och skär både centrumets intranät och Internet:
 
 1. **VPN virtuell adapter kapning av `failsafe-dns.ps1` och `fortress-analyzer.ps1`**:
    - Båda båda `Get-TargetAdapters` (`failsafe-dns.ps1`) som `Get-FortressAdapters` (`fortress-analyzer.ps1` listar alla adaptrar (`Get-NetAdapter -IncludeHidden`) med en IP och utan namn `*Loopback*` Vad **inkluderar VPN: s virtuella kort** (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
@@ -364,7 +364,7 @@ curl.exe --socks5-hostname 127.0.0.1:9050 -I --max-time 12 https://check.torproj
 
 #### Alternativ B: Ren tid (fångst portaler, WPAD)
 
-> Viktig **:** Det räcker inte att köra `failsafe-dns.ps1 -Restore`, eftersom `AdGuardHome_Fortress_Analyzer` (1 min), `AdGuardHome_Fortress_Failsafe` (2 min), `AdGuardHome_Fortress_Watchdog` (5 min) och `AdGuardHome_Fortress_Guard` (10 min) uppgifter skulle återställa `127.0.0.1` och brandvägg regler automatiskt efter några minuter.
+> **Viktig:** Det räcker inte att köra `failsafe-dns.ps1 -Restore`, eftersom `AdGuardHome_Fortress_Analyzer` (1 min), `AdGuardHome_Fortress_Failsafe` (2 min), `AdGuardHome_Fortress_Watchdog` (5 min) och `AdGuardHome_Fortress_Guard` (10 min) uppgifter skulle återställa `127.0.0.1` och brandvägg regler automatiskt efter några minuter.
 
 **1. Lån fästningen för att autentisera den fångna portalen eller använda inkompatibel företags VPN:**
 ```powershell
@@ -415,8 +415,8 @@ Utöver universitets- och VPN-scenarier täcker följande tabell alla andra kän
 
 | Orsak till domstol | Typiska symtom | Extent diagnos | Beslut |
 |---|---|---|---|
-| **Hotel / flygplats / tågfångstportal** | Wi-Fi säger "Connected without the Internet" Webbläsaren öppnar inte HTTPS-åtkomstsidan eller webbplatser. | `failsafe-dns.ps1` ser `127.0.0.1:53` levande och blockerar UDP `:53` till routerns DHCP. | För att tillfälligt köra **Option B (Clean Template)** från föregående avsnitt för att autentisera portalen och aktivera igen senare. |
-| **Fold System Watch (NTP / CMOS / dual-boot)** | Nästan **alla** domäner misslyckas (`SERVFAIL`) och Tor avslutar inte bootstrap även om det fysiska nätverket har en utgång. | Kontrollera tiden med `Get-Date` och `w32tm /query /status`. Tor avvisar konsensus utanför fönster och DNSSEC (`enable_dnssec: true`) ogiltigförklarar giltiga `RRSIG`-signaturer. | Synkronisera manuellt (`w32tm /resync /force` eller Windows Time Riktningar) och återställa `tor` och `AdGuardHome`. |
+| **Hotel / flygplats / tågfångstportal**| Wi-Fi säger "Connected without the Internet" Webbläsaren öppnar inte HTTPS-åtkomstsidan eller webbplatser. | `failsafe-dns.ps1` ser `127.0.0.1:53` levande och blockerar UDP `:53` till routerns DHCP. | För att tillfälligt köra**Option B (Clean Template)** från föregående avsnitt för att autentisera portalen och aktivera igen senare. |
+| **Fold System Watch (NTP / CMOS / dual-boot)**| Nästan**alla** domäner misslyckas (`SERVFAIL`) och Tor avslutar inte bootstrap även om det fysiska nätverket har en utgång. | Kontrollera tiden med `Get-Date` och `w32tm /query /status`. Tor avvisar konsensus utanför fönster och DNSSEC (`enable_dnssec: true`) ogiltigförklarar giltiga `RRSIG`-signaturer. | Synkronisera manuellt (`w32tm /resync /force` eller Windows Time Riktningar) och återställa `tor` och `AdGuardHome`. |
 | **Profil `privacy` (Unbound `5335`) på ISP / routerfilter `:53` utgående** | När du passerar till `-Profile privacy` förloras all navigering samtidigt. `tor` kommer tillbaka. | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` slutar tid: UDP / TCP `:53`-genvägsnätverk direkt från Unbound. | Tillbaka till `tor` profil: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart`. |
 | **Network IPv6-bara eller RDNSS `fec0:...` med `aaaa_disabled: true`** | Mobila nätverk eller dual-stop campus tilldela endast funktionell IPv6 eller annan DHCPv6-server. | `Get-DnsClientServerAddress -AddressFamily IPv6` visar operatören DNS eller IPv4 vägfel på `Get-NetRoute`. | I nätverk med en faktisk infödd och icke-operativ IPv6-stack, kontrollera `ClientUseIPv6` på `torrc` och `aaaa_disabled` på `AdGuardHome.yaml`, eller pausa med alternativ B. |
 | **Fast Switch WiFi ↔ Ethernet / USB Dock eller** Hibernation vaknar | Efter att ha återupptagit den bärbara datorn eller beslagtagit en Ethernet USB-C (`Ethernet 2`) adapter, allt ger timeout för 30-90 s eller inte löser. | `watchdog.ps1` synkroniserar endast `bind_hosts` för `Wi-Fi` och `Ethernet` verbatim alias och tidigare TCP / TLS sessioner av Tor och `doh-tor-bridge.js` hängs. | `Restart-Service tor -Force`, återställ `AdGuardHome_Fortress_DoHBridge`, `Clear-DnsClientCache` och `brave://restart` / `chrome://restart` uppgift. |

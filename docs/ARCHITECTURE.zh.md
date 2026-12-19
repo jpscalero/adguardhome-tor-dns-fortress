@@ -8,48 +8,48 @@
 flowchart TD
     subgraph Host ["💻 本地主机 (Windows 11)"]
         Browser["🌐 浏览器 (Brave / Chrome / Firefox)"]
-        Decoy["🎲 DNS 诱饵噪声 (decoy_dns.js)"]
+        Decoy["🎲 诱饵 DNS 噪声 (decoy_dns.js)"]
         Apps["📦 系统应用"]
 
-        Browser -->|DNS 请求 UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|诱饵流量抖动| AGH
-        Apps -->|DNS 请求 UDP 0ms| AGH
+        Browser -->|UDP/TCP 请求 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|诱饵流量抖动 20-55 秒| AGH
+        Apps -->|UDP/TCP 请求 0 ms| AGH
 
         subgraph LocalDefense ["🧠 本地防御模块"]
-            Centinela["🤖 AI 哨兵 (ai_dns_guard.js)<br/>• DGA 熵分析<br/>• C2 信标检测"]
+            Centinela["🤖 AI 哨兵 (ai_dns_guard.js)<br/>• Shannon DGA 熵值<br/>• C2 信标检测<br/>• NXDOMAIN 规则注入"]
             Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap、SSH、RDP 扫描<br/>• DNS/DoT 泄漏、WPAD、mDNS"]
-            Watchdog["🐕 自愈 Watchdog (watchdog.ps1)<br/>• 服务与 SnortIDS 监控<br/>• 端口 53 仲裁"]
-            Cache["⚡ 内存乐观缓存 (32MB / 10 万+ 域名)"]
+            Watchdog["🐕 自愈看门狗 (watchdog.ps1)<br/>• 服务监控 (Tor、AGH、GDPI、SnortIDS)<br/>• 53 端口仲裁"]
+            Cache["⚡ 乐观 RAM 缓存<br/>• 32 MB 内存（约 10 万条记录）<br/>• 乐观 TTL 1 分钟 - 24 小时"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|监控并修复| AGH
-        Watchdog -.->|监控并修复| TorProxy
-        Watchdog -.->|监控并修复| GDPI
-        Watchdog -.->|监控并修复| Snort
-        Snort -->|经 SOCKS5 的 DPAPI 告警| TorProxy
+        Watchdog -.->|监控并自动修复| AGH
+        Watchdog -.->|监控并自动修复| TorProxy
+        Watchdog -.->|监控并自动修复| GDPI
+        Watchdog -.->|监控并自动修复| Snort
+        Snort -->|通过 SOCKS5 发送 DPAPI 告警| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ 反检测层 (GoodbyeDPI)"]
-        GDPI["⚡ WinDivert 驱动<br/>• TCP 分段<br/>• 伪造 Host 头<br/>• SNI 混淆"]
+    subgraph EvasionLayer ["🛡️ 反深度包检测层（内核空间）"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• SNI 数据包的 TCP 分段<br/>• 伪造 Host 请求头<br/>• SNI 混淆"]
     end
 
-    subgraph AnonymityLayer ["🧅 匿名化层 (Tor)"]
-        DoHBridge["🔌 DoH/Tor 桥 (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor 服务 (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Tor DNS 解析器 (127.0.0.1:5350)"]
+    subgraph AnonymityLayer ["🧅 匿名层（Tor 网络）"]
+        DoHBridge["🔌 DoH/Tor 桥接 (127.0.0.1:5336)"]
+        TorProxy["🧅 Tor SOCKS5 网关 (127.0.0.1:9050)"]
+        OnionDNS["🧅 Tor 原生 DNS 解析器 (127.0.0.1:5350)"]
     end
 
-    subgraph Internet ["🌍 外部网络 (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 主用 + Cloudflare 备用，经 Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare 备用)<br/>• EDNS0 Padding + 已验证 DNSSEC"]
-        OnionNet["🧅 Tor 网络 (.onion 隐藏服务)"]
+    subgraph Internet ["🌍 外部网络（DNS-over-HTTPS）"]
+        Resolvers["🔒 Quad9 主用 + Cloudflare 备用，经 Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + 已验证 DNSSEC"]
+        OnionNet["🧅 Tor 网络（.onion 隐藏服务）"]
     end
 
-    AGH -->|DNS 环回 5336| DoHBridge
+    AGH -->|DNS 回环 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
     AGH -->|.onion 查询| OnionDNS
-    TorProxy -->|加密三跳隧道| Resolvers
+    TorProxy -->|加密 3 跳隧道| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -137,11 +137,11 @@ flowchart TD
 ## 被动网络 IDS (Snort 2.9.x Win64)
 
 作为 Windows 11 可选的外围可见层（`scripts/setup-snort.ps1`），**Snort 2.9.x
-Win64** 通过 **Npcap** 在物理 LAN 网卡上被动抓包（`LoopbackSupport=1`），与
+Win64**通过**Npcap** 在物理 LAN 网卡上被动抓包（`LoopbackSupport=1`），与
 `WinDivert`（GoodbyeDPI）共存，不碰端口 `53`：
 
 - **本地规则（`config/local.rules`，27 条规则 `SID 1000001`–`1000081`）**：检测对被监控域名的访问、局域网 ICMP ping、Nmap 扫描（SYN/FIN/XMAS/NULL/Payload）、SSH（`:22`）和 RDP（`:3389`）尝试、AdGuard/Tor 之外的 DNS（`:53`）或 DoT（`:853`）泄漏、本地发现流量（mDNS/LLMNR/NBT-NS）以及 WPAD 攻击。
 - **持久化与轮转**：通过 NSSM 的 `SnortIDS` 服务（`AppDirectory=C:\Snort\bin`，依赖 `npcap`），由 `watchdog.ps1` 监控，并由 `scripts/snort-logrotate.ps1` 自动轮转。
-- **私有推送通知（`scripts/snort-notify.ps1`）**：以最小权限账户（`S-1-5-19`）监视 `C:\Snort\log\alert.ids`，用 Windows **DPAPI** 保护高熵 `ntfy` URL/令牌（`C:\Snort\etc\notify.env`），清理内部 IPv4/IPv6 地址，按突发分组限速，并优先经 Tor SOCKS5（`127.0.0.1:9050`）发送。
+- **私有推送通知（`scripts/snort-notify.ps1`）**：以最小权限账户（`S-1-5-19`）监视 `C:\Snort\log\alert.ids`，用 Windows**DPAPI** 保护高熵 `ntfy` URL/令牌（`C:\Snort\etc\notify.env`），清理内部 IPv4/IPv6 地址，按突发分组限速，并优先经 Tor SOCKS5（`127.0.0.1:9050`）发送。
 - **检查与回退**：`COMPROBAR_SNORT.cmd` / `verify_snort.ps1` 和
-  `revert_snort.ps1`（详见 [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)）。
+  `revert_snort.ps1`（详见 [SNORT_WINDOWS_INTEGRATION.zh.md](../SNORT_WINDOWS_INTEGRATION.zh.md)）。

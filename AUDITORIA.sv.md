@@ -11,7 +11,7 @@ Alla kritiska fynd (C1 till C7) och förbättring (M1 till M20) har rättats hel
 ## 🔴 CRITICS (bryter installation eller säkerhet)
 
 ### C1. `install_fortress.ps1` kan inte köras - utan BOM, PowerShell 5.1 bryter det - `[CORREGIDO]`
-- **-lösning implementerad:** Alla PowerShell (`scripts/install_fortress.ps1`, `scripts/watchdog.ps1`, `scripts/test_fortress.ps1`) skript konverterades till **UTF-8 med BOM** (`0xEF, 0xBB, 0xBF`). Ett `bom-check` steg lades till i `scripts` GitHub Actions jobb som automatiskt värderar närvaron av rubriken på varje begåvning.
+- **-lösning implementerad:**Alla PowerShell (`scripts/install_fortress.ps1`, `scripts/watchdog.ps1`, `scripts/test_fortress.ps1`) skript konverterades till**UTF-8 med BOM** (`0xEF, 0xBB, 0xBF`). Ett `bom-check` steg lades till i `scripts` GitHub Actions jobb som automatiskt värderar närvaron av rubriken på varje begåvning.
 - **-verifiering:** `[System.Management.Automation.Language.Parser]::ParseFile()` körs framgångsrikt under PowerShell 5.1 och PS 7 utan varningar och fel (0 fel).
 
 ### C2. Magistermallen lovar Tor men DNS passerar inte genom Tor - `[CORREGIDO]`
@@ -28,7 +28,7 @@ Alla kritiska fynd (C1 till C7) och förbättring (M1 till M20) har rättats hel
 Rena bokstavliga bilder hölls på `bootstrap_dns` (`9.9.9.9`, `1.1.1.2`, `149.112.112.112`) och skillnaden mellan `http_proxy` (uppdateringar och listor) och `upstream_dns socks5://` (faktisk DNS-trafik) dokumenterades tydligt i YAMLs kommentarer.
 
 ### C3. `docs/WINDOWS_PORT_53_FIX.md` rekommenderar att inaktivera `ServiceDll` från SharedAccess - bryter Windows-funktioner - `[CORREGIDO]`
-- **-lösning implementerad:** `ServiceDll = ipnathlp.dll.disabled`-mutationen i `scripts/install_fortress.ps1` eliminerades helt. Vid `docs/WINDOWS_PORT_53_FIX.md` utarbetades avsnittet om destruktiv neutralisering och ett formellt avsnitt av **Reversibility and Restoration**, dokumenterar hur man vänder värden i Windows-registret (`%SystemRoot%\System32\ipnathlp.dll`) och varför `IcsDnsEnabled=0` med tigrar bortskaffande är den tydliga och icke-invasiva metoden.
+- **-lösning implementerad:**`ServiceDll = ipnathlp.dll.disabled`-mutationen i `scripts/install_fortress.ps1` eliminerades helt. Vid `docs/WINDOWS_PORT_53_FIX.md` utarbetades avsnittet om destruktiv neutralisering och ett formellt avsnitt av**Reversibility and Restoration**, dokumenterar hur man vänder värden i Windows-registret (`%SystemRoot%\System32\ipnathlp.dll`) och varför `IcsDnsEnabled=0` med tigrar bortskaffande är den tydliga och icke-invasiva metoden.
 
 ### C4. `watchdog.ps1` dödar alla portar 53 (förutom AdGuardHome) - `[CORREGIDO]`
 - **-lösning implementerad:** I `scripts/watchdog.ps1` (avsnitt 2.5) implementerades en säker vit lista över systemprocesser (`AdGuardHome`, `dnscache`, `dnsched`, `wslhost`, `wslrelay`). vakthunden tvingar endast kvarhållande (`Stop-Process -Force`) om det är klart att processen tillhör `SharedAccess` (ICS) eller är kopplad till `ipnathlp.dll`-filen. I alla andra fall utfärdas en post i loggen utan att avbryta systemprocesser.
@@ -95,7 +95,7 @@ Rena bokstavliga bilder hölls på `bootstrap_dns` (`9.9.9.9`, `1.1.1.2`, `149.1
 - **-lösning implementerad:** filen `CHANGELOG.md` skapades efter *Keep to Changelog* och *Semantic Version* specifikation och detaljerade alla ändringar i version 1.0.0.0.
 
 ### M17. README nämner inte riskerna med GoodbyeDPI - `[CORREGIDO]`
-- **lösning implementerad:** och **Avsnitt "⚠️ Kända risker och operativa gränser** Införlivades `README.md`förklara effekterna av WinDivert förare på anti-värmesystem (Vanguard, BattleEye), initial latens av DNS-konsultationer av Tor och förebyggande filtrering av högrisk TLDS.
+- **lösning implementerad:**och**Avsnitt "⚠️ Kända risker och operativa gränser** Införlivades `README.md`förklara effekterna av WinDivert förare på anti-värmesystem (Vanguard, BattleEye), initial latens av DNS-konsultationer av Tor och förebyggande filtrering av högrisk TLDS.
 
 ### M18. `torrc.template` saknas `UseBridges 0` explicit + `ClientTransportPlugin` - `[CORREGIDO]`
 - **-lösning implementerad:**-riktlinjer och förklarande kommentarer lades till på `config/torrc.template` om hur man aktiverar `obfs4`-broar och Anslutbar transport för miljöer med statlig censur i Tor-nätverket.
@@ -137,7 +137,7 @@ Intune / GPO företag.
 
 ### H1. Failsafe upptäckte inte "AdGuard levande men olöst" - `[CORREGIDO]`
 - **Orsak:** `scripts/failsafe-dns.ps1` fann bara att port 53 / TCP var öppen. med DoH / Tor bro ner, AdGuard Home accepterade anslutningen men löste inte namn. Utrustningen var utan Internet utan att aktivera nödläge.
-- **-lösning implementerad:** Failsecure gör en riktig DNS (UDP 53 till `127.0.0.1`) konsultation av kända namn. Om AdGuard svarar men inte löser, passera till **nödläge** (offentlig DNS `1.1.1.1` / `1.0.0.1` och anti-escape regler inaktiverade). Återigen lösa, återställa endast fästningsläget (`127.0.0.1` + regler).
+- **-lösning implementerad:**Failsecure gör en riktig DNS (UDP 53 till `127.0.0.1`) konsultation av kända namn. Om AdGuard svarar men inte löser, passera till**nödläge** (offentlig DNS `1.1.1.1` / `1.0.0.1` och anti-escape regler inaktiverade). Återigen lösa, återställa endast fästningsläget (`127.0.0.1` + regler).
 - **-verifiering:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running` Aktiv DNS-profil `tor` (DoH bridge 127.0.0.1: 5336).
 
 ### H2. The Watchdog återställde inte Tor om utgången misslyckades med port 9050 öppen `[CORREGIDO]` 
@@ -147,8 +147,8 @@ Intune / GPO företag.
 
 ### H3. Unupdated och manifold gammal integritet avancerade skript - `[CORREGIDO]`
 - **Orsak:** `C:\AdGuardHome` hade `install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1` och `integrity-check.ps1` i versioner före 2.2.5 och SHA-256 manifestet var 14/12. `scripts/test_fortress.ps1` Suite gav 26/28: Kontrollera 16 (binär hash) och kontrollera 21 (script hashes) saknades.
-- **-lösning implementerad:** uppdaterades till lagerversionen (`.bak-20261218-1345`-kopior), manifestet med `integrity-check.ps1 -Create` (49 filer, 2.2.5) regenererades och `data\adguard-home.sha256` uppdaterades till den signerade binära **AdGuard Home v1.0.2** (Hash SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`). Authenticode signatur giltig från Adcare Software Limited, `32C54BF90362116E5EFE7219DABD1A5FCA64C7B9` print).
-- **-verifiering:** `integrity-check.ps1 -Verify` → "Smart integritet: 49 oförändrade filer `scripts/test_fortress.ps1` Suite da **28 / 28** på Windows 11 Pro DNS på `127.0.0.1`, `example.com`, `www.wikipedia.org` och `www.cloudflare.com` upplösning, `example.com` HTTPS med kod 200 och DoH 5336 operativ bro.
+- **-lösning implementerad:**uppdaterades till lagerversionen (`.bak-20261218-1345`-kopior), manifestet med `integrity-check.ps1 -Create` (49 filer, 2.2.5) regenererades och `data\adguard-home.sha256` uppdaterades till den signerade binära**AdGuard Home v1.0.2** (Hash SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`). Authenticode signatur giltig från Adcare Software Limited, `32C54BF90362116E5EFE7219DABD1A5FCA64C7B9` print).
+- **-verifiering:**`integrity-check.ps1 -Verify` → "Smart integritet: 49 oförändrade filer `scripts/test_fortress.ps1` Suite da**28 / 28** på Windows 11 Pro DNS på `127.0.0.1`, `example.com`, `www.wikipedia.org` och `www.cloudflare.com` upplösning, `example.com` HTTPS med kod 200 och DoH 5336 operativ bro.
 
 ### Bevis på version 2.2.5
 - Släpp `v2.2.5` publicerad med `fortress-v2.2.5.zip`, `SHA256SUMS` och SLSA vård.
@@ -172,19 +172,19 @@ Intune / GPO företag.
 - `extras/snort/threshold.append` begränsar varje SID med ursprung mellan 60 och 300 s. För att köra `verify_snort.ps1` två gånger inuti det fönstret orsakar osynlig SID AVIDOS (är inte en IRS bugg). Efter omstart `SnortIDS` eller vänta 5 minuter, komplett passerar med **28 / 28 OK**.
 
 ### Bevis på version 2.2.6
-- `SnortIDS` `Running`, `snort.exe` tillgångar, `alert.ids` växande, jobb `Snort_Health`, `Snort_LogRotate` och `Snort_Notify_Watcher` Det är rätt. `integrity-check.ps1 -Verify` OK (49 filer), `test_fortress.ps1` **28/28** och `verify_snort.ps1` **28/28 OK** (inklusive push test) `ntfy`).
+- `SnortIDS` `Running`, `snort.exe` tillgångar, `alert.ids` växande, jobb `Snort_Health`, `Snort_LogRotate` och `Snort_Notify_Watcher` Det är rätt. `integrity-check.ps1 -Verify` OK (49 filer), `test_fortress.ps1` **28/28**och `verify_snort.ps1`**28/28 OK** (inklusive push test) `ntfy`).
 - Tillstånd för korrigering på `main` CI och CodeQL i grönt.
 
 ## Bilaga - Revidering 2.2.7: Expand and manager (2026-12-18)
 
 ### H6. Begränsad och falsk SSDP positiv täckning - `[CORREGIDO]`
 - **Orsak:** IRS hade endast 32 lokala regler (SID `1000001` - `1000081`), utan att upptäcka SSH / RDP bruttokraft, långsamma skanningar, Flood ICMP, fjärråtkomster, osäkra protokoll, bakdörrportar, ICMP exfiltration, användaragenter och HTTP nedladdningar. Regeln `1000100` (SSDP / UPnP) markerade också den legitima lokala multicasten till `239.255.255.250:1900`, eftersom `!$HOME_NET` inte inkluderade multicastområdet.
-- **Avvisad lösning:** 23 nya regler (SID) `1000090` - `1000112` Rev 1) på `config/local.rules` och `extras/snort/local.rules` (55 totalt) `event_filter` med ursprung på `extras/snort/threshold.append` och `C:\Snort\etc\threshold.conf` (60 s eller 120 s) och `HOME_NET` ökade med `224.0.0.0/4` i `config/snort.conf.template` och `snort.conf` distribuerade. `snort -T` med **55 regler**.
+- **Avvisad lösning:**23 nya regler (SID) `1000090` - `1000112` Rev 1) på `config/local.rules` och `extras/snort/local.rules` (55 totalt) `event_filter` med ursprung på `extras/snort/threshold.append` och `C:\Snort\etc\threshold.conf` (60 s eller 120 s) och `HOME_NET` ökade med `224.0.0.0/4` i `config/snort.conf.template` och `snort.conf` distribuerade. `snort -T` med**55 regler**.
 - **-verifiering:** faktiska eld från `1000090` (6 + SYN till `$LOCAL_IP:22` vid Loopback), `1000101` (SYN till port 4444), `1000105` (användar-agent curl) och `1000110` (URI `.exe`) lokal SSDP genererar inte längre `1000100`-varningar.
 
 ### H7. Utan enhetligt förvaltningsprogram - `[AÑADIDO]`
 - **Avvisad lösning:** `GESTOR_SNORT.cmd` (bänk med UAC) och `snort-manager.ps1` (konsol, ASCII, meny och direktläge) `-Opcion N` med `-Lineas`, `-Sid` och `-VerifyArgs`) med 12 alternativ: allmän status, varningar och SID-sammanfattning, regler och filter med SID-sökning, konfiguration, fullständig verifiering, serviceövervakning, rotation, meddelanden ntfy, integritet och Suite, fullständig rapport `C:\Snort\log` och detaljerad hjälp.
-- **-verifiering:** alternativ 1-4, 10-12 direkt och interaktiv meny (12 → 0) med korrekt utgång; `verify_snort.ps1` **28/28 OK**.
+- **-verifiering:**alternativ 1-4, 10-12 direkt och interaktiv meny (12 → 0) med korrekt utgång; `verify_snort.ps1`**28/28 OK**.
 
 ### Bevis på version 2.2.7
 - `snort -T` OK med **55 regler** `SnortIDS` `Running` `alert.ids` växande testade chefsrapport som genereras av `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 OK**.
@@ -193,10 +193,10 @@ Intune / GPO företag.
 ## Bilaga - Revidering 2.2.8: `test_fortress.ps1` utan administratör (2026-12-18)
 
 ### H8. Suite gav falska misstag medan han körde utan privilegier - `[CORREGIDO]`
-- **Orsak:** `scripts/test_fortress.ps1` kontrollerade inte om sessionen var administratör. `C:\AdGuardHome` ACL vägrade att läsa `AdGuardHome.exe`, `Get-Acl` och `integrity-check.ps1` och DoH (SYSTEM) bryggprocessen var inte synlig som en ojämn PowerShell (till exempel `...\adguard dns\scripts\test_fortress.ps1`). Sviten gav **21 / 28** med falska fel eller varningar i kontroller 14 (Failsafes "No Registered" uppgift), 16 (`Test-Path` med "Rejected Access" på `AdGuardHome.exe`), 20 (`Get-Acl` / Recovery med "Invalid Operation"), 21 ("förändrade hash") och 23 ("stoppade bro"). Tjänsten, uppgifterna, broen och manifestet var faktiskt rätt.
+- **Orsak:**`scripts/test_fortress.ps1` kontrollerade inte om sessionen var administratör. `C:\AdGuardHome` ACL vägrade att läsa `AdGuardHome.exe`, `Get-Acl` och `integrity-check.ps1` och DoH (SYSTEM) bryggprocessen var inte synlig som en ojämn PowerShell (till exempel `...\adguard dns\scripts\test_fortress.ps1`). Sviten gav**21 / 28** med falska fel eller varningar i kontroller 14 (Failsafes "No Registered" uppgift), 16 (`Test-Path` med "Rejected Access" på `AdGuardHome.exe`), 20 (`Get-Acl` / Recovery med "Invalid Operation"), 21 ("förändrade hash") och 23 ("stoppade bro"). Tjänsten, uppgifterna, broen och manifestet var faktiskt rätt.
 - **lösning implementerad:** Förvaltarens check i början (`WindowsPrincipal.IsInRole`Om det inte är högt kommer manuset att släppas in i ett förhöjd fönster med UAC (UAC).`Start-Process -Verb RunAs`, `-NoExit`, `-File $PSCommandPath`) och returnerad kod 1. Om UAC annulleras, ange att använda `COMPROBAR.cmd` eller PowerShell Som administratör. Kontrollera 16 användningsområden `$env:FORTRESS_DIR` med `C:\AdGuardHome` som standard och `Test-Path -LiteralPath... -ErrorAction SilentlyContinue`. Inga ändringar i andra kontroller och `COMPROBAR.cmd`.
 - **Utplacering:** `scripts/test_fortress.ps1` uppdaterad till `main` (beslut `e3487c3`), kopierade till `C:\AdGuardHome\test_fortress.ps1` och synkroniserade till lokala arbetskopior. `integrity-check.ps1 -Create` regenererade `fortress.manifest.json` och `config\baseline` (49 filer).
-- **-verifiering:** `test_fortress.ps1` **28 / 28** hög `integrity-check.ps1 -Verify` **49 oförändrade** filer `snort -T` och `verify_snort.ps1` oförändrad CI och CodeQL grön på `e3487c3`. Vägen utan administratör (UAC och högfönster) lanserades inte interaktivt för att undvika att öppna en UAC vid användarens session. Syntaxen med 0 fel och hög prestanda validerades.
+- **-verifiering:**`test_fortress.ps1`**28 / 28**hög `integrity-check.ps1 -Verify`**49 oförändrade** filer `snort -T` och `verify_snort.ps1` oförändrad CI och CodeQL grön på `e3487c3`. Vägen utan administratör (UAC och högfönster) lanserades inte interaktivt för att undvika att öppna en UAC vid användarens session. Syntaxen med 0 fel och hög prestanda validerades.
 
 ### Bevis på version 2.2.8
 - Status för utrustning efter förändring: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` och `npcap` `Running` `AdGuardHome_Fortress_Failsafe` `Ready` (sista resultat 0) och `AdGuardHome_Fortress_DoHBridge` `Running` uppgift `test_fortress.ps1` **28 / 28** **49 / 49** integritet CI och CodeQL grönt på `main` (`e3487c3`).
@@ -217,7 +217,7 @@ Intune / GPO företag.
 - **Lint**: `tools/check-ps-syntax.ps1` och `tools/check-ps-param-collisions.ps1` utesluter `.git`, `node_modules` och `dist`. `npm run lint:ps` kommer ut med 0 med `node_modules` närvarande. PSSA och CI använder samma filter.
 - **UX**: `test_fortress.ps1` lägger till `-Pause` och automatisk paus i interaktiva avrättningar.
 - **i18n**: `check-i18n.py` förbjuder sammanfattningar, kräver avsnittsparitet ≥ 80%, längdförhållande / stycken och aktuell version i `README`, `AUDITORIA`, `CHANGELOG` och `RELEASE-NOTES`. 21 / 21 familjer översatt till 12 språk och Wiki till 12 språk.
-- **live operation (verifierad)**: `C:\AdGuardHome\AdGuardHome.exe` es **v1.0.2** (`--version`), SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`, firma `Valid` de `Adguard Software Limited` AdGuard Home **v1.0.0** (SHA-256 `538f3863...`) för reducible release pin. Skillnaden dokumenteras: på skivan finns signerade v1.0.2 En ny installation använder verifierad v1.0.0.0.
+- **live operation (verifierad)**: `C:\AdGuardHome\AdGuardHome.exe` es**v1.0.2**(`--version`), SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`, firma `Valid` de `Adguard Software Limited` AdGuard Home**v1.0.0** (SHA-256 `538f3863...`) för reducible release pin. Skillnaden dokumenteras: på skivan finns signerade v1.0.2 En ny installation använder verifierad v1.0.0.0.
 - **`VER_SNORT.exe`**: Unsigned WinForms (`FileVersion 0.0.0.0`, SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`) från `jpscalero/snort-fortress` v1.1.1.1. Han drog sig tillbaka från `C:\Snort` efter hans rygg. `COMPROBAR_SNORT.cmd` och `GESTOR_SNORT.cmd` används för gemensam utplacering.
 - **Network varnar**: `1000060` / `1000061` / `1000062` / `1000070` observerad i `alert.ids` är syntetiska söner `verify_snort.ps1` och mDNS från LAN grannar (`192.168.0.93/.108/.115` och Link- lokal IPv6 `fe80::...` från annan utrustning). Värden har ingen IPv6 Link-lokal). `1000105` (Aser-Agent `curl`) motsvarar tester med `curl`. Lokal härdning tillämpas: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` i aktiva adaptrar och `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL och Hashes**: `.gitattributes` lägger ner CRLF för `*.ps1`, `*.cmd` och `*.rules` De 9 filerna som delas med `C:\Snort` har identiska SHA-256 (`match=True`).

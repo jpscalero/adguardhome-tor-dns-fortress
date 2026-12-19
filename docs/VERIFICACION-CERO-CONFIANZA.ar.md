@@ -2,7 +2,7 @@
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-أن يكون لديك يقين تقني **الحصن** إنه يحمي الحزمة الفعلية ولا يظهر فقط رسائل خضراء أو يستجيب من المخبأ ولكن مجرد فحص داخلي **8 اختبارات تجريبية خارجية ومدمرة** من **PowerShell مدير البرنامج**.
+أن يكون لديك يقين تقني **الحصن**إنه يحمي الحزمة الفعلية ولا يظهر فقط رسائل خضراء أو يستجيب من المخبأ ولكن مجرد فحص داخلي**8 اختبارات تجريبية خارجية ومدمرة**من**PowerShell مدير البرنامج**.
 
 ---
 
@@ -67,7 +67,7 @@ Resolve-DnsName 2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion 
 ```
 
 أيضاً، فتح أوراكل تسرب خارجي **`https://dnsleaktest.com`** (*الاختبار الموسع* أو **`https://ipleak.net`**:
-*  **ما يظهر:** `check.torproject.org` يجب أن تعود `"IsTor":true` مع أي بي غير مجال اتصالك الفعلي `.onion` يجب أن نعيد IP التركيبية إلى الداخل `10.192.0.0/10` (`AutomapHostsOnResolve` (د) وخواديم النظم الرقمية التي رصدتها الشبكة الخارجية **أبداً** قد تكون ملكاً لـ "أي بي أي" أو عنوانك الحقيقي
+*  **ما يظهر:**`check.torproject.org` يجب أن تعود `"IsTor":true` مع أي بي غير مجال اتصالك الفعلي `.onion` يجب أن نعيد IP التركيبية إلى الداخل `10.192.0.0/10` (`AutomapHostsOnResolve` (د) وخواديم النظم الرقمية التي رصدتها الشبكة الخارجية**أبداً** قد تكون ملكاً لـ "أي بي أي" أو عنوانك الحقيقي
 
 ---
 
@@ -92,7 +92,7 @@ Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -Dns
 
 ## 5 - التحقق من أن المروجين لا يقفزون إلى النظام مع أنفسهم DoH
 
-* At **Chrome / Edge / Brave**: `chrome://policy`, `edge://policy` أو `brave://policy` وتأكيد ذلك `DnsOverHttpsMode` يبدو مطبقا **`off`** قيمة
+* At **Chrome / Edge / Brave**: `chrome://policy`, `edge://policy` أو `brave://policy` وتأكيد ذلك `DnsOverHttpsMode` يبدو مطبقا**`off`** قيمة
 * At **Firefox**: أدخل `about:config` وتحقق من ذلك `network.trr.mode` صحيح `0` أو `5` (تذليل النظام) AdGuard Home قرار).
 
 ---

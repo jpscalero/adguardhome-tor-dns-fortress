@@ -10,7 +10,7 @@
     programa ya existe, no lo toca.
 
     Versiones fijadas (pinning) y hashes SHA-256 esperados:
-      - AdGuard Home v1.0.0 (misma version que bootstrap-adguard-home.ps1,
+      - AdGuard Home v1.0.2 (misma version que bootstrap-adguard-home.ps1,
         INSTALAR.cmd y docker/docker-compose.yml). Firma Authenticode de
         Adguard Software Limited obligatoria.
       - Tor Expert Bundle 16.0.4 (hash oficial de dist.torproject.org).
@@ -58,11 +58,11 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 $ProgressPreference = 'SilentlyContinue'
 
 # --- Pinning criptografico -----------------------------------------------------
-$PinnedAdGuardVersion = 'v1.0.0'
+$PinnedAdGuardVersion = 'v1.0.2'
 $PinnedAdGuardSha256 = @{
-    'AdGuardHome_windows_amd64.zip' = '538f3863db11a054087e8b31eb7417a2c4b09a4cb689e29d59a49105dad45521'
-    'AdGuardHome_windows_arm64.zip' = '9fe6a71250599666c48a6a6a79f9d05069cb43490be0c39923fae14b81c69a48'
-    'AdGuardHome_windows_386.zip'   = 'a8cdec83f2d0c5bf9e1c1ea0875c862f39834b05ea2b7900c04a378deb5ac57f'
+    'AdGuardHome_windows_amd64.zip' = '3ebb7126f159271870586c591a5506225f9e3aeea933b3b9a21f0a00cf13c04a'
+    'AdGuardHome_windows_arm64.zip' = 'e5d19389b3399818532b2cf3aa3aaea28888594fc563bd564f5ca06d889634c9'
+    'AdGuardHome_windows_386.zip'   = '6c2525c05c40a588d97144ab82e520b214efc0eb8cc96ea418e36ba0b5586bd4'
 }
 $PinnedAdGuardSigner = 'Adguard Software Limited'
 $PinnedTorVersion = '16.0.4'
@@ -180,7 +180,7 @@ Write-Host '   (versiones fijadas, SHA-256 y Authenticode)           ' -Foregrou
 Write-Host '==========================================================' -ForegroundColor Cyan
 Write-Host ''
 
-# --- 1. AdGuard Home (v1.0.0 fijada, SHA-256 + Authenticode) -------------------
+# --- 1. AdGuard Home (v1.0.2 fijada, SHA-256 + Authenticode) -------------------
 $aghExe = Join-Path $TargetDir 'AdGuardHome.exe'
 if ((Test-Path $aghExe) -and (-not $Force)) {
     Write-Step 'AdGuard Home ya esta instalado; se omite la descarga.'

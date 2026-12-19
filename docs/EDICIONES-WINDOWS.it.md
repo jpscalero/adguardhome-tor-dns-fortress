@@ -94,13 +94,13 @@ La leggenda: ✅ viene applicato o controllato; - E' stato omesso.
 | **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, filtri, cache, firewall anti-escape, Failsafe, cane da orologio, browser DoH e `.env` ACL. |
 | **Registrazione Firewall** | — | ✅ | ✅ | ✅ | Attiva la registrazione di pacchetti bloccati nei profili Domain / Private / Public. |
 | Registrazione **client DNS** | — | ✅ | ✅ | ✅ | Attiva il canale `Microsoft-Windows-DNS-Client/Operational` per la diagnosi. |
-| **Difendi l'audit** | — | ✅ | ✅ | ✅ | ASR, Network Protection e Controlled Folder Access in modalità di audit ****, senza bloccare le applicazioni. |
+| **Difendi l'audit** | — | ✅ | ✅ | ✅ | ASR, Network Protection e Controlled Folder Access in modalità di audit , senza bloccare le applicazioni. |
 | **App Control / WDAC** | — | ✅ | ✅ | ✅ | Controllare le politiche `.cip` attive Non cambiarle. |
 | **BitLocker** | — | ✅ | ✅ | ✅ | Controllare lo stato cifrario non attiva BitLocker o generare chiavi. |
 | **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | Controllare se le caratteristiche sono disponibili Non li mettere su. |
 | **AppLocker** | — | — | ✅ | ✅ | Controllare il servizio e le politiche non blocca le applicazioni. |
 | **Guardia creativa** | — | — | ✅ | ✅ | VBS / Guardia di Creta controlla che non cambia il suo inizio. |
-| Protezione dell'applicazione **** | — | — | ✅ | ✅ | Controlla se la funzione è installata Non accenderla. |
+| Protezione dell'applicazione  | — | — | ✅ | ✅ | Controlla se la funzione è installata Non accenderla. |
 | **Enterprise report** | — | — | — | ✅ | Genera `edition-hardening.report.json` con tutti gli stati e l'audit. |
 
 ### Perché Home non porta i moduli di Pro

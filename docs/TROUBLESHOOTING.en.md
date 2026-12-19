@@ -267,11 +267,11 @@ Connecting a **The Fortress** host on an institutional network (university campu
 
 ```mermaid
 flowchart TD
-    Net["🏫 University / Corporate Network or VPN"] --> Gate{"Captive portal or Tor/53 block?"}
-    Gate -->|"Captive portal / No pre-login Internet"| Fail1["⚠️ Failsafe sees 127.0.0.1:53 TCP alive<br/>Does NOT trigger EMERGENCY; Firewall blocks :53 DHCP"]
-    Gate -->|"NGFW Firewall blocks Tor or UDP :53"| Fail2["⚠️ Tor 9050 or Unbound 5335 blocked<br/>Bridge 5336 returns SERVFAIL"]
-    Gate -->|"Split-DNS VPN or Kill-Switch active"| Fail3["⚠️ failsafe/analyzer force 127.0.0.1 on VPN NIC<br/>:53/NRPT block breaks intranet or Kill-Switch"]
-    Gate -->|"HaGeZi Filter + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 blocks VPN host or WinDivert<br/>fragments low-MTU VPN packets"]
+    Red["🏫 University network / VPN"] --> Gate{"Captive portal or Tor/53 block?"}
+    Gate -->|"Captive portal / no prior internet"| Fail1["⚠️ Failsafe sees 127.0.0.1:53 TCP alive<br/>Does not enter EMERGENCY; firewall blocks :53 DHCP"]
+    Gate -->|"NGFW firewall blocks Tor or UDP :53"| Fail2["⚠️ Tor 9050 or Unbound 5335 blocked<br/>Bridge 5336 returns SERVFAIL"]
+    Gate -->|"Split-DNS VPN or kill-switch active"| Fail3["⚠️ failsafe/analyzer force 127.0.0.1 on VPN NIC<br/>:53/NRPT block breaks intranet or kill-switch"]
+    Gate -->|"HaGeZi filter + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 blocks VPN host or WinDivert fragments packets with low MTU"]
 ```
 
 ### Scenario 1: Internet outage at a university / institution using Fortress DNS alone
@@ -285,7 +285,7 @@ Even when **no VPN** is active yet, Internet access can drop on a campus Wi-Fi o
 2. **Campus firewall blocking direct Tor nodes or public DoH IPs**:
    - Institutional NGFWs/IPS often block Tor directory/OR ports (`9001`, `9030`, Tor TLS fingerprints) and known DoH IP addresses.
    - Symptom: Windows shows limited or *No Internet*; `127.0.0.1:53` answers locally, but uncached queries time out (`upstream_timeout: 5s` in `AdGuardHome.yaml` expires even before `doh-tor-bridge.js`'s `12s` timeout).
-   - Fix: enable **Tor bridges (`snowflake` or `obfs4`)** via `scripts\tor-bridges.ps1` and switch to the **`censorship`** profile (`upstream_timeout: 10s`).
+   - Fix: enable **Tor bridges (`snowflake` or `obfs4`)**via `scripts\tor-bridges.ps1` and switch to the**`censorship`** profile (`upstream_timeout: 10s`).
 3. **Institutional TLS inspection (MITM proxy) or mandatory WPAD/PAC proxy**:
    - `doh-tor-bridge.js` strictly validates the TLS certificate against `dns.quad9.net` / `cloudflare-dns.com` over fixed IPs via SOCKS5. If the campus forces an HTTPS MITM proxy before outside access, strict TLS validation fails closed unless Tor bridges bypass the proxy.
    - In addition, `scripts/harden-network-protocols.ps1` sets `AutoDetect = 0` and `DisableWpad = 1`: if the institution requires WPAD/PAC autodiscovery for web access, browsers will stall even when DNS works.
@@ -296,7 +296,7 @@ Even when **no VPN** is active yet, Internet access can drop on a campus Wi-Fi o
 
 ### Scenario 2: Internet outage when combining a VPN + The Fortress DNS
 
-Enabling a **VPN** (institutional such as *Cisco AnyConnect*, *Palo Alto GlobalProtect*, *FortiClient*, *OpenVPN*, *WireGuard*; or commercial such as *Mullvad*, *ProtonVPN*, *Tailscale*) on top of **The Fortress** can trigger **seven colliding failure mechanisms** that sever both campus intranet and the public Internet:
+Enabling a **VPN** (institutional such as *Cisco AnyConnect*, *Palo Alto GlobalProtect*, *FortiClient*, *OpenVPN*, *WireGuard*; or commercial such as *Mullvad*, *ProtonVPN*, *Tailscale*) on top of **The Fortress**can trigger**seven colliding failure mechanisms** that sever both campus intranet and the public Internet:
 
 1. **Virtual VPN adapter overwritten back to `127.0.0.1` by `failsafe-dns.ps1` and `fortress-analyzer.ps1`**:
    - Both `Get-TargetAdapters` (`failsafe-dns.ps1`) and `Get-FortressAdapters` (`fortress-analyzer.ps1`) match all adapters (`Get-NetAdapter -IncludeHidden`) that carry an IP and are not named `*Loopback*` — which **captures every virtual VPN NIC** (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
@@ -413,8 +413,8 @@ Beyond university and VPN environments, the matrix below covers all other known 
 
 | Cause of outage | Typical symptom | Exact diagnosis | Resolution |
 |---|---|---|---|
-| **Captive portal (hotel, airport, train, hospital)** | Wi-Fi shows "Connected, no Internet"; login portal never opens. | `failsafe-dns.ps1` sees TCP `127.0.0.1:53` open and keeps `:53/UDP` blocked toward router DHCP. | Use **Option B (Clean temporary pause)** above to log in, then re-arm. |
-| **System clock drift (NTP blocked / dead CMOS / dual-boot)** | Nearly **all** domains return `SERVFAIL` and Tor refuses to bootstrap despite working link. | Check `Get-Date` and `w32tm /query /status`. Tor rejects skewed consensus timestamps and DNSSEC (`enable_dnssec: true`) treats valid `RRSIG` signatures as expired. | Force clock sync (`w32tm /resync /force` or Windows Date & Time settings) and restart `tor` and `AdGuardHome`. |
+| **Captive portal (hotel, airport, train, hospital)**| Wi-Fi shows "Connected, no Internet"; login portal never opens. | `failsafe-dns.ps1` sees TCP `127.0.0.1:53` open and keeps `:53/UDP` blocked toward router DHCP. | Use**Option B (Clean temporary pause)** above to log in, then re-arm. |
+| **System clock drift (NTP blocked / dead CMOS / dual-boot)**| Nearly**all** domains return `SERVFAIL` and Tor refuses to bootstrap despite working link. | Check `Get-Date` and `w32tm /query /status`. Tor rejects skewed consensus timestamps and DNSSEC (`enable_dnssec: true`) treats valid `RRSIG` signatures as expired. | Force clock sync (`w32tm /resync /force` or Windows Date & Time settings) and restart `tor` and `AdGuardHome`. |
 | **`privacy` profile (Unbound `5335`) blocked by ISP/public `:53` filter** | Internet drops immediately after switching to `-Profile privacy`, works on `tor`. | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` times out because upstream direct `53/UDP` is blocked. | Switch back to `tor`: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart`. |
 | **IPv6-only networks or rogue RDNSS (`fec0:...`) vs `aaaa_disabled: true`** | Mobile tethering or IPv6-only campus provides only IPv6 connectivity or forces ISP IPv6 DNS. | `Get-DnsClientServerAddress -AddressFamily IPv6` shows foreign DNS or IPv4 default route is absent in `Get-NetRoute`. | Review `ClientUseIPv6` in `torrc` and `aaaa_disabled` in `AdGuardHome.yaml`, or temporarily pause via Option B. |
 | **Sleep/hibernation or Wi-Fi <-> USB Dock/Tether switch (`Wi-Fi 2`, `Ethernet 2`)** | After waking up or switching NICs, queries hang for 30–90 s or fail continuously. | `watchdog.ps1` only syncs `bind_hosts` for literal `Wi-Fi` and `Ethernet` aliases, and stale TCP/HTTP2 sockets stay open inside Tor and `doh-tor-bridge.js`. | `Restart-Service tor -Force`, restart `AdGuardHome_Fortress_DoHBridge`, run `Clear-DnsClientCache` and `brave://restart` / `chrome://restart`. |

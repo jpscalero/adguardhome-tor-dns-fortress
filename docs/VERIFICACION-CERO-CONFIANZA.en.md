@@ -2,7 +2,7 @@
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-To be 100% certain that **The Fortress** enforces protection on real network traffic rather than printing green checks or serving stale cached answers, combine the repository suites with these **8 independent, empirical, and destructive tests** from an **elevated PowerShell (Administrator)** window.
+To be 100% certain that **The Fortress**enforces protection on real network traffic rather than printing green checks or serving stale cached answers, combine the repository suites with these**8 independent, empirical, and destructive tests**from an**elevated PowerShell (Administrator)** window.
 
 ---
 
@@ -51,7 +51,7 @@ Get-NetTCPConnection -OwningProcess $aghPid -State Established -ErrorAction Sile
   Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort
 ```
 
-* **What this proves:** rules out `SharedAccess` (`svchost.exe`) hijacking IPv4 `:53` and proves `AdGuardHome.exe` sends queries strictly over loopback (`127.0.0.1:5336` or `5350`), never straight out to third-party IPs.
+* **What this proves:** rules out `SharedAccess` (`svchost.exe`) hijacking IPv4 `:53` and proves `AdGuardHome.exe` sends queries strictly over loopback (`127.0.0.1:5336` or `5350`), never straight out to third-party IPs (`9.9.9.9`, `1.1.1.1`, etc.).
 
 ---
 
@@ -92,7 +92,7 @@ Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -Dns
 
 ## 5. Verify browsers cannot bypass Windows DNS via built-in DoH
 
-* In **Chrome / Edge / Brave**: open `chrome://policy`, `edge://policy`, or `brave://policy` and confirm `DnsOverHttpsMode` shows **`off`**.
+* In **Chrome / Edge / Brave**: open `chrome://policy`, `edge://policy`, or `brave://policy` and confirm `DnsOverHttpsMode` shows**`off`**.
 * In **Firefox**: open `about:config` and verify `network.trr.mode` is set to `0` or `5`.
 
 ---

@@ -22,6 +22,7 @@
 | 有管理员权限的本地恶意软件 | 一切 | ACL、服务恢复、带重试的 watchdog、守护、SHA256 完整性及入站防火墙。**并非不可战胜**：见 `LIMITS.md` |
 | 访问的网站 | 看到会话、Cookie、指纹 | 统一指纹（RFP）、隔离 Cookie、关闭 WebRTC；已登录会话仍可识别 |
 | 系统打包应用 | 读取继承 ACL 的文件 | 从 `.env` 中移除 SID `S-1-15-3-...` |
+| 局域网侦察或泄漏 | Nmap 扫描、SSH/RDP、WPAD、mDNS/LLMNR 或 `:53`/`:853` 泄漏 | 强化 LLMNR/NBT-NS/WPAD + 被动 Snort IDS 检测（`config/local.rules`），经 Tor 限速告警 |
 | 楼宇网络观察者 | 流量模式 | Tor padding；延迟无法隐藏 |
 
 ## 项目自身的攻击面

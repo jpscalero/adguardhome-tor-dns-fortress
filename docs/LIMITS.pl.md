@@ -74,7 +74,7 @@ odrzucono.
 
 - **DoH przeglądarki własnej**: Chrome, Edge i Firefox mogą aktywować własne
 DoH i pomiń AdGuard. Łagodzenie `scripts/harden-browser-doh.ps1`.
-- **** wbudowane aplikacje DNS: niektórzy klienci (gry, komercyjne VPN,
+- **wbudowane aplikacje DNS:** niektórzy klienci (gry, komercyjne VPN,
 niektóre oprogramowanie bezpieczeństwa) rozwiązać niezależnie. Zasady firewalla
 `53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` oraz
 Port `443` TCP / UDP bezpośrednio do znanej publicznej rozdzielczości DoH
@@ -109,7 +109,7 @@ To nie chroni, jeśli router jest zaangażowany.
 - **Pasywne monitorowanie za pomocą identyfikatorów Snort (`scripts/setup-snort.ps1`)**: wykrywa
 skany, dostęp SSH / RDP, DNS / DoT i ruch mDNS / LLMNR / WPAD
 Fizyczny adapter, ale **działa w trybie pasywnego IDS (alert, nie blokuje inline)**
-w Wi- Fi bez trybu monitora **, firmware 802.11 wyrzucić unicast ruchu pomiędzy
+w Wi- Fi bez trybu monitora , firmware 802.11 wyrzucić unicast ruchu pomiędzy
 inne urządzenia LAN i ruch `127.0.0.1` krąży przez `\Device\NPF_Loopback`.
 - Co to za rdzeń? Sentinel wykrywa DGA i beaconing, i Peasafe
 Trzymaj się od tego z daleka.

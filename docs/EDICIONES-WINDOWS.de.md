@@ -35,7 +35,7 @@ Berichtete Veröffentlichungen:
 |---|---|---|---|
 | Home / Kern / Einzelsprache | `Core`, `CoreN`, `CoreSingleLanguage`, `CoreCountrySpecific` | Zuhause | 1 |
 | Prod. | `Professional`, `ProfessionalN` | Prod. | 2 |
-| Pro für Arbeitsplätze | `ProfessionalWorkstation` | Prod. | 2 |
+| Pro für Workstations | `ProfessionalWorkstation` | Prod. | 2 |
 | Pro Education | `ProfessionalEducation` | Prod. | 2 |
 | Bildung | `Education`, `EducationN` | Bildung | 3 |
 | Unternehmen | `Enterprise`, `EnterpriseN` | Unternehmen | 4 |
@@ -94,7 +94,7 @@ Legende: ✅ angewendet oder überprüft wird; - Es wurde weggelassen.
 | **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, Filter, Cache, Anti-Escape-Firewall, Failsafe, Watch Dog, DoH Browser und `.env` ACL. |
 | **Firewall Record** | — | ✅ | ✅ | ✅ | Es aktiviert die Registrierung von blockierten Paketen in Domain / Private / Public-Profilen. |
 | **Registrierung DNS-Client** | — | ✅ | ✅ | ✅ | Es aktiviert den `Microsoft-Windows-DNS-Client/Operational`-Kanal für die Diagnose. |
-| **verteidigt im** Audit | — | ✅ | ✅ | ✅ | ASR, Netzwerkschutz und kontrollierter Ordnerzugriff im ****-Auditmodus, ohne Anwendungen zu blockieren. |
+| **verteidigt im** Audit | — | ✅ | ✅ | ✅ | ASR, Netzwerkschutz und kontrollierter Ordnerzugriff im -Auditmodus, ohne Anwendungen zu blockieren. |
 | **App Control / WDAC** | — | ✅ | ✅ | ✅ | Überprüfen Sie aktive `.cip`-Richtlinien Ändern Sie sie nicht. |
 | **BitLocker** | — | ✅ | ✅ | ✅ | Überprüfen Sie, ob der Chiffrierstatus BitLocker nicht aktiviert oder Schlüssel generiert. |
 | **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | Überprüfen Sie, ob die Eigenschaften verfügbar sind Legen Sie sie nicht auf. |

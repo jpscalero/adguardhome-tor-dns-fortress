@@ -43,6 +43,8 @@ docker compose up -d --build
 
 Γι' αυτό αυτό το προφίλ χρησιμοποιεί `docker/AdGuardHome.yaml` (με `0.0.0.0` +
 `tor:9050`) και **όχι** `config/AdGuardHome.template.yaml`, που είναι για Windows
+
+Γι' αυτό αυτό το προφίλ χρησιμοποιεί το `docker/AdGuardHome.yaml` μοιράζοντας τον χώρο ονομάτων δικτύου (`network_mode: "service:tor"`) με το `doh-bridge` (`127.0.0.1:5336` -> `127.0.0.1:9050`), εξασφαλίζοντας μηδέν διαρροές DNS εκτός Tor και `fallback_dns: []`.
 και ακούει σε loopback.
 
 ## Διαφορές με την εγκατάσταση Windows

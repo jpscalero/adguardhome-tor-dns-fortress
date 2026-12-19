@@ -37,7 +37,7 @@ sudo systemctl restart AdGuardHome
 | 系统 DNS | `Set-DnsClientServerAddress` | `/etc/resolv.conf` 或 NetworkManager |
 | 防泄漏规则 | `New-NetFirewallRule` | `nftables`/`iptables` |
 | 服务 | 任务计划程序 | `systemd`（`Restart=always`） |
-| Watchdog/failsafe | PowerShell | 尚未移植（见 `ROADMAP-5.0.0.md`） |
+| Watchdog/failsafe | PowerShell | 尚未移植（见 `ROADMAP-5.0.0.md`, 里程碑 `3.0.0`） |
 | GoodbyeDPI | 是 | 不适用 |
 
 ## 使用 `nftables` 的防泄漏规则（`scripts/linux/nftables-fortress.sh`）

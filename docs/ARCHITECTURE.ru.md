@@ -11,45 +11,45 @@ flowchart TD
         Decoy["🎲 Шум DNS-приманки (decoy_dns.js)"]
         Apps["📦 Системные приложения"]
 
-        Browser -->|DNS-запрос UDP 0мс| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Трафик приманки jitter| AGH
-        Apps -->|DNS-запрос UDP 0мс| AGH
+        Browser -->|UDP/TCP-запрос 0 мс| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Джиттер трафика приманки 20-55 с| AGH
+        Apps -->|UDP/TCP-запрос 0 мс| AGH
 
-        subgraph LocalDefense ["🧠 Модули локальной защиты"]
-            Centinela["🤖 Страж AI (ai_dns_guard.js)<br/>• Анализ энтропии DGA<br/>• Обнаружение beacon C2"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Сканы Nmap, SSH, RDP<br/>• Утечки DNS/DoT, WPAD, mDNS"]
-            Watchdog["🐕 Самовосстанавливающийся watchdog (watchdog.ps1)<br/>• Надзор за службами и SnortIDS<br/>• Арбитраж порта 53"]
-            Cache["⚡ Оптимистичный кэш RAM (32МБ / 100k+ доменов)"]
+        subgraph LocalDefense ["🧠 Локальные модули защиты"]
+            Centinela["🤖 ИИ-страж (ai_dns_guard.js)<br/>• Энтропия DGA по Шеннону<br/>• Обнаружение C2-маяков<br/>• Внедрение правил NXDOMAIN"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Сканирование Nmap, SSH, RDP<br/>• Утечки DNS/DoT, WPAD, mDNS"]
+            Watchdog["🐕 Самовосстанавливающийся watchdog (watchdog.ps1)<br/>• Мониторинг служб (Tor, AGH, GDPI, SnortIDS)<br/>• Арбитраж порта 53"]
+            Cache["⚡ Оптимистичный кэш RAM<br/>• 32 МБ RAM (~100 тыс. записей)<br/>• Оптимистичный TTL 1 мин - 24 ч"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Следит и восстанавливает| AGH
-        Watchdog -.->|Следит и восстанавливает| TorProxy
-        Watchdog -.->|Следит и восстанавливает| GDPI
-        Watchdog -.->|Следит и восстанавливает| Snort
+        Watchdog -.->|Наблюдает и восстанавливает автоматически| AGH
+        Watchdog -.->|Наблюдает и восстанавливает автоматически| TorProxy
+        Watchdog -.->|Наблюдает и восстанавливает автоматически| GDPI
+        Watchdog -.->|Наблюдает и восстанавливает автоматически| Snort
         Snort -->|Оповещения DPAPI через SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Слой против инспекции (GoodbyeDPI)"]
-        GDPI["⚡ Драйвер WinDivert<br/>• Сегментация TCP<br/>• Поддельный заголовок Host<br/>• Обфускация SNI"]
+    subgraph EvasionLayer ["🛡️ Уровень антиинспекции (ядро ОС)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• TCP-сегментация SNI-пакетов<br/>• Поддельный заголовок Host<br/>• Обфускация SNI"]
     end
 
-    subgraph AnonymityLayer ["🧅 Слой анонимизации (Tor)"]
+    subgraph AnonymityLayer ["🧅 Уровень анонимизации (сеть Tor)"]
         DoHBridge["🔌 Мост DoH/Tor (127.0.0.1:5336)"]
-        TorProxy["🧅 Служба Tor (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 DNS-резолвер Tor (127.0.0.1:5350)"]
+        TorProxy["🧅 Шлюз Tor SOCKS5 (127.0.0.1:9050)"]
+        OnionDNS["🧅 Встроенный DNS-резолвер Tor (127.0.0.1:5350)"]
     end
 
     subgraph Internet ["🌍 Внешняя сеть (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 основной + Cloudflare резервный через Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (резерв Cloudflare)<br/>• EDNS0 Padding + проверенный DNSSEC"]
-        OnionNet["🧅 Сеть Tor (скрытые сервисы .onion)"]
+        Resolvers["🔒 Quad9 основной + резервный Cloudflare через Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + проверенный DNSSEC"]
+        OnionNet["🧅 Сеть Tor (скрытые службы .onion)"]
     end
 
     AGH -->|DNS loopback 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
     AGH -->|Запросы .onion| OnionDNS
-    TorProxy -->|Шифрованный туннель в 3 прыжка| Resolvers
+    TorProxy -->|Шифрованный туннель из 3 прыжков| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -167,4 +167,4 @@ flowchart TD
   SOCKS5 (`127.0.0.1:9050`).
 - **Проверка и откат**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` и
   `revert_snort.ps1` (подробности в
-  [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+  [SNORT_WINDOWS_INTEGRATION.ru.md](../SNORT_WINDOWS_INTEGRATION.ru.md)).

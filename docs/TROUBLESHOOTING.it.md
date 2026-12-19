@@ -252,8 +252,8 @@ Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 
 Snort funziona in IDS passivi e **non blocca pagine web**. Se il browser visualizza `ERR_ADDRESS_INVALID`, AdGuard Home risponde a `0.0.0.0` perché il servizio appare in `filtering.blocked_services.ids` o in una regola di blocco `C:\AdGuardHome\AdGuardHome.yaml`.
 
-1. Controllare quale regola li blocca sul pannello web (`http://127.0.0.1:3000` - > *Filtri - >* o ** Consultation Record).
-2. Ritirare il servizio corrispondente da ** Servizi chiusi e eliminare la cache DNS di Windows (`Clear-DnsClientCache`) e ricaricare con `Ctrl+F5`.
+1. Controllare quale regola li blocca sul pannello web (`http://127.0.0.1:3000` - > *Filtri - >* o  Consultation Record).
+2. Ritirare il servizio corrispondente da  Servizi chiusi e eliminare la cache DNS di Windows (`Clear-DnsClientCache`) e ricaricare con `Ctrl+F5`.
 
 ## `snort.exe -V` o `SnortIDS` falliscono con DLs x86 o `Npcap`
 
@@ -269,11 +269,11 @@ Collegare un'apparecchiatura protetta con **La fortezza** in una rete istituzion
 
 ```mermaid
 flowchart TD
-    Red["🏫 Red Universitaria / VPN"] --> Gate{"¿Portal cautivo o bloqueo Tor/53?"}
-    Gate -->|"Portal cautivo / Sin internet previo"| Fail1["⚠️ Failsafe ve 127.0.0.1:53 TCP vivo<br/>No pasa a EMERGENCIA; Firewall bloquea :53 DHCP"]
-    Gate -->|"Firewall NGFW bloquea Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloqueados<br/>Puente 5336 devuelve SERVFAIL"]
-    Gate -->|"VPN Split-DNS o Kill-Switch activa"| Fail3["⚠️ failsafe/analyzer fuerzan 127.0.0.1 en NIC VPN<br/>Bloqueo :53/NRPT rompe intranet o Kill-Switch"]
-    Gate -->|"Filtro HaGeZi + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 bloquea host VPN o WinDivert<br/>fragmenta paquetes con MTU bajo"]
+    Red["🏫 Rete universitaria / VPN"] --> Gate{"Portale captive o blocco Tor/53?"}
+    Gate -->|"Portale captive / nessuna Internet precedente"| Fail1["⚠️ Il failsafe vede 127.0.0.1:53 TCP attivo<br/>Non entra in EMERGENZA; firewall blocca :53 DHCP"]
+    Gate -->|"Firewall NGFW blocca Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloccati<br/>Ponte 5336 restituisce SERVFAIL"]
+    Gate -->|"VPN split-DNS o kill-switch attivo"| Fail3["⚠️ failsafe/analyzer forzano 127.0.0.1 sulla NIC VPN<br/>Blocco :53/NRPT rompe intranet o kill-switch"]
+    Gate -->|"Filtro HaGeZi + MTU GoodbyeDPI"| Fail4["⚠️ filter_52 blocca host VPN o WinDivert frammenta pacchetti con MTU basso"]
 ```
 
 ### Scenario 1: Internet tagliato all'università / centro utilizzando solo il DNS della fortezza
@@ -287,7 +287,7 @@ Anche se **e** sono ancora attivati senza VPN, è comune perdere la connessione 
 2. firewall universitari **che bloccano nodi diretti o** Tor DoH:
    - Molti campus utilizzano firewall NFW / IPS che bloccano le porte o le stampe TLS di Tor (`9001`, `9030`, Tor directory) e bloccano le foto pubbliche DoH.
    - Sintomi: Windows indica l'accesso limitato o *senza* accesso a Internet `127.0.0.1:53` ascolta ma le consultazioni non registrate scadono (`upstream_timeout: 5s` a `AdGuardHome.yaml` scade anche prima di `12s` dal ponte `doh-tor-bridge.js`).
-   - soluzione: ponti **attivati (`snowflake` o `obfs4`)** con `scripts\tor-bridges.ps1` e utilizzare il profilo **`censorship`** (`upstream_timeout: 10s`).
+   - soluzione: ponti **attivati (`snowflake` o `obfs4`)**con `scripts\tor-bridges.ps1` e utilizzare il profilo**`censorship`** (`upstream_timeout: 10s`).
 3. **Ispezione TLS (delega istituzionale MITM) o WPAD / PAC**:
    - `doh-tor-bridge.js` rigorosamente valida con il server certificato TLS DoH remoto (`dns.quad9.net`, `cloudflare-dns.com`) da DoH a foto fissa su SOCKS5. Se il centro forza un proxy HTTPS con il proprio certificato prima di lasciare o intercedere SSL senza un ponte Tor funzionale, la connessione TLS non viene chiusa.
    - Inoltre, `scripts/harden-network-protocols.ps1` imposta `AutoDetect = 0` e `DisableWpad = 1`: se il centro richiede WPAD / PAC autodiscovery per dare HTTP / HTTPS output ai browser, la navigazione web sarà bloccata anche se il DNS ha risposto.
@@ -298,7 +298,7 @@ Anche se **e** sono ancora attivati senza VPN, è comune perdere la connessione 
 
 ### Scenario 2: Internet tagliato utilizzando una VPN + fortezza DNS
 
-Quando si attiva un **VPN** (università come *Cisco QualsiasiConnessione*, *Palo Alto GlobalProtect*, *FortiCliente*, *OpenVPN*, *WireGuard* e o commerciale come *Mullvad*, *PrononVPN*, *Tailscale*) sopra **La fortezza** loro possono collidere **sette meccanismi contemporaneamente** e tagliare sia l'intranet del centro che l'Internet:
+Quando si attiva un **VPN** (università come *Cisco QualsiasiConnessione*, *Palo Alto GlobalProtect*, *FortiCliente*, *OpenVPN*, *WireGuard* e o commerciale come *Mullvad*, *PrononVPN*, *Tailscale*) sopra **La fortezza**loro possono collidere**sette meccanismi contemporaneamente** e tagliare sia l'intranet del centro che l'Internet:
 
 1. **Dirottamento dell'adattatore virtuale VPN `failsafe-dns.ps1` e `fortress-analyzer.ps1`**:
    - Entrambi `Get-TargetAdapters` (`failsafe-dns.ps1`) `Get-FortressAdapters` (`fortress-analyzer.ps1`) elencare tutti gli adattatori (`Get-NetAdapter -IncludeHidden`) con un IP e senza nome `*Loopback*` Cosa? **include la scheda virtuale della VPN** (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
@@ -364,7 +364,7 @@ curl.exe --socks5-hostname 127.0.0.1:9050 -I --max-time 12 https://check.torproj
 
 #### Opzione B: Tempo pulito (portali prigionieri, WPAD)
 
-> Importante **:** Non è sufficiente eseguire `failsafe-dns.ps1 -Restore`, perché `AdGuardHome_Fortress_Analyzer` (1 min), `AdGuardHome_Fortress_Failsafe` (2 min), `AdGuardHome_Fortress_Watchdog` (5 min) e `AdGuardHome_Fortress_Guard` (10 min) le attività ripristinano automaticamente le regole `127.0.0.1` e firewall dopo pochi minuti.
+> **Importante:** Non è sufficiente eseguire `failsafe-dns.ps1 -Restore`, perché `AdGuardHome_Fortress_Analyzer` (1 min), `AdGuardHome_Fortress_Failsafe` (2 min), `AdGuardHome_Fortress_Watchdog` (5 min) e `AdGuardHome_Fortress_Guard` (10 min) le attività ripristinano automaticamente le regole `127.0.0.1` e firewall dopo pochi minuti.
 
 **1. Prestare la fortezza per autenticare il portale in cattività o utilizzare VPN aziendali incompatibili:**
 ```powershell
@@ -415,8 +415,8 @@ Oltre agli scenari universitari e VPN, la tabella seguente copre tutti gli altri
 
 | Causa della Corte | Sintomi tipici | Diagnosi attuale | Risoluzione |
 |---|---|---|---|
-| **Hotel / aeroporto / treno captive portal** | Wi-Fi dice "Connesso senza Internet" Il browser non apre la pagina di accesso HTTPS o siti web. | `failsafe-dns.ps1` vede `127.0.0.1:53` vivo e blocca UDP `:53` al DHCP del router. | Per eseguire temporaneamente l'opzione **B (Clean Template)** dalla sezione precedente per autenticare il portale e riattivare in seguito. |
-| **Fold System Watch (NTP / CMOS / dual-boot)** | Quasi **tutti i domini** falliscono (`SERVFAIL`) e Tor non termina la boottrap anche se la rete fisica ha un output. | Verifica l'ora con `Get-Date` e `w32tm /query /status`. Tor rifiuta il consenso al di fuori della finestra e DNSSEC (`enable_dnssec: true`) invalidano le firme `RRSIG` valide. | Sincronizza manualmente (`w32tm /resync /force` o Windows Time Adjustments) e ripristina `tor` e `AdGuardHome`. |
+| **Hotel / aeroporto / treno captive portal**| Wi-Fi dice "Connesso senza Internet" Il browser non apre la pagina di accesso HTTPS o siti web. | `failsafe-dns.ps1` vede `127.0.0.1:53` vivo e blocca UDP `:53` al DHCP del router. | Per eseguire temporaneamente l'opzione**B (Clean Template)** dalla sezione precedente per autenticare il portale e riattivare in seguito. |
+| **Fold System Watch (NTP / CMOS / dual-boot)**| Quasi**tutti i domini** falliscono (`SERVFAIL`) e Tor non termina la boottrap anche se la rete fisica ha un output. | Verifica l'ora con `Get-Date` e `w32tm /query /status`. Tor rifiuta il consenso al di fuori della finestra e DNSSEC (`enable_dnssec: true`) invalidano le firme `RRSIG` valide. | Sincronizza manualmente (`w32tm /resync /force` o Windows Time Impostazioni) e ripristina `tor` e `AdGuardHome`. |
 | **Profilo `privacy` (Unbound `5335`) al filtraggio ISP / router `:53` in uscita** | Quando si passa a `-Profile privacy` tutta la navigazione viene persa subito. a `tor` torna. | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` chiude il tempo: La rete di collegamento UDP / TCP `:53` direttamente da Unbound. | Torna al profilo `tor`: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart`. |
 | **Rete IPv6-solo o RDNSS `fec0:...` con `aaaa_disabled: true`** | Le reti mobili o il campus dual-stop assegnano solo IPv6 funzionale o altri server DHCPv6. | `Get-DnsClientServerAddress -AddressFamily IPv6` visualizza errori di percorso DNS o IPv4 dell'operatore su `Get-NetRoute`. | Nelle reti con un vero e proprio stack IPv6 nativo e non operativo, controllare `ClientUseIPv6` a `torrc` e `aaaa_disabled` a `AdGuardHome.yaml`, o pausa con Option B. |
 | **Fast Switch WiFi ↔ Ethernet / USB Dock o** Hibernation Awaking | Dopo aver assunto il computer portatile o la presa di un adattatore Ethernet USB-C (`Ethernet 2`), tutto dà timeout per 30-90 s o non risolve. | `watchdog.ps1` sincronizza solo `bind_hosts` per `Wi-Fi` e `Ethernet` verbatim alias e precedenti sessioni TCP / TLS di Tor e `doh-tor-bridge.js` sono appesi. | `Restart-Service tor -Force`, reset `AdGuardHome_Fortress_DoHBridge`, `Clear-DnsClientCache` e `brave://restart` / `chrome://restart` task. |

@@ -8,48 +8,48 @@
 flowchart TD
     subgraph Host ["💻 المضيف المحلي (Windows 11)"]
         Browser["🌐 المتصفح (Brave / Chrome / Firefox)"]
-        Decoy["🎲 ضجيج DNS الوهمي (decoy_dns.js)"]
+        Decoy["🎲 ضوضاء DNS الخادعة (decoy_dns.js)"]
         Apps["📦 تطبيقات النظام"]
 
-        Browser -->|طلب DNS عبر UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|حركة وهمية عشوائية| AGH
-        Apps -->|طلب DNS عبر UDP 0ms| AGH
+        Browser -->|طلب UDP/TCP 0 مللي ثانية| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|تذبذب حركة الطُعم 20-55 ثانية| AGH
+        Apps -->|طلب UDP/TCP 0 مللي ثانية| AGH
 
-        subgraph LocalDefense ["🧠 وحدات الدفاع المحلي"]
-            Centinela["🤖 حارس AI (ai_dns_guard.js)<br/>• تحليل إنتروبيا DGA<br/>• كشف منارات C2"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• فحوص Nmap وSSH وRDP<br/>• تسريبات DNS/DoT وWPAD وmDNS"]
-            Watchdog["🐕 Watchdog ذاتي الإصلاح (watchdog.ps1)<br/>• مراقبة الخدمات وSnortIDS<br/>• تحكيم المنفذ 53"]
-            Cache["⚡ ذاكرة RAM التوقعية (32MB / أكثر من 100 ألف نطاق)"]
+        subgraph LocalDefense ["🧠 وحدات الدفاع المحلية"]
+            Centinela["🤖 حارس الذكاء الاصطناعي (ai_dns_guard.js)<br/>• إنتروبيا DGA لشانون<br/>• كشف إشارات C2<br/>• حقن قواعد NXDOMAIN"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• فحوصات Nmap وSSH وRDP<br/>• تسريبات DNS/DoT وWPAD وmDNS"]
+            Watchdog["🐕 مراقب ذاتي الإصلاح (watchdog.ps1)<br/>• مراقبة الخدمات (Tor وAGH وGDPI وSnortIDS)<br/>• تحكيم المنفذ 53"]
+            Cache["⚡ ذاكرة RAM التخزينية المتفائلة<br/>• 32 ميجابايت RAM (نحو 100 ألف سجل)<br/>• TTL متفائل 1 دقيقة - 24 ساعة"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|يراقب ويصلح| AGH
-        Watchdog -.->|يراقب ويصلح| TorProxy
-        Watchdog -.->|يراقب ويصلح| GDPI
-        Watchdog -.->|يراقب ويصلح| Snort
+        Watchdog -.->|يراقب ويصلح تلقائياً| AGH
+        Watchdog -.->|يراقب ويصلح تلقائياً| TorProxy
+        Watchdog -.->|يراقب ويصلح تلقائياً| GDPI
+        Watchdog -.->|يراقب ويصلح تلقائياً| Snort
         Snort -->|تنبيهات DPAPI عبر SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ طبقة مقاومة التفتيش (GoodbyeDPI)"]
-        GDPI["⚡ برنامج WinDivert<br/>• تجزئة TCP<br/>• ترويسة Host مزيفة<br/>• تعمية SNI"]
+    subgraph EvasionLayer ["🛡️ طبقة مكافحة الفحص (مساحة النواة)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• تقسيم TCP لحزم SNI<br/>• ترويسة Host مزيفة<br/>• تشويش SNI"]
     end
 
-    subgraph AnonymityLayer ["🧅 طبقة إخفاء الهوية (Tor)"]
+    subgraph AnonymityLayer ["🧅 طبقة إخفاء الهوية (شبكة Tor)"]
         DoHBridge["🔌 جسر DoH/Tor (127.0.0.1:5336)"]
-        TorProxy["🧅 خدمة Tor (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 مستجيب DNS لـ Tor (127.0.0.1:5350)"]
+        TorProxy["🧅 بوابة Tor SOCKS5 (127.0.0.1:9050)"]
+        OnionDNS["🧅 محلل DNS الأصلي لـ Tor (127.0.0.1:5350)"]
     end
 
     subgraph Internet ["🌍 الشبكة الخارجية (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 أساسي + Cloudflare احتياطي عبر Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (احتياطي Cloudflare)<br/>• EDNS0 Padding + DNSSEC متحقق"]
+        Resolvers["🔒 Quad9 أساسي + Cloudflare احتياطي عبر Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + DNSSEC موثق"]
         OnionNet["🧅 شبكة Tor (خدمات مخفية .onion)"]
     end
 
-    AGH -->|DNS loopback 5336| DoHBridge
+    AGH -->|استرجاع DNS 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
     AGH -->|استعلامات .onion| OnionDNS
-    TorProxy -->|نفق مشفر بثلاث قفزات| Resolvers
+    TorProxy -->|نفق مشفر من 3 قفزات| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -144,10 +144,10 @@ DNS مباشرة:
 ## IDS شبكي سلبي (Snort 2.9.x Win64)
 
 كطبقة اختيارية للرؤية المحيطية في Windows 11 (`scripts/setup-snort.ps1`)،
-يلتقط **Snort 2.9.x Win64** سلبيًا على واجهة LAN الفيزيائية عبر **Npcap**
+يلتقط **Snort 2.9.x Win64**سلبيًا على واجهة LAN الفيزيائية عبر**Npcap**
 (`LoopbackSupport=1`)، دون تعارض مع `WinDivert` (GoodbyeDPI) ودون لمس المنفذ `53`:
 
 - **قواعد محلية (`config/local.rules`، 27 قاعدة `SID 1000001`–`1000081`)**: تكشف الوصول إلى نطاقات مراقبة، وping ICMP في الشبكة المحلية، وفحوص Nmap (SYN/FIN/XMAS/NULL/Payload)، ومحاولات SSH (`:22`) وRDP (`:3389`)، وتسريبات DNS (`:53`) أو DoT (`:853`) خارج AdGuard/Tor، وحركة الاكتشاف المحلي (mDNS/LLMNR/NBT-NS) وهجمات WPAD.
 - **الاستمرارية والتدوير**: خدمة `SnortIDS` عبر NSSM (`AppDirectory=C:\Snort\bin`، اعتماد `npcap`)، يشرف عليها `watchdog.ps1` وتُدوَّر تلقائيًا بـ `scripts/snort-logrotate.ps1`.
-- **إشعارات دفع خاصة (`scripts/snort-notify.ps1`)**: يراقب `C:\Snort\log\alert.ids` بحساب أقل صلاحية (`S-1-5-19`)، ويحمي URL/رمز `ntfy` عالي الإنتروبيا بـ Windows **DPAPI** (`C:\Snort\etc\notify.env`)، وينظف عناوين IPv4/IPv6 الداخلية، ويطبق *rate-limit* مع تجميع الدفعات، ويرسل بالأفضلية عبر Tor SOCKS5 (`127.0.0.1:9050`).
-- **الفحص والرجوع**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` و`revert_snort.ps1` (التفاصيل في [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+- **إشعارات دفع خاصة (`scripts/snort-notify.ps1`)**: يراقب `C:\Snort\log\alert.ids` بحساب أقل صلاحية (`S-1-5-19`)، ويحمي URL/رمز `ntfy` عالي الإنتروبيا بـ Windows**DPAPI** (`C:\Snort\etc\notify.env`)، وينظف عناوين IPv4/IPv6 الداخلية، ويطبق *rate-limit* مع تجميع الدفعات، ويرسل بالأفضلية عبر Tor SOCKS5 (`127.0.0.1:9050`).
+- **الفحص والرجوع**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` و`revert_snort.ps1` (التفاصيل في [SNORT_WINDOWS_INTEGRATION.ar.md](../SNORT_WINDOWS_INTEGRATION.ar.md)).

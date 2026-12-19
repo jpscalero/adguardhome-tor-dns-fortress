@@ -2,12 +2,14 @@
 
 [English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md) · [Français](RELEASE-NOTES.fr.md) · [Deutsch](RELEASE-NOTES.de.md) · [Português](RELEASE-NOTES.pt.md) · [Italiano](RELEASE-NOTES.it.md) · [Polski](RELEASE-NOTES.pl.md) · [Русский](RELEASE-NOTES.ru.md) · [中文](RELEASE-NOTES.zh.md) · [العربية](RELEASE-NOTES.ar.md) · [Ελληνικά](RELEASE-NOTES.el.md) · [Svenska](RELEASE-NOTES.sv.md)
 
+> Αυτή η έκδοση βασίζεται στο AdGuard Home v1.0.2 και το Tor 16.0.4.
+
 > Αυτό το αρχείο τροφοδοτεί το σώμα της απελευθέρωσης (`body_path` στο
 > `.github/workflows/release.yml`). **παραμένει χωρίς** αριθμό έκδοσης: και
 > ροή εργασίας υπολογίζει `# Fortaleza DNS <tag>` και το θέτει νωρίτερα, έτσι ώστε μια απελευθέρωση
 > νέα δεν κληρονομεί ποτέ τον αριθμό των προηγούμενων.
 
-Βάση `2.2.2` συν μπαλώματα **`2.2.3`** (Σνορτ-ιντς), **`2.2.4`** (1 βήμα εγκατάστασης), **`2.2.5`** (Failsecure με πραγματικό ανιχνευτή DNS και Tor επαναφορά εάν η έξοδος του αποτύχει), **`2.2.6`** (Ενοποιημένοι έλεγχοι και κανόνες Snort), **`2.2.7`** (Η Snort επεκτάθηκε σε 55 κανόνες και διευθυντής της Snort) και **`2.2.8`** (αυτόματη ανάpiτυξη `test_fortress.ps1` και τέλος των ψευδών αποφάσεων χωρίς διαχειριστή) και **`2.2.9`** (πλήρης έλεγχος: Αποτυχία-κλειστή ιδιωτικότητα, επαληθευμένος εγκαταστάτης, ανεκτική αποτυχίες και 12 γλώσσες: `INSTALAR-TODO.cmd` λήψη AdGuard Home και GoodbyeDPI, ολοκληρώστε τον βοηθό AdGuard Home με API και ελέγξτε το αποτέλεσμα. Το σνορτ παραμένει προαιρετικό.
+Βάση `2.2.2` συν μπαλώματα **`2.2.3`**(Σνορτ-ιντς),**`2.2.4`**(1 βήμα εγκατάστασης),**`2.2.5`**(Failsecure με πραγματικό ανιχνευτή DNS και Tor επαναφορά εάν η έξοδος του αποτύχει),**`2.2.6`**(Ενοποιημένοι έλεγχοι και κανόνες Snort),**`2.2.7`**(Η Snort επεκτάθηκε σε 55 κανόνες και διευθυντής της Snort) και**`2.2.8`**(αυτόματη ανάpiτυξη `test_fortress.ps1` και τέλος των ψευδών αποφάσεων χωρίς διαχειριστή) και**`2.2.9`** (πλήρης έλεγχος: Αποτυχία-κλειστή ιδιωτικότητα, επαληθευμένος εγκαταστάτης, ανεκτική αποτυχίες και 12 γλώσσες: `INSTALAR-TODO.cmd` λήψη AdGuard Home και GoodbyeDPI, ολοκληρώστε τον βοηθό AdGuard Home με API και ελέγξτε το αποτέλεσμα. Το σνορτ παραμένει προαιρετικό.
 
 ## 2.2.10 - κλείσιμο ελέγχου: Κωδικός πίνακα, προσωρινό ACL και πλήρεις μεταφράσεις
 
@@ -18,7 +20,7 @@
 - **i18N πραγματικό**: Το `check-i18n.py` μπλοκάρει περιλήψεις και απαιτεί ισοτιμία τμημάτων, μήκους και έκδοσης. 12 οικογένειες μεταφράστηκαν πλήρως σε 12 γλώσσες και συμπληρώνουν το Wiki σε 12 γλώσσες.
 - **Επιχείρηση**: Hashes SHA-256 100% πανομοιότυπο μεταξύ εκ νέου και `C:\Snort` (`.gitattributes`-set EOL CRLF) Απορριφθέν και τεκμηριωμένο `C:\Snort` `VER_SNORT.exe` `AdGuardHome.exe` v1.0 υπογεγραμμένο τεκμηριώνεται κατά καρφίτσα v1.0 Αναπτυσσόμενο μανιφέστο.
 
-## 2.2.9 - πλήρης έλεγχος: Αποτυχία κλειστού απορρήτου, επαληθευμένος εγκαταστάτης και 12 γλώσσες
+## 2.2.10 - πλήρης έλεγχος: Αποτυχία κλειστού απορρήτου, επαληθευμένος εγκαταστάτης και 12 γλώσσες
 
 - Η ειδοποίηση **Snort απέτυχε -κλειστό**: με Tor ενεργό δεν υπάρχει σιωπηλή επιστροφή στο `https-direct` μόνο με `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. Επανέναρξη με `--max-time 8`, περιστροφικό κάλτσα credential, 60's cooldown και `[WARN]` πάντα τραβήχτηκε.
 - **Ελεγχόμενος εγκαταστάτης**: SHA-256 set for AdGuard Home v1.0, Tor 16.0.4 and GoodbyeDPI 0.2.2 Υποχρεωτική Authenticode από την υπογράφουσα αποτυχία `AdGuardHome.exe` με κωδικό 1.
@@ -27,55 +29,55 @@
 - **Σνορτ ενοποιημένο**: 55 συντονισμένοι κανόνες, NSSM και `snort-notify.log` log περιστροφή, σκυλί ρολόι mutex / `Snort_Health`, `verify_snort.ps1` και `snort-manager.ps1` ευθυγραμμισμένα με `snort-fortress` v1.1.1.g.
 - **Ποιότητα**: CI με καθολική BOM, PSSA μπλοκάρισμα, έλεγχος έκδοσης, συνδέσμους και i18N 21 οικογένειες ντοκιμαντέρ σε 12 γλώσσες και ενημέρωση Wiki.
 
-## 2.2.8 - Η `test_fortress.ps1` ανυψώνεται και σταματά να κάνει λάθη
+## 2.2.9 - Η `test_fortress.ps1` ανυψώνεται και σταματά να κάνει λάθη
 
 - **Δοκιμή αυτομόλησης (`scripts/test_fortress.ps1`)**: εάν εκτελείται χωρίς την άδεια του Διαχειριστή, ελέγξτε το ρόλο (`WindowsPrincipal.IsInRole`) και επανεκκίνηση σε ένα υπερυψωμένο παράθυρο με UAC (`Start-Process -Verb RunAs`, `-NoExit` για τη διατήρηση της εξόδου). Εάν το UAC ακυρωθεί, αναφέρατε τη χρήση του `COMPROBAR.cmd` ή του PowerShell ως Διαχειριστή. Πριν, η ACL της `C:\AdGuardHome` προκάλεσε "Απορρίφθηκε η πρόσβαση" και ψευδή σφάλματα στους ελέγχους 14, 16, 20, 21 και 23 (21 / 28) ακόμα και αν ο εξοπλισμός ήταν εντάξει.
 - **Έλεγχος 16 ασφαλέστερη**: χρήση `$env:FORTRESS_DIR` (από προεπιλογή `C:\AdGuardHome`) και `Test-Path -LiteralPath... -ErrorAction SilentlyContinue` για την αποφυγή εκτρώσεων με άδεια.
 - Έλεγχος **και Changelog**: βρέθηκε H8 στο `AUDITORIA.md` / `AUDITORIA.en.md` και τεκμηριωμένη διόρθωση στο `CHANGELOG.md` / `CHANGELOG.en.md`.
-- **Έλεγχος**: `test_fortress.ps1` **28 / 28** υψηλό, `integrity-check.ps1 -Verify` **49 αμετάβλητο** και πολλαπλά και βασικά αντίγραφα αναγεννημένα με `integrity-check.ps1 -Create` CI και CodeQL σε πράσινο χρώμα.
+- **Έλεγχος**: `test_fortress.ps1`**28 / 28**υψηλό, `integrity-check.ps1 -Verify`**49 αμετάβλητο** και πολλαπλά και βασικά αντίγραφα αναγεννημένα με `integrity-check.ps1 -Create` CI και CodeQL σε πράσινο χρώμα.
 
-## 2.2.7 - Ισχυρότερη Snort και πλήρης διαχειριστής
+## 2.2.8 - Ισχυρότερη Snort και πλήρης διαχειριστής
 
 - **55 τοπικοί κανόνες (`config/local.rules`, `extras/snort/local.rules`)**: 23 νέοι κανόνες (`SID 1000090` – `1000112`) για SSH / RDP ακαθάριστη δύναμη, ICMP σαρώσεις και πλημμύρα, απομακρυσμένη πρόσβαση από το εξωτερικό του LAN, Telnet / FTP / SMB / RDP / VNC / SSDP στο Διαδίκτυο, backdoor ports / C2 (`1337, 4444, 4445, 6667, 31337`), μεγάλες ICMP διείσδυσης, user-agents (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) και λήψεις `.exe` / `.ps1` / `.bat` από HTTP.
 - **Λιγότερο Faked θετική**: Το `HOME_NET` περιλαμβάνει το τοπικό multicast `224.0.0.0/4` και το LAN SSDP / UPnP (`239.255.255.250:1900`) stop marking `1000100`. Νέα φίλτρα `event_filter` για όλα τα DIIs.
 - **Snort Manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: 12 επιλογές μενού (κατάσταση, ειδοποιήσεις, κανόνες και αναζήτηση από SID, διαμόρφωση, επαλήθευση, υπηρεσία, περιστροφή, ειδοποιήσεις ntfy, ακεραιότητα, πλήρης αναφορά, εργασίες και λεπτομερή βοήθεια) και άμεση λειτουργία `-Opcion N`.
 
-## 2.2.6 - Παρακολούθηση Snort με κανόνες Rev 3
+## 2.2.7 - Παρακολούθηση Snort με κανόνες Rev 3
 
 - **`verify_snort.ps1`**: Δοκιμή RDP σε `$LOCAL_IP:3389` στο Loopback (`SID 1000040`), στείλτε `Host: wpad` για `SID 1000071` και ελέγξτε `SID 1000072` (`/wpad.dat` στο `http_uri`).
 - **Ενοποιημένοι κανόνες (`config/local.rules`, `extras/snort/local.rules`)**: 32 Rev 3 κανόνες στο ASCII με `$GATEWAY_IP` αντί του σταθερού δρομολογητή IP.
 
-## 2.2.5 - DNS χωρίς περικοπές όταν η Tor αποτύχει
+## 2.2.6 - DNS χωρίς περικοπές όταν η Tor αποτύχει
 
 - **Αποτυχία με πραγματικό καθετήρα DNS (`scripts/failsafe-dns.ps1`)**: ελέγξτε ότι το AdGuard Home δεν ανοίγει μόνο τη θύρα 53 αλλά επίσης επιλύει τα πραγματικά ονόματα (UDP 53 σε `127.0.0.1`). Αν αποκριθεί αλλά δεν λύσει (DoH / Tor γέφυρα), ενεργοποιημένη κατάσταση έκτακτης ανάγκης με το δημόσιο DNS (`1.1.1.1` / `1.0.0.1`) και τους κανόνες κατά της διαρροής απενεργοποιημένο. Αποσύροντας πίσω στο `127.0.0.1` μόνο και ενεργοποιεί εκ νέου τους κανόνες.
 - **Watchdog επανεκκινεί Tor αν η έξοδος του αποτύχει (`scripts/watchdog.ps1`)**: μετά από 2 ελέγχους που ακολούθησαν με την έξοδο της πτώσης Tor (ακόμα και αν η θύρα 9050 παραμένει ανοιχτή), επαναρυθμίστε την υπηρεσία `tor` με 5 λεπτά αναμονής μεταξύ επανεκκινήσεων.
 
-## 2.2.4 - Εγκατάσταση σε ένα βήμα για αρχάριους
+## 2.2.5 - Εγκατάσταση σε ένα βήμα για αρχάριους
 
 - **Ένα διπλό κλικ (`INSTALAR-TODO.cmd`, `scripts/instalar-todo.ps1`)**: Μια στάμνα με UAC τρέχει 8 βήματα, κατεβάστε AdGuard Home, Tor Expert Bundy και GoodbyeDPI από τις επίσημες σελίδες της, εφαρμόστε το φρούριο, εγκαταστήστε τις υπηρεσίες και ελέγξτε το αποτέλεσμα. Η Σνορτ είναι προαιρετική και αναρωτιέται στο τέλος. Αν λείπει, δείξε τον οδηγό και μην αστοχήσεις.
 - **Αυτόματα εξαρτήματα και διαπιστευτήρια (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: idempotent download and extract of components (`-SoloLista`, `-Force`) and user creation and panel password by `/control/install/configure`, without browser.
 - **Κωδικός πρόσβασης έξω από τα αρχεία καταγραφής**: Το `instalar-todo.log` δεν περιέχει πλέον τον κωδικό πρόσβασης του πίνακα. Μένει μόνο στο `C:\AdGuardHome\PANEL-CREDENCIALES.txt` και `config\.env`.
 - **`LEEME-PRIMERO.txt`** με 4 βήματα εγκατάστασης και `scripts/instalar-snort-opcional.ps1` με `extras/snort/`.
 
-## 2.2.3 - Σνορτ 2.9.x Win64 IDS εγγενές στα Windows 11
+## 2.2.4 - Σνορτ 2.9.x Win64 IDS εγγενές στα Windows 11
 
 - **Παράμετρος ανάπτυξη και κανόνες (`scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)**: παθητική ανίχνευση στο φυσικό NIC μέσω Npcap συνυπάρχουν με `WinDivert` (GoodbyeDPI) με 27 κανόνες (`SID 1000001` – `1000081`) για παρακολουθούνται τομείς, ICMP, Nmap (SYN / FIN / XMas / NULL / Payload), SSH / RDP, DNS / DoT, mDNS / LLMNR / NBT-NS και WPAD.
 - **Διαμονή, ειδοποιήσεις και λειτουργία (`scripts/watchdog.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`)**: NSSM `SnortIDS` υπηρεσία, `ntfy` πληροφορίες με DPAPI κρυπτογράφημα χρησιμοποιώντας Tor SOCKS5 με *ποσοστό-περιορισμός* και IP εξυγίανση, `alert.ids` περιστροφή, 1-κλικ σουίτα και πλήρη αναστροφή.
 
-## 2.2.2 - AdGuard Home v1.0 επαληθεύεται και Failsafe εργασία χωρίς ψευδή ειδοποίηση
+## 2.2.3 - AdGuard Home v1.0 επαληθεύεται και Failsafe εργασία χωρίς ψευδή ειδοποίηση
 
-- **Bootstrap επίσημο AdGuard Home `v1.0.0` (`scripts/bootstrap-adguard-home.ps1`, `INSTALAR.cmd`, `docker/docker-compose.yml`)**: αυτόματα κατεβάστε ή ενημερώστε `AdGuardHome.exe` σε `v1.0.0` ελέγχοντας την επίσημη SHA-256 (με επιστροφή και `--check-config` χωρίς να αγγίξετε `AdGuardHome.yaml` και `.env`) και ενημερώστε την εικόνα Docker σε `adguard/adguardhome:v1.0.0`.
+- **Bootstrap επίσημο AdGuard Home `v1.0.2` (`scripts/bootstrap-adguard-home.ps1`, `INSTALAR.cmd`, `docker/docker-compose.yml`)**: αυτόματα κατεβάστε ή ενημερώστε `AdGuardHome.exe` σε `v1.0.0` ελέγχοντας την επίσημη SHA-256 (με επιστροφή και `--check-config` χωρίς να αγγίξετε `AdGuardHome.yaml` και `.env`) και ενημερώστε την εικόνα Docker σε `adguard/adguardhome:v1.0.0`.
 - **Έλεγχος 14 (`AdGuardHome_Fortress_Failsafe`)** διόρθωση: Προσθέτει `-AtStartup` + `-RepetitionDuration` σκανδάλη, πυρκαγιές πρώτη εκτέλεση κατά την εγκατάσταση και διαχειρίζεται `267011` (`SCHED_S_TASK_HAS_NOT_RUN`) στο `scripts/test_fortress.ps1` για την επίτευξη `28/28` στην πρώτη εγκατάσταση.
 
-## 2.2.1 - Συνολική διόρθωση σφαλμάτων και χάρτης πορείας 5.0.0
+## 2.2.2 - Συνολική διόρθωση σφαλμάτων και χάρτης πορείας 5.0.0
 
 - **Προφίλ `privacy` λειτουργία χωρίς σύγκρουση τείχος προστασίας**: Αυτόματη ρύθμιση προφίλ στα Windows (`setup-unbound.ps1`, `apply-dns-profile.ps1`, `failsafe-dns.ps1`, `watchdog-guard.ps1`, `fortress-analyzer.ps1`) και υποστήριξη `--unbound-uid` στο Linux (`nftables-fortress.sh`).
-- **AdGuard / Unbound / Tor /** Blaze: `hostsfile_enabled: false`, `handle_ddr: false`, `statistics.interval: 24h`, `private-address:` anti-reeling και `deny-any: yes` κανόνες σε Unbound, `NumEntryGuards 1` και `MaxCircuitDirtiness 600` σε Tor και αντι-DoH / WebRTC πολιτικές για **Brave** με Chrome / Edge / Firefox.
+- **AdGuard / Unbound / Tor /**Blaze: `hostsfile_enabled: false`, `handle_ddr: false`, `statistics.interval: 24h`, `private-address:` anti-reeling και `deny-any: yes` κανόνες σε Unbound, `NumEntryGuards 1` και `MaxCircuitDirtiness 600` σε Tor και αντι-DoH / WebRTC πολιτικές για**Brave** με Chrome / Edge / Firefox.
 - **Sentinel AI και** Βλ.: `data/checked_domains.json` κρατά HMAC hashes με 24 ώρες TTL (με σαφείς τομείς), προσωρινή καραντίνα (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), νέα `scripts/audit-filter-lists.ps1` και `decoy_dns.js` με `crypto.randomInt`.
 - **Εκτοξευτές και Docker**: Απορρίφθηκε `PATH` τυφλή αναζήτηση από `.cmd` / `.vbs` δοχεία κανάτας με `USER tor`, `cap_drop: ALL`, `read_only`, `no-new-privileges` και `adguard/adguardhome:v0.107.80`.
 - **Τεκμηρίωση και χάρτης πορείας**: Ενοποιημένο ισπανικό `SECURITY.md`, `.gitattributes`, το Wiki του GitHub χωρίς `ipnathlp.dll.disabled` και νέο [ROADMAP-5.0.0.md](ROADMAP-5.0.0.el.md) για να αντικαταστήσει παλιούς χάρτες πορείας.
 
-## 2.0.0 - Κρυπτογραφική επίστρωση, DoH / Tor ιδιωτικότητα και εφοδιαστική αλυσίδα
+## 2.2.1 - Κρυπτογραφική επίστρωση, DoH / Tor ιδιωτικότητα και εφοδιαστική αλυσίδα
 
 - **Γέφυρα DoH / Tor (`scripts/doh-tor-bridge.js`)**: Χωρίς κεφαλίδα `User-Agent`,
 *EDNS0 πλακόστρωση* σε 128 bytes μπλοκ (`--padding-block`, RFC 8467) και
@@ -97,7 +99,7 @@ Authenticode, GitHub Actions που ορίζεται από αμετάβλητη
 - **Σουίτα με 28** ελέγχους: προσθέτει τον έλεγχο 28 (`ControlPort` επικυρωμένο και
 `DOQ_853` / `DOH_IPs` κανόνες).
 
-## 2.0.0 - Σύνδεση δικτύου και τορ
+## 2.2.0 - Σύνδεση δικτύου και τορ
 
 - **Puente Tor hided (`scripts/tor-bridges.ps1`)**: Αναγνώριση παπουτσιών
 από `ControlPort 9051` (`-EnsureControl`) και από την επιμονή `firstFailureAt`
@@ -115,16 +117,16 @@ UTC χωρίς ερωτηματικά και στοιχεία ψύξης `ALERT_
 - **Σουίτα με 27** ελέγχους: προσθέτει 24-27 ελέγχους (`privacy`, alpt-in alerts,
 γέφυρα / έξοδο Tor και μη συρόμενη περιστροφή).
 
-## Πλάκα 2.0.6 - Το email βγαίνει από το διακομιστή DNS
+## Πλάκα 2.1.0 - Το email βγαίνει από το διακομιστή DNS
 
 - Κανάλι αλληλογραφίας **: Οι** διαγράφονται `alert-email.ps1`, ρυθμίσεις
 SMTP και `.eml` μηνύματα. Η αλληλογραφία είναι ξεχωριστό θέμα. Ο αναλυτής
 Καταγράψτε τις ειδοποιήσεις του στο `data/analyzer-events.jsonl` και στο `analyzer.log`.
 - **Αναλυτής:** εξαφανίζεται `-NoEmail` και
 Η κατάσταση του JSON παραμένει η ίδια.
-- Σουίτα **:** παραμένει σε 23 ελέγχους.
+- **Σουίτα:** παραμένει σε 23 ελέγχους.
 
-## Parch 2.0.5 - αναλυτής και ιδιωτική αλληλογραφία
+## Parch 2.0.6 - αναλυτής και ιδιωτική αλληλογραφία
 
 - **αναλυτής πραγματικού χρόνου:** εργασία `AdGuardHome_Fortress_Analyzer` κάθε
 λεπτά `data/analyzer-state.json` κατάσταση, `data/analyzer-events.jsonl` εκδηλώσεις
@@ -137,10 +139,10 @@ AdGuard μετά από δύο δυσλειτουργίες και αφήνει 
 Στρατιώτη. `config/alert-email.json` είναι έξω Git χωρίς διακομιστή SMTP,
 Ο αποστολέας και ο παραλήπτης δεν έχουν εξωτερική παράδοση, μόνο τοπικό μήνυμα. Δεν ξέρω.
 δεν περιλαμβάνει πίστωση ή λογαριασμό στο πακέτο.
-- Σουίτα **:** παραμένει 23 έλεγχοι. Το 23 δέχεται 5350 ή τη γέφυρα
+- **Σουίτα:** παραμένει 23 έλεγχοι. Το 23 δέχεται 5350 ή τη γέφυρα
 Σύμφωνα με το στημένο ρεύμα.
 
-## Πινακίδα 2.0.4 - επαλήθευση και κλείσιμο
+## Πινακίδα 2.0.5 - επαλήθευση και κλείσιμο
 
 Η πλήρης σουίτα επέστρεψε στο **23 / 23** στα Windows 11. Ο καρδιακός παλμός διορθώθηκε.
 και ACL του φύλακα, πρόσβαση σε μανιφέστο, εκκρεμή NetBIOS και δοκιμές
@@ -150,10 +152,10 @@ AdGuard μετά από δύο δυσλειτουργίες και αφήνει 
 - **DNS τελικό:** `127.0.0.1`. DHCP δοκιμάστηκε με κανόνες αντι-escape ανοικτή και
 Ο δρομολογητής `192.168.0.1` απέρριψε τις διαβουλεύσεις. Αποτυχία διατήρησης `127.0.0.1`
 για να μην σπάσει το διαδίκτυο.
-- Σενάρια **:** έμπλαστρα μιας χρήσης έχουν ενοποιηθεί σε
+- **Σενάρια:** έμπλαστρα μιας χρήσης έχουν ενοποιηθεί σε
 `repair-system.ps1` `test-dhcp-mode.ps1` παραμένει ως διάγνωση με
 αυτόματη αποκατάσταση.
-- Δοκιμασίες **:** Σουίτα Μεταρρυθμίσεις εξόδους 1 με οποιαδήποτε Flaw ή προειδοποίηση t
+- **Δοκιμασίες:** Σουίτα Μεταρρυθμίσεις εξόδους 1 με οποιαδήποτε Flaw ή προειδοποίηση t
 συσφίγγοντας τους ελέγχους των εξωτερικών δεσμών, Tor εξόδου, Failsafe ενεργοποιημένη,
 και δηλώστε.
 
@@ -214,7 +216,7 @@ powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 `
 
 Για να επιστρέψετε στο προφίλ DoH από τον Tor: `apply-dns-profile.ps1 -Profile tor -Restart` (στα Αγγλικά).
 
-## Ενημέρωση από 2.0.1 / 2.0.2 / 2.0.3
+## Ενημέρωση από 2.0.4 / 2.0.2 / 2.0.3
 
 1. Αντιγραφή `config/.env` (μην χάσετε).
 2. Εκτέλεση του εγκαταστάτη· διατηρεί την υπάρχουσα `AdGuardHome.yaml` αλλά `-Force`.

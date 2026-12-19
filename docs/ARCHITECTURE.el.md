@@ -6,49 +6,49 @@
 
 ```mermaid
 flowchart TD
-    subgraph Host ["💻 Τοπικός υπολογιστής (Windows 11)"]
+    subgraph Host ["💻 Τοπικός κεντρικός υπολογιστής (Windows 11)"]
         Browser["🌐 Πρόγραμμα περιήγησης (Brave / Chrome / Firefox)"]
-        Decoy["🎲 Θόρυβος DNS δόλωμα (decoy_dns.js)"]
+        Decoy["🎲 Θόρυβος δολώματος DNS (decoy_dns.js)"]
         Apps["📦 Εφαρμογές συστήματος"]
 
-        Browser -->|Αίτημα DNS UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Κίνηση δόλωμα jitter| AGH
-        Apps -->|Αίτημα DNS UDP 0ms| AGH
+        Browser -->|Αίτημα UDP/TCP 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Jitter κίνησης δολώματος 20-55 s| AGH
+        Apps -->|Αίτημα UDP/TCP 0 ms| AGH
 
-        subgraph LocalDefense ["🧠 Μονάδες τοπικής άμυνας"]
-            Centinela["🤖 Φρουρός AI (ai_dns_guard.js)<br/>• Ανάλυση εντροπίας DGA<br/>• Ανίχνευση beacon C2"]
+        subgraph LocalDefense ["🧠 Τοπικές μονάδες άμυνας"]
+            Centinela["🤖 Φύλακας AI (ai_dns_guard.js)<br/>• Εντροπία DGA Shannon<br/>• Ανίχνευση σημάτων C2<br/>• Έγχυση κανόνων NXDOMAIN"]
             Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Σαρώσεις Nmap, SSH, RDP<br/>• Διαρροές DNS/DoT, WPAD, mDNS"]
-            Watchdog["🐕 Αυτοθεραπευόμενο watchdog (watchdog.ps1)<br/>• Εποπτεία υπηρεσιών και SnortIDS<br/>• Διαιτησία θύρας 53"]
-            Cache["⚡ Αισιόδοξη μνήμη RAM (32MB / 100k+ domains)"]
+            Watchdog["🐕 Αυτοθεραπευόμενος watchdog (watchdog.ps1)<br/>• Παρακολούθηση υπηρεσιών (Tor, AGH, GDPI, SnortIDS)<br/>• Διαιτησία θύρας 53"]
+            Cache["⚡ Αισιόδοξη μνήμη cache RAM<br/>• 32 MB RAM (~100k εγγραφές)<br/>• Αισιόδοξο TTL 1 min - 24 h"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Εποπτεύει και επιδιορθώνει| AGH
-        Watchdog -.->|Εποπτεύει και επιδιορθώνει| TorProxy
-        Watchdog -.->|Εποπτεύει και επιδιορθώνει| GDPI
-        Watchdog -.->|Εποπτεύει και επιδιορθώνει| Snort
+        Watchdog -.->|Παρακολουθεί και επισκευάζει αυτόματα| AGH
+        Watchdog -.->|Παρακολουθεί και επισκευάζει αυτόματα| TorProxy
+        Watchdog -.->|Παρακολουθεί και επισκευάζει αυτόματα| GDPI
+        Watchdog -.->|Παρακολουθεί και επισκευάζει αυτόματα| Snort
         Snort -->|Ειδοποιήσεις DPAPI μέσω SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Επίπεδο κατά της επιθεώρησης (GoodbyeDPI)"]
-        GDPI["⚡ Οδηγός WinDivert<br/>• Κατάτμηση TCP<br/>• Ψεύτικη κεφαλίδα Host<br/>• Συσκότιση SNI"]
+    subgraph EvasionLayer ["🛡️ Επίπεδο κατά επιθεώρησης (χώρος πυρήνα)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• Κατάτμηση TCP πακέτων SNI<br/>• Ψεύτικη κεφαλίδα Host<br/>• Συσκότιση SNI"]
     end
 
-    subgraph AnonymityLayer ["🧅 Επίπεδο ανωνυμοποίησης (Tor)"]
+    subgraph AnonymityLayer ["🧅 Επίπεδο ανωνυμοποίησης (δίκτυο Tor)"]
         DoHBridge["🔌 Γέφυρα DoH/Tor (127.0.0.1:5336)"]
-        TorProxy["🧅 Υπηρεσία Tor (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Resolver DNS του Tor (127.0.0.1:5350)"]
+        TorProxy["🧅 Πύλη Tor SOCKS5 (127.0.0.1:9050)"]
+        OnionDNS["🧅 Εγγενής resolver DNS Tor (127.0.0.1:5350)"]
     end
 
     subgraph Internet ["🌍 Εξωτερικό δίκτυο (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 κύριο + Cloudflare εφεδρικό μέσω Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (εφεδρικό Cloudflare)<br/>• EDNS0 Padding + επικυρωμένο DNSSEC"]
+        Resolvers["🔒 Quad9 κύριο + Cloudflare εφεδρικό μέσω Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + επικυρωμένο DNSSEC"]
         OnionNet["🧅 Δίκτυο Tor (κρυφές υπηρεσίες .onion)"]
     end
 
-    AGH -->|DNS loopback 5336| DoHBridge
+    AGH -->|Βρόχος DNS 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|Αιτήματα .onion| OnionDNS
+    AGH -->|Ερωτήματα .onion| OnionDNS
     TorProxy -->|Κρυπτογραφημένη σήραγγα 3 αλμάτων| Resolvers
     OnionDNS --> OnionNet
 ```
@@ -167,4 +167,4 @@ flowchart TD
   (`127.0.0.1:9050`).
 - **Έλεγχος και επιστροφή**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` και
   `revert_snort.ps1` (λεπτομέρειες στο
-  [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+  [SNORT_WINDOWS_INTEGRATION.el.md](../SNORT_WINDOWS_INTEGRATION.el.md)).

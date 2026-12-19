@@ -29,7 +29,7 @@ Keine Notwendigkeit zu wissen, wie man programmiert: Einfach herunterladen, deko
 | **GoodbyeDPI**Z | Es hilft, dass Ihr Betreiber Verkehrsinspektionsseiten (DPI) nicht blockiert. | Empfohlen |
 | **Node.js portable** | Es füttert den Senry, der verdächtige Domains erkennt, und den Duett-Traffic-Generator. | Empfohlen |
 
-Wichtiges **:** diese Festung schützt **DNS Konsultationen** (die ")
+**Wichtiges:**diese Festung schützt**DNS Konsultationen** (die ")
 Und nicht all dein Browsing. Ihr regelmäßiger Web-Traffic und
 Videos gehen nicht durch tor. Was sie bekommen, ist, dass ihr betreiber nicht sieht, was.
 Domains lösen und dass Werbung und Malware zuvor blockiert werden
@@ -57,7 +57,7 @@ Unternehmen können DNS-Änderungen blockieren. Es ist nicht kompatibel mit
 
 ## Installation in einem Schritt (empfohlen)
 
-1. Laden Sie dieses Repository herunter und kaufen Sie es überall (zum Beispiel)
+1. Laden Sie dieses Repository herunter und entpacken Sie es (zum Beispiel)
 `C:\fortaleza`.
 2. Doppelklick **`INSTALAR-TODO.cmd`**.
 3. Akzeptieren Sie den Hinweis von Windows.
@@ -96,7 +96,7 @@ Verwendung von `C:\fortaleza`: Der Installer funktioniert von jedem Ordner aus.
 
 1. Öffnen Sie diese Adresse für Ihren Browser:
 <https://github.com/jpscalero/adguardhome-tor-dns-fortress>
-2. Drücken Sie die grüne Taste **`Code`** und wählen Sie **`Download ZIP`**.
+2. Drücken Sie die grüne Taste **`Code`**und wählen Sie**`Download ZIP`**.
 3. Öffnen Sie Ihren Ordner **lädt**. Sehen Sie eine Datei namens
 `adguardhome-tor-dns-fortress-main.zip`.
 4. Rechtsklicken und wählen Sie **Um alles zu extrahieren...**. Unter Windows 11 kann
@@ -127,7 +127,7 @@ Wizard erstellt das Panel-Passwort The Fort's Installer
 Wiederverwendung.
 
 > Wenn Sie es nicht von Hand herunterladen möchten, kann `INSTALAR.cmd` auch herunterladen oder
-> Update `AdGuardHome.exe` (`v1.0.0`, geprüft von SHA-256) automatisch
+> Update `AdGuardHome.exe` (`v1.0.2`, geprüft von SHA-256) automatisch
 > bei `C:\AdGuardHome` und lassen Sie wissen, wie Sie Ihren Assistenten öffnen können.
 
 1. <https://github.com/AdguardTeam/AdGuardHome/releases/latest> öffnen.
@@ -153,7 +153,7 @@ Entladen von GitHub ohne kommerzielle Signatur.
 Browser.
 9. Füllen Sie einen Assistenten aus:
    - Es erstellt einen **-Benutzer** (z.B. `admin`.
-   - Erstellen Sie ein **-Passwort** und **melden Sie sich für** an. Du wirst sie doppelt so sehr brauchen.
+   - Erstellen Sie ein **-Passwort**und**melden Sie sich für** an. Du wirst sie doppelt so sehr brauchen.
    - Lassen Sie die Optionen, die standardmäßig kommen.
    - Wenn Sie nach dem DNS-Port fragen und sagen, dass 53 beschäftigt ist, wählen Sie
 **5353** und weiter. Der Installateur repariert sie später.
@@ -171,7 +171,7 @@ Fragen Sie, ob Sie die Arbeit per Batch beenden möchten, sagen Sie ja.
 ## Schritt 3 - Unkomprimieren Sie Tor bei `C:\Tor`
 
 1. <https://www.torproject.org/download/tor/> öffnen.
-2. Laden Sie im **Expert Bundy** Abschnitt die **Windows** Version herunter. Nein
+2. Laden Sie im **Expert Bundy**Abschnitt die**Windows** Version herunter. Nein
 Laden Sie den Tor Browser herunter: Für diesen Leitfaden benötigen Sie das *Expert Bundle*, das
 Einschließlich `tor.exe`.
 3. Entpacken Sie den ZIP.
@@ -219,10 +219,10 @@ Schützen Sie sich selbst.
 ## Schritt 5 - Führen Sie den Installer aus
 
 1. `C:\fortaleza` öffnen.
-2. Do **Doppelklick** in **`INSTALAR.cmd`**.
+2. Do **Doppelklick**in**`INSTALAR.cmd`**.
 3. Wenn Windows zeigt **"Windows Ihren PC geschützt"**, drücken Sie
 **Weitere Informationen → Laufen Sie jedoch**. Die Mitteilung erscheint nach
-**Benutzerkontosteuerung**: **Si** drücken. Wenn die Nachricht nicht erscheint,
+**Benutzerkontosteuerung**:**Si** drücken. Wenn die Nachricht nicht erscheint,
 Klicken Sie mit der rechten Maustaste auf `INSTALAR.cmd` und wählen Sie **als**-Manager aus.
 4. Ein blaues Fenster öffnet sich. Das ist etwas über:
 
@@ -237,7 +237,7 @@ Home * * und drücken Sie `Enter`. Er muss zweimal fragen, um Fehler zu vermeide
 Schreibe und du wirst nichts auf dem Bildschirm haben: So kann man sie schützen.
 Passwörter. Wenn `config\.env` bereits existiert, wird sie nie wieder fragen.
 6. Der Installateur übernimmt nur den Rest:
-   - AdGuard Home (`v1.0.0`, geprüft durch SHA-256) herunterzuladen oder zu aktualisieren, wenn es fehlt oder derzeit veraltet ist;
+   - AdGuard Home (`v1.0.2`, geprüft durch SHA-256) herunterzuladen oder zu aktualisieren, wenn es fehlt oder derzeit veraltet ist;
    - Kopieren Ihres Benutzers in die gepanzerte Konfiguration;
    - Erstellen Sie `config\.env` mit Ihren Anmeldeinformationen
    - Download Node portable, wenn Sie fehlen
@@ -246,7 +246,7 @@ Passwörter. Wenn `config\.env` bereits existiert, wird sie nie wieder fragen.
    - erstellt Anti-Escape-Firewall-Regeln;
    - Aufzeichnung von Watchdog, Failsecure, Analyzer und verifizierter Rotation (Opt-in);
    - Sicheres `ControlPort 9051` bei Tor für Brückendiagnosen
-   - fügt die fehlenden Opt-in 2.2.0-Schlüssel zu `config\.env` hinzu, ohne Ihre Anmeldeinformationen zu berühren.
+   - fügt die fehlenden Opt-in 2.1.0-Schlüssel zu `config\.env` hinzu, ohne Ihre Anmeldeinformationen zu berühren.
    - Installieren und starten Sie die Dienste von AdGuard Home und Tor.
    - Abschlussprüfung durchführen (28 Punkte).
 
@@ -290,7 +290,7 @@ Nur ein optionales Modul.
 
 ### Schnelle manuelle Kontrollen
 
-Öffnen Sie das Panel bei <http://127.0.0.1:3000>. **** Filter sollten auf
+Öffnen Sie das Panel bei <http://127.0.0.1:3000>.  Filter sollten auf
 Aktive Listen. Bei **→ DNS** Konfiguration sollte der Modus `parallel` und
 Upstream sollte mit `https://` beginnen.
 
@@ -359,7 +359,7 @@ Wenn kein Dienst existiert, führen Sie `INSTALAR.cmd` erneut aus.
 ### Der Sentinel geht bei AVISO aus und das Panel funktioniert
 
 Höchstwahrscheinlich stimmt das bei `config\.env` gespeicherte Passwort nicht überein
-Das Panel. Öffnen Sie `C:\AdGuardHome\config\.env` mit **** Notizblock,
+Das Panel. Öffnen Sie `C:\AdGuardHome\config\.env` mit  Notizblock,
 Behebt und hält die `ADGUARD_PASSWORD=`-Linie. Setzen Sie dann das Gerät auf
 Dass der Watchdog den Sentinel mit dem richtigen Passwort startet.
 
@@ -432,7 +432,7 @@ Der Watchdog startet den Sentinel nur, indem er Windows startet.
 
 ### Kann ich das Repository aktualisieren, ohne die Konfiguration zu verlieren?
 
-Ja. Laden Sie das neue ZIP herunter, kaufen Sie es in einen anderen Ordner und kopieren Sie nur die
+Ja. Laden Sie das neue ZIP herunter, entpacken Sie es in einen anderen Ordner und kopieren Sie nur die
 Repository-Dateien, die Sie aktualisieren möchten (`scripts`, `launchers`,
 `docs`. Kopiere nicht über `C:\AdGuardHome\AdGuardHome.yaml` oder
 `C:\AdGuardHome\config\.env`: Das sind Ihre Informationen und Anmeldeinformationen. Später

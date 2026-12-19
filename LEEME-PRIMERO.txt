@@ -11,7 +11,7 @@ FORTALEZA DNS - LEE ESTO PRIMERO
 El instalador descarga solo, desde las paginas oficiales, con versiones
 fijadas y verificacion criptografica (SHA-256 y firma Authenticode cuando el
 binario esta firmado):
-  - AdGuard Home v1.0.0 (filtro DNS; firma de Adguard Software Limited)
+  - AdGuard Home v1.0.2 (filtro DNS; firma de Adguard Software Limited)
   - Tor Expert Bundle 16.0.4 (privacidad de las consultas)
   - GoodbyeDPI 0.2.2 (evasion de bloqueos, opcional)
   - Node portable (centinela, opcional; SHASUMS256.txt oficial)

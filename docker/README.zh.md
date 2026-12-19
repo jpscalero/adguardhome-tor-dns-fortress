@@ -14,7 +14,7 @@ docker compose up -d --build
 
 - 面板：<http://127.0.0.1:3000>。
 
-> **首次启动前请创建管理员。** 当 `users: []` 时，AdGuard Home 会**关闭身份
+> **首次启动前请创建管理员。**当 `users: []` 时，AdGuard Home 会**关闭身份
 > 验证**（`--check-config` 返回的就是这个提示），因此面板会没有登录保护。
 > 它只监听 `127.0.0.1`，但也要关掉：
 >
@@ -41,6 +41,8 @@ docker compose up -d --build
 
 所以本配置使用 `docker/AdGuardHome.yaml`（带 `0.0.0.0` + `tor:9050`），
 **不用** `config/AdGuardHome.template.yaml`，那是 Windows 用的、监听 loopback
+
+因此，该配置使用 `docker/AdGuardHome.yaml`，与 `doh-bridge` 共享网络命名空间（`network_mode: "service:tor"`）（`127.0.0.1:5336` -> `127.0.0.1:9050`），确保 Tor 之外零 DNS 泄漏并设置 `fallback_dns: []`。
 的文件。
 
 ## 与 Windows 安装的差异

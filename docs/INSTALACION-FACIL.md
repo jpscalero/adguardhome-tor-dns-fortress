@@ -127,7 +127,7 @@ asistente crea la contraseña del panel; el instalador de la fortaleza la
 reutiliza.
 
 > Si prefieres no descargarlo a mano, `INSTALAR.cmd` también puede descargar o
-> actualizar `AdGuardHome.exe` (`v1.0.0`, verificado por SHA-256) automáticamente
+> actualizar `AdGuardHome.exe` (`v1.0.2`, verificado por SHA-256) automáticamente
 > en `C:\AdGuardHome` y avisarte para que abras el asistente.
 
 1. Abre <https://github.com/AdguardTeam/AdGuardHome/releases/latest>.
@@ -237,7 +237,7 @@ Es esperado y no afecta a la privacidad del DNS.
    escribes no se verá nada en pantalla: es normal, así se protegen las
    contraseñas. Si ya existía `config\.env`, no la volverá a pedir.
 6. El instalador hará el resto solo:
-   - descarga o actualiza AdGuard Home (`v1.0.0`, verificado por SHA-256) si falta o está desactualizado;
+   - descarga o actualiza AdGuard Home (`v1.0.2`, verificado por SHA-256) si falta o está desactualizado;
    - copia tu usuario a la configuración blindada;
    - crea `config\.env` con tus credenciales;
    - descarga Node portable si falta;

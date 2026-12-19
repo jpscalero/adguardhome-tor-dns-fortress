@@ -94,7 +94,7 @@ Légende: ✅ est appliqué ou vérifié; - Ça a été omis.
 | **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, filtres, cache, pare-feu anti-évasion, Failsafe, chien de montre, navigateur DoH et ACL `.env`. |
 | **Fiche pare-feu** | — | ✅ | ✅ | ✅ | Il active l'enregistrement des paquets bloqués dans les profils Domain / Private / Public. |
 | **enregistrement client DNS** | — | ✅ | ✅ | ✅ | Il active le canal `Microsoft-Windows-DNS-Client/Operational` pour le diagnostic. |
-| **Défendre dans** Audit | — | ✅ | ✅ | ✅ | ASR, Protection réseau et accès contrôlé au dossier en mode audit ****, sans bloquer les applications. |
+| **Défendre dans** Audit | — | ✅ | ✅ | ✅ | ASR, Protection réseau et accès contrôlé au dossier en mode audit , sans bloquer les applications. |
 | Contrôle de l'application **/ WDAC** | — | ✅ | ✅ | ✅ | Vérifiez les politiques actives de `.cip` Ne les modifiez pas. |
 | **BitLocker** | — | ✅ | ✅ | ✅ | Vérifiez que l'état du chiffre n'active pas BitLocker ou ne génère pas de clés. |
 | **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | Vérifiez si les caractéristiques sont disponibles Ne les mettez pas en place. |

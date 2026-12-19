@@ -30,7 +30,7 @@ Das Format basiert auf [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.
 - **Stabilität`scripts/failsafe-dns.ps1`)**: UDP DNS mit `TimeoutMs=6500` (größer als) `upstream_timeout`mehrere Runden mit `ProbeAttempts` / `ProbeDelaySeconds` und extra Service Check und SOCKS 9050 vor dem Öffnen von Anti-Escape-Regeln.
 - **Snort vereint**: `1000103` (`dsize:>512`) und `1000110` - `1000112` (`pcre` gebunden an tatsächliche Erweiterung) Regeln `snort-logrotate.ps1` purga login NSSM (konserviert 10) und gebrochen `snort-notify.log` mutex `Global\FortressSnortService` zwischen `watchdog.ps1` und `snort-health.ps1` `setup-snort.ps1` Register `Snort_Health` und `AdminOnly=1` an Npcap `extras/snort/*` sind `scripts/` Wrapper `verify_snort.ps1` und `snort-manager.ps1` ausgerichtet mit `jpscalero/snort-fortress` v1.1.0.
 - **CI und PSSA**: Universal BOM UTF-8, `PSAvoidUsingPlainTextForPassword` / `PSAvoidAssignmentToAutomaticVariable` / `PSPossibleIncorrectComparisonWithNull` / `PSReviewUnusedParameter` bei 0, `tools/check-version.py`, `tools/check-links.py` und `tools/check-i18n.py` integriert.
-- **Dokumentation**: Reacted Links (`ROADMAP`, `LIMITS`), konsistente Version 2.2.9 und **decken 12**-Sprachen in den 21 Dokumentarfamilien und im Wiki ab.
+- **Dokumentation**: Reacted Links (`ROADMAP`, `LIMITS`), konsistente Version 2.2.9 und**decken 12**-Sprachen in den 21 Dokumentarfamilien und im Wiki ab.
 
 ## [2.2.8] - 2026-12-18
 
@@ -40,13 +40,13 @@ Das Format basiert auf [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.
 
 ### Überprüfung
 
-- **Echte Ausrüstung (2026-12-18)**: mit hohem Skript, `test_fortress.ps1` **28 / 28** und `integrity-check.ps1 -Verify` **49 unveränderte Dateien** `integrity-check.ps1 -Create` regeneriert `fortress.manifest.json` und `config\baseline` nach dem Einsatz von `C:\AdGuardHome\test_fortress.ps1`. CI und CodeQL grün bei `main` (`e3487c3`).
+- **Echte Ausrüstung (2026-12-18)**: mit hohem Skript, `test_fortress.ps1`**28 / 28**und `integrity-check.ps1 -Verify`**49 unveränderte Dateien** `integrity-check.ps1 -Create` regeneriert `fortress.manifest.json` und `config\baseline` nach dem Einsatz von `C:\AdGuardHome\test_fortress.ps1`. CI und CodeQL grün bei `main` (`e3487c3`).
 
 ## [2.2.7] - 2026-12-18
 
 ### Zugesetzt
 
-- **23 neue lokale Regeln (`SID 1000090` – `1000112` Rev (1)**): SSH Bruttokraft (`1000090`) und RDP (`1000091`), Common Port Scanning (`1000092`), SYN (`1000093`) und Flood ICMP (`1000094`) gegen die geschützte Maschine, Fernzugriff von außerhalb des LAN (`1000095`); Internet-Ausgaben von Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP / UPnP (`1000100`) und VNC (`1000104`); Backdoor Port / C2 Outgoing (`1000101`) und Innings (`1000102`); hoch (`1000103`); Nutzer `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) und `Go-http-client` (`1000109`); Downloads `.exe` (`1000110`), `.ps1` (`1000111`) und `.bat` (`1000112`) von HTTP. Insgesamt: **55 Regeln** in `config/local.rules` und `extras/snort/local.rules`.
+- **23 neue lokale Regeln (`SID 1000090` – `1000112` Rev (1)**): SSH Bruttokraft (`1000090`) und RDP (`1000091`), Common Port Scanning (`1000092`), SYN (`1000093`) und Flood ICMP (`1000094`) gegen die geschützte Maschine, Fernzugriff von außerhalb des LAN (`1000095`); Internet-Ausgaben von Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP / UPnP (`1000100`) und VNC (`1000104`); Backdoor Port / C2 Outgoing (`1000101`) und Innings (`1000102`); hoch (`1000103`); Nutzer `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) und `Go-http-client` (`1000109`); Downloads `.exe` (`1000110`), `.ps1` (`1000111`) und `.bat` (`1000112`) von HTTP. Insgesamt:**55 Regeln** in `config/local.rules` und `extras/snort/local.rules`.
 - **Snort IDS Manager`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: Konsolenprogramm mit 12 Optionen (Status, Benachrichtigungen, Regeln und Suche nach SID, Konfiguration, Verifizierung, Service, Rotation), ntfy Benachrichtigungen, Integrität, vollständiger Bericht, Aufgaben und detaillierte Hilfe und `-Opcion N` direkt mit `-Lineas`, `-Sid` und `-VerifyArgs`.
 - **Anti-Noise Filter für neue** Regeln: `extras/snort/threshold.append` und `C:\Snort\etc\threshold.conf` begrenzen jeden neuen IAD nach Quelle (60 g für `1000090` - `1000095`, 120 g für `1000096` - `1000112`).
 - **Multicast lokal bei `HOME_NET`**: `config/snort.conf.template` verwendet `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]`, so dass das LAN SSDP / UPnP nicht mit `!$HOME_NET` übereinstimmt und nicht die `1000100`-Regel markiert.
@@ -57,7 +57,7 @@ Das Format basiert auf [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.
 
 ### Überprüfung
 
-- **Snort 2.9.20 in Produktion (2026-12-18)**: `snort -T` OK mit **55 Regeln**; `SnortIDS` `Running` und Gemeldete tatsächliche Erschießung von `1000090` (SSH Bruttotruppe bei Loopback), `1000101` (Port 4444), `1000105` (User-Agent Curl) und `1000110` (Download) `.exe`; lokale SSDP erzeugt keine Warnungen mehr `1000100`; `verify_snort.ps1` **28 / 28 OK** und direkt getesteter Manager (Optionen 1-4, 10-12) und mit interaktivem Menü.
+- **Snort 2.9.20 in Produktion (2026-12-18)**: `snort -T` OK mit**55 Regeln**; `SnortIDS` `Running` und Gemeldete tatsächliche Erschießung von `1000090` (SSH Bruttotruppe bei Loopback), `1000101` (Port 4444), `1000105` (User-Agent Curl) und `1000110` (Download) `.exe`; lokale SSDP erzeugt keine Warnungen mehr `1000100`; `verify_snort.ps1`**28 / 28 OK** und direkt getesteter Manager (Optionen 1-4, 10-12) und mit interaktivem Menü.
 
 ## [2.2.6] - 2026-12-18
 
@@ -68,18 +68,18 @@ Das Format basiert auf [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.
 
 ### Überprüfung
 
-- **Snort 2.9.20 Produktion (2026-12-18)**: `SnortIDS` Service (`Automatic`, `Running`), `snort.exe` aktiviert, `alert.ids` wächst, `Snort_Health`, `Snort_LogRotate` und `Snort_Notify_Watcher` Aufgaben korrekt, `integrity-check.ps1 -Verify` OK (49 Dateien) und `verify_snort.ps1` **28 / 28 OK**. Die geerbten Genehmigungen von `C:\Snort\snort-notify.ps1` wurden wiederhergestellt (nur `SERVICIO LOCAL` erlaubt und manueller Push-Test blockiert).
+- **Snort 2.9.20 Produktion (2026-12-18)**: `SnortIDS` Service (`Automatic`, `Running`), `snort.exe` aktiviert, `alert.ids` wächst, `Snort_Health`, `Snort_LogRotate` und `Snort_Notify_Watcher` Aufgaben korrekt, `integrity-check.ps1 -Verify` OK (49 Dateien) und `verify_snort.ps1`**28 / 28 OK**. Die geerbten Genehmigungen von `C:\Snort\snort-notify.ps1` wurden wiederhergestellt (nur `SERVICIO LOCAL` erlaubt und manueller Push-Test blockiert).
 
 ## [2.2.5] - 2026-12-18
 
 ### Berichtigung
 
-- **Failsafe DNS mit aktueller Auflösungssonde (`scripts/failsafe-dns.ps1`)**: Neben der Überprüfung, ob AdGuard Home Port 53 (TCP) öffnet, führt eine echte DNS-Abfrage (UDP 53 zu `127.0.0.1`) von bekannten Namen durch. Wenn AdGuard reagiert, aber nicht löst (DoH / Tor Bridge), wechseln Sie zum **-Notfallmodus** (öffentliches DNS `1.1.1.1` / `1.0.0.1` und Anti-Lecking-Regeln), um zu vermeiden, dass Geräte ohne das Internet bleiben. Wiederherstellen Sie erneut nur den Festungsmodus (`127.0.0.1` + Regeln). Zuvor verließ ein fall von tor mit adguard am leben das dns ohne antwort und den computer ohne internet ohne notfall aktiviert.
+- **Failsafe DNS mit aktueller Auflösungssonde (`scripts/failsafe-dns.ps1`)**: Neben der Überprüfung, ob AdGuard Home Port 53 (TCP) öffnet, führt eine echte DNS-Abfrage (UDP 53 zu `127.0.0.1`) von bekannten Namen durch. Wenn AdGuard reagiert, aber nicht löst (DoH / Tor Bridge), wechseln Sie zum**-Notfallmodus** (öffentliches DNS `1.1.1.1` / `1.0.0.1` und Anti-Lecking-Regeln), um zu vermeiden, dass Geräte ohne das Internet bleiben. Wiederherstellen Sie erneut nur den Festungsmodus (`127.0.0.1` + Regeln). Zuvor verließ ein fall von tor mit adguard am leben das dns ohne antwort und den computer ohne internet ohne notfall aktiviert.
 - **Reinitiation von Tor durch fehlgeschlagene Ausgabe (`scripts/watchdog.ps1`)**: Wenn ein End-to-End-Audit die Ausgabe von Tor bei zwei aufeinanderfolgenden Audits erkennt (obwohl der SOCKS5 9050-Port offen bleibt), setzen Sie den `tor`-Dienst mit einer Wartezeit von 5 Minuten zwischen dem Neustart zurück. Einmal wurde es nur dann wieder gestartet, wenn Port 9050 geschlossen wurde.
 
 ### Überprüfung
 
-- **Echte Ausrüstung (2026-12-18)**: Die `scripts/test_fortress.ps1` Suite da **28 / 28**. Umgesetzte Skripte, die früheren Versionen (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) folgten, wurden aktualisiert, das SHA-256 mit `integrity-check.ps1 -Create` (49 Dateien) wurde regeneriert und `data\adguard-home.sha256` wurde auf das signierte binäre AdGuard Home v1.0.2 aktualisiert. DNS, HTTPS, Tor, DoH Bridge und Watchdog im Betrieb getestet.
+- **Echte Ausrüstung (2026-12-18)**: Die `scripts/test_fortress.ps1` Suite da**28 / 28**. Umgesetzte Skripte, die früheren Versionen (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) folgten, wurden aktualisiert, das SHA-256 mit `integrity-check.ps1 -Create` (49 Dateien) wurde regeneriert und `data\adguard-home.sha256` wurde auf das signierte binäre AdGuard Home v1.0.2 aktualisiert. DNS, HTTPS, Tor, DoH Bridge und Watchdog im Betrieb getestet.
 
 ## [2.2.4] - 2026-12-14
 
@@ -97,7 +97,7 @@ mit `/control/install/configure` und hält die Anmeldeinformationen bei
 `C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
 - **`scripts/instalar-todo.ps1`**: Alle 8 Schritte ausführen und schreiben
 `instalar-todo.log`.
-- **`scripts/instalar-snort-opcional.ps1`** und **`extras\snort\`**: Integration
+- **`scripts/instalar-snort-opcional.ps1`**und**`extras\snort\`**: Integration
 Snort nur, wenn es bereits installiert ist. Wenn es fehlt, zeigen sie den Guide und sie verpassen nicht.
 - **`LEEME-PRIMERO.txt`**: 4 Schritt kurzes Innenpaket.
 
@@ -116,7 +116,7 @@ Snort nur, wenn es bereits installiert ist. Wenn es fehlt, zeigen sie den Guide 
 
 ### Zugesetzt
 
--  **Native Integration von Snort 2.9.x Win64 IDS unter Windows 11 () `config/snort.conf.template`, `config/local.rules`, `scripts/setup-snort.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `scripts/watchdog.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`, `SNORT_WINDOWS_INTEGRATION.md`, `tests/guard.test.js`)**:
+-  **Native Integration von Snort 2.9.x Win64 IDS unter Windows 11: `config/snort.conf.template`, `config/local.rules`, `scripts/setup-snort.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `scripts/watchdog.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`, `SNORT_WINDOWS_INTEGRATION.md`, `tests/guard.test.js`)**:
   - Ruhestand im passiven IDS-Modus auf den physischen LAN-Adapter über Npcap (`LoopbackSupport=1`, `checksum_mode: none`), koexistierend mit `WinDivert` (GoodbyeDPI), `AdGuardHome` (`127.0.0.1:53`) und `tor` (`127.0.0.1:9050`).
   - 27 lokale Regeln (`SID 1000001` – `1000081`) für überwachte Domains, CMI in LAN, Nmap-Scanner (SYN / FIN / XMas / NULL / Payload), SSH (`:22`), RDP (`:3389`), DNS / DoT außerhalb von AdGuard / Tor, lokale Entdeckung (mDNS / LLMNR / NBT-NS) und Angriffe WPAD.
   - `SnortIDS` persistenter Service mit NSSM, Überwachung und Selbstwiederherstellung bei `scripts/watchdog.ps1`, automatische Log-Rotation (`snort-logrotate.ps1`), 1-Klick-Gutschein (`COMPROBAR_SNORT.cmd` / `verify_snort.ps1`) und saubere Reversion (`revert_snort.ps1`).
@@ -155,7 +155,7 @@ Snort nur, wenn es bereits installiert ist. Wenn es fehlt, zeigen sie den Guide 
 
 -  **Neuer Fahrplan Unified to `5.0.0` (`docs/ROADMAP-5.0.0.md`, `docs/ROADMAP-5.0.0.en.md`)**: Ersatz und entfernt alte `docs/ROADMAP*.md` und `docs/ROADMAP-3.0.0*.md`, Stärkung aller Meilensteine und Ausstiegskriterien (`2.3.0` → `2.4.0` → `3.0.0` → `3.5.0` → `4.0.0` → `5.0.0`).
 
-## [2.0.0] - 2026-12-01
+## [2.2.0] - 2026-12-01
 
 ### Zugesetzt
 
@@ -195,7 +195,7 @@ JavaScript und Auto Diagram Valtifier Mermaid in CI.
 - **Suite erweitert auf 28 Checks ()`scripts/test_fortress.ps1`)**: Zusätze
 Check 28 (`ControlPort` authentifiziert + `DOQ_853` / `DOH_IPs`-Regeln).
 
-## [2.0.0] - 2026-12-01
+## [2.1.0] - 2026-12-01
 
 ### Zugesetzt
 
@@ -355,7 +355,7 @@ AdGuard bei `::1:53` und eine aktuelle Beratung durch IPv6. bleibt eine Suite vo
 
 - **`docs/DNS-ALL-INTERFACES-2026-11-28.md`**: Range, Kommandos
 Überprüfen, Grenzen und Überarbeitung von DNS nach Schnittstelle.
-- Readme und Troublehooting up to date für Wi-Fi und IPv6.
+- Readme und Troubleshooting up to date für Wi-Fi und IPv6.
 
 ## [2.0.4] - 2026-11-28
 
@@ -386,7 +386,7 @@ Das ist es.
 als SYSTEM, weil AdGuards `permcheck` SYSTEM aus ACL entfernt.
 - **`repair-system.ps1`** ändert nur System-DNS mit `-SetSystemDns`
 Früher setzte er ihn bei jedem Lauf auf `127.0.0.1`.
-- **** Installateur Kopien `fortress-health.ps1`, `fortress-doctor.ps1`,
+-  **Installateur** Kopien `fortress-health.ps1`, `fortress-doctor.ps1`,
 `dns-probe.js` und `set-adguard-upstreams.js` und registrieren Sie die Uhr mit
 Leistungsbilanz.
 - **Test 17** gibt WRNA zurück, wenn DNS automatisch ist: Das ist die Aktivierung.
@@ -448,12 +448,12 @@ AdGuard hat keine direkten Verbindungen unter 53 / 443 / 853.
 
 ### Geändert
 
-- **** Installateur: `-SkipNetworkHardening` Modifier Härten
+- **Installateur:** `-SkipNetworkHardening` Modifier Härten
 Das Netzwerk wird nach der Privatsphäre des Browsers angewendet. Das DNS-Profil von
 Defekt geht an `tor` über und protokolliert `AdGuardHome_Fortress_DoHBridge`-Task
 mit Wiederholung alle 5 Minuten. `-SkipUnbound` lässt derzeit nur Unbound aus, nicht die
 DNS-Profil.
-- **** Uninstaller: verehren Netzwerk Straffung und löschen ihren Status mit
+- **Uninstaller:** verehren Netzwerk Straffung und löschen ihren Status mit
 `-RemoveData`.
 - **Test Suite**: von 21 bis 23 Checks (22 lokales Netzwerk, 23)
 DoH / Tor Bridge und direkte Lecks.
@@ -522,12 +522,12 @@ ein unvollständiges ZIP wird nie wieder veröffentlicht.
 - **Release (`release.yml`)**: `workflow_dispatch` benötigt ein `vX.Y.Z`-Tag
 eine bestehende, macht genaue Check-out, lehnt Zweige, berechnet den Titel
 `# Fortaleza DNS <tag>` und überprüft die ZIP-Inhalte vor der Veröffentlichung.
-- **** Installateur: neue `-Profile`, `-SkipUnbound`-Modifikatoren,
+- **Installateur:** neue `-Profile`, `-SkipUnbound`-Modifikatoren,
 `-SkipProtection` und `-SkipBrowserPrivacy` Der Wachhund ist bei
 Ruhestand und der Wächter gehen mit dem Display.
-- **** Uninstaller: Revere Protection, Browser Privacy und Unbound und
+- **Uninstaller:** Revere Protection, Browser Privacy und Unbound und
 Streichung neuer Einreiseregeln.
-- **** Paketversion: `2.0.2`.
+- **Paketversion:** `2.0.2`.
 
 ### Berichtigung
 

@@ -3,8 +3,8 @@
 [English](DNS-ALL-INTERFACES-2026-11-28.en.md) · [Español](DNS-ALL-INTERFACES-2026-11-28.md) · [Français](DNS-ALL-INTERFACES-2026-11-28.fr.md) · [Deutsch](DNS-ALL-INTERFACES-2026-11-28.de.md) · [Português](DNS-ALL-INTERFACES-2026-11-28.pt.md) · [Italiano](DNS-ALL-INTERFACES-2026-11-28.it.md) · [Polski](DNS-ALL-INTERFACES-2026-11-28.pl.md) · [Русский](DNS-ALL-INTERFACES-2026-11-28.ru.md) · [中文](DNS-ALL-INTERFACES-2026-11-28.zh.md) · [العربية](DNS-ALL-INTERFACES-2026-11-28.ar.md) · [Ελληνικά](DNS-ALL-INTERFACES-2026-11-28.el.md) · [Svenska](DNS-ALL-INTERFACES-2026-11-28.sv.md)
 
 **Дата:** 2026-11-28
-Обновление **:** 2026-11-30
-Область **:** Windows 11, AdGuard Home + Tor + DoH / Tor Bridge
+**Обновление:** 2026-11-30
+**Область:** Windows 11, AdGuard Home + Tor + DoH / Tor Bridge
 
 > **Текущее состояние:** Этот компьютер имеет IPv6 отключен полисом
 > (`DisabledComponents=255`) и IPv6-адреса в интерфейсах отсутствуют. Для
@@ -22,7 +22,7 @@ Bluetooth, отключенные адаптеры и единственный �
 ## Сфера применения
 
 * Все интерфейсы, имеющие хотя бы один
-IPv6 ** адрес, даже если они отключены. Это включает в себя:
+IPv6  адрес, даже если они отключены. Это включает в себя:
 
 - Ethernet и WiFi.
 - Виртуальные и скрытые адаптеры, такие как виртуальные интерфейсы WiFi.

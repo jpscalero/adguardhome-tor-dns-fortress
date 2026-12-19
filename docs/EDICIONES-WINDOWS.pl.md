@@ -94,7 +94,7 @@ Legenda: ✅ jest stosowany lub sprawdzany; - Został pominięty.
 | **DNS / Tor** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, DNSPort `.onion`, filtry, cache, antyescape firewall, Beatsafe, watch dog, DoH przeglądarki i `.env` ACL. |
 | **Firewall Record** | — | ✅ | ✅ | ✅ | Aktywuje rejestrację zablokowanych pakietów w profilach Domain / Private / Public. |
 | **rejestracja klienta DNS** | — | ✅ | ✅ | ✅ | Aktywuje `Microsoft-Windows-DNS-Client/Operational` kanał diagnostyczny. |
-| **Bronić** Kontrola | — | ✅ | ✅ | ✅ | ASR, Network Protection and Controlled Folder Access w trybie audytu ****, bez blokowania aplikacji. |
+| **Bronić** Kontrola | — | ✅ | ✅ | ✅ | ASR, Network Protection and Controlled Folder Access w trybie audytu , bez blokowania aplikacji. |
 | **App Control / WDAC** | — | ✅ | ✅ | ✅ | Sprawdź aktywne `.cip` Zasady ich nie zmieniają. |
 | **BitLocker** | — | ✅ | ✅ | ✅ | Sprawdź status szyfrowania nie aktywuje BitLocker ani nie generuje kluczy. |
 | **Hyper- V / Sandbox** | — | ✅ | ✅ | ✅ | Sprawdź, czy są dostępne. |

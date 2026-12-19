@@ -11,7 +11,7 @@
 ## 🔴 CRITICS (безопасная установка)
 
 ### С1. `install_fortress.ps1` не может работать - без BOM, PowerShell 5.1 ломает его - `[CORREGIDO]`
-- Решение **реализовано: Скрипты** All PowerShell (`scripts/install_fortress.ps1`, `scripts/watchdog.ps1`, `scripts/test_fortress.ps1`) были преобразованы в **UTF-8 с BOM** (`0xEF, 0xBB, 0xBF`). Шаг `bom-check` был добавлен в задание `scripts` GitHub Actions, которое автоматически оценивает присутствие заголовка в каждом обязательстве.
+- Решение **реализовано: Скрипты**All PowerShell (`scripts/install_fortress.ps1`, `scripts/watchdog.ps1`, `scripts/test_fortress.ps1`) были преобразованы в**UTF-8 с BOM** (`0xEF, 0xBB, 0xBF`). Шаг `bom-check` был добавлен в задание `scripts` GitHub Actions, которое автоматически оценивает присутствие заголовка в каждом обязательстве.
 - **Проверка:** `[System.Management.Automation.Language.Parser]::ParseFile()` Успешно пробегать под PowerShell 5.1 и PS 7 без предупреждений и ошибок (0 ошибок).
 
 ### Мастер-шаблон обещает Tor, но DNS не проходит через Tor. `[CORREGIDO]`
@@ -28,7 +28,7 @@
 Чисто буквальные фотографии были проведены в `bootstrap_dns` (`9.9.9.9`, `1.1.1.2`, `149.112.112.112`) и различие между `http_proxy` (обновления и списки) и `upstream_dns socks5://` (фактический трафик DNS) было четко задокументировано в комментариях YAML.
 
 ### С3. `docs/WINDOWS_PORT_53_FIX.md` рекомендует деактивировать `ServiceDll` из SharedAccess - нарушает функции Windows - `[CORREGIDO]`
-- **Реализованное решение:** The `ServiceDll = ipnathlp.dll.disabled` мутация в `scripts/install_fortress.ps1` Он был полностью ликвидирован. `docs/WINDOWS_PORT_53_FIX.md`Раздел о деструктивной нейтрализации был удален, а формальный раздел **Обратимость и восстановление** был разработан, документируя, как изменить значения в реестре Windows (`%SystemRoot%\System32\ipnathlp.dll`) и почему `IcsDnsEnabled=0` Утилизация тигров является четким и неинвазивным методом.
+- **Реализованное решение:**The `ServiceDll = ipnathlp.dll.disabled` мутация в `scripts/install_fortress.ps1` Он был полностью ликвидирован. `docs/WINDOWS_PORT_53_FIX.md`Раздел о деструктивной нейтрализации был удален, а формальный раздел**Обратимость и восстановление** был разработан, документируя, как изменить значения в реестре Windows (`%SystemRoot%\System32\ipnathlp.dll`) и почему `IcsDnsEnabled=0` Утилизация тигров является четким и неинвазивным методом.
 
 ### С4. `watchdog.ps1` любой порт 53 (кроме AdGuardHome) - `[CORREGIDO]`
 - **Реализованное решение:** в `scripts/watchdog.ps1` (Раздел 2.5), был реализован защищенный белый список системных процессов.`AdGuardHome`, `dnscache`, `dnsched`, `wslhost`, `wslrelay`Сторожевой пёс только принуждает к задержанию.`Stop-Process -Force`), если ясно, что процесс `SharedAccess` (ICS) или связан с `ipnathlp.dll` В любом другом случае запись в журнал выдается без прерывания системных процессов.
@@ -95,7 +95,7 @@
 - **Реализованное решение:** The `CHANGELOG.md` Файл был создан после *Держите Changelog* и *Семантическая версия* Спецификация и подробные изменения версии 1.0.0.
 
 ### M17. В README не упоминаются риски GoodbyeDPI - `[CORREGIDO]`
-- **Реализованное решение:** The **Раздел ""⚠️ Известные риски и операционные ограничения** был включен в `README.md`Объяснить влияние WinDivert драйвер на антитепловых системах (Vanguard, BattleEye), начальная задержка DNS-консультаций Tor и профилактическая фильтрация TLDS высокого риска.
+- **Реализованное решение:**The**Раздел ""⚠️ Известные риски и операционные ограничения** был включен в `README.md`Объяснить влияние WinDivert драйвер на антитепловых системах (Vanguard, BattleEye), начальная задержка DNS-консультаций Tor и профилактическая фильтрация TLDS высокого риска.
 
 ### М18. `torrc.template` пропавший `UseBridges 0` явный + `ClientTransportPlugin` - `[CORREGIDO]`
 - **Реализованное решение:** Были добавлены руководящие принципы и пояснительные замечания `config/torrc.template` О том, как активировать `obfs4` Мосты и подключение транспорта для сред с государственной цензурой сети Tor.
@@ -109,9 +109,9 @@
 
 ## Приложение - Закаливание по выпуску Windows (2026-11-25)
 
-- Цель **:** адаптирует нативное закаливание для Windows Home, Pro, Education и Windows
+- **Цель:** адаптирует нативное закаливание для Windows Home, Pro, Education и Windows
 Предприятие без удвоения или ослабления ядра DNS/Tor.
-- Дизайн **:** `scripts/windows-edition.ps1` обнаруживает фактическое редактирование путем регистрации
+- **Дизайн:** `scripts/windows-edition.ps1` обнаруживает фактическое редактирование путем регистрации
 и вычисляет степень; `scripts/apply-edition-hardening.ps1` применяется только
 Сохраните исходный статус, чтобы повернуть их назад.
 - **Контроль безопасности:** AppLocker, App Control / WDAC, Creative Guard
@@ -121,12 +121,12 @@ BitLocker, Hyper-V / Sandbox и Application Guard от **только читаю
 - Обратимость **: Брандмауэр**, регистрация клиентов DNS и настройки защиты
 Восстанавливаются с помощью `-Undo` Дезинсталлятор запускает его автоматически. The
 статус сохраняется, если реверсия не удается, чтобы ее можно было повторно протестировать.
-- Местный мониторинг **:** Профили Home, Pro, Education и Enterprise
+- **Местный мониторинг:** Профили Home, Pro, Education и Enterprise
 Проверенный в режиме `-DryRun` на Windows 11 Pro был применен и перевернут профиль
 Pro и принудительный профиль Enterprise, проверяя этот брандмауэр, реестр DNS,
 Защита сети, контролируемый доступ к папкам и правила ASR
 Оригинальная ценность.
-- Лимиты **:** Home не имеет собственных модулей. в образовании и
+- **Лимиты:** Home не имеет собственных модулей. в образовании и
 Проверки ImpLocker / Creative Guard зависят от того,
 Система обладает этими характеристиками. Закаливание не заменяет политику
 Корпоративная интуиция / GPO.
@@ -137,18 +137,18 @@ Pro и принудительный профиль Enterprise, проверяя 
 
 ### H1. Неудачный не обнаружил "АдГвардию живой, но нераскрытой" `[CORREGIDO]` 
 - **Причина:** `scripts/failsafe-dns.ps1` Найден только порт 53/TCP с открытым DoH Мост Тор вниз, AdGuard Home Принял соединение, но не решил имен. Оборудование было без интернета без активации аварийного режима.
-- **Реализованное решение:** Failsecure делает настоящий DNS (UDP 53) `127.0.0.1`Если AdGuard отвечает, но не решает, перейдите к **аварийный режим** Публичный DNS `1.1.1.1` / `1.0.0.1` и анти-эвакуационные правила отключены. в очередной раз решить, восстановить только крепостной режим`127.0.0.1` + Правила.
-- Проверка **:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running` Active DNS профиль `tor` (мост DoH 127.0.0.1): 5336).
+- **Реализованное решение:**Failsecure делает настоящий DNS (UDP 53) `127.0.0.1`Если AdGuard отвечает, но не решает, перейдите к**аварийный режим** Публичный DNS `1.1.1.1` / `1.0.0.1` и анти-эвакуационные правила отключены. в очередной раз решить, восстановить только крепостной режим`127.0.0.1` + Правила.
+- **Проверка:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running` Active DNS профиль `tor` (мост DoH 127.0.0.1): 5336).
 
 ### H2. Сторожевой пёс не сбросил Tor, если выход не удался с открытым портом 9050 - `[CORREGIDO]` 
-- Причина **:** `scripts/watchdog.ps1` сбрасывает службу `tor` только после закрытия порта SOCKS5 9050. Падение Tor с открытым портом (`Timeout SOCKS5` в `doh-bridge.log`) осталось без изменений.
+- **Причина:** `scripts/watchdog.ps1` сбрасывает службу `tor` только после закрытия порта SOCKS5 9050. Падение Tor с открытым портом (`Timeout SOCKS5` в `doh-bridge.log`) осталось без изменений.
 - **Реализованное решение:** если сквозной аудит обнаруживает выход Tor на 2 последовательных аудитах, сторожевая собака перезапускает `tor` 5-минутное ожидание между перезагрузками.
 - **Проверка:** Записи часовых собак `[PIPELINE HEALTHY] Tor exit + puente + AdGuard + DNS OK` каждые 5 минут; `tor` и `AdGuardHome` как `Running`.
 
 ### H3. Обновленные и многообразные старые расширенные скрипты целостности - `[CORREGIDO]`
-- Причина **:** `C:\AdGuardHome` имел `install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1` и `integrity-check.ps1` в версиях до 2.2.5, а манифест SHA-256 был 14/12. `scripts/test_fortress.ps1` Suite выдал 26/28: Проверка 16 (двоичный хэш) и проверка 21 (скриптовые хэши) отсутствовали.
-- Решение **реализовано:** был обновлен до версии репозитория (копии `.bak-20261218-1345`), манифест с `integrity-check.ps1 -Create` (49 файлов, 2.2.5) был восстановлен, а `data\adguard-home.sha256` был обновлен до подписанного двоичного **AdGuard Home v1.0.2** (Hash SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`). Подпись Authenticode действительна от Adcare Software Limited, `32C54BF90362116E5EFE7219DABD1A5FCA64C7B9` print.
-- Проверка **:** `integrity-check.ps1 -Verify` → "Правильная целостность: 49 неизмененных файлов" `scripts/test_fortress.ps1` Suite da **28/28** в Windows 11 Pro DNS в разрешении `127.0.0.1`, `example.com`, `www.wikipedia.org` и `www.cloudflare.com`, `example.com` HTTPS с кодом 200 и DoH 5336 operative bridge.
+- **Причина:** `C:\AdGuardHome` имел `install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1` и `integrity-check.ps1` в версиях до 2.2.5, а манифест SHA-256 был 14/12. `scripts/test_fortress.ps1` Suite выдал 26/28: Проверка 16 (двоичный хэш) и проверка 21 (скриптовые хэши) отсутствовали.
+- Решение **реализовано:**был обновлен до версии репозитория (копии `.bak-20261218-1345`), манифест с `integrity-check.ps1 -Create` (49 файлов, 2.2.5) был восстановлен, а `data\adguard-home.sha256` был обновлен до подписанного двоичного**AdGuard Home v1.0.2** (Hash SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`). Подпись Authenticode действительна от Adcare Software Limited, `32C54BF90362116E5EFE7219DABD1A5FCA64C7B9` print.
+- **Проверка:**`integrity-check.ps1 -Verify` → "Правильная целостность: 49 неизмененных файлов" `scripts/test_fortress.ps1` Suite da**28/28** в Windows 11 Pro DNS в разрешении `127.0.0.1`, `example.com`, `www.wikipedia.org` и `www.cloudflare.com`, `example.com` HTTPS с кодом 200 и DoH 5336 operative bridge.
 
 ### Доказательства версии 2.2.5
 - Выпуск `v2.2.5` опубликован с помощью `fortress-v2.2.5.zip`, `SHA256SUMS` и SLSA Care.
@@ -166,25 +166,25 @@ Pro и принудительный профиль Enterprise, проверяя 
 ### H5. `C:\Snort\snort-notify.ps1` без разрешения администраторов и систем - `[CORREGIDO]`
 - Причина **: Файл** имел явный ACL только для `SERVICIO LOCAL:(RX)`. Наблюдатель работал как `SERVICIO LOCAL`, но ручной тест `snort-notify.ps1 -Test` провалился с «Отклоненным доступом», а проверка `verify_snort.ps1` 6 дала сбой.
 - Решение **реализовано:** `icacls C:\Snort\snort-notify.ps1 /reset` возвращает унаследованные разрешения от `C:\Snort` (пользователи RX, служба LOCAL RX, администраторы F, система F) Другие файлы `C:\Snort` уже имеют правильную ACL.
-- Проверка **:** ручной push-тест возвращает `OK: Notificacion manual enviada via tor-socks5`.
+- **Проверка:** ручной push-тест возвращает `OK: Notificacion manual enviada via tor-socks5`.
 
 ### Повторная записка (`threshold.conf`)
 - `extras/snort/threshold.append` ограничивает каждый SID по происхождению от 60 до 300 с. Запуск `verify_snort.ps1` дважды в этом окне вызывает невидимый SID AVIDOS (не является ошибкой IRS). После повторного запуска `SnortIDS` или ожидания 5 минут, завершите прохождение с **28 / 28 OK**.
 
 ### Доказательства версии 2.2.6
-- `SnortIDS` `Running`, активы `snort.exe`, рост `alert.ids`, рабочие места `Snort_Health`, `Snort_LogRotate` и `Snort_Notify_Watcher` Правильно. `integrity-check.ps1 -Verify` OK (49 файлов), `test_fortress.ps1` **28/28** и `verify_snort.ps1` **28/28 OK** (включая push-тест) `ntfy`.
+- `SnortIDS` `Running`, активы `snort.exe`, рост `alert.ids`, рабочие места `Snort_Health`, `Snort_LogRotate` и `Snort_Notify_Watcher` Правильно. `integrity-check.ps1 -Verify` OK (49 файлов), `test_fortress.ps1` **28/28**и `verify_snort.ps1`**28/28 OK** (включая push-тест) `ntfy`.
 - Корректировка в `main` CI и CodeQL в зеленом цвете.
 
 ## Приложение - Пересмотр 2.2.7: Расширение и менеджер (2026-12-18)
 
 ### H6. Ограниченное и ложное положительное покрытие SSDP - `[CORREGIDO]`
-- Причина **:** IRS имел только 32 локальных правила (SID `1000001` - `1000081`), без обнаружения грубой силы SSH / RDP, медленного сканирования, Flood ICMP, удаленного доступа, небезопасных протоколов, портов бэкдора, эксфильтрации ICMP, пользовательских агентов и загрузок HTTP. Правило `1000100` (SSDP / UPnP) также отметило законный локальный мультикаст в `239.255.255.250:1900`, поскольку `!$HOME_NET` не включал многокастовый диапазон.
-- **Отклонено решение:** 23 новых правила (SID) `1000090` - `1000112` Rev 1) в `config/local.rules` и `extras/snort/local.rules` (всего 55) `event_filter` по происхождению в `extras/snort/threshold.append` и `C:\Snort\etc\threshold.conf` (60 или 120 с) и `HOME_NET` увеличились с `224.0.0.0/4` в `config/snort.conf.template` и `snort.conf` развернуты. `snort -T` с **55 правил**.
+- **Причина:** IRS имел только 32 локальных правила (SID `1000001` - `1000081`), без обнаружения грубой силы SSH / RDP, медленного сканирования, Flood ICMP, удаленного доступа, небезопасных протоколов, портов бэкдора, эксфильтрации ICMP, пользовательских агентов и загрузок HTTP. Правило `1000100` (SSDP / UPnP) также отметило законный локальный мультикаст в `239.255.255.250:1900`, поскольку `!$HOME_NET` не включал многокастовый диапазон.
+- **Отклонено решение:**23 новых правила (SID) `1000090` - `1000112` Rev 1) в `config/local.rules` и `extras/snort/local.rules` (всего 55) `event_filter` по происхождению в `extras/snort/threshold.append` и `C:\Snort\etc\threshold.conf` (60 или 120 с) и `HOME_NET` увеличились с `224.0.0.0/4` в `config/snort.conf.template` и `snort.conf` развернуты. `snort -T` с**55 правил**.
 - Проверка **: Фактический огонь** от `1000090` (6 + SYN до `$LOCAL_IP:22` в Loopback), `1000101` (SYN до порта 4444), `1000105` (User-Agent curl) и `1000110` (URI `.exe`) локальный SSDP больше не генерирует оповещения `1000100`.
 
 ### H7. Без единой программы управления - `[AÑADIDO]`
 - **Отклонено решение:** `GESTOR_SNORT.cmd` (пичер с UAC) и `snort-manager.ps1` (консоль, ASCII, меню и прямой режим) `-Opcion N` с `-Lineas`, `-Sid` и `-VerifyArgs`) с 12 вариантами: Общий статус, оповещения и резюме SID, правила и фильтры с поиском SID, конфигурацией, полной проверкой, мониторингом обслуживания, ротацией, уведомлениями ntfy, целостностью и Suite, полным отчетом `C:\Snort\log` и подробной помощью.
-- **Проверка:** Варианты 1-4, 10-12 напрямую и интерактивное меню (12) → 0) с правильным выходом; `verify_snort.ps1` **28/28 OK**.
+- **Проверка:**Варианты 1-4, 10-12 напрямую и интерактивное меню (12) → 0) с правильным выходом; `verify_snort.ps1`**28/28 OK**.
 
 ### Доказательства версии 2.2.7
 - `snort -T` Хорошо **55 Правила** `SnortIDS` `Running` `alert.ids` Растущий проверенный отчет менеджера, созданный `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28/28 OK**.
@@ -193,10 +193,10 @@ Pro и принудительный профиль Enterprise, проверяя 
 ## Приложение - Пересмотр 2.2.8: `test_fortress.ps1` без администратора (2026-12-18)
 
 ### H8. Сюита давала ложные ошибки при беге без привилегий - `[CORREGIDO]`
-- Причина **:** `scripts/test_fortress.ps1` не проверял, является ли сессия Администратором. `C:\AdGuardHome` ACL отказался читать `AdGuardHome.exe`, `Get-Acl` и `integrity-check.ps1`, и процесс моста DoH (SYSTEM) не был виден как неповышенный PowerShell (например, `...\adguard dns\scripts\test_fortress.ps1`). В комплекте **21/28** с ложными ошибками или предупреждениями в чеках 14 (задача Failsafe «No Registered»), 16 (`Test-Path` с «Rejected Access» в `AdGuardHome.exe`), 20 (`Get-Acl` / Recovery с «Invalid Operation»), 21 («измененные хэши») и 23 («остановленный мост»). Служба, задания, мост и манифест были на самом деле правы.
+- **Причина:**`scripts/test_fortress.ps1` не проверял, является ли сессия Администратором. `C:\AdGuardHome` ACL отказался читать `AdGuardHome.exe`, `Get-Acl` и `integrity-check.ps1`, и процесс моста DoH (SYSTEM) не был виден как неповышенный PowerShell (например, `...\adguard dns\scripts\test_fortress.ps1`). В комплекте**21/28** с ложными ошибками или предупреждениями в чеках 14 (задача Failsafe «No Registered»), 16 (`Test-Path` с «Rejected Access» в `AdGuardHome.exe`), 20 (`Get-Acl` / Recovery с «Invalid Operation»), 21 («измененные хэши») и 23 («остановленный мост»). Служба, задания, мост и манифест были на самом деле правы.
 - Решение **реализовано: Сначала чек менеджера** (`WindowsPrincipal.IsInRole`) Если он не высокий, сценарий будет переиздан в повышенное окно с UAC (`Start-Process -Verb RunAs`, `-NoExit`, `-File $PSCommandPath`) и возвращен код 1. Если UAC отменен, укажите использование `COMPROBAR.cmd` или PowerShell в качестве администратора. Check 16 использует `$env:FORTRESS_DIR` с `C:\AdGuardHome` по умолчанию и `Test-Path -LiteralPath... -ErrorAction SilentlyContinue`. Никаких изменений в других чеках и `COMPROBAR.cmd`.
-- Развертывание **:** `scripts/test_fortress.ps1` обновляется до `main` (commit `e3487c3`), копируется в `C:\AdGuardHome\test_fortress.ps1` и синхронизируется с локальными рабочими копиями. `integrity-check.ps1 -Create` регенерировал `fortress.manifest.json` и `config\baseline` (49 файлов).
-- Проверка **:** `test_fortress.ps1` **28 / 28** high `integrity-check.ps1 -Verify` **49 без изменений** файлы `snort -T` и `verify_snort.ps1` без изменений CI и CodeQL зеленый в `e3487c3`. Путь без администратора (UAC и высокое окно) не был запущен интерактивно, чтобы избежать открытия UAC на сессии пользователя. Синтаксис с 0 ошибками и высокой производительностью был подтвержден.
+- **Развертывание:** `scripts/test_fortress.ps1` обновляется до `main` (commit `e3487c3`), копируется в `C:\AdGuardHome\test_fortress.ps1` и синхронизируется с локальными рабочими копиями. `integrity-check.ps1 -Create` регенерировал `fortress.manifest.json` и `config\baseline` (49 файлов).
+- **Проверка:**`test_fortress.ps1`**28 / 28**high `integrity-check.ps1 -Verify`**49 без изменений** файлы `snort -T` и `verify_snort.ps1` без изменений CI и CodeQL зеленый в `e3487c3`. Путь без администратора (UAC и высокое окно) не был запущен интерактивно, чтобы избежать открытия UAC на сессии пользователя. Синтаксис с 0 ошибками и высокой производительностью был подтвержден.
 
 ### Доказательства версии 2.2.8
 - Состояние оборудования после изменения: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` и `npcap` `Running` `AdGuardHome_Fortress_Failsafe` `Ready` (последний результат 0) и `AdGuardHome_Fortress_DoHBridge` `Running` задача `test_fortress.ps1` **28 / 28** **49 / 49** целостность CI и CodeQL зеленый `main` (`e3487c3`).
@@ -217,7 +217,7 @@ Pro и принудительный профиль Enterprise, проверяя 
 - **Lint**: `tools/check-ps-syntax.ps1` и `tools/check-ps-param-collisions.ps1` исключают `.git`, `node_modules` и `dist`. `npm run lint:ps` выходит с 0 при наличии `node_modules`. PSSA и CI используют один и тот же фильтр.
 - **UX**: `test_fortress.ps1` добавляет `-Pause` и автоматическую паузу в интерактивных исполнениях.
 - **i18n**: `check-i18n.py` запрещает резюме, требует паритета разделов ≥ 80%, соотношения длины / параграфов и текущей версии в `README`, `AUDITORIA`, `CHANGELOG` и `RELEASE-NOTES`. 21/21 семейства полностью переведены на 12 языков и Вики на 12 языков.
-- Операция **live (проверенная)**: `C:\AdGuardHome\AdGuardHome.exe` es **v1.0.2** (`--version`), SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`, firma `Valid` de `Adguard Software Limited` AdGuard Home **v1.0.0** (SHA-256 `538f3863...`) для редуцируемого штифта выпуска. Разница задокументирована: На диске есть подписанный v1.0.2 Новая установка использует проверенный v1.0.0.
+- Операция **live (проверенная)**: `C:\AdGuardHome\AdGuardHome.exe` es**v1.0.2**(`--version`), SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`, firma `Valid` de `Adguard Software Limited` AdGuard Home**v1.0.0** (SHA-256 `538f3863...`) для редуцируемого штифта выпуска. Разница задокументирована: На диске есть подписанный v1.0.2 Новая установка использует проверенный v1.0.0.
 - **`VER_SNORT.exe`**: Неподписанные WinForms (`FileVersion 0.0.0.0`, SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`) от `jpscalero/snort-fortress` v1.1.1.1. После этого он покинул `C:\Snort`. `COMPROBAR_SNORT.cmd` и `GESTOR_SNORT.cmd` используются для совместного развертывания.
 - Сеть **предупреждает**: `1000060` / `1000061` / `1000062` / `1000070`, наблюдаемые в `alert.ids`, являются синтетическими сонами `verify_snort.ps1` и mDNS от соседей LAN (`192.168.0.93/.108/.115` и Link-локальный IPv6 `fe80::...` от другого оборудования). У хоста нет IPv6 Link-local. `1000105` (User-Agent `curl`) соответствует тестам с `curl`. Применяется местное закаливание: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` в активных адаптерах и `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL и Hashes**: `.gitattributes` устанавливает CRLF для `*.ps1`, `*.cmd` и `*.rules` 9 файлов, совместно используемых с `C:\Snort`, имеют идентичный SHA-256 (`match=True`).

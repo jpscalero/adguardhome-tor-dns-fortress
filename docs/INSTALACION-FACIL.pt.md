@@ -29,7 +29,7 @@ Não há necessidade de saber como programar: basta baixar, descomprimir e clica
 | **GoodbyeDPI** | Ajuda que seu operador não bloqueie as páginas de inspeção de tráfego (DPI). | Recomendado |
 | **Node.js portátil** | Alimenta o sentinela que detecta domínios suspeitos e o gerador de tráfego de duetos. | Recomendado |
 
-**importante:** esta fortaleza protege **DNS consultas** (o "
+**importante:**esta fortaleza protege**DNS consultas** (o "
 ), e nem toda a sua navegação. Seu tráfego web regular e
 Os vídeos não passam pelo Tor. O que você ganha é que seu operador não vê o que
 domínios resolver e que publicidade e malware são bloqueados antes
@@ -42,7 +42,7 @@ Ligar.
 Precisas de:
 
 - Um PC com **Windows 10 ou 11** 64 bits.
-- Uma conta do Windows com permissão do administrador ****.
+- Uma conta do Windows com permissão do administrador .
 - **Ligação à Internet** (para baixar programas).
 - Entre **20 e 40 minutos**.
 - A senha do usuário do Windows, se o Windows o quiser carregando
@@ -96,7 +96,7 @@ usando `C:\fortaleza`: O instalador funciona em qualquer pasta.
 
 1. Abra este endereço para o seu navegador:
 <https://github.com/jpscalero/adguardhome-tor-dns-fortress>
-2. Pressione o botão verde **`Code`** e selecione **`Download ZIP`**.
+2. Pressione o botão verde **`Code`**e selecione**`Download ZIP`**.
 3. Abra sua pasta **Carrega**. Veja um arquivo chamado
 `adguardhome-tor-dns-fortress-main.zip`.
 4. Botão direito do mouse e escolher **para extrair tudo...**. No Windows 11 pode
@@ -127,7 +127,7 @@ O assistente cria a senha do painel O instalador do forte
 Reutilizar.
 
 > Se você preferir não baixá-lo à mão, `INSTALAR.cmd` também pode baixar ou
-> atualizar `AdGuardHome.exe` (`v1.0.0`, verificado por SHA-256) automaticamente
+> atualizar `AdGuardHome.exe` (`v1.0.2`, verificado por SHA-256) automaticamente
 > no `C:\AdGuardHome` e deixar você saber como abrir seu assistente.
 
 1. Abre o <https://github.com/AdguardTeam/AdGuardHome/releases/latest>.
@@ -153,7 +153,7 @@ Descarregado do GitHub sem assinatura comercial.
 navegador.
 9. Complete um assistente:
    - Ele cria um **usuário** (por exemplo, `admin`).
-   - Criar uma senha **** e **se inscrever para**. Vais precisar dela o dobro.
+   - Criar uma senha  e **se inscrever para**. Vais precisar dela o dobro.
    - Deixe as opções que vêm por padrão.
    - Se você perguntar sobre o porto DNS e dizer 53 está ocupado, escolha
 **5353** e continua. O instalador corrigi-los mais tarde.
@@ -171,7 +171,7 @@ Pergunte se você quer terminar o trabalho por lote, diga sim.
 ## Passo 3 - Descomprimir Tor em `C:\Tor`
 
 1. Abre o <https://www.torproject.org/download/tor/>.
-2. Na seção **Expert Bundy**, baixe a versão **Windows**. Não
+2. Na seção **Expert Bundy**, baixe a versão**Windows**. Não
 Baixe o navegador Tor: para este guia você precisa do *Expert Bundle*, que
 inclui `tor.exe`.
 3. Abra o ZIP.
@@ -219,10 +219,10 @@ Continua a proteger-te.
 ## Passo 5 - Execute o instalador
 
 1. Abre o `C:\fortaleza`.
-2. Faça **duplo clique** em **`INSTALAR.cmd`**.
+2. Faça **duplo clique**em**`INSTALAR.cmd`**.
 3. Se Windows mostra **"Windows protegeu seu PC"**, pressione
 **Mais informações → Executar no entanto**. O aviso será publicado depois
-**Controle de Conta de Usuário**: Pressione **Si**. Se o aviso não aparecer,
+**Controle de Conta de Usuário**: Pressione**Si**. Se o aviso não aparecer,
 Clique com o botão direito `INSTALAR.cmd` e selecione **para executar como gerente**.
 4. Uma janela azul vai abrir. Isso é algo sobre:
 
@@ -237,7 +237,7 @@ Início * * e pressione `Enter`. Terá de pedir duas vezes para evitar erros. en
 escreva e você não terá nada na tela: É assim que se protegem.
 senhas. Se o `config\.env` já existia, ela nunca mais vai perguntar.
 6. O instalador fará apenas o resto:
-   - baixar ou atualizar o AdGuard Home (`v1.0.0`, verificado pelo SHA-256) se estiver ausente ou estiver atualmente desatualizado;
+   - baixar ou atualizar o AdGuard Home (`v1.0.2`, verificado pelo SHA-256) se estiver ausente ou estiver atualmente desatualizado;
    - copia o seu utilizador para a configuração blindada;
    - criar `config\.env` com suas credenciais
    - Baixar nós portáteis se faltando
@@ -246,7 +246,7 @@ senhas. Se o `config\.env` já existia, ela nunca mais vai perguntar.
    - cria regras de firewall anti-escape;
    - gravar o cão de guarda, Failsecure, Analyzer e rotação verificada (opt-in);
    - `ControlPort 9051` seguro em Tor para diagnósticos de ponte
-   - adiciona as chaves opt-in 2.2.0 faltando para `config\.env` sem tocar em suas credenciais.
+   - adiciona as chaves opt-in 2.1.0 faltando para `config\.env` sem tocar em suas credenciais.
    - instalar e iniciar os serviços de AdGuard Home e Tor.
    - executar a verificação final (28 pontos).
 
@@ -290,7 +290,7 @@ Apenas um módulo opcional.
 
 ### Controlos manuais rápidos
 
-Abra o painel no <http://127.0.0.1:3000>. Os filtros **** devem aparecer em
+Abra o painel no <http://127.0.0.1:3000>. Os filtros  devem aparecer em
 Listas activas. Na configuração **→ DNS** o modo deve ser `parallel` e
 upstream deve começar com `https://`.
 
@@ -359,7 +359,7 @@ Se nenhum serviço existir, execute `INSTALAR.cmd` novamente.
 ### O sentinela sai no AVISO e o painel funciona
 
 Muito provavelmente que a senha salva no `config\.env` não corresponde
-O Painel. Abra `C:\AdGuardHome\config\.env` com bloco de nota ****,
+O Painel. Abra `C:\AdGuardHome\config\.env` com bloco de nota ,
 corrige e mantém a linha `ADGUARD_PASSWORD=`. Em seguida, redefinir o equipamento para
 Que o cão de guarda começa a sentinela com a senha certa.
 

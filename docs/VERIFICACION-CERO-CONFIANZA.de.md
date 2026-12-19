@@ -2,7 +2,7 @@
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-Um technische Sicherheit zu haben, dass **Die Festung** Es schützt tatsächliche Pakete und es zeigt nicht nur grüne Nachrichten oder reagiert aus dem Cache, sondern nur eine interne Überprüfung: kombiniert eine automatisierte Repository-Suite mit **8 externen und destruktiven empirischen Tests** von **PowerShell als Administrator**.
+Um technische Sicherheit zu haben, dass **Die Festung**Es schützt tatsächliche Pakete und es zeigt nicht nur grüne Nachrichten oder reagiert aus dem Cache, sondern nur eine interne Überprüfung: kombiniert eine automatisierte Repository-Suite mit**8 externen und destruktiven empirischen Tests**von**PowerShell als Administrator**.
 
 ---
 
@@ -21,7 +21,7 @@ Von hier aus laufen die **8 unabhängige Tests** die physische Realität des Sys
 
 ## 1. Negativer Firewall-Test: Erzwingen eines DNS-Lecks (muss fehlen)
 
-Wenn die WFP-Firewall Lecks außerhalb von AdGuard wirklich blockiert, muss jeder direkte Versuch eines öffentlichen DNS oder DoT / DoH außerhalb von **** verpassen:
+Wenn die WFP-Firewall Lecks außerhalb von AdGuard wirklich blockiert, muss jeder direkte Versuch eines öffentlichen DNS oder DoT / DoH außerhalb von  verpassen:
 
 ```powershell
 # 1) Consulta DNS UDP directa saltandose AdGuard -> DEBE agotar tiempo o fallar
@@ -67,7 +67,7 @@ Resolve-DnsName 2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion 
 ```
 
 Öffnen Sie auch ein externes undichtes Orakel als **`https://dnsleaktest.com`** (*Extended Test*) oder **`https://ipleak.net`**:
-* **Was es zeigt:** `check.torproject.org` muss `"IsTor":true` mit einer anderen IP als Ihrer eigentlichen Verbindungsdomäne zurückgeben `.onion` muss eine synthetische IP innerhalb von `10.192.0.0/10` (`AutomapHostsOnResolve`) zurückgeben; und DNS-Server, die vom externen Web **erkannt werden, niemals** Sie können zu Ihrer inländischen IAPA oder Ihrer tatsächlichen IP-Adresse gehören.
+* **Was es zeigt:**`check.torproject.org` muss `"IsTor":true` mit einer anderen IP als Ihrer eigentlichen Verbindungsdomäne zurückgeben `.onion` muss eine synthetische IP innerhalb von `10.192.0.0/10` (`AutomapHostsOnResolve`) zurückgeben; und DNS-Server, die vom externen Web**erkannt werden, niemals** Sie können zu Ihrer inländischen IAPA oder Ihrer tatsächlichen IP-Adresse gehören.
 
 ---
 
@@ -92,7 +92,7 @@ Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -Dns
 
 ## 5. Überprüfen Sie, ob Browser nicht mit ihrem eigenen DoH in das System springen
 
-* Bei **Chrome / Edge / Brave**: Öffnen Sie `chrome://policy`, `edge://policy` oder `brave://policy` und bestätigen Sie, dass `DnsOverHttpsMode` mit dem **`off`**-Wert angewendet erscheint.
+* Bei **Chrome / Edge / Brave**: Öffnen Sie `chrome://policy`, `edge://policy` oder `brave://policy` und bestätigen Sie, dass `DnsOverHttpsMode` mit dem**`off`**-Wert angewendet erscheint.
 * Unter **Firefox**: `about:config` eingegeben und verifiziert, dass `network.trr.mode` für `0` oder `5` gültig ist (Delegieren der AdGuard Home-Auflösung des Systems).
 
 ---

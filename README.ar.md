@@ -4,20 +4,20 @@
 
 > **يبدأ مع:** إذا كانت أول مرة لك، استخدام [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd): تحميل AdGuard Home"تور" GoodbyeDPI مع فحص SHA-256، إنشاء مستعمل فريقك دون عرض كلمات السر في خط القيادة وتطبيق الحصن في خطوة واحدة. [docs/INSTALACION-FACIL.md](docs/INSTALACION-FACIL.ar.md).
 
-> **الصيغة الحالية: 2.2.10** - إغلاق مراجعة الحسابات: إصلاح `asistente-adguard.ps1` (كلمة مرور بانيل مكتوبة فارغة) `PANEL-CREDENCIALES.txt` والآن هو واضح من الذاكرة بعد `icacls` تم التحقق من صحتها في الملف الزمني `.curlcfg` of of `snort-notify.ps1` مـع معاينات التفتيش الموقعي الفعلية `S-1-5-32-544` و `S-1-5-18` / `S-1-5-19`) واستبعادات(`node_modules` / `dist` في `lint:ps` و PSSA, adds interactive pause to `test_fortress.ps1` هاردن. `check-i18n.py` والترجمة الكاملة للوثائق والوايكي إلى **12 لغة** 2.2.9)إخطار المفقودين المفلسين SHA-256(Authenticode والتسامح، 55 قاعدة، وشخير المتحولين.
+> **الصيغة الحالية: 2.2.10**- إغلاق مراجعة الحسابات: إصلاح `asistente-adguard.ps1` (كلمة مرور بانيل مكتوبة فارغة) `PANEL-CREDENCIALES.txt` والآن هو واضح من الذاكرة بعد `icacls` تم التحقق من صحتها في الملف الزمني `.curlcfg` of of `snort-notify.ps1` مـع معاينات التفتيش الموقعي الفعلية `S-1-5-32-544` و `S-1-5-18` / `S-1-5-19`) واستبعادات(`node_modules` / `dist` في `lint:ps` و PSSA, adds interactive pause to `test_fortress.ps1` هاردن. `check-i18n.py` والترجمة الكاملة للوثائق والوايكي إلى**12 لغة** 2.2.9)إخطار المفقودين المفلسين SHA-256(Authenticode والتسامح، 55 قاعدة، وشخير المتحولين.
 
 > [!IMPORTANT]
-> **إطلاقان مستقلان** DNS (DNS)AdGuard Home + Tor + Unbound + GoodbyeDPIيُنشر في هذا المستودع **Snort ids** وله مستودع خاص به وإطلاق سراحه: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)Snort operates **فقط** (ممتاز، بدون ادغارد)/تور) GoodbyeDPIأو **مع الحصن** (المشاركة مع ntfy "عن طريق (تور)" "الطريقة تُكتشف تلقائياً" `INSTALAR-TODO.cmd` وبإطلاق سراح (فورتاليزا دي إن)
+> **إطلاقان مستقلان**DNS (DNS)AdGuard Home + Tor + Unbound + GoodbyeDPIيُنشر في هذا المستودع**Snort ids**وله مستودع خاص به وإطلاق سراحه: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)Snort operates**فقط**(ممتاز، بدون ادغارد)/تور) GoodbyeDPIأو**مع الحصن** (المشاركة مع ntfy "عن طريق (تور)" "الطريقة تُكتشف تلقائياً" `INSTALAR-TODO.cmd` وبإطلاق سراح (فورتاليزا دي إن)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
-[![DNS: DoH + Tor + Unbound + DNSSEC](https://img.shields.io/badge/DNS-DoH%20%2B%20Tor%20%2B%20Unbound%20%2B%20DNSSEC-brightgreen.svg)]()
-[![Evasion: GoodbyeDPI](https://img.shields.io/badge/Evasion-GoodbyeDPI-orange.svg)]()
-[![Defense: AI Sentinel](https://img.shields.io/badge/Defense-AI%20Sentinel%20%2B%20Decoy-purple.svg)]()
+[![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]
+[![DNS: DoH + Tor + Unbound + DNSSEC](https://img.shields.io/badge/DNS-DoH%20%2B%20Tor%20%2B%20Unbound%20%2B%20DNSSEC-brightgreen.svg)]
+[![Evasion: GoodbyeDPI](https://img.shields.io/badge/Evasion-GoodbyeDPI-orange.svg)]
+[![Defense: AI Sentinel](https://img.shields.io/badge/Defense-AI%20Sentinel%20%2B%20Decoy-purple.svg)]
 [![CI / Security Audit](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/main.yml/badge.svg)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/main.yml)
 
 > **الحد الأقصى للخصوصية ومكافحة الرقابة المعمارية للنوافذ 11/10:**
-> خادم محلي **AdGuard Home** مصفحة من طراز Ultra **Tor SOCKS5** مع التهرب **GoodbyeDPI** مرسل **في الوقت الحقيقي**, **المياه البحرية** و **كلب مراقبة آلي**.
+> خادم محلي **AdGuard Home**مصفحة من طراز Ultra**Tor SOCKS5**مع التهرب**GoodbyeDPI**مرسل**في الوقت الحقيقي**,**المياه البحرية**و**كلب مراقبة آلي**.
 
 > [!TIP]
 > 🔰 **ألم تستخدمي (جيت هوب) أبداً PowerShell?**
@@ -36,50 +36,50 @@
 
 ```mermaid
 flowchart TD
-    subgraph Host ["💻 Host Local (Windows 11)"]
-        Browser["🌐 Navegador (Brave / Chrome / Firefox)"]
-        Decoy["🎲 Decoy DNS Noise (decoy_dns.js)"]
-        Apps["📦 Aplicaciones del Sistema"]
-        
-        Browser -->|Petición DNS UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Tráfico Señuelo Jitter| AGH
-        Apps -->|Petición DNS UDP 0ms| AGH
+    subgraph Host ["💻 المضيف المحلي (Windows 11)"]
+        Browser["🌐 المتصفح (Brave / Chrome / Firefox)"]
+        Decoy["🎲 ضوضاء DNS الخادعة (decoy_dns.js)"]
+        Apps["📦 تطبيقات النظام"]
 
-        subgraph LocalDefense ["🧠 Módulos de Defensa Local"]
-            Centinela["🤖 Centinela AI (ai_dns_guard.js)<br/>• Análisis de Entropía DGA<br/>• Detección de Beacons C2"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Escaneos Nmap, SSH, RDP<br/>• Fugas DNS/DoT, WPAD, mDNS"]
-            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Supervisión de Servicios y SnortIDS<br/>• Arbitraje Puerto 53"]
-            Cache["⚡ RAM Optimistic Cache (32MB / 100k+ dominios)"]
+        Browser -->|طلب UDP/TCP 0 مللي ثانية| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|تذبذب حركة الطُعم 20-55 ثانية| AGH
+        Apps -->|طلب UDP/TCP 0 مللي ثانية| AGH
+
+        subgraph LocalDefense ["🧠 وحدات الدفاع المحلية"]
+            Centinela["🤖 حارس الذكاء الاصطناعي (ai_dns_guard.js)<br/>• إنتروبيا DGA لشانون<br/>• كشف إشارات C2<br/>• حقن قواعد NXDOMAIN"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• فحوصات Nmap وSSH وRDP<br/>• تسريبات DNS/DoT وWPAD وmDNS"]
+            Watchdog["🐕 مراقب ذاتي الإصلاح (watchdog.ps1)<br/>• مراقبة الخدمات (Tor وAGH وGDPI وSnortIDS)<br/>• تحكيم المنفذ 53"]
+            Cache["⚡ ذاكرة RAM التخزينية المتفائلة<br/>• 32 ميجابايت RAM (نحو 100 ألف سجل)<br/>• TTL متفائل 1 دقيقة - 24 ساعة"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Supervisa y Repara| AGH
-        Watchdog -.->|Supervisa y Repara| TorProxy
-        Watchdog -.->|Supervisa y Repara| GDPI
-        Watchdog -.->|Supervisa y Repara| Snort
-        Snort -->|Alertas DPAPI vía SOCKS5| TorProxy
+        Watchdog -.->|يراقب ويصلح تلقائياً| AGH
+        Watchdog -.->|يراقب ويصلح تلقائياً| TorProxy
+        Watchdog -.->|يراقب ويصلح تلقائياً| GDPI
+        Watchdog -.->|يراقب ويصلح تلقائياً| Snort
+        Snort -->|تنبيهات DPAPI عبر SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Capa Anti-Inspección (GoodbyeDPI)"]
-        GDPI["⚡ WinDivert Driver<br/>• TCP Segmentation<br/>• Fake Host Header<br/>• SNI Obfuscation"]
+    subgraph EvasionLayer ["🛡️ طبقة مكافحة الفحص (مساحة النواة)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• تقسيم TCP لحزم SNI<br/>• ترويسة Host مزيفة<br/>• تشويش SNI"]
     end
 
-    subgraph AnonymityLayer ["🧅 Capa de Anonimización (Tor)"]
-        DoHBridge["🔌 Puente DoH/Tor (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor Service (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Tor DNS Resolver (127.0.0.1:5350)"]
+    subgraph AnonymityLayer ["🧅 طبقة إخفاء الهوية (شبكة Tor)"]
+        DoHBridge["🔌 جسر DoH/Tor (127.0.0.1:5336)"]
+        TorProxy["🧅 بوابة Tor SOCKS5 (127.0.0.1:9050)"]
+        OnionDNS["🧅 محلل DNS الأصلي لـ Tor (127.0.0.1:5350)"]
     end
 
-    subgraph Internet ["🌍 Red Externa (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primario + Cloudflare respaldo vía Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare fallback)<br/>• EDNS0 Padding + DNSSEC validado"]
-        OnionNet["🧅 Red Tor (.onion Hidden Services)"]
+    subgraph Internet ["🌍 الشبكة الخارجية (DNS-over-HTTPS)"]
+        Resolvers["🔒 Quad9 أساسي + Cloudflare احتياطي عبر Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + DNSSEC موثق"]
+        OnionNet["🧅 شبكة Tor (خدمات مخفية .onion)"]
     end
 
-    AGH -->|DNS loopback 5336| DoHBridge
+    AGH -->|استرجاع DNS 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|Consultas .onion| OnionDNS
-    TorProxy -->|Túnel 3 Saltos Cifrados| Resolvers
+    AGH -->|استعلامات .onion| OnionDNS
+    TorProxy -->|نفق مشفر من 3 قفزات| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -91,8 +91,8 @@ flowchart TD
 | :--- | :--- |
 | **🧅 Tunnel Tor SOCKS5 Integral** | AdGuard Home لا يتكلم مع شبكة الإنترنت: `127.0.0.1:5350`'s DNSPort (recommended) أو `127.0.0.1:5336` الجسر المحلي كجسر في المجرى لا يرى برنامجك الدولي المجالات أو المصمم |
 | **📈 Real-time analyzer** | `fortress-analyzer.ps1` (ج) التحقق من كل دقيقة من الخدمات، وDNS UDP/ TCP، و Tor، والمكيفين، وقواعد مكافحة الهروب، و CPU/RAM/قرص، والتسرب المباشر. `data/analyzer-state.json` and events at `data/analyzer-events.jsonl`. |
-| **🌍 DoH Quad9 + Cloudfrare using Tor** | The bridge uses Primary Quad9 ()`9.9.9.9` / `149.112.112.112`مع كلودفلير الظهر)(`1.1.1.1` / `1.0.0.1`)بصحة شهادة TLS(*EDNS0 paving* RFC 8467 and sends the DO bit (configurable with `DOH_UPSTREAMS`). |
-| **⚡** High Speed Optimist Caché | 32 MB RAM لأكثر من 000 100 مجال. Instantaneous responses in 0 ms for recurrent domains, refreshing at background without user latency. |
+| **🌍 DoH Quad9 + Cloudfrare using Tor** | The bridge uses Primary Quad9 `9.9.9.9` / `149.112.112.112`مع كلودفلير الظهر)(`1.1.1.1` / `1.0.0.1`)بصحة شهادة TLS(*EDNS0 paving* RFC 8467 and sends the DO bit (configurable with `DOH_UPSTREAMS`). |
+| **⚡ High Speed Optimist Caché** | 32 MB RAM لأكثر من 000 100 مجال. Instantaneous responses in 0 ms for recurrent domains, refreshing at background without user latency. |
 | **🛡️ DPI (GoodbyeDPI)** | Security level segmentation of TCPpackets and SNI effusation to avoid government firewalls, profound monitoring of IPS and censorship. |
 | **🛠️ native solution port 53 Windows 11** | It includes an arbitration script that neutralizes the hijacking of `0.0.0.0:53 UDP` من قبل `SharedAccess` الخدمة (الخدمة المدنية الدولية/المحول الدافئ للطائرات) |
 | **🤖 Sentinel AI in Realtime** | (نود ج) النص الذي يحلل سجل الاستفسارات الحيّة، ويحسب جهاز (شانون) للكشف عن البرمجيات الخبيثة |
@@ -103,7 +103,7 @@ flowchart TD
 |  **🕵️ خصوصية الأخوة**  | Firefox with a uniform fingerprint (UTC time zone, en-US language) and insulated Cookies Chrome / Edge without third party Cookies or direct WebRTC. |
 | **🔗 Local** protocols | Deactivates LLMNR, NetBIOS about TCP / IP, WPAD and SMBv1 (server and client), closing name poisoning and NTLM relaying at the LAN. عكس مع `-Undo`. |
 | **🪟 Windows** Edit Profiles | It detects Home, Pro, Education or Enterprise and applying only the hardening that this edition supports without breaking the DNS / Tor core. |
-| **🔎 Snort 2.9.x Win64 IDS (optional)** | رصد الشبكة السلبية `C:\Snort` المسار Npcap التعايش مع WinDivert (`scripts/setup-snort.ps1`), **55 قاعدة محلية** (`config/local.rules` ادفع `ntfy` معلومة باستخدام تور `scripts/snort-notify.ps1` مدير شركة كونول `GESTOR_SNORT.cmd` نقرة واحدة (`COMPROBAR_SNORT.cmd` and Reversion () `revert_snort.ps1` أيضاً كمشروع مستقل وإطلاق: [قلعة الشخير](https://github.com/jpscalero/snort-fortress) (ممتاز ومشترك). |
+| **🔎 Snort 2.9.x Win64 IDS (optional)**| رصد الشبكة السلبية `C:\Snort` المسار Npcap التعايش مع WinDivert (`scripts/setup-snort.ps1`),**55 قاعدة محلية** (`config/local.rules` ادفع `ntfy` معلومة باستخدام تور `scripts/snort-notify.ps1` مدير شركة كونول `GESTOR_SNORT.cmd` نقرة واحدة (`COMPROBAR_SNORT.cmd` and Reversion  `revert_snort.ps1` أيضاً كمشروع مستقل وإطلاق: [قلعة الشخير](https://github.com/jpscalero/snort-fortress) (ممتاز ومشترك). |
 
 ---
 
@@ -138,7 +138,7 @@ IPv4 / IPv6 **[docs/DNS-ALL-INTERFACES-2026-11-28.md](docs/DNS-ALL-INTERFACES-20
 
 ## 🚀 النشر السريع (1-Click)
 
-> 🔰 **هل هذه أول مرة لك؟** الاستخدام **[دليل التركيب السهل](docs/INSTALACION-FACIL.ar.md)**.
+> 🔰 **هل هذه أول مرة لك؟**الاستخدام**[دليل التركيب السهل](docs/INSTALACION-FACIL.ar.md)**.
 > تحميل ZIP، فتح لهم في أي مكان والعقر المزدوج
 > `INSTALAR-TODO.cmd`- تنزيلات المحارم AdGuard Home"تور" GoodbyeDPI,
 > خلق مستعمل فريقك وترك كل شيء يعمل الشخير اختياري
@@ -315,14 +315,14 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 
 ## 🔎 News from 2.2.7 - strongerer Snort and complete manager
 
--  **55 قاعدة محلية `config/local.rules`, `extras/snort/local.rules`)**: 23 قاعدة جديدة `SID 1000090` – `1000112` () ضد القوة الإجمالية لمحطة SSH/ RDP، وأجهزة المسح الضوئي والفيضانات التابعة للمبادرة الدولية، البعيدة عن الشبكة المحلية، والهاتف/FTP//SMB / RDP/VNC/SDP إلى شبكة الإنترنت، والموانئ الخلفية/C2 `1337, 4444, 4445, 6667, 31337` (أ) ارتفاع معدل التسلل في إطار المبادرة الدولية لمكافحة الفساد، وأجهزة الاستخدام (المستعملون) `curl`, `wget`, PowerShell, `python-requests`, `Go-http-client` والتحميلات `.exe` / `.ps1` / `.bat` من قبل شركة HTTP.
+-  **55 قاعدة محلية `config/local.rules`, `extras/snort/local.rules`)**: 23 قاعدة جديدة `SID 1000090` – `1000112`  ضد القوة الإجمالية لمحطة SSH/ RDP، وأجهزة المسح الضوئي والفيضانات التابعة للمبادرة الدولية، البعيدة عن الشبكة المحلية، والهاتف/FTP//SMB / RDP/VNC/SDP إلى شبكة الإنترنت، والموانئ الخلفية/C2 `1337, 4444, 4445, 6667, 31337` (أ) ارتفاع معدل التسلل في إطار المبادرة الدولية لمكافحة الفساد، وأجهزة الاستخدام (المستعملون) `curl`, `wget`, PowerShell, `python-requests`, `Go-http-client` والتحميلات `.exe` / `.ps1` / `.bat` من قبل شركة HTTP.
 - **مطروحا منه**: `HOME_NET` تشمل التعددية المحلية `224.0.0.0/4` The LAN SSDP / UPnP`239.255.255.250:1900`توقف عن وضع العلامات `1000100`جميع الـ "دي آي" الجديدة `event_filter` (60 أو 120 س).
 - **مدير شخير (Snort Manager)`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: Conole program with 12 options (status, alerts, rules and search by SID, formation, verification, service, circulation, ntfy الإخطارات، والنزاهة، والتقرير الكامل، والمهام، والمساعدة المفصلة) `-Opcion N` طريقة مباشرة للتشغيل الآلي
 - **فحص ساخن**: `snort -T` مع 55 قاعدة، إطلاق النار الفعلي `1000090`, `1000101`, `1000105` و `1000110`مدير اختبار `verify_snort.ps1` 28 / 28.
 
 ## 🔎 News from 2.2.3 - Snort 2.9.x Win64 IDS native
 
--  **مؤتمت `scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)**: Snort 2.9.x configure Win64 في وضع سلبي على مكيّف الشبكة الفيزيائية عبر **Npcap** (`LoopbackSupport=1`, `checksum_mode: none` تتعايش مع `WinDivert` (GoodbyeDPI دون التدخل في الميناء `53`.
+-  **مؤتمت `scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)**: Snort 2.9.x configure Win64 في وضع سلبي على مكيّف الشبكة الفيزيائية عبر**Npcap** (`LoopbackSupport=1`, `checksum_mode: none` تتعايش مع `WinDivert` (GoodbyeDPI دون التدخل في الميناء `53`.
 -  **27 قاعدة محلية `SID 1000001` – `1000081`)**: They detect monitored domains, CRI pings at LAN, Nmap scans (SYN / FIN / XMas / NUL / Payload), SSH `:22` and RDP (`:3389` DNS / DoT خارج ادغارد/حركة المرور mDNS / LLMNR / NBT-NS والهجمات WPAD.
 - **خدمة ثابتة، دفع DPAPI /التناوب والتناوب`scripts/watchdog.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`)**: NSSM `SnortIDS` الخدمة، الرصد التلقائي في مرصد `alert.ids` التناوب والتناوب `ntfy` معلومات مع DPAPI شفرة عبر تور SOCKS5 (`127.0.0.1:9050`مع *الحد من المعدل* و الإطفاء الداخلي
 - **1-click check and clear version**: `COMPROBAR_SNORT.cmd` (`verify_snort.ps1`) and `revert_snort.ps1`. دليل كامل إلى [SNORT_WINDOWS_INTEGRATION.md](SNORT_WINDOWS_INTEGRATION.ar.md).
@@ -343,7 +343,7 @@ powershell -ExecutionPolicy Bypass -File revert_snort.ps1
 - **Control `9051` authenticated (`CookieAuthentication 1`)**: حجب الاستفسارات المحلية غير المحظورة إلى تور، في حين أن `watchdog.ps1` و `tor-bridges.ps1` توثق تلقائياً بواسطة كوكي/كلمة سر.
 - **Anti-bypass DoQ (`853/UDP`والجمهور DoH (`443`)**القواعد المنسقة في ويندوز `nftables` (وبشكل مؤقت) `failsafe-dns.ps1` في حالات الطوارئ.
 - **`.env` Secrets with Windows DPAPI (`scripts/protect-env-secrets.ps1`)** and `ai_dns_guard.js` to Gemini consultations routed by Tor SOCKS5 (`AI_USE_TOR=1`, *failed- closed*).
-- **النزاهة Authenticode + CI/** الإصدار المصفحة: التحقق من صحة التوقيع في ثنائيات حرجة، الإجراءات التي حددها قسم الشؤون الإنسانية **CodeQL** JS and **SLSA Provenance** في الإطلاقات
+- **النزاهة Authenticode + CI/**الإصدار المصفحة: التحقق من صحة التوقيع في ثنائيات حرجة، الإجراءات التي حددها قسم الشؤون الإنسانية**CodeQL**JS and**SLSA Provenance** في الإطلاقات
 
 ```powershell
 # Ver estado o cifrar secretos de config\.env con Windows DPAPI (como Administrador)
@@ -351,7 +351,7 @@ powershell -ExecutionPolicy Bypass -File scripts\protect-env-secrets.ps1 -Status
 powershell -ExecutionPolicy Bypass -File scripts\protect-env-secrets.ps1
 ```
 
-## 🛡️ News from 2.0.0 - Network and Tor Loading
+## 🛡️ News from 2.1.0 - Network and Tor Loading
 
 - **Puente Tor assisted (`scripts/tor-bridges.ps1`)**: الكشف عن كتلة تور
 `ControlPort 9051` (idempowerful migration with `-EnsureControl`) orfunctions
@@ -398,7 +398,7 @@ powershell -ExecutionPolicy Bypass -File scripts\fortress-alerts.ps1 -Status
    - بعض نظم الفيديو الحديثة المضادة للاغتصاب (مثلاً) *Vandard*, *easy Anti-Cheat*, *BattlEye*) or corporate EDR solutions can detect the presence or injection of WinDivert packages as an abnormal activity or hooks conflict. إذا كنت تعاني من عدم التوافق، يمكنك التوقف أو عدم تركيب خدمة GoodbyeDPI دون التأثير على القرار المحلي DNS من قبل تور.
 2. **Initial DNS Resolution Latency by Tor**:
    - The DNS consultations passing through the three leaps of the Tor network experience a typical latency between **200 ms and 800 ms** في المشاورة الأولى (فقدان الصراصير).
-   - مع ذلك، مع **Caché Optimist at RAM** (32 MB / 100,000 + logs), after-common domain consultations are resolved immediatelyaneous at **0 ms**ننعش في الخلفية دون معاقبة تجربة المستعمل
+   - مع ذلك، مع **Caché Optimist at RAM**(32 MB / 100,000 + logs), after-common domain consultations are resolved immediatelyaneous at**0 ms**ننعش في الخلفية دون معاقبة تجربة المستعمل
 3. **High Risk TLDS (`.zip`, `.mov`, etc.)** preventative blockade:
    - The default formation blocks domains using TLDS often associated with phying and file extension suplanting campaigns (the)`.zip`, `.mov`, `.country`, `.kim`, `.gdn`, `.stream`إذا كان عليك الوصول إلى موقع تجاري شرعي تحت هذه العادات، يمكنك إضافة قاعدة استثناء `Filtros -> Reglas personalizadas` على AdGuard Home (ej: `@@||ejemplo.zip^`).
 4. **University and corporate networks, captive gates and VPNs**:
@@ -520,7 +520,7 @@ No outside website: التغطية والوثائق التقنية والتطو�
 * **Jpscalero** - [GitHub](https://github.com/jpscalero)
 
 ## 📄 License and Policies
-* **** License: MIT license. See the [LICENSE](LICENSE) ملف لمزيد من التفاصيل
+* **License:** MIT license. See the [LICENSE](LICENSE) ملف لمزيد من التفاصيل
 * **تاريخ** التغييرات: التحقق [CHANGELOG.md](CHANGELOG.ar.md).
 * **الأمن** الإبلاغ: التحقق [SECURITY.md](SECURITY.ar.md).
 * **دليل المساهمة**: [CONTRIBUTING.md](CONTRIBUTING.ar.md).

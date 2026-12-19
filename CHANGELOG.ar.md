@@ -30,7 +30,7 @@
 - **Stability (`scripts/failsafe-dns.ps1`)**: صواريخ من طراز UDP DNS مع `TimeoutMs=6500` (bigger than `upstream_timeout`), several rounds with `ProbeAttempts` / `ProbeDelaySeconds` and extra service check and SOCKS 9050 before opening anti-escape rules.
 - **Snort unified**: `1000103` (`dsize:>512`و `1000110` - `1000112` (`pcre` القواعد الملزمة بالتمديد الفعلي `snort-logrotate.ps1` purga login NSSM (conserves 10) and broken `snort-notify.log` mutex `Global\FortressSnortService` بين `watchdog.ps1` و `snort-health.ps1` `setup-snort.ps1` السجلات `Snort_Health` و `AdminOnly=1` في الساعة Npcap `extras/snort/*` هي `scripts/` اللفافات `verify_snort.ps1` و `snort-manager.ps1` تمت مواءمتها `jpscalero/snort-fortress` v1.1.0.
 - **CI and PSSA**: Universal BOM UTF-8, `PSAvoidUsingPlainTextForPassword` / `PSAvoidAssignmentToAutomaticVariable` / `PSPossibleIncorrectComparisonWithNull` / `PSReviewUnusedParameter` at 0, `tools/check-version.py`, `tools/check-links.py` and `tools/check-i18n.py` integrated.
-- **Documentation**: Reacted links (`ROADMAP`, `LIMITS`), consistent version 2.2.9 and **cover 12** languages in the 21 documentary families and in the Wiki.
+- **Documentation**: Reacted links (`ROADMAP`, `LIMITS`), consistent version 2.2.9 and**cover 12** languages in the 21 documentary families and in the Wiki.
 
 ## [2.2.8] - 2026-12-18
 
@@ -40,13 +40,13 @@
 
 ### تحقق
 
-- **Real equipment (2026-12-18)**:)28(`test_fortress.ps1` **28 / 28** و `integrity-check.ps1 -Verify` **49 لم تتغير الملفات** `integrity-check.ps1 -Create`.QAIQZ regenerated `fortress.manifest.json` and `config\baseline` بعد نشر `C:\AdGuardHome\test_fortress.ps1`. CI and CodeQL green at `main` (`e3487c3`).
+- **Real equipment (2026-12-18)**:)28(`test_fortress.ps1`**28 / 28**و `integrity-check.ps1 -Verify`**49 لم تتغير الملفات** `integrity-check.ps1 -Create`.QAIQZ regenerated `fortress.manifest.json` and `config\baseline` بعد نشر `C:\AdGuardHome\test_fortress.ps1`. CI and CodeQL green at `main` (`e3487c3`).
 
 ## [2.2.7] - 2026-12-18
 
 ### مضاف إليها
 
--  **23 قاعدة محلية جديدة `SID 1000090` – `1000112` Rev (1)**: SSH gross force (`1000090` and RDP (`1000091` المسح المشترك للموانئ `1000092` (SYN) `1000093` and Flood ICMP ((`1000094` ضد الآلة المحمية، الوصول عن بعد من خارج الشبكة (LAN) `1000095` &apos; &apos; نفقات الإنترنت عن طريق شبكة &quot; تيلينت &quot; `1000096` FTP `1000097` (SMB) `1000098` (RDP) `1000099` SSDP / UPnP `1000100` and VNC () `1000104` &apos; &apos; الميناء الخلفي/الميناء جيم-2 الخارج (`1000101` and innings (`1000102` أعلى (أ) `1000103`)أ(المستخدمون؛ `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108` و `Go-http-client` (`1000109`)أ(عمليات التنزيل `.exe` (`1000110`), `.ps1` (`1000111` و `.bat` (`1000112` المجموع: **55 قاعدة** في `config/local.rules` و `extras/snort/local.rules`.
+-  **23 قاعدة محلية جديدة `SID 1000090` – `1000112` Rev (1)**: SSH gross force (`1000090` and RDP (`1000091` المسح المشترك للموانئ `1000092` (SYN) `1000093` and Flood ICMP ((`1000094` ضد الآلة المحمية، الوصول عن بعد من خارج الشبكة (LAN) `1000095` &apos; &apos; نفقات الإنترنت عن طريق شبكة &quot; تيلينت &quot; `1000096` FTP `1000097` (SMB) `1000098` (RDP) `1000099` SSDP / UPnP `1000100` and VNC () `1000104` &apos; &apos; الميناء الخلفي/الميناء جيم-2 الخارج (`1000101` and innings (`1000102` أعلى (أ) `1000103`)أ(المستخدمون؛ `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108` و `Go-http-client` (`1000109`)أ(عمليات التنزيل `.exe` (`1000110`), `.ps1` (`1000111` و `.bat` (`1000112` المجموع:**55 قاعدة** في `config/local.rules` و `extras/snort/local.rules`.
 - **مدير شركة Snort IDS`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: Conole program with 12 options (status, alerts, rules and search by SID, formation, verification, service, circulation, ntfy الإخطارات، والنزاهة، والتقرير الكامل، والمهام، والمساعدة المفصلة) `-Opcion N` مباشرة `-Lineas`, `-Sid` و `-VerifyArgs`.
 - **مرشحات مضادة للإزعاج من أجل مرشحات جديدة** القواعد: `extras/snort/threshold.append` و `C:\Snort\etc\threshold.conf` الحد الأقصى لكل مادة جديدة من الأجهزة المتفجرة المرتجلة حسب المصدر `1000090` - `1000095`120 غرام `1000096` - `1000112`).
 - **Multicast local at `HOME_NET`**: وتستخدم شركة `config/snort.conf.template` `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]` بحيث لا تتطابق شبكة LAN SSDP/ UPnP مع `!$HOME_NET` ولا تتقيد بقاعدة `1000100`.
@@ -57,7 +57,7 @@
 
 ### تحقق
 
-- **Snort 2.9.20 in production (2026-12-18)**: `snort -T` OK with **55 rules**; `SnortIDS` `Running` and Reported actual shooting of `1000090` (SSH gross force at Loopback), `1000101` (port 4444), `1000105` (User-agent curl) and `1000110` (download) `.exe`); Local SSDP no longer generates alerts `1000100`; `verify_snort.ps1` **28 / 28 OK** and directly tested manager (options 1-4, 10-12) and with interactive menu.
+- **Snort 2.9.20 in production (2026-12-18)**: `snort -T` OK with**55 rules**; `SnortIDS` `Running` and Reported actual shooting of `1000090` (SSH gross force at Loopback), `1000101` (port 4444), `1000105` (User-agent curl) and `1000110` (download) `.exe`); Local SSDP no longer generates alerts `1000100`; `verify_snort.ps1`**28 / 28 OK** and directly tested manager (options 1-4, 10-12) and with interactive menu.
 
 ## [2.2.6] - 2026-12-18
 
@@ -68,18 +68,18 @@
 
 ### تحقق
 
-- **Snort 2.9.20 production (2026-12-18)**: `SnortIDS` الخدمة`Automatic`, `Running`), `snort.exe` تم تفعيلها `alert.ids` تنمو `Snort_Health`, `Snort_LogRotate` و `Snort_Notify_Watcher` المهام الصحيحة `integrity-check.ps1 -Verify` حسنا (49 ملفا) `verify_snort.ps1` **28/28 OK**- التصاريح الموروثة `C:\Snort\snort-notify.ps1` أُعيدت (أُتيحت فقط) `SERVICIO LOCAL` واختبار الدفع اليدوي المغلق.
+- **Snort 2.9.20 production (2026-12-18)**: `SnortIDS` الخدمة`Automatic`, `Running`), `snort.exe` تم تفعيلها `alert.ids` تنمو `Snort_Health`, `Snort_LogRotate` و `Snort_Notify_Watcher` المهام الصحيحة `integrity-check.ps1 -Verify` حسنا (49 ملفا) `verify_snort.ps1`**28/28 OK**- التصاريح الموروثة `C:\Snort\snort-notify.ps1` أُعيدت (أُتيحت فقط) `SERVICIO LOCAL` واختبار الدفع اليدوي المغلق.
 
 ## [2.2.5] - 2026-12-18
 
 ### تصحيح
 
-- **Failsafe DNS with actual resolution probe (`scripts/failsafe-dns.ps1`)**: كما تقوم شركة AdGuard Home بفتح ميناء 53 (TCP) بإجراء مشاورة حقيقية بشأن الأسماء المعروفة (UDP 53 to `127.0.0.1`). If AdGuard responds but does not solve (DoH / Tor bridge), move to **emergency mode** (public DNS `1.1.1.1` / `1.0.0.1` and anti-leaking rules) so as to avoid leaving equipment without the Internet. ومرة أخرى، لا تصلح إلا أسلوب القلعة (`127.0.0.1` + القواعد). قبل ذلك، سقط من (تور) مع (أدغارد) على قيد الحياة ترك الـ (دي إن أي) بدون أي رد والكمبيوتر بدون إنترنت
+- **Failsafe DNS with actual resolution probe (`scripts/failsafe-dns.ps1`)**: كما تقوم شركة AdGuard Home بفتح ميناء 53 (TCP) بإجراء مشاورة حقيقية بشأن الأسماء المعروفة (UDP 53 to `127.0.0.1`). If AdGuard responds but does not solve (DoH / Tor bridge), move to**emergency mode** (public DNS `1.1.1.1` / `1.0.0.1` and anti-leaking rules) so as to avoid leaving equipment without the Internet. ومرة أخرى، لا تصلح إلا أسلوب القلعة (`127.0.0.1` + القواعد). قبل ذلك، سقط من (تور) مع (أدغارد) على قيد الحياة ترك الـ (دي إن أي) بدون أي رد والكمبيوتر بدون إنترنت
 - **Reinitiation of Tor by Failed Output (`scripts/watchdog.ps1`)**إذا كشفت مراجعة الحسابات في نهاية المطاف ناتج (تور) في مراجعتين متتاليتين SOCKS5 9050 ميناء لا يزال مفتوحاً، وإعادة ضبط `tor` خدمة مع إنتظار 5 دقائق بين إعادة بدء تشغيلها، بمجرد إعادة بدء تشغيلها فقط إذا أغلق المرفأ 9050.
 
 ### تحقق
 
-- **المعدات الحقيقية (2026-12-18)**: `scripts/test_fortress.ps1` Suite da **28 / 28**النصوص المعاد نشرها التي اتبعت نسخا سابقة (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`تم تحديثها، مع SHA-256 `integrity-check.ps1 -Create` (49 ملفا) أعيد تجديدها `data\adguard-home.sha256` تم تحديثه حتى تاريخ التوقيع AdGuard Home v1.0.2. DNS, HTTPS, Tor, DoH تم اختبار الجسر والمراقبة
+- **المعدات الحقيقية (2026-12-18)**: `scripts/test_fortress.ps1` Suite da**28 / 28**النصوص المعاد نشرها التي اتبعت نسخا سابقة (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`تم تحديثها، مع SHA-256 `integrity-check.ps1 -Create` (49 ملفا) أعيد تجديدها `data\adguard-home.sha256` تم تحديثه حتى تاريخ التوقيع AdGuard Home v1.0.2. DNS, HTTPS, Tor, DoH تم اختبار الجسر والمراقبة
 
 ## [2.2.4] - 2026-12-14
 
@@ -97,7 +97,7 @@ Tor Expert Bundle and GoodbyeDPI. الدعم غير القوي `-SoloLista`.
 `C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
 - **`scripts/instalar-todo.ps1`**: اركضوا 8 خطوات واكتبوا
 `instalar-todo.log`.
-- **`scripts/instalar-snort-opcional.ps1`** and **`extras\snort\`**: التكامل
+- **`scripts/instalar-snort-opcional.ps1`**and**`extras\snort\`**: التكامل
 شخير فقط إذا تم تركيبه بالفعل. إن كانت مفقودة، سيظهرون الدليل وهم لا يخطئون
 - **`LEEME-PRIMERO.txt`**: 4 خطوات قصيرة داخل الطرد
 
@@ -155,7 +155,7 @@ Tor Expert Bundle and GoodbyeDPI. الدعم غير القوي `-SoloLista`.
 
 -  **خريطة طريق جديدة `5.0.0` (`docs/ROADMAP-5.0.0.md`, `docs/ROADMAP-5.0.0.en.md`)**: بدائل وأزالة قديمة `docs/ROADMAP*.md` و `docs/ROADMAP-3.0.0*.md` تعزيز جميع المعالم ومعايير الخروج `2.3.0` → `2.4.0` → `3.0.0` → `3.5.0` → `4.0.0` → `5.0.0`).
 
-## [2.0.0] - 2026-12-01
+## [2.2.0] - 2026-12-01
 
 ### مضاف إليها
 
@@ -195,7 +195,7 @@ JavaScript and Auto Diagram Valtifier Mermaid in CI.
 - **Suite expandedd to 28 checks (d)`scripts/test_fortress.ps1`)**ما يلي:
 الحساب 28`ControlPort` مصدق عليه + `DOQ_853` / `DOH_IPs` القواعد.
 
-## [2.0.0] - 2026-12-01
+## [2.1.0] - 2026-12-01
 
 ### مضاف إليها
 
@@ -386,7 +386,7 @@ IP, including WiFi, virtual and offline. يضاف `::1` فقط إذا كومة
 (كـ(سيستيم لأن (أدغارد `permcheck` يزيل النظام من "أي سي إل"
 - **`repair-system.ps1`** only changes system DNS with `-SetSystemDns`
 في وقت سابق `127.0.0.1` في كل ركض
-- **** installer copies `fortress-health.ps1`, `fortress-doctor.ps1`,
+-  **installer** copies `fortress-health.ps1`, `fortress-doctor.ps1`,
 `dns-probe.js` and `set-adguard-upstreams.js`, and register the watch with the
 الحساب الحالي
 - **Test 17** returns WRNA if DNS are automatic: هذا هو التفعيل
@@ -448,12 +448,12 @@ AdGuard has no direct established connections at 53 / 443 / 853.
 
 ### تغير
 
-- **** المقاتل: جديد `-SkipNetworkHardening` مصافحة
+- **المقاتل:** جديد `-SkipNetworkHardening` مصافحة
 شبكة مطبقة بعد خصوصية (بروسر) تحليل الحمض النووي
 تمرير العيوب إلى `tor` وسجلات مهمة `AdGuardHome_Fortress_DoHBridge`
 مع التكرار كل 5 دقائق `-SkipUnbound` currently omits only Unbound, not the
 تحليل الحمض النووي
-- **** Uninstaller: revere network tightening and absorb their status with
+- **Uninstaller:** revere network tightening and absorb their status with
 `-RemoveData`.
 - **Test Suite**: من 21 إلى 23 شيكا (22 شبكة محلية، 23
 DoH / Tor bridge and direct leaks.
@@ -522,12 +522,12 @@ Input firewall rules for 3000, 9050, 9051, 5350 and 5335.
 - **Release (`release.yml`)**: `workflow_dispatch` requires an `vX.Y.Z` tag
 هناك، يدقق ويرفض الفروع، ويحسب العنوان
 `# Fortaleza DNS <tag>` and verifies ZIP contents before publishing.
-- **** المقاتل: جديد `-Profile`, `-SkipUnbound` مُحدّدات
+- **المقاتل:** جديد `-Profile`, `-SkipUnbound` مُحدّدات
 `-SkipProtection` و `-SkipBrowserPrivacy` كلب المراقبة مسجل مع
 التقاعد والوصي يذهب مع العرض.
-- **** Uninstaller: revere protection, browser privacy and Unboundو
+- **Uninstaller:** revere protection, browser privacy and Unboundو
 يزيل قواعد الدخول الجديدة
-- **** نص الطرد: `2.0.2`.
+- **نص الطرد:** `2.0.2`.
 
 ### تصحيح
 

@@ -22,6 +22,7 @@
 | Lokalny malware z uprawnieniami administratora | Wszystko | ACL, odtwarzanie usług, watchdog z powtarzaniem, strażnik, integralność SHA256 i zapora przychodząca. **Nie jest niezwyciężony**: zob. `LIMITS.md` |
 | Odwiedzana strona | Widzi sesję, cookies, fingerprint | Jednolity fingerprint (RFP), izolowane cookies i wyłączone WebRTC; zalogowana sesja nadal identyfikuje |
 | Spakowana aplikacja systemowa | Czyta pliki z odziedziczonym ACL | SID `S-1-15-3-...` jest usuwany z `.env` |
+| Rozpoznanie lub wycieki w sieci LAN | Skan Nmap, SSH/RDP, WPAD, mDNS/LLMNR lub wyciek `:53`/`:853` | Utwardzenie LLMNR/NBT-NS/WPAD + pasywne wykrywanie Snort IDS (`config/local.rules`) z ograniczonym powiadomieniem przez Tor |
 | Obserwator sieci w budynku | Wzorce ruchu | Padding Tora; opóźnienia nie da się ukryć |
 
 ## Powierzchnia ataku samego projektu

@@ -2,7 +2,7 @@
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-Aby mieć pewność techniczną, że **Forteca** chroni rzeczywiste pakiety i nie tylko wyświetla zielone wiadomości lub reaguje z pamięci podręcznej, ale tylko kontrolę wewnętrzną: Łączy automatyczne repozytorium z **8 zewnętrznych i destrukcyjnych testów empirycznych** z **PowerShell jako Administrator**.
+Aby mieć pewność techniczną, że **Forteca**chroni rzeczywiste pakiety i nie tylko wyświetla zielone wiadomości lub reaguje z pamięci podręcznej, ale tylko kontrolę wewnętrzną: Łączy automatyczne repozytorium z**8 zewnętrznych i destrukcyjnych testów empirycznych**z**PowerShell jako Administrator**.
 
 ---
 
@@ -67,7 +67,7 @@ Resolve-DnsName 2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion 
 ```
 
 Ponadto, otworzyć zewnętrzną oracle przecieka jako **`https://dnsleaktest.com`** (*rozszerzony Test*) lub **`https://ipleak.net`**:
-*  **Co pokazuje:** `check.torproject.org` muszą wrócić `"IsTor":true` z IP innym niż Twoja domena połączeń `.onion` muszą zwrócić syntetyczny IP wewnątrz `10.192.0.0/10` (`AutomapHostsOnResolve`); i serwery DNS wykryte przez sieć zewnętrzną **nigdy** Mogą one należeć do Państwa krajowego IAPA lub rzeczywistego adresu IP.
+*  **Co pokazuje:**`check.torproject.org` muszą wrócić `"IsTor":true` z IP innym niż Twoja domena połączeń `.onion` muszą zwrócić syntetyczny IP wewnątrz `10.192.0.0/10` (`AutomapHostsOnResolve`); i serwery DNS wykryte przez sieć zewnętrzną**nigdy** Mogą one należeć do Państwa krajowego IAPA lub rzeczywistego adresu IP.
 
 ---
 
@@ -92,7 +92,7 @@ Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -Dns
 
 ## 5. Sprawdź, czy przeglądarki nie skaczą do systemu z własnym DoH
 
-* W **Chrome / Edge / Brave**: Otwórz `chrome://policy`, `edge://policy` lub `brave://policy` i potwierdzić, że `DnsOverHttpsMode` występuje **`off`** wartość.
+* W **Chrome / Edge / Brave**: Otwórz `chrome://policy`, `edge://policy` lub `brave://policy` i potwierdzić, że `DnsOverHttpsMode` występuje**`off`** wartość.
 * W **Firefox**: Wprowadzono `about:config` i zweryfikowano, czy `network.trr.mode` jest ważne dla `0` lub `5` (delegowanie rozdzielczości AdGuard Home systemu).
 
 ---

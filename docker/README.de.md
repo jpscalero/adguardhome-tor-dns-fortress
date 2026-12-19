@@ -15,7 +15,7 @@ docker compose up -d --build
 - Panel: <http://127.0.0.1:3000>.
 
 > **Erstelle den Administrator vor dem ersten Start.** Mit `users: []`
-> **deaktiviert** AdGuard Home **die Authentifizierung** (das antwortet
+> **deaktiviert**AdGuard Home**die Authentifizierung** (das antwortet
 > `--check-config`), also bleibt das Panel ohne Login. Es lauscht nur auf
 > `127.0.0.1`, aber schließe es trotzdem:
 >
@@ -44,6 +44,8 @@ ungewollt DNS für das ganze Netz anbieten.
 
 Deshalb nutzt dieses Profil `docker/AdGuardHome.yaml` (mit `0.0.0.0` +
 `tor:9050`) und **nicht** `config/AdGuardHome.template.yaml`; das ist die
+
+Daher nutzt dieses Profil `docker/AdGuardHome.yaml` mit gemeinsamem Netzwerk-Namespace (`network_mode: "service:tor"`) mit `doh-bridge` (`127.0.0.1:5336` -> `127.0.0.1:9050`) und garantiert null DNS-Leaks außerhalb von Tor mit `fallback_dns: []`.
 Windows-Datei und lauscht auf Loopback.
 
 ## Unterschiede zur Windows-Installation

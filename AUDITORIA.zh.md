@@ -1,6 +1,8 @@
 # 🔍 完成技术审计 -- -- 护卫堡垒
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
+
+> 历史版本：0.2.2, 2.2.6, 2.2.7, 2.2.8, 2.9.20, v2.2.9 与 v2.2.10。
 > 日期:30/09/2026 最新修订:18/12/2026(v2.2.10) 校对:Buffy (Codebuff) 退休:抗重力DevOps Team 情况: **100%校正和检查**
 
 ## 总判决
@@ -28,7 +30,7 @@
 纯文字图片在`bootstrap_dns`(`9.9.9.9`,`1.1.1.2`,`149.112.112.112`)举行,`http_proxy`(更新和列表)和`upstream_dns socks5://`(实际DNS流量)之间的区别在YAML的评论中明确记载.
 
 ### C3号线 `docs/WINDOWS_PORT_53_FIX.md`建议解除`ServiceDll`的共享访问 - 断开Windows功能 - `[CORREGIDO]`
-- **解决方案已执行:** `ServiceDll = ipnathlp.dll.disabled`在`scripts/install_fortress.ps1`的变异被完全消灭. 在`docs/WINDOWS_PORT_53_FIX.md`,破坏性中性部分被删除,并起草了正式的**逆转和还原**部分,记录了Windows注册(`%SystemRoot%\System32\ipnathlp.dll`)中如何反转值,以及为什么使用老虎处理的`IcsDnsEnabled=0`是明确且非入侵的方法.
+- **解决方案已执行:**`ServiceDll = ipnathlp.dll.disabled`在`scripts/install_fortress.ps1`的变异被完全消灭. 在`docs/WINDOWS_PORT_53_FIX.md`,破坏性中性部分被删除,并起草了正式的**逆转和还原**部分,记录了Windows注册(`%SystemRoot%\System32\ipnathlp.dll`)中如何反转值,以及为什么使用老虎处理的`IcsDnsEnabled=0`是明确且非入侵的方法.
 
 ### 第4类。 `watchdog.ps1`杀死任何港口 53(AdGuardHome除外) - `[CORREGIDO]`
 - **解决方案已执行:** In `scripts/watchdog.ps1`(第2.5节),执行了安全的系统过程白色清单(`AdGuardHome`,`dnscache`,`dnsched`,`wslhost`,`wslrelay`). 监督员只有在程序显然属于`SharedAccess`(ICS)或与`ipnathlp.dll`文件有关的情况下才强制拘留(`Stop-Process -Force`)。 在任何其他情况下,在不中断系统进程的情况下发布输入日志。
@@ -137,8 +139,8 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 
 ### H1. (英语). Failsafe没有检测到"AdGuard活着但还没有解决" - `[CORREGIDO]`
 - **原因:** `scripts/failsafe-dns.ps1` 只发现端口 53 / TCP 已打开 。 与 DoH 托尔桥下, AdGuard Home 接受连接,但没有解析名称。 这些设备没有互联网,也没有启动紧急模式。
-- **解决方案已执行:** Failsecurity对已知名称进行了真正的DNS(UDP 53至`127.0.0.1`)咨询. 如果AdGuard回应但不解答,则通过**紧急模式**(公共DNS `1.1.1.1` / `1.0.0.1`和反逃逸规则已禁用). 再次解决,只恢复要塞模式(`127.0.0.1` + rules).
-- **核查:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running` 活动 DNS 配置 `tor` (DoH 127.0.0.1桥: 页:1
+- **解决方案已执行:**Failsecurity对已知名称进行了真正的DNS(UDP 53至`127.0.0.1`)咨询. 如果AdGuard回应但不解答,则通过**紧急模式**(公共DNS `1.1.1.1` / `1.0.0.1`和反逃逸规则已禁用). 再次解决,只恢复要塞模式(`127.0.0.1` + rules).
+- **核查:** `traza: adguard_53=True adguard_resuelve=True reglas=on servicio=Running` 活动 DNS 配置 `tor` （DoH 桥 127.0.0.1:5336）。
 
 ### H2. 如果出口失败, 端口9050 打开, 监视犬没有重设 Tor - `[CORREGIDO]` 
 - **原因:** `scripts/watchdog.ps1` 只重设 `tor` 服务一次 SOCKS5 9050港口关闭. 带有开放端口的秋季 Tor(`Timeout SOCKS5` 时间 `doh-bridge.log`)保持不变。
@@ -148,7 +150,7 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 ### H3. 未更新和多种老式廉政高级脚本 -- `[CORREGIDO]`
 - **原因:** `C:\AdGuardHome` 有过 `install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1` 和 `integrity-check.ps1` 在2.2.5之前的版本中,SHA-256宣言是14/12。 该 `scripts/test_fortress.ps1` 套房给予26/28: 检查 16 (二元散列) 和检查 21 (字迹散列) 丢失 。
 - **解决方案已执行:**更新到寄存器版本(`.bak-20261218-1345`复制件),重新生成带有`integrity-check.ps1 -Create`(49个文件,2.2.5)的宣言,并将`data\adguard-home.sha256`更新到签名的二进制**AdGuard Home v1.0.2**(Hash SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`). Authenticode签名有效来自Adcare软件有限责任公司,`32C54BF90362116E5EFE7219DABD1A5FCA64C7B9`打印).
-- **核查:** `integrity-check.ps1 -Verify` → "纠正廉洁: 49个未更改的文件" `scripts/test_fortress.ps1` 套房达 **28 / 28** 于 Windows 11 Pro DNS 访问 `127.0.0.1`, `example.com`, `www.wikipedia.org` 和 `www.cloudflare.com` 决议, `example.com` HTTPS 编码为 200 和 DoH 5336号行动桥
+- **核查:**`integrity-check.ps1 -Verify` → "纠正廉洁: 49个未更改的文件" `scripts/test_fortress.ps1` 套房达**28 / 28** 于 Windows 11 Pro DNS 访问 `127.0.0.1`, `example.com`, `www.wikipedia.org` 和 `www.cloudflare.com` 决议, `example.com` HTTPS 编码为 200 和 DoH 5336号行动桥
 
 ### 2.2.5版本的证据
 - 发布`v2.2.5`与`fortress-v2.2.5.zip`,`SHA256SUMS`和SLSA的关照.
@@ -172,19 +174,19 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - `extras/snort/threshold.append`按原产地将每个SID限制在60至300s之间. 在那个窗口内运行两次 `verify_snort.ps1` 会导致SID AVIDOS(不是 IRS 错误) 。 在重新启动`SnortIDS`或等待5分钟后,与**28 / 28 OK**完成通过.
 
 ### 2.2.6版本的证据
--  `SnortIDS` `Running`, `snort.exe` 资产, `alert.ids` 增长、就业 `Snort_Health`, `Snort_LogRotate` 和 `Snort_Notify_Watcher` 没错 `integrity-check.ps1 -Verify` 好(49个文件), `test_fortress.ps1` **28/28** 和 `verify_snort.ps1` **28 / 28 问好** (包括推力测试). `ntfy`).
+-  `SnortIDS` `Running`, `snort.exe` 资产, `alert.ids` 增长、就业 `Snort_Health`, `Snort_LogRotate` 和 `Snort_Notify_Watcher` 没错 `integrity-check.ps1 -Verify` 好(49个文件), `test_fortress.ps1` **28/28**和 `verify_snort.ps1`**28 / 28 问好** (包括推力测试). `ntfy`).
 - 于 `main` CI 和 CodeQL 在绿色。
 
 ## 附件 - 订正2.2.7: 扩展和管理(2026-12-18)
 
 ### H6. H. 有限和虚假的SSDP正面报道----`[CORREGIDO]`
 - **原因:** 国税局只有32条地方规则(SID) `1000001` - `1000081`),没有检测SSH / RDP毛力,慢扫描,洪水ICMP,远程访问,不安全协议,后门端口,ICMP过滤,用户代理和HTTP下载. 该 `1000100` (SSDP/UPnP)规则也标记了合法的本地多播到 `239.255.255.250:1900`,作为 `!$HOME_NET` 不包括多播范围。
--  **被拒绝的解决方案:** 23条新规则(SID) `1000090` – `1000112` 第1次修订本 `config/local.rules` 和 `extras/snort/local.rules` (共计55个) `event_filter` 按来源分列 `extras/snort/threshold.append` 和 `C:\Snort\etc\threshold.conf` (60秒或120秒)和 `HOME_NET` 随 `224.0.0.0/4` 输入 `config/snort.conf.template` 和 `snort.conf` 已部署。 `snort -T` 与 **55条**.
+-  **被拒绝的解决方案:**23条新规则(SID) `1000090` – `1000112` 第1次修订本 `config/local.rules` 和 `extras/snort/local.rules` (共计55个) `event_filter` 按来源分列 `extras/snort/threshold.append` 和 `C:\Snort\etc\threshold.conf` (60秒或120秒)和 `HOME_NET` 随 `224.0.0.0/4` 输入 `config/snort.conf.template` 和 `snort.conf` 已部署。 `snort -T` 与**55条**.
 - **核查:** 实际发射 `1000090` (6 + SYN 改为 `$LOCAL_IP:22` 在圆环, `1000101` (SYN改为第4444号港口), `1000105` (用户-代理卷轴)和 `1000110` (乌拉圭) `.exe`当地SSDP不再生成 `1000100` 警报
 
 ### H7. (英语). 没有统一管理方案-`[AÑADIDO]`
 -  **被拒绝的解决方案:** `GESTOR_SNORT.cmd` (pitcher with UAC)和 (英语). `snort-manager.ps1` (主机、ASCII、菜单和直接模式) `-Opcion N` 与 `-Lineas`, `-Sid` 和 `-VerifyArgs` 有12个选项: 一般状态、警报和SID摘要、规则和过滤器,包括SID搜索、配置、完整核查、服务监测、旋转、通知 ntfy 完整和完整的报告 `C:\Snort\log` 和详细的援助。
-- **核查:** 选项1-4、10-12 直接互动菜单(12) → 0) 输出正确; `verify_snort.ps1` **28 / 28 问好**.
+- **核查:**选项1-4、10-12 直接互动菜单(12) → 0) 输出正确; `verify_snort.ps1`**28 / 28 问好**.
 
 ### 2.2.7版本的证据
 - `snort -T` 可以吗 **55条** `SnortIDS` `Running` `alert.ids` 生成的不断增长的测试管理器报告 `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 问好**.
@@ -193,10 +195,10 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 ## 附件 - 订正2.2.8: 没有管理员的`test_fortress.ps1`(2026-12-18)
 
 ### H8. 套房在无特权运行时犯了错误 -- `[CORREGIDO]`
-- **原因:** `scripts/test_fortress.ps1` 未检查会议是否为署长。 该 `C:\AdGuardHome` ACL 拒绝阅读 `AdGuardHome.exe`, `Get-Acl` 和 `integrity-check.ps1` 页:1 DoH (SYSTEM)桥梁过程没有作为未连接的显示 PowerShell (例如, `...\adguard dns\scripts\test_fortress.ps1`) (中文(简体)). 套房给了 **21 / 28** 在支票14中存在错误或警告(失窃的"无注册"任务),16(`Test-Path` 与“拒绝访问”放在 `AdGuardHome.exe`), 20 (`Get-Acl` / 以"无效操作"恢复,21("修改的散列车")和23("停桥"). 服务、任务、桥梁和宣言实际上是正确的。
+- **原因:**`scripts/test_fortress.ps1` 未检查会议是否为署长。 该 `C:\AdGuardHome` ACL 拒绝阅读 `AdGuardHome.exe`, `Get-Acl` 和 `integrity-check.ps1` 与 DoH (SYSTEM)桥梁过程没有作为未连接的显示 PowerShell (例如, `...\adguard dns\scripts\test_fortress.ps1`) (中文(简体)). 套房给了**21 / 28** 在支票14中存在错误或警告(失窃的"无注册"任务),16(`Test-Path` 与“拒绝访问”放在 `AdGuardHome.exe`), 20 (`Get-Acl` / 以"无效操作"恢复,21("修改的散列车")和23("停桥"). 服务、任务、桥梁和宣言实际上是正确的。
 - **解决方案已执行:**管理器在一开始的检查(`WindowsPrincipal.IsInRole`)如果不高,脚本将重新放入一个带有UAC(`Start-Process -Verb RunAs`,`-NoExit`,`-File $PSCommandPath`)的提升窗口,并返回代码1. 如果取消UAC,请注明使用`COMPROBAR.cmd`或PowerShell作为管理员. 请检查access-date=中的日期值 (帮助) 16 默认使用 `$env:FORTRESS_DIR`与 `C:\AdGuardHome`,默认使用 `Test-Path -LiteralPath... -ErrorAction SilentlyContinue`. 其他支票和`COMPROBAR.cmd`没有变化。
 - **部署:** `scripts/test_fortress.ps1` 更新到 `main` (承诺) `e3487c3`,复制到 `C:\AdGuardHome\test_fortress.ps1` 并与本地工作副本同步。 `integrity-check.ps1 -Create` 重生成 `fortress.manifest.json` 和 `config\baseline` (49个档案).
-- **核查:** `test_fortress.ps1` **28 / 28** 高档 `integrity-check.ps1 -Verify` **49 不变** 文件 `snort -T` 和 `verify_snort.ps1` 无改动的CI和 CodeQL 绿色在 `e3487c3`。 。 。 。 没有管理员的路径(UAC和高窗口)没有交互启动,以避免在用户会话中打开UAC. 0错误和性能高的语法得到了验证.
+- **核查:**`test_fortress.ps1`**28 / 28**高档 `integrity-check.ps1 -Verify`**49 不变** 文件 `snort -T` 和 `verify_snort.ps1` 无改动的CI和 CodeQL 绿色在 `e3487c3`。 。 。 。 没有管理员的路径(UAC和高窗口)没有交互启动,以避免在用户会话中打开UAC. 0错误和性能高的语法得到了验证.
 
 ### 2.2.8版本的证据
 - 更换后设备的状况: `SnortIDS`, `AdGuardHome`, `tor`, `GoodbyeDPI` 和 `npcap` `Running` `AdGuardHome_Fortress_Failsafe` `Ready` (最后结果0)和 `AdGuardHome_Fortress_DoHBridge` `Running` 任务 `test_fortress.ps1` **28 / 28** **49 / 49** 完整性 CI 和 CodeQL 绿色在 `main` (`e3487c3`).
@@ -204,7 +206,7 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 ## 审计终结 v2.2.9 (2026-12-18)
 
 - **未关闭** 隐私: `scripts/snort-notify.ps1` 没有沉默的退缩者 `https-direct` 仅使用活动托尔 `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`。 。 。 。 60号后退 `--max-time 8`旋转袜子并建造 `[WARN]`.
-- **供应链**: `scripts/descargar-componentes.ps1` 套装版本和SHA-256(AdGuard Home v1.0.0, Tor 16.0.4, (英语). GoodbyeDPI 2.2.2和0.2.2. 运输 Authenticode 有效的从 `AdGuardHome.exe`.
+- **供应链**: `scripts/descargar-componentes.ps1` 套装版本和SHA-256(AdGuard Home v1.0.0, Tor 16.0.4, (英语). GoodbyeDPI 0.2.2和0.2.2. 运输 Authenticode 有效的从 `AdGuardHome.exe`.
 - **秘诀**数字: 带有独家 ACL (没有 CLI 参数) 、 即时 ACL 的有用文件密码 `PANEL-CREDENCIALES.txt` 和 `.env`,没有 `-SkipEnvAcl`.
 - **可用性**: `failsafe-dns.ps1` 使用实际UDP(`TimeoutMs=6500`探测器 重试 服务检查 / SOCKS 9050 在紧急情况前
 - **刺激和质量**数字: 调制规则,旋转NSSM日志,mutex表狗 / `Snort_Health`,CI有通用BOM,PSSA阻塞器,链接,版本以及12种语言的i18N 21个家庭.
@@ -217,7 +219,7 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **林特语Name**: `tools/check-ps-syntax.ps1` 和 `tools/check-ps-param-collisions.ps1` 排除 `.git`, `node_modules` 和 `dist`. `npm run lint:ps` 出来与0与 `node_modules` 现在。 PSSA和CI使用相同的过滤器.
 - **UX**: (中文(简体)). `test_fortress.ps1`增加`-Pause`,互动处决自动暂停.
 - **i18n (韩语)**: `check-i18n.py` 禁止摘要, 要求分区等值 80%, 长度比 / 段落和当前版本 `README`, `AUDITORIA`, `CHANGELOG` 和 `RELEASE-NOTES`。 。 。 。 21 / 21个家庭全译为12种语言,维基语录为12种语言.
-- **现场操作(核实)**: `C:\AdGuardHome\AdGuardHome.exe` 对 **页:1** (`--version`页:1 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`固态 `Valid` 页:1 `Adguard Software Limited` AdGuard Home **页:1** (沙特阿拉伯-256) `538f3863...`)为可还原释放针. 不同之处有记载: 磁盘上有签名的 v1.0.2 新安装使用已验证的 v1.0.0.
-- **`VER_SNORT.exe`**编号: 未签名的 WinForms (`FileVersion 0.0.0.0`, SHA-256 (英语). `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`从。 `jpscalero/snort-fortress` 页:1 他从这里退出了 `C:\Snort` 在他的后背后, `COMPROBAR_SNORT.cmd` 和 `GESTOR_SNORT.cmd` 用于联合部署。
+- **现场操作（已验证）**：`C:\AdGuardHome\AdGuardHome.exe` 为 **v1.0.2**（`--version`），SHA-256 `6AB511496F43E7E0F12598F8AF16B2B6356334F4A67F49E90FC849DE198AA028`，`Valid` 签名来自 `Adguard Software Limited`；安装器与 Docker 均固定同一已验证版本 **v1.0.2**（amd64 SHA-256 `3ebb7126f159271870586c591a5506225f9e3aeea933b3b9a21f0a00cf13c04a`）。
+- **`VER_SNORT.exe`**：来自 `jpscalero/snort-fortress` v1.1.0 的未签名 WinForms 查看器（`FileVersion 0.0.0.0`，SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`）已备份并从 `C:\Snort` 移除；联合部署使用 `COMPROBAR_SNORT.cmd` 和 `GESTOR_SNORT.cmd`，Snort 规则覆盖端口 42、4444 与 5336。
 - **网络警报**: `1000060` / `1000061` / `1000062` / `1000070` 观测到 `alert.ids` 是人工合成的 `verify_snort.ps1` 和 mDNS 来自局域网邻国的`192.168.0.93/.108/.115` 和链接本地IPv6 `fe80::...` 其他设备)。 主机没有IPv6 Link-local). `1000105` (用户代理) `curl`与测试对应 `curl`。 。 。 。 应用本地硬化: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` 在活动适配器和 `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL和哈谢斯**: `.gitattributes` 设定 CRLF 用于 `*.ps1`, `*.cmd` 和 `*.rules` 共享的9份文件 `C:\Snort` 具有相同的SHA-256(`match=True`).

@@ -43,6 +43,8 @@ panneau et le DNS resteraient muets. Et si le mappage de l'hôte était
 
 C'est pourquoi ce profil utilise `docker/AdGuardHome.yaml` (avec `0.0.0.0` +
 `tor:9050`) et **pas** `config/AdGuardHome.template.yaml`, qui est celui de
+
+Ce profil utilise donc `docker/AdGuardHome.yaml` en partageant l'espace de noms réseau (`network_mode: "service:tor"`) avec `doh-bridge` (`127.0.0.1:5336` -> `127.0.0.1:9050`), ce qui garantit zéro fuite DNS hors de Tor avec `fallback_dns: []`.
 Windows et écoute sur loopback.
 
 ## Différences avec l'installation Windows

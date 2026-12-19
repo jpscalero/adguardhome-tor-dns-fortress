@@ -1,13 +1,13 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.10** — audit close-out: fixes `asistente-adguard.ps1` (the panel password was written empty into `PANEL-CREDENCIALES.txt` and is now cleared from memory after a verified `icacls`), validates the `.curlcfg` temporary file ACL in `snort-notify.ps1` with real SIDs (`S-1-5-32-544` and `S-1-5-18`/`S-1-5-19`), excludes `node_modules`/`dist` from `lint:ps` and PSSA, adds an interactive pause to `test_fortress.ps1`, hardens `check-i18n.py` against stubs and fully translates the documentation and Wiki into **12 languages**. Keeps 2.2.9 (fail-closed notify, SHA-256/Authenticode installer, tolerant failsafe, 55 rules and Snort mutex).
+> **Current version: 2.2.10**— audit close-out: fixes `asistente-adguard.ps1` (the panel password was written empty into `PANEL-CREDENCIALES.txt` and is now cleared from memory after a verified `icacls`), validates the `.curlcfg` temporary file ACL in `snort-notify.ps1` with real SIDs (`S-1-5-32-544` and `S-1-5-18`/`S-1-5-19`), excludes `node_modules`/`dist` from `lint:ps` and PSSA, adds an interactive pause to `test_fortress.ps1`, hardens `check-i18n.py` against stubs and fully translates the documentation and Wiki into**12 languages**. Keeps 2.2.9 (fail-closed notify, SHA-256/Authenticode installer, tolerant failsafe, 55 rules and Snort mutex).
 
 [English](README.en.md) · [Español](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md) · [Ελληνικά](README.el.md) · [Svenska](README.sv.md)
 
 > **Start here:** on your first run use [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd): it downloads AdGuard Home, Tor and GoodbyeDPI with SHA-256 verification, creates your panel user without exposing passwords on the command line and applies the fortress in one step. Guide: [docs/INSTALACION-FACIL.en.md](docs/INSTALACION-FACIL.en.md).
 
 > [!IMPORTANT]
-> **Two independent releases.** DNS (AdGuard Home + Tor + Unbound + GoodbyeDPI) is published in this repository; **Snort IDS** has its own repository and release: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress). Snort works **standalone** (no AdGuard/Tor/GoodbyeDPI) or **alongside The Fortress** (combined mode, ntfy over Tor); the mode is detected automatically. Here Snort remains integrated in `INSTALAR-TODO.cmd` and in the Fortaleza DNS release.
+> **Two independent releases.**DNS (AdGuard Home + Tor + Unbound + GoodbyeDPI) is published in this repository;**Snort IDS**has its own repository and release: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress). Snort works**standalone**(no AdGuard/Tor/GoodbyeDPI) or**alongside The Fortress** (combined mode, ntfy over Tor); the mode is detected automatically. Here Snort remains integrated in `INSTALAR-TODO.cmd` and in the Fortaleza DNS release.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 11 / 10](https://img.shields.io/badge/Platform-Windows%2011%20%2F%2010-0078D6.svg)]()
@@ -17,7 +17,7 @@
 [![CI / Security Audit](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/main.yml/badge.svg)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/main.yml)
 
 > **Maximum-Privacy Architecture and Anti-Censorship Evasion for Windows 11 / 10:**  
-> An ultra-hardened local **AdGuard Home** DNS server, fully channelled through **Tor SOCKS5**, with **GoodbyeDPI** evasion, a **real-time AI sentinel**, a **decoy traffic generator** and a **self-healing watchdog**.
+> An ultra-hardened local **AdGuard Home**DNS server, fully channelled through**Tor SOCKS5**, with**GoodbyeDPI**evasion, a**real-time AI sentinel**, a**decoy traffic generator**and a**self-healing watchdog**.
 
 > [!TIP]
 > 🔰 **Never used GitHub or PowerShell before?**
@@ -35,49 +35,50 @@
 
 ```mermaid
 flowchart TD
-    subgraph Host ["💻 Local Host (Windows 11)"]
+    subgraph Host ["💻 Local host (Windows 11)"]
         Browser["🌐 Browser (Brave / Chrome / Firefox)"]
         Decoy["🎲 Decoy DNS Noise (decoy_dns.js)"]
-        Apps["📦 System Applications"]
-        
-        Browser -->|DNS request UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Decoy Traffic Jitter| AGH
-        Apps -->|DNS request UDP 0ms| AGH
+        Apps["📦 System applications"]
 
-        subgraph LocalDefense ["🧠 Local Defense Modules"]
-            Centinela["🤖 AI Sentinel (ai_dns_guard.js)<br/>• DGA Entropy Analysis<br/>• C2 Beacon Detection"]
-            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Service Supervision<br/>• Port 53 Arbitration"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Passive LAN &amp; Leak Detection<br/>• Rate-Limited ntfy/Tor Alerts"]
-            Cache["⚡ RAM Optimistic Cache (32MB / 100k+ domains)"]
+        Browser -->|UDP/TCP request 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Decoy traffic jitter 20-55 s| AGH
+        Apps -->|UDP/TCP request 0 ms| AGH
+
+        subgraph LocalDefense ["🧠 Local defense modules"]
+            Centinela["🤖 AI Sentinel (ai_dns_guard.js)<br/>• Shannon DGA entropy<br/>• C2 beacon detection<br/>• NXDOMAIN rule injection"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap, SSH, RDP scans<br/>• DNS/DoT leaks, WPAD, mDNS"]
+            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Service monitor (Tor, AGH, GDPI, SnortIDS)<br/>• Port 53 arbitration"]
+            Cache["⚡ RAM Optimistic Cache<br/>• 32 MB RAM (~100k records)<br/>• Optimistic TTL 1m-24h"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Monitors and Repairs| AGH
-        Watchdog -.->|Monitors and Repairs| TorProxy
-        Watchdog -.->|Monitors and Repairs| GDPI
-        Watchdog -.->|Monitors and Repairs| Snort
+        Watchdog -.->|Monitors and auto-repairs| AGH
+        Watchdog -.->|Monitors and auto-repairs| TorProxy
+        Watchdog -.->|Monitors and auto-repairs| GDPI
+        Watchdog -.->|Monitors and auto-repairs| Snort
+        Snort -->|DPAPI alerts via SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Anti-Inspection Layer (GoodbyeDPI)"]
-        GDPI["⚡ WinDivert Driver<br/>• TCP Segmentation<br/>• Fake Host Header<br/>• SNI Obfuscation"]
+    subgraph EvasionLayer ["🛡️ Anti-inspection layer (Kernel Space)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• TCP segmentation of SNI packets<br/>• Fake Host header<br/>• SNI obfuscation"]
     end
 
-    subgraph AnonymityLayer ["🧅 Anonymization Layer (Tor)"]
-        DoHBridge["🔌 DoH/Tor Bridge (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor Service (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Tor DNS Resolver (127.0.0.1:5350)"]
+    subgraph AnonymityLayer ["🧅 Anonymization layer (Tor network)"]
+        DoHBridge["🔌 DoH/Tor bridge (127.0.0.1:5336)"]
+        TorProxy["🧅 Tor SOCKS5 gateway (127.0.0.1:9050)"]
+        OnionDNS["🧅 Tor native DNS resolver (127.0.0.1:5350)"]
     end
 
-    subgraph Internet ["🌍 External Network (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primary + Cloudflare fallback via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare fallback)<br/>• EDNS0 Padding + DNSSEC validated"]
-        OnionNet["🧅 Tor Network (.onion Hidden Services)"]
+    subgraph Internet ["🌍 External network (DNS-over-HTTPS)"]
+        Resolvers["🔒 Quad9 primary + Cloudflare backup via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + validated DNSSEC"]
+        OnionNet["🧅 Tor network (.onion hidden services)"]
     end
 
     AGH -->|DNS loopback 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|.onion queries| OnionDNS
-    TorProxy -->|Encrypted 3-Hop Tunnel| Resolvers
+    AGH -->|Queries .onion| OnionDNS
+    TorProxy -->|Encrypted 3-hop tunnel| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -101,7 +102,7 @@ flowchart TD
 | **🕵️ Browser privacy** | Firefox with a uniform fingerprint (UTC time zone, en-US locale) and isolated cookies; Chrome/Edge without third-party cookies or direct WebRTC. |
 | **🔗 Local protocol hardening** | Disables LLMNR, NetBIOS over TCP/IP, WPAD and SMBv1 (server and client), closing name poisoning and NTLM relay on the LAN. Reversible with `-Undo`. |
 | **🪟 Windows edition profiles** | Detects Home, Pro, Education or Enterprise and applies only the hardening that edition supports, without breaking the DNS/Tor core. |
-| **🔎 Snort 2.9.x Win64 IDS (optional)** | Passive LAN inspection in `C:\Snort` via Npcap coexisting with WinDivert (`scripts/setup-snort.ps1`), **55 local rules** (`config/local.rules`), Tor-routed DPAPI `ntfy` alerts (`scripts/snort-notify.ps1`), console manager (`GESTOR_SNORT.cmd`), 1-click verifier (`COMPROBAR_SNORT.cmd`), and rollback (`revert_snort.ps1`). Also available as a separate project and release: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (standalone and combined modes). |
+| **🔎 Snort 2.9.x Win64 IDS (optional)**| Passive LAN inspection in `C:\Snort` via Npcap coexisting with WinDivert (`scripts/setup-snort.ps1`),**55 local rules** (`config/local.rules`), Tor-routed DPAPI `ntfy` alerts (`scripts/snort-notify.ps1`), console manager (`GESTOR_SNORT.cmd`), 1-click verifier (`COMPROBAR_SNORT.cmd`), and rollback (`revert_snort.ps1`). Also available as a separate project and release: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (standalone and combined modes). |
 
 ---
 
@@ -137,7 +138,7 @@ IPv4/IPv6 DNS change in
 
 ## 🚀 Quick Deployment (1-Click)
 
-> 🔰 **First time here?** Use the **[easy installation guide](docs/INSTALACION-FACIL.en.md)**.
+> 🔰 **First time here?**Use the**[easy installation guide](docs/INSTALACION-FACIL.en.md)**.
 > Download the repository ZIP, unpack it into `C:\fortaleza` and double-click
 > `INSTALAR.cmd`. The guide also explains how to install AdGuard Home, Tor and
 > GoodbyeDPI step by step.
@@ -311,10 +312,10 @@ Details and limits in [docs/ANALYZER.en.md](docs/ANALYZER.en.md).
 
 ## 🔎 What is new in 2.2.3 — Native Snort 2.9.x Win64 IDS
 
-- **Automated deployment (`scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)**: configures Snort 2.9.x Win64 in passive mode on the physical LAN adapter via **Npcap** (`LoopbackSupport=1`, `checksum_mode: none`), coexisting cleanly with `WinDivert` (GoodbyeDPI) without touching port `53`.
+- **Automated deployment (`scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)**: configures Snort 2.9.x Win64 in passive mode on the physical LAN adapter via**Npcap** (`LoopbackSupport=1`, `checksum_mode: none`), coexisting cleanly with `WinDivert` (GoodbyeDPI) without touching port `53`.
 - **27 local rules (`SID 1000001`–`1000081`)**: detect monitored domains, LAN ICMP pings, Nmap scans (SYN/FIN/XMAS/NULL/Payload), SSH (`:22`) and RDP (`:3389`) connection attempts, DNS/DoT leaks outside AdGuard/Tor, mDNS/LLMNR/NBT-NS discovery traffic, and WPAD attacks.
 - **Persistent service, DPAPI/Tor push & rotation (`scripts/watchdog.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`)**: NSSM `SnortIDS` service, Watchdog auto-healing, `alert.ids` rotation, and DPAPI-encrypted `ntfy` alerts routed via Tor SOCKS5 (`127.0.0.1:9050`) with rate-limiting and internal IP sanitization.
-- **One-click check & clean rollback**: `COMPROBAR_SNORT.cmd` (`verify_snort.ps1`) and `revert_snort.ps1`. Full technical guide in [SNORT_WINDOWS_INTEGRATION.md](SNORT_WINDOWS_INTEGRATION.md).
+- **One-click check & clean rollback**: `COMPROBAR_SNORT.cmd` (`verify_snort.ps1`) and `revert_snort.ps1`. Full technical guide in [SNORT_WINDOWS_INTEGRATION.en.md](SNORT_WINDOWS_INTEGRATION.en.md).
 
 ```powershell
 # Preview or install Snort IDS integrated with The Fortress (Administrator)
@@ -332,7 +333,7 @@ powershell -ExecutionPolicy Bypass -File revert_snort.ps1
 - **Authenticated Tor `ControlPort 9051` (`CookieAuthentication 1`)**: prevents unprivileged local access to Tor control while `watchdog.ps1` and `tor-bridges.ps1` authenticate via cookie/password automatically.
 - **Anti-bypass blocking for DoQ (`853/UDP`) and public DoH IPs (`443`)**: enforced across Windows Firewall and `nftables` (and cleanly toggled by `failsafe-dns.ps1` during emergency fallback).
 - **DPAPI encryption for `.env` secrets (`scripts/protect-env-secrets.ps1`)** and Tor-tunneled Gemini AI queries (`AI_USE_TOR=1`, fail-closed).
-- **Authenticode binary verification + hardened CI/Release**: binary signature checks in the SHA-256 manifest, immutable SHA-pinned GitHub Actions, **CodeQL** JS scanning, and **SLSA Provenance** release attestations.
+- **Authenticode binary verification + hardened CI/Release**: binary signature checks in the SHA-256 manifest, immutable SHA-pinned GitHub Actions,**CodeQL**JS scanning, and**SLSA Provenance** release attestations.
 
 ```powershell
 # Inspect status or encrypt config\.env secrets with Windows DPAPI (Administrator)
@@ -389,7 +390,7 @@ machines, keep the following technical aspects in mind:
    - Some modern game anti-cheat systems (e.g. *Vanguard*, *Easy Anti-Cheat*, *BattlEye*) or corporate EDR solutions may detect the presence or injection of WinDivert packets as anomalous activity or hook conflicts. If you experience incompatibilities, you can pause or uninstall the GoodbyeDPI service without affecting local DNS resolution through Tor.
 2. **Initial Tor DNS resolution latency**:
    - DNS queries that cross the three hops of the Tor network experience a typical latency of **200 ms to 800 ms** on the first query (cache miss).
-   - However, thanks to the **optimistic RAM cache** (32 MB / 100,000+ records), later queries for frequent domains are answered instantly in **0 ms**, refreshing in the background without penalizing the browsing experience.
+   - However, thanks to the **optimistic RAM cache**(32 MB / 100,000+ records), later queries for frequent domains are answered instantly in**0 ms**, refreshing in the background without penalizing the browsing experience.
 3. **Preventive blocking of high-risk TLDs (`.zip`, `.mov`, etc.)**:
    - The default configuration blocks domains that use TLDs frequently associated with phishing campaigns and file-extension impersonation (`.zip`, `.mov`, `.country`, `.kim`, `.gdn`, `.stream`, etc.). If you need to reach a legitimate corporate site under these TLDs, you can add an exception rule in `Filters -> Custom rules` in the AdGuard Home web panel (e.g. `@@||example.zip^`).
 4. **University / corporate networks, captive portals and VPNs**:
@@ -512,7 +513,7 @@ the news live in the README, in `docs/` and in the GitHub releases.
 
 ## 📄 License and Policies
 * **License**: MIT License. See the [LICENSE](LICENSE) file for details.
-* **Changelog**: See [CHANGELOG.md](CHANGELOG.md).
+* **Changelog**: See [CHANGELOG.en.md](CHANGELOG.en.md).
 * **Security and Reports**: See [SECURITY.en.md](SECURITY.en.md).
 * **Contribution Guide**: See [CONTRIBUTING.en.md](CONTRIBUTING.en.md).
 
@@ -582,4 +583,4 @@ python tools/validate_fortress_config.py
 | [docs/ANALYZER.en.md](docs/ANALYZER.en.md) | Real-time analyzer and repairs |
 | [docs/ROADMAP-5.0.0.en.md](docs/ROADMAP-5.0.0.en.md) | Full architecture roadmap (`2.2.1 → 5.0.0`) with exit criteria |
 | [docs/LINUX.en.md](docs/LINUX.en.md) | Linux/Docker profile |
-| [SNORT_WINDOWS_INTEGRATION.md](SNORT_WINDOWS_INTEGRATION.md) | Native Snort 2.9.x Win64 IDS integration, local rules, Tor/`ntfy` alerts, 1-click verification, and rollback |
+| [SNORT_WINDOWS_INTEGRATION.en.md](SNORT_WINDOWS_INTEGRATION.en.md) | Native Snort 2.9.x Win64 IDS integration, local rules, Tor/`ntfy` alerts, 1-click verification, and rollback |

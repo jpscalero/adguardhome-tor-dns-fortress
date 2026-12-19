@@ -8,48 +8,48 @@
 flowchart TD
     subgraph Host ["💻 Lokal värd (Windows 11)"]
         Browser["🌐 Webbläsare (Brave / Chrome / Firefox)"]
-        Decoy["🎲 DNS-lockbrus (decoy_dns.js)"]
-        Apps["📦 Systemprogram"]
+        Decoy["🎲 Lockbetes-DNS-brus (decoy_dns.js)"]
+        Apps["📦 Systemapplikationer"]
 
-        Browser -->|DNS-förfrågan UDP 0ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Locktrafik jitter| AGH
-        Apps -->|DNS-förfrågan UDP 0ms| AGH
+        Browser -->|UDP/TCP-begäran 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
+        Decoy -->|Jitter för lockbetestrafik 20-55 s| AGH
+        Apps -->|UDP/TCP-begäran 0 ms| AGH
 
-        subgraph LocalDefense ["🧠 Moduler för lokalt försvar"]
-            Centinela["🤖 AI-vakt (ai_dns_guard.js)<br/>• DGA-entropianalys<br/>• C2-beacon-detektion"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap-, SSH-, RDP-skanningar<br/>• DNS/DoT-läckage, WPAD, mDNS"]
-            Watchdog["🐕 Självläkande watchdog (watchdog.ps1)<br/>• Övervakning av tjänster och SnortIDS<br/>• Port 53-arbitrage"]
-            Cache["⚡ Optimistisk RAM-cache (32MB / 100k+ domäner)"]
+        subgraph LocalDefense ["🧠 Lokala försvarsmoduler"]
+            Centinela["🤖 AI-väktare (ai_dns_guard.js)<br/>• Shannon DGA-entropi<br/>• C2-beacon-detektering<br/>• NXDOMAIN-regelinjektion"]
+            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap-, SSH-, RDP-skanningar<br/>• DNS/DoT-läckor, WPAD, mDNS"]
+            Watchdog["🐕 Självläkande watchdog (watchdog.ps1)<br/>• Tjänsteövervakning (Tor, AGH, GDPI, SnortIDS)<br/>• Port 53-arbitrage"]
+            Cache["⚡ Optimistisk RAM-cache<br/>• 32 MB RAM (~100k poster)<br/>• Optimistisk TTL 1 min - 24 h"]
         end
 
         AGH <--> Centinela
         AGH <--> Cache
-        Watchdog -.->|Övervakar och reparerar| AGH
-        Watchdog -.->|Övervakar och reparerar| TorProxy
-        Watchdog -.->|Övervakar och reparerar| GDPI
-        Watchdog -.->|Övervakar och reparerar| Snort
+        Watchdog -.->|Övervakar och reparerar automatiskt| AGH
+        Watchdog -.->|Övervakar och reparerar automatiskt| TorProxy
+        Watchdog -.->|Övervakar och reparerar automatiskt| GDPI
+        Watchdog -.->|Övervakar och reparerar automatiskt| Snort
         Snort -->|DPAPI-larm via SOCKS5| TorProxy
     end
 
-    subgraph EvasionLayer ["🛡️ Anti-inspektionslager (GoodbyeDPI)"]
-        GDPI["⚡ WinDivert-drivrutin<br/>• TCP-segmentering<br/>• Falsk Host-rubrik<br/>• SNI-obfuskering"]
+    subgraph EvasionLayer ["🛡️ Anti-inspektionslager (kärnrymd)"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• TCP-segmentering av SNI-paket<br/>• Falsk Host-rubrik<br/>• SNI-obfuskering"]
     end
 
-    subgraph AnonymityLayer ["🧅 Anonymiseringslager (Tor)"]
+    subgraph AnonymityLayer ["🧅 Anonymiseringslager (Tor-nätverket)"]
         DoHBridge["🔌 DoH/Tor-brygga (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor-tjänst (127.0.0.1:9050 SOCKS5)"]
-        OnionDNS["🧅 Tor DNS-resolver (127.0.0.1:5350)"]
+        TorProxy["🧅 Tor SOCKS5-gateway (127.0.0.1:9050)"]
+        OnionDNS["🧅 Inbyggd Tor DNS-resolver (127.0.0.1:5350)"]
     end
 
-    subgraph Internet ["🌍 Externt nät (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primär + Cloudflare reserv via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare-reserv)<br/>• EDNS0 Padding + validerad DNSSEC"]
-        OnionNet["🧅 Tor-nät (.onion-dolda tjänster)"]
+    subgraph Internet ["🌍 Externt nätverk (DNS-over-HTTPS)"]
+        Resolvers["🔒 Quad9 primär + Cloudflare-reserv via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + validerad DNSSEC"]
+        OnionNet["🧅 Tor-nätverket (.onion-dolda tjänster)"]
     end
 
-    AGH -->|DNS loopback 5336| DoHBridge
+    AGH -->|DNS-loopback 5336| DoHBridge
     DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|.onion-förfrågningar| OnionDNS
-    TorProxy -->|Krypterad tunnel med 3 hopp| Resolvers
+    AGH -->|.onion-frågor| OnionDNS
+    TorProxy -->|Krypterad 3-hops-tunnel| Resolvers
     OnionDNS --> OnionNet
 ```
 
@@ -167,4 +167,4 @@ LAN-gränssnittet via **Npcap** (`LoopbackSupport=1`), utan konflikt med
   (`127.0.0.1:9050`).
 - **Kontroll och återställning**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` och
   `revert_snort.ps1` (detaljer i
-  [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+  [SNORT_WINDOWS_INTEGRATION.sv.md](../SNORT_WINDOWS_INTEGRATION.sv.md)).

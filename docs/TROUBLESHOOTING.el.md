@@ -137,7 +137,7 @@ Get-DnsClientServerAddress -AddressFamily IPv4,IPv6 |
   Select-Object InterfaceAlias, AddressFamily, ServerAddresses
 ```
 
-Σε μια υπερυψωμένη κονσόλα ****, εφαρμόστε ξανά το Αποτυχία:
+Σε μια υπερυψωμένη κονσόλα , εφαρμόστε ξανά το Αποτυχία:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\AdGuardHome\failsafe-dns.ps1 -Trace
@@ -252,8 +252,8 @@ Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 
 Το Snort λειτουργεί σε παθητικές σελίδες IDS και **δεν** μπλοκ. Εάν ο περιηγητής εμφανίζει `ERR_ADDRESS_INVALID`, AdGuard Home ανταποκρίνεται `0.0.0.0` επειδή η υπηρεσία εμφανίζεται σε `filtering.blocked_services.ids` ή έναν κανόνα αποκλεισμού `C:\AdGuardHome\AdGuardHome.yaml`.
 
-1. Ελέγξτε ποιος κανόνας τους μπλοκάρει στον πίνακα ιστού (`http://127.0.0.1:3000` - > *Filters - >* ή ** Εγγραφή Διαβούλευσης).
-2. Αποσύρετε την αντίστοιχη υπηρεσία από την ** Κλειστές Υπηρεσίες και εκκαθαρίστε τα Windows DNS cache (`Clear-DnsClientCache`) και επαναφόρτωση με `Ctrl+F5`.
+1. Ελέγξτε ποιος κανόνας τους μπλοκάρει στον πίνακα ιστού (`http://127.0.0.1:3000` - > *Filters - >* ή  Εγγραφή Διαβούλευσης).
+2. Αποσύρετε την αντίστοιχη υπηρεσία από την  Κλειστές Υπηρεσίες και εκκαθαρίστε τα Windows DNS cache (`Clear-DnsClientCache`) και επαναφόρτωση με `Ctrl+F5`.
 
 ## `snort.exe -V` ή `SnortIDS` αποτύχει με DLs x86 ή `Npcap`
 
@@ -269,11 +269,11 @@ Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 
 ```mermaid
 flowchart TD
-    Red["🏫 Red Universitaria / VPN"] --> Gate{"¿Portal cautivo o bloqueo Tor/53?"}
-    Gate -->|"Portal cautivo / Sin internet previo"| Fail1["⚠️ Failsafe ve 127.0.0.1:53 TCP vivo<br/>No pasa a EMERGENCIA; Firewall bloquea :53 DHCP"]
-    Gate -->|"Firewall NGFW bloquea Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloqueados<br/>Puente 5336 devuelve SERVFAIL"]
-    Gate -->|"VPN Split-DNS o Kill-Switch activa"| Fail3["⚠️ failsafe/analyzer fuerzan 127.0.0.1 en NIC VPN<br/>Bloqueo :53/NRPT rompe intranet o Kill-Switch"]
-    Gate -->|"Filtro HaGeZi + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 bloquea host VPN o WinDivert<br/>fragmenta paquetes con MTU bajo"]
+    Red["🏫 Πανεπιστημιακό δίκτυο / VPN"] --> Gate{"Captive portal ή αποκλεισμός Tor/53;"}
+    Gate -->|"Captive portal / χωρίς προηγούμενο internet"| Fail1["⚠️ Το failsafe βλέπει ενεργό 127.0.0.1:53 TCP<br/>Δεν περνά σε EMERGENCY· το firewall αποκλείει :53 DHCP"]
+    Gate -->|"Το firewall NGFW αποκλείει Tor ή UDP :53"| Fail2["⚠️ Tor 9050 ή Unbound 5335 αποκλεισμένο<br/>Η γέφυρα 5336 επιστρέφει SERVFAIL"]
+    Gate -->|"VPN split-DNS ή ενεργό kill-switch"| Fail3["⚠️ failsafe/analyzer επιβάλλουν 127.0.0.1 στην κάρτα VPN<br/>Ο αποκλεισμός :53/NRPT σπάει το intranet ή το kill-switch"]
+    Gate -->|"Φίλτρο HaGeZi + MTU GoodbyeDPI"| Fail4["⚠️ filter_52 αποκλείει διακομιστή VPN ή WinDivert κατακερματίζει πακέτα με χαμηλό MTU"]
 ```
 
 ### Σενάριο 1: Διακοπή Διαδικτύου στο πανεπιστήμιο / κέντρο χρησιμοποιώντας μόνο το DNS του φρουρίου
@@ -287,7 +287,7 @@ flowchart TD
 2. **University firewalls που μπλοκάρουν απευθείας κόμβους ή δημόσιο** Tor DoH:
    - Πολλές πανεπιστημιουπόλεις χρησιμοποιούν NFW / IPS firewalls που μπλοκάρουν τις θύρες TLS του Tor ή εκτυπώσεις (`9001`, `9030`, κατάλογοι Tor) και μπλοκάρουν τις δημόσιες εικόνες DoH.
    - Τα συμπτώματα: Τα Windows υποδεικνύουν περιορισμένη πρόσβαση ή *χωρίς* Πρόσβαση στο Internet Η `127.0.0.1:53` ακούει αλλά οι μη καλυμμένες διαβουλεύσεις λήγουν (`upstream_timeout: 5s` στο `AdGuardHome.yaml` λήγει ακόμη και πριν `12s` από τη γέφυρα `doh-tor-bridge.js`).
-   - διάλυμα: ενεργοποιημένες γέφυρες **(`snowflake` ή `obfs4`)** με `scripts\tor-bridges.ps1` και χρησιμοποιήστε το προφίλ **`censorship`** (`upstream_timeout: 10s`).
+   - διάλυμα: ενεργοποιημένες γέφυρες **(`snowflake` ή `obfs4`)**με `scripts\tor-bridges.ps1` και χρησιμοποιήστε το προφίλ**`censorship`** (`upstream_timeout: 10s`).
 3. **Επιθεώρηση TLS (θεσμικός πληρεξούσιος MITM) ή WPAD / PAC**:
    - `doh-tor-bridge.js` ισχύει αυστηρά με το πιστοποιητικό εξυπηρετητή TLS DoH τηλεχειριστήριο (`dns.quad9.net`, `cloudflare-dns.com`) από DoH μια σταθερή εικόνες σε SOCKS5. Εάν το κέντρο αναγκάζει έναν διαμεσολαβητή HTTPS με δικό του πιστοποιητικό πριν από την αναχώρηση ή παρεμβαίνει SSL χωρίς λειτουργική γέφυρα Tor, η σύνδεση TLS αποτυγχάνει.
    - Επίσης, `scripts/harden-network-protocols.ps1` θέτει `AutoDetect = 0` και `DisableWpad = 1`: εάν το κέντρο απαιτεί την αυτόματη ανακάλυψη WPAD / PAC για να δώσει έξοδο HTTP / HTTPS σε προγράμματα περιήγησης, η πλοήγηση ιστού θα μπλοκαριστεί ακόμα και αν το DNS απάντησε.
@@ -298,7 +298,7 @@ flowchart TD
 
 ### Σενάριο 2: Διακοπή Διαδικτύου χρησιμοποιώντας ένα VPN + φρούριο DNS
 
-Όταν ενεργοποιεί a **VPN** (Πανεπιστήμιο *Cisco οποιοδήποτε πλαίσιο*, *Πάλο Άλτο GlobalProtect*, *Προσομοιωτή FortiClient*, *OpenVPN*, *Καλώδιο Guard* και ή εμπορική όπως *Μαλβάδα*, *ΠρόνονVPN*, *Κλίμακα ουράς*) ανωτέρω **Το φρούριο** μπορούν να συγκρουστούν. **επτά μηχανισμοί ταυτόχρονα** και να κόψει τόσο το ενδοδίκτυο του κέντρου όσο και το Διαδίκτυο:
+Όταν ενεργοποιεί a **VPN** (Πανεπιστήμιο *Cisco οποιοδήποτε πλαίσιο*, *Πάλο Άλτο GlobalProtect*, *Προσομοιωτή FortiClient*, *OpenVPN*, *Καλώδιο Guard* και ή εμπορική όπως *Μαλβάδα*, *ΠρόνονVPN*, *Κλίμακα ουράς*) ανωτέρω **Το φρούριο**μπορούν να συγκρουστούν.**επτά μηχανισμοί ταυτόχρονα** και να κόψει τόσο το ενδοδίκτυο του κέντρου όσο και το Διαδίκτυο:
 
 1. **VPN εικονική πειρατεία προσαρμογέα από `failsafe-dns.ps1` και `fortress-analyzer.ps1`**:
    - Και οι δύο `Get-TargetAdapters` (`failsafe-dns.ps1`) ως `Get-FortressAdapters` (`fortress-analyzer.ps1`) απαριθμούν όλους τους προσαρμοστές (`Get-NetAdapter -IncludeHidden`) με IP και χωρίς όνομα `*Loopback*`, τι **περιλαμβάνει εικονική κάρτα** VPN (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
@@ -364,7 +364,7 @@ curl.exe --socks5-hostname 127.0.0.1:9050 -I --max-time 12 https://check.torproj
 
 #### Επιλογή Β: Καθαρός χρόνος (αιχμάλωτες πύλες, WPAD)
 
-> Σημαντικό **:** Δεν είναι αρκετό για να τρέξει `failsafe-dns.ps1 -Restore`, επειδή `AdGuardHome_Fortress_Analyzer` (1 min), `AdGuardHome_Fortress_Failsafe` (2 min), `AdGuardHome_Fortress_Watchdog` (5 min) και `AdGuardHome_Fortress_Guard` (10 min) εργασίες θα αποκαταστήσει `127.0.0.1` και firewall κανόνες αυτόματα μετά από λίγα λεπτά.
+> **Σημαντικό:** Δεν είναι αρκετό για να τρέξει `failsafe-dns.ps1 -Restore`, επειδή `AdGuardHome_Fortress_Analyzer` (1 min), `AdGuardHome_Fortress_Failsafe` (2 min), `AdGuardHome_Fortress_Watchdog` (5 min) και `AdGuardHome_Fortress_Guard` (10 min) εργασίες θα αποκαταστήσει `127.0.0.1` και firewall κανόνες αυτόματα μετά από λίγα λεπτά.
 
 **1. Δανεισμός του φρουρίου για την πιστοποίηση της δέσμιας πύλης ή χρήση μη συμβατών εταιρικών VPN:**
 ```powershell
@@ -415,8 +415,8 @@ powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 
 | Αιτία του Δικαστηρίου | Τυπικά συμπτώματα | Εκτεταμένη διάγνωση | Ανάλυση |
 |---|---|---|---|
-| **Hotel / αεροδρόμιο / τρένο σε αιχμαλωσία πύλη** | Το Wi-Fi λέει "Συνδέεται χωρίς το Διαδίκτυο" Το πρόγραμμα περιήγησης δεν ανοίγει τη σελίδα πρόσβασης HTTPS ή ιστοσελίδες. | `failsafe-dns.ps1` βλέπει `127.0.0.1:53` ζωντανός και μπλοκ UDP `:53` στο DHCP του δρομολογητή. | Για να εκτελέσετε προσωρινά το **Option B (Καθαρό Πρότυπο)** από την προηγούμενη ενότητα για να επικυρώσετε την πύλη και να ενεργοποιήσετε ξανά αργότερα. |
-| **Fold Σύστημα ρολόι (NTP / CMOS / διπλή-boot)** | Σχεδόν **όλα τα πεδία** αποτυγχάνουν (`SERVFAIL`) και Tor δεν τελειώνει το bootstrap ακόμη και αν το φυσικό δίκτυο έχει μια έξοδο. | Ελέγξτε την ώρα με `Get-Date` και `w32tm /query /status`. Η Tor απορρίπτει τη συναίνεση εκτός παραθύρου και η DNSSEC (`enable_dnssec: true`) ακυρώνει τις έγκυρες υπογραφές `RRSIG`. | Συγχρονίστε χειροκίνητα (`w32tm /resync /force` ή ρυθμίσεις ώρας των Windows) και επαναφέρετε `tor` και `AdGuardHome`. |
+| **Hotel / αεροδρόμιο / τρένο σε αιχμαλωσία πύλη**| Το Wi-Fi λέει "Συνδέεται χωρίς το Διαδίκτυο" Το πρόγραμμα περιήγησης δεν ανοίγει τη σελίδα πρόσβασης HTTPS ή ιστοσελίδες. | `failsafe-dns.ps1` βλέπει `127.0.0.1:53` ζωντανός και μπλοκ UDP `:53` στο DHCP του δρομολογητή. | Για να εκτελέσετε προσωρινά το**Option B (Καθαρό Πρότυπο)** από την προηγούμενη ενότητα για να επικυρώσετε την πύλη και να ενεργοποιήσετε ξανά αργότερα. |
+| **Fold Σύστημα ρολόι (NTP / CMOS / διπλή-boot)**| Σχεδόν**όλα τα πεδία** αποτυγχάνουν (`SERVFAIL`) και Tor δεν τελειώνει το bootstrap ακόμη και αν το φυσικό δίκτυο έχει μια έξοδο. | Ελέγξτε την ώρα με `Get-Date` και `w32tm /query /status`. Η Tor απορρίπτει τη συναίνεση εκτός παραθύρου και η DNSSEC (`enable_dnssec: true`) ακυρώνει τις έγκυρες υπογραφές `RRSIG`. | Συγχρονίστε χειροκίνητα (`w32tm /resync /force` ή ρυθμίσεις ώρας των Windows) και επαναφέρετε `tor` και `AdGuardHome`. |
 | **Προφίλ `privacy` (Unbound `5335`) στο φίλτρο ISP / δρομολογητή `:53` που εξέρχεται** | Όταν περνάτε στο `-Profile privacy` όλη η πλοήγηση χάνεται αμέσως. Στο `tor` έλα πίσω. | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` παραιτείται του χρόνου: Το δίκτυο συντομεύσεων UDP / TCP `:53` απευθείας από το Unbound. | Επιστροφή στο προφίλ `tor`: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart` (στα Αγγλικά). |
 | **Δίκτυο μόνο IPv6- ή RDNSS `fec0:...` με `aaaa_disabled: true`** | Τα κινητά δίκτυα ή η πανεπιστημιούπολη διπλής στάσης εκχωρούν μόνο λειτουργικό IPv6 ή άλλο διακομιστή DHCPv6. | `Get-DnsClientServerAddress -AddressFamily IPv6` εμφανίζει σφάλματα διαδρομής του χειριστή DNS ή IPv4 στο `Get-NetRoute`. | Σε δίκτυα με μια πραγματικά εγγενή και μη λειτουργική IPv6, ελέγξτε `ClientUseIPv6` σε `torrc` και `aaaa_disabled` σε `AdGuardHome.yaml`, ή παύση με επιλογή Β. |
 | **Γρήγορη Switch WiFi ↔ Ethernet / USB Dock ή** Hibernation Awaking | Μετά την επαναλειτουργία του φορητού υπολογιστή ή την κατάσχεση ενός προσαρμογέα Ethernet USB-C (`Ethernet 2`), όλα δίνουν χρονικό όριο για 30-90 s ή δεν λύνει. | `watchdog.ps1` συγχρονίζει μόνο `bind_hosts` για `Wi-Fi` και `Ethernet` πλήρη ψευδώνυμα και προηγούμενες συνεδρίες TCP / TLS Tor και `doh-tor-bridge.js` είναι κρεμασμένα. | `Restart-Service tor -Force`, επαναφορά `AdGuardHome_Fortress_DoHBridge`, `Clear-DnsClientCache` και `brave://restart` / `chrome://restart` εργασία. |

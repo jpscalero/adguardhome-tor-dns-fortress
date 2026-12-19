@@ -42,6 +42,8 @@ serviresti DNS a tutta la rete senza volerlo.
 
 Per questo il profilo usa `docker/AdGuardHome.yaml` (con `0.0.0.0` + `tor:9050`)
 e **non** `config/AdGuardHome.template.yaml`, che è quello di Windows e ascolta
+
+Per questo il profilo usa `docker/AdGuardHome.yaml` condividendo il namespace di rete (`network_mode: "service:tor"`) con `doh-bridge` (`127.0.0.1:5336` -> `127.0.0.1:9050`), garantendo zero perdite DNS fuori da Tor e `fallback_dns: []`.
 su loopback.
 
 ## Differenze con l'installazione Windows

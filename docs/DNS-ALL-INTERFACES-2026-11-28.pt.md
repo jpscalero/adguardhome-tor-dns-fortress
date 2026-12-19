@@ -2,8 +2,8 @@
 
 [English](DNS-ALL-INTERFACES-2026-11-28.en.md) · [Español](DNS-ALL-INTERFACES-2026-11-28.md) · [Français](DNS-ALL-INTERFACES-2026-11-28.fr.md) · [Deutsch](DNS-ALL-INTERFACES-2026-11-28.de.md) · [Português](DNS-ALL-INTERFACES-2026-11-28.pt.md) · [Italiano](DNS-ALL-INTERFACES-2026-11-28.it.md) · [Polski](DNS-ALL-INTERFACES-2026-11-28.pl.md) · [Русский](DNS-ALL-INTERFACES-2026-11-28.ru.md) · [中文](DNS-ALL-INTERFACES-2026-11-28.zh.md) · [العربية](DNS-ALL-INTERFACES-2026-11-28.ar.md) · [Ελληνικά](DNS-ALL-INTERFACES-2026-11-28.el.md) · [Svenska](DNS-ALL-INTERFACES-2026-11-28.sv.md)
 
-Data de **:** 2026-11-28
-Actualização do **:** 2026-11-30
+**Data:** 2026-11-28
+**Actualização:** 2026-11-30
 **Âmbito de aplicação:** Windows 11, AdGuard Home + Tor + DoH / Ponte Tor
 
 > **Situação actual:** este computador tem IPv6 desativado por política
@@ -117,9 +117,9 @@ Situação.
 
 - **Loopback:** está excluído da configuração. Isso não é uma rota de saída.
 - Interfaces **sem IP: O** não pode ser tocado porque não pode ser resolvido.
-- VPN **:** uma VPN pode impor seu próprio DNS conectando-se. Se isso acontecer, temos de
+- **VPN:** uma VPN pode impor seu próprio DNS conectando-se. Se isso acontecer, temos de
 reveja suas configurações ou adicione uma exclusão explícita.
-- Modo de emergência **:** se o AdGuard parar de responder, Failsecure coloca IPv4
+- **Modo de emergência:** se o AdGuard parar de responder, Failsecure coloca IPv4
 público para recuperar a rede e desativar regras anti-escape. É uma maneira.
 recuperação, não estado normal.
 - Redes **IPv6 apenas:** requer IPv6 ativado e um IPv6 acessível a montante

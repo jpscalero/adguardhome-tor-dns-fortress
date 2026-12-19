@@ -4,7 +4,7 @@
 
 ## Il problema
 
-Quando si installa un server DNS locale come **AdGuard Home**, **Pi-hole** o **Unbound** in Windows 11 o Windows 10, è molto frequente che il server non riesca ad ascoltare su `0.0.0.0:53` o `127.0.0.1:53` in UDP, oppure che le richieste vengano scartate senza avviso, producendo errori nel browser come:
+Quando si installa un server DNS locale come **AdGuard Home**,**Pi-hole**o**Unbound** in Windows 11 o Windows 10, è molto frequente che il server non riesca ad ascoltare su `0.0.0.0:53` o `127.0.0.1:53` in UDP, oppure che le richieste vengano scartate senza avviso, producendo errori nel browser come:
 ```text
 DNS_PROBE_POSSIBLE
 DNS_PROBE_FINISHED_BAD_CONFIG

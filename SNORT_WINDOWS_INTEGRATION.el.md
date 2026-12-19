@@ -2,7 +2,7 @@
 
 [English](SNORT_WINDOWS_INTEGRATION.en.md) · [Español](SNORT_WINDOWS_INTEGRATION.md) · [Français](SNORT_WINDOWS_INTEGRATION.fr.md) · [Deutsch](SNORT_WINDOWS_INTEGRATION.de.md) · [Português](SNORT_WINDOWS_INTEGRATION.pt.md) · [Italiano](SNORT_WINDOWS_INTEGRATION.it.md) · [Polski](SNORT_WINDOWS_INTEGRATION.pl.md) · [Русский](SNORT_WINDOWS_INTEGRATION.ru.md) · [中文](SNORT_WINDOWS_INTEGRATION.zh.md) · [العربية](SNORT_WINDOWS_INTEGRATION.ar.md) · [Ελληνικά](SNORT_WINDOWS_INTEGRATION.el.md) · [Svenska](SNORT_WINDOWS_INTEGRATION.sv.md)
 
-> Κατάσταση **:** Ελεγχόμενη και λειτουργική ενσωμάτωση σε παθητική λειτουργία IDS στα Windows 11 Pro χωρίς να παρεμβαίνει με AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`) και GoodbyeDPI (`WinDivert64.sys`).
+> **Κατάσταση:** Ελεγχόμενη και λειτουργική ενσωμάτωση σε παθητική λειτουργία IDS στα Windows 11 Pro χωρίς να παρεμβαίνει με AdGuard Home (`127.0.0.1:53` / `::1:53`), Tor SOCKS5 (`127.0.0.1:9050`) και GoodbyeDPI (`WinDivert64.sys`).
 
 > Αποθετήριο **και Επανέκδοση αφιερωμένη στο Snort:** [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress) (κυκλοφόρηση `v1.0.0`, `snort-fortress-v1.0.0.zip` πακέτο). Ο εγκαταστάτης `INSTALAR_SNORT.cmd` λειτουργεί με δύο τρόπους που είναι αυτόματα ανιχνεύσιμοι:
 >
@@ -17,7 +17,7 @@
 
 | Συστατικό | Έκδοση / Έλεγχος κατασκευής | Διαδρομή / Υπηρεσία |
 | :--- | :--- | :--- |
-| Λειτουργικό σύστημα **** | Microsoft Windows 11 Pro `10.0.26300` (64-bit) | Υποδοχή παραθύρων |
+| Λειτουργικό σύστημα  | Microsoft Windows 11 Pro `10.0.26300` (64-bit) | Υποδοχή παραθύρων |
 | **Σνορτ ιντς** | `2.9.20-WIN64 GRE (Build 82)` (`PCRE 8.10`, `ZLIB 1.2.11`) | `C:\Snort\bin\snort.exe` |
 | **Npcap** | `1.89` (`npcap.sys 1.89`, `wpcap.dll 1.10.7`) | `C:\Windows\System32\Npcap\` · `LoopbackSupport=1`, `WinPcapCompatible=0` |
 | **NSSM** | `2.24-101-g897c7ad` (64-bit) | `C:\Snort\tools\nssm.exe` |
@@ -32,10 +32,10 @@
 ### Αρχεία στο χώρο αποθήκευσης
 
 - **Snort εγκαταστάτης και ολοκληρωτής:** `scripts/setup-snort.ps1` (αυτόματη ανίχνευση ενεργού προσαρμογέα LAN, υποδίκτυο, τοπική IP, πύλη NPF και διαδρομή) υποστηρίζει `-DryRun` και `-Undo`).
-- Πρότυπο ρύθμισης **:** `config/snort.conf.template` (δημιουργεί `C:\Snort\etc\snort.conf`).
-- **Τοπικοί κανόνες** `config/local.rules` και `extras/snort/local.rules` (ίδιο σύνολο με **55 κανόνες** σε ASCII, SID `1000001` - `1000112` με `$HOME_NET`, `$LOCAL_IP` και `$GATEWAY_IP` μεταβλητές) περιλαμβάνει `1000072` για `/wpad.dat` και τους 23 νέους κανόνες της 2.2.7).
+- **Πρότυπο ρύθμισης:** `config/snort.conf.template` (δημιουργεί `C:\Snort\etc\snort.conf`).
+- **Τοπικοί κανόνες**`config/local.rules` και `extras/snort/local.rules` (ίδιο σύνολο με**55 κανόνες** σε ASCII, SID `1000001` - `1000112` με `$HOME_NET`, `$LOCAL_IP` και `$GATEWAY_IP` μεταβλητές) περιλαμβάνει `1000072` για `/wpad.dat` και τους 23 νέους κανόνες της 2.2.7).
 - **Παρατηρητής ώθηση ασφαλή (`ntfy`):** `scripts/snort-notify.ps1` (αναπτύσσεται στο `C:\Snort\snort-notify.ps1`).
-- Περιστροφή καταγραφής **:** `scripts/snort-logrotate.ps1` (αναπτύσσεται στο `C:\Snort\snort-logrotate.ps1`).
+- **Περιστροφή καταγραφής:** `scripts/snort-logrotate.ps1` (αναπτύσσεται στο `C:\Snort\snort-logrotate.ps1`).
 - **Watchdog από το φρούριο:** `scripts/watchdog.ps1` (αναπτύσσεται στο `C:\AdGuardHome\watchdog.ps1`).
 - Έλεγχος **1 κλικ:** `COMPROBAR_SNORT.cmd` + `verify_snort.ps1`.
 - **Διευθυντής Σνορτ:** `GESTOR_SNORT.cmd` + `snort-manager.ps1` (12 επιλογές: κατάσταση, καταχωρίσεις, κανόνες, διαμόρφωση, επαλήθευση, υπηρεσία, εναλλαγή, κοινοποιήσεις, ακεραιότητα, έκθεση, καθήκοντα και βοήθεια).
@@ -44,9 +44,9 @@
 ### Αρχεία στην παραγωγή (`C:\Snort` και `C:\AdGuardHome`)
 
 - **δυαδικό Snort:** `C:\Snort\bin\snort.exe` (Το Winpchap x86 DLS που περιλαμβάνεται στο πακέτο Snort έχουν μεταφερθεί στο `C:\Snort\bin\legacy-x86-winpcap-bak\` για να φορτώσουν το DLS x64 του Npcap).
-- Configure **:** `C:\Snort\etc\snort.conf` (αρχική πλάτη σε `C:\Snort\etc\snort.conf.orig`).
+- **Configure:** `C:\Snort\etc\snort.conf` (αρχική πλάτη σε `C:\Snort\etc\snort.conf.orig`).
 - **Τοπικοί κανόνες:** `C:\Snort\rules\local.rules`.
-- Προεπεξεργαστές **:** `C:\Snort\lib\snort_dynamicengine\sf_engine.dll` και `C:\Snort\lib\snort_dynamicpreprocessor\sf_*.dll`.
+- **Προεπεξεργαστές:** `C:\Snort\lib\snort_dynamicengine\sf_engine.dll` και `C:\Snort\lib\snort_dynamicpreprocessor\sf_*.dll`.
 - **Ημερολόγιο ειδοποιήσεων (πηγή αλήθειας):** `C:\Snort\log\alert.ids`.
 - **Συμπιεσμένο αρχείο περιστροφής:** `C:\Snort\log\archive\alert-*.ids.zip`.
 - **Κρυπτογράφηση DPAPI του ntfy:** `C:\Snort\etc\notify.env` (ACL περιορίζεται σε `SYSTEM`, `Administradores` και `SERVICIO LOCAL` / `S-1-5-19`).
@@ -87,8 +87,8 @@
 
 | Ρόλος | Τυπική διεπαφή | Διαδρομή NPF | Χρήση |
 | :---: | :--- | :--- | :--- |
-| **Κύριο** | Ενεργός φυσικός προσαρμοστής (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **Υπηρεσία `SnortIDS`**: `<SUBRED_LAN>` υποδίκτυο, εξωτερική ανάθεση κυκλοφορίας, DNS / DoT διαρροές, ανακάλυψη LAN |
-| **Προαιρετικό** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **Υπό ζήτηση**: `127.0.0.1` κυκλοφορία (AdGuard `127.0.0.1:53`, Tor `9050`, τοπικές δοκιμές κατά `<IP_LOCAL>`) |
+| **Κύριο**| Ενεργός φυσικός προσαρμοστής (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` |**Υπηρεσία `SnortIDS`**: `<SUBRED_LAN>` υποδίκτυο, εξωτερική ανάθεση κυκλοφορίας, DNS / DoT διαρροές, ανακάλυψη LAN |
+| **Προαιρετικό**| `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` |**Υπό ζήτηση**: `127.0.0.1` κυκλοφορία (AdGuard `127.0.0.1:53`, Tor `9050`, τοπικές δοκιμές κατά `<IP_LOCAL>`) |
 
 ### Τεκμηριωμένες τεχνικές σημειώσεις και περιορισμοί
 
@@ -102,7 +102,7 @@
    Pop-Location
    ```
 
-4. **Λειτουργία Promiscuo στο WiFi (802.11 Managed Mode):** με Npcap για Wi-Fi (`Dot11Support=0`), Snort αλιεύει πραγματική κυκλοφορία από τρίτους στο **multicast / Roadcast / ακρωτήριο 2** του LAN (ελεγγμένο με μοντέλα) mDNS IPv4 / IPv6 από άλλο τοπικό εξοπλισμό δικτύου σε `224.0.0.251:5353` / `ff02::fb:5353`). Στο Wi-Fi σε λειτουργία υποδομής χωρίς το *Mode Monitor* ή το καλώδιο Ethernet, το firmware 802.11 απορρίπτει το unicast που προορίζεται αποκλειστικά για άλλα LAN MACs.
+4. **Λειτουργία Promiscuo στο WiFi (802.11 Managed Mode):**με Npcap για Wi-Fi (`Dot11Support=0`), Snort αλιεύει πραγματική κυκλοφορία από τρίτους στο**multicast / Roadcast / ακρωτήριο 2** του LAN (ελεγγμένο με μοντέλα) mDNS IPv4 / IPv6 από άλλο τοπικό εξοπλισμό δικτύου σε `224.0.0.251:5353` / `ff02::fb:5353`). Στο Wi-Fi σε λειτουργία υποδομής χωρίς το *Mode Monitor* ή το καλώδιο Ethernet, το firmware 802.11 απορρίπτει το unicast που προορίζεται αποκλειστικά για άλλα LAN MACs.
 5. **Αλληλεπίδραση με Windows Firewall (WFP) και AdGuard Home:**
    - Οι κανόνες `AdGuard_Block_Outbound_DNS_UDP/TCP` μπλοκάρουν τις εξερχόμενες διαβουλεύσεις WFP DNS πριν φτάσουν στον οδηγό Npcap LWF. Ο Σνορτ λειτουργεί ως δεύτερος ανιχνευτής αν το τείχος προστασίας απενεργοποιήθηκε ή διαφύγει.
    - AdGuard Home μπλοκ καθιερώνονται τομείς με την επιστροφή `0.0.0.0` σε DNS (`127.0.0.1:53`)· Εάν ένας πελάτης δοκιμάσει απευθείας το IP HTTP / HTTPS με την παρακολούθηση `Host` ή SNI, ο Σνορτ το ανιχνεύει ακόμα και με ενεργό `GoodbyeDPI`.
@@ -146,11 +146,11 @@
 | 3στ | Τοπική ανακάλυψη και WPAD | **ΔΙΑΒΑΣΗ** |  `SID 1000060` (mDNS ευθύνης), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD UDP), `SID 1000071` (WPAD `Host: wpad` μέσα `http_header`) και `SID 1000072` (WPAD `/wpad.dat` μέσα `http_uri`) `alert.ids`  |
 | 4 | Διακριτικός τρόπος / κίνηση εκτός LAN | **PASS (όριο 802.11)** | Multicast pits mDNS IPv4 / IPv6 από παθητικά αλιεύονται τρίτα μέρη Unicast 802.11 μεταξύ τρίτων που περιορίζονται από autoFi firmware χωρίς λειτουργία παρακολούθησης |
 | 5 | `C:\Snort\log\alert.ids` και περιστροφή | **ΔΙΑΒΑΣΗ** | `alert.ids` ενεργοποιήθηκε και αυξάνεται κατά τη διάρκεια της δοκιμής `snort-logrotate.ps1` (`ExitCode: 0`) και επαληθεύτηκε `C:\Snort\log\archive\alert-*.ids.zip` συμπιεσμένο αρχείο |
-| 6 | Υπηρεσία Windows επίμονη και Watchdog | **ΔΙΑΒΑΣΗ** | `SnortIDS` (`Automatic`, `Running`) μετά την `Stop-Service SnortIDS -Force`, η `watchdog.ps1` την επανέκτησε στα **4 s** και κατέγραψε `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (αρχεία `49`) |
+| 6 | Υπηρεσία Windows επίμονη και Watchdog | **ΔΙΑΒΑΣΗ**| `SnortIDS` (`Automatic`, `Running`) μετά την `Stop-Service SnortIDS -Force`, η `watchdog.ps1` την επανέκτησε στα**4 s** και κατέγραψε `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (αρχεία `49`) |
 | 7 | Ασφαλείς ειδοποιήσεις ώθησης (`ntfy`) | **ΔΙΑΒΑΣΗ** | Χειροκίνητη δοκιμή (`snort-notify.ps1 -Test`) και πραγματικές προειδοποιήσεις που παραδίδονται χρησιμοποιώντας `tor-socks5` (με απευθείας υποστήριξη HTTPS) Farms που περιορίζονται σε 6 αποστολές / `15 s` και `20 s` / `60 s` από SID? Διαχωρισμένες εσωτερικές εικόνες (`LAN(.xxx)`, `LAN-IPv6`) |
-| 8 | Συνύπαρξη με το Φρούριο και τη Λήθη | **ΔΙΑΒΑΣΗ** | `test_fortress.ps1` **28 / 28 OK** και `verify_snort.ps1` **28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS τοπική `40 ms` (χωρίς cache) / `1 ms` (cache) Tor `223 ms` έξοδος |
+| 8 | Συνύπαρξη με το Φρούριο και τη Λήθη | **ΔΙΑΒΑΣΗ**| `test_fortress.ps1`**28 / 28 OK**και `verify_snort.ps1`**28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS τοπική `40 ms` (χωρίς cache) / `1 ms` (cache) Tor `223 ms` έξοδος |
 
-> Σημείωση επανάληψης **:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`) περιορίζει κάθε SID κατά την προέλευση από 60 έως 300 g. Αν το `verify_snort.ps1` εκτελείται ξανά μέσα σε αυτό το παράθυρο, κάποια SID δεν είναι καταχωρημένα και ο έλεγχος εμφανίζει AVSO. Περιμένετε 5 λεπτά ή επαναφέρετε `SnortIDS` για ένα σαφές πέρασμα.
+> **Σημείωση επανάληψης:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`) περιορίζει κάθε SID κατά την προέλευση από 60 έως 300 g. Αν το `verify_snort.ps1` εκτελείται ξανά μέσα σε αυτό το παράθυρο, κάποια SID δεν είναι καταχωρημένα και ο έλεγχος εμφανίζει AVSO. Περιμένετε 5 λεπτά ή επαναφέρετε `SnortIDS` για ένα σαφές πέρασμα.
 
 ---
 

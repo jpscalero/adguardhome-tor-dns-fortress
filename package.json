@@ -20,7 +20,8 @@
     "validate:config": "python tools/validate_fortress_config.py",
     "check:links": "python tools/check-links.py",
     "check:version": "python tools/check-version.py",
-    "check:i18n": "python tools/check-i18n.py"
+    "check:i18n": "python tools/check-i18n.py",
+    "check:md": "python tools/check-md-quality.py"
   },
   "repository": {
     "type": "git",

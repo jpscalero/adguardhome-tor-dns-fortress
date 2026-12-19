@@ -2,7 +2,7 @@
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
-> **vägledande princip:** Ingen version publiceras per dag eller av kosmetika Varje milstolpe framsteg endast som **alla** dess utgångskriterier har automatiserat CI och faktiska Suite (`scripts/test_fortress.ps1`) kontroll, utan att offra stabilitet eller lova falska garantier på [docs/LIMITS.md](LIMITS.sv.md).
+> **vägledande princip:**Ingen version publiceras per dag eller av kosmetika Varje milstolpe framsteg endast som**alla** dess utgångskriterier har automatiserat CI och faktiska Suite (`scripts/test_fortress.ps1`) kontroll, utan att offra stabilitet eller lova falska garantier på [docs/LIMITS.md](LIMITS.sv.md).
 
 ## Nuvarande status (`2.2.4` produktionsbas)
 
@@ -12,7 +12,7 @@ Den nuvarande kärnan löser för närvarande DNS-planet med verifierade garanti
 -  **Harden övervakning och hemligheter**: `CookieAuthentication 1` krävs vid Tor (`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`), kryptering DPAPI `LocalMachine` in i `config/.env` (`protect-env-secrets.ps1`), anti-bypass blockad DoT `853/TCP` DoQ `853/UDP`, mDNS `5353` och IPS DoH in i `443` Chrome / Edge / Brave / Firefox utan DoH eller direkt WebRTC, pitchers utan osäker uppblick `PATH` och härdade Docker behållare (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **A och en privat skylt**: samråd med Gemini tunelized av Tor SOCKS5 (`AI_USE_TOR=1`, Fail-closed), HMAC (`data/checked_domains.json`), tillfällig karantän med TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), extern lista healer (`audit-filter-lists.ps1`) och lure generator med CSPRNG (`crypto.randomInt`) och triangulär distribution.
 - **IDS från värd och friktionsfri** display: Snort 2.9.x Win64 i passivt läge (`2.2.3`, 27 regler, `SnortIDS` service, `ntfy` varningar via Tor, rotation och omvandling) och installation med ett enda dubbelklick (`2.2.4`, `INSTALAR-TODO.cmd`, officiella nedladdningar och API AdGuard assistans).
-- **Supply Chain verifierad**: All GitHub Actions etablerad av oföränderliga SHA, SLSA Provenance kryptografiska atstation Reforms, **CodeQL** JS, AST detektering av `[switch]` kollisioner, sjöjungfru validator och **Suite 28** kontroller.
+- **Supply Chain verifierad**: All GitHub Actions etablerad av oföränderliga SHA, SLSA Provenance kryptografiska atstation Reforms,**CodeQL**JS, AST detektering av `[switch]` kollisioner, sjöjungfru validator och**Suite 28** kontroller.
 
 ---
 
@@ -20,12 +20,12 @@ Den nuvarande kärnan löser för närvarande DNS-planet med verifierade garanti
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Actual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>Observabilidad Loopback"]
-    V23 --> V24["v2.4.0<br/>SBOM + Reproducible +<br/>Sandbox CI + Fuzzing"]
-    V24 --> V30["v3.0.0<br/>Paridad Linux systemd +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>Sharding Multi-DoH +<br/>ODoH + Post-Cuántico"]
-    V35 --> V40["v4.0.0<br/>WFP Kernel Killswitch +<br/>Hora Tor + Anti-Forense"]
-    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>Pasarela Hyper-V Whonix"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Aktuell)"] --> V23["v2.3.0<br/>Windows-endpoint +<br/>loopback-observabilitet"]
+    V23 --> V24["v2.4.0<br/>SBOM + reproducerbara byggen +<br/>CI-sandlåda + fuzzing"]
+    V24 --> V30["v3.0.0<br/>Linux systemd-paritet +<br/>AllSigned + HMAC"]
+    V30 --> V35["v3.5.0<br/>Multi-DoH-sharding +<br/>ODoH + postkvantum"]
+    V35 --> V40["v4.0.0<br/>WFP-kärn-killswitch +<br/>Tor-tid + anti-forensik"]
+    V40 --> V50["v5.0.0<br/>Rust Arti + Vanguards +<br/>Hyper-V Whonix-gateway"]
 ```
 
 ---
@@ -39,7 +39,7 @@ flowchart LR
 | **3.0.0** | Linux / Ruster Parity och Minsta privilegier | `systemd`, VLAN / OpenWrt Units, `NT SERVICE`, `AllSigned` konton, HMAC manifold |
 | **3.5.0** | Redistributed DNS och post-quantum kryptografi | Multioperativ skärning, ODOH RFC 9230, SPKI pinning, `X25519MLKEM768` |
 | **4.0.0** | Killswitch från Kernel (WFP) och komplett anti-forensic värd | `default-deny` skär i kärna, timme av Tor / NTS, utan `hiberfil.sys` / NCSI, MAC randomiserade |
-| **5.0.0** | Maximal autonoma fackförband fästning | **Arti** (Rust) + `vanguards` motor, isolerad Hyper-V bärare typ Whonix, RAM-bara, eBPF Linux, En 100% lokal |
+| **5.0.0**| Maximal autonoma fackförband fästning |**Arti** (Rust) + `vanguards` motor, isolerad Hyper-V bärare typ Whonix, RAM-bara, eBPF Linux, En 100% lokal |
 
 ---
 
@@ -57,7 +57,7 @@ Stäng de inhemska läckorna som Windows själv ger om DNS och ger lokal synligh
   - Local Static Panel HTML + JSON och Prometheus Meter Exporter Optional Loopback (`METRICS_PORT` på `127.0.0.1`, aldrig utsatt för LAN).
 - [ ] **Suite Pester + övervakning av**-kraft: Automatiska tester av `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor` / `privacy`), `-DryRun` och dubbla körning av `install_fortress.ps1` utan dubblering av uppgifter och regler.
 
-**Utgångskriterier (2.3.0):** SMHNR och proxy / värdar övervakas på `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` testade med automatisk faktisk stängning, Panel / Prometheus verifierade endast på `127.0.0.1` och pester Suite Green i CI (`windows-latest`).
+**Utgångskriterier (2.3.0):**SMHNR och proxy / värdar övervakas på `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` testade med automatisk faktisk stängning, Panel / Prometheus verifierade endast på `127.0.0.1` och pester Suite Green i CI (`windows-latest`).
 
 ---
 
@@ -65,7 +65,7 @@ Stäng de inhemska läckorna som Windows själv ger om DNS och ger lokal synligh
 
 Utöka förtroendet för ursprung från externa binärer till reproduktion och kontinuerlig negativ testning.
 
-- [ ] **Unified kryptografisk binär (`scripts/bootstrap-binaries.ps1`)** nedladdning och kontroll: en officiell **GPG-teckenkontroll på Tor Project** (Tor Expert Bundle), `SHASUMS256.txt.sig` officiell **Node.js** och undertecknade manifold hashes / signaturer för AdGuard Home, Unbound och GoodbyeDPI (en abort i felslutet om något tecken misslyckas).
+- [ ] **Unified kryptografisk binär (`scripts/bootstrap-binaries.ps1`)**nedladdning och kontroll: en officiell**GPG-teckenkontroll på Tor Project**(Tor Expert Bundle), `SHASUMS256.txt.sig` officiell**Node.js** och undertecknade manifold hashes / signaturer för AdGuard Home, Unbound och GoodbyeDPI (en abort i felslutet om något tecken misslyckas).
 - [ ] **SBOM CycloneDX + Reducibles**: generera `fortress-vX.Y.Z.sbom.json` på `release.yml`, packa ZIP med order och kanoniska datum (`SOURCE_DATE_EPOCH`) för bit-a-bit `SHA256` övervakning och publicera båda artefakter med SLSA Provenance atstation.
 - [ ] **OpenSSF Scherecard + åtaganden och undertecknade**-taggar: integrera Scherecard i CI med `>= 8.5`-mål, dokument SSH / GPG-signaturflöde som krävs för underhålls- och skyddsregler vid `main`.
 - [ ] **Fuzing av DNS-parsern och pounding RFC 8467**: Automatiserat batteri (`fuzz-dns.js`) genom att släppa tusentals missbildade DNS-paket, cykliska tabletter, gränslängder och korrupta SOCKS5-loopar på `doh-tor-bridge.js`.
@@ -100,7 +100,7 @@ Omformar fästningen till en multi-systemplattform med strikt åtskillnad av pri
 
 Eliminerar den unika observationspunkten från uppströms och skyddar DoH-sessioner från framtida kvantfångst och dechiffer.
 
-- [ ] **dela multideterministisk multi-resolution**: Avgår varje domän konsekvent genom att använda HMAC med salt till en roterande uppsättning resolutionsagenter i oberoende jurisdiktioner (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard och LibreDNS) med hjälp av Tor-kretsar som bryts ner av leverantören så att **inte kommer att ha någon unik**-upplösning för att forma alla dina konsultationer.
+- [ ] **dela multideterministisk multi-resolution**: Avgår varje domän konsekvent genom att använda HMAC med salt till en roterande uppsättning resolutionsagenter i oberoende jurisdiktioner (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard och LibreDNS) med hjälp av Tor-kretsar som bryts ner av leverantören så att**inte kommer att ha någon unik**-upplösning för att forma alla dina konsultationer.
 - [ ] **Stängt DoH (OdoH - RFC 9230) ovanför Tor**: `doh-tor-bridge.js` stöd för end-to-end HpKE-kryptering för att rikta sig genom ett annat OdoH-relä (avslappningen ser utgången Tor-kretsen men konsulterar inte dem) Målet betecknar konsultationen men vet inte ingångsreläet och din krets).
 - [ ] **Pinning SPKI kryptografiska + Post- kvant TLS (`X25519MLKEM768`)** förhandlingar:
   - Fyllning av SPKI SHA-256 (primär + backup) utskrifter av varje DoH / ODOH uppströms för att neutralisera funktionsfel CA och noder.
@@ -150,12 +150,12 @@ Arkitekturproduktion som syftar till att motstå även åtaganden i värdsysteme
 - [ ] **Comprehensive Certification v5.0 (60 + kontroller och oberoende revision)**:
   - Full levande övervakning Suite täcker Hyper-V isolering, WFP politik i kärna, Arti / vangardes, OdoH, SPKI pinning, MAC rotation, anonym tid, disc och HMAC-AllSigned integritet.
 
-**Utgångskriterier (5.0.0):** Reducible Bypass motstånd demonstration från icke-privilegierad användarprocess och från dedikerad webbläsare under Hyper-V + WFP-fack cero-disc minne i amnesisk testade läge; 0 tydliga utlägg och nödvändiga molnberoende Suite **60 / 60** grönt med Windows och Linux.
+**Utgångskriterier (5.0.0):**Reducible Bypass motstånd demonstration från icke-privilegierad användarprocess och från dedikerad webbläsare under Hyper-V + WFP-fack cero-disc minne i amnesisk testade läge; 0 tydliga utlägg och nödvändiga molnberoende Suite**60 / 60** grönt med Windows och Linux.
 
 ---
 
 ## Idéer som utvärderas och avvisas (eller listas efter design)
 
-- **För att blockera QUIC (`443/UDP`) globalt utan åtskillnad av process / IP**: Degradera YouTube, HTTP / 3 och legitima videosamtal. I `2.2.x` Vi blockerar **`443/UDP` bara för att ta del av DoH offentlig information** och `853/UDP` (DOQ) välj övervakning via app anländer till `4.0.0`.
+- **För att blockera QUIC (`443/UDP`) globalt utan åtskillnad av process / IP**: Degradera YouTube, HTTP / 3 och legitima videosamtal. I `2.2.x` Vi blockerar**`443/UDP` bara för att ta del av DoH offentlig information** och `853/UDP` (DOQ) välj övervakning via app anländer till `4.0.0`.
 - **Dubbel kommersiell VPN till Tor utan**-fack: lägger till latens och central självförtroende yta utan att förbättra anonymiteten till 3-leapt Tor-krets.
 - **Handle DLL skyddad från system (`ServiceDll` / `ipnathlp.dll.disabled`)**: Det bryter mot [SECURITY.md](../SECURITY.sv.md)s principer och leder till brott efter Windows Update. `53`-portarbitrationen utförs uteslutande genom inhemsk konfiguration (`IcsDnsEnabled = 0`) eller WFP / Hyper-V-kompartmentalisering.

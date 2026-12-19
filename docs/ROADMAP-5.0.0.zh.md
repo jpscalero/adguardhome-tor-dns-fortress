@@ -11,8 +11,8 @@
 -  **装甲DNS(`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1小时内存, `statistics` 24(h) 连接桥梁 `doh-tor-bridge.js` (`User-Agent` 退休 *EDNS0 铺设* RFC 8467 at 128 B, RFC 1929 旋转 `IsolateSOCKSAuth`,初级四极管+云层备份)或 a **Unbound 退休** (`127.0.0.1:5335`,反否认 `private-address:`, `deny-any: yes` 自动防火墙和 Linux 支持 `--unbound-uid`).
 -  **Harden监测和秘密**: `CookieAuthentication 1` 在托尔要求(`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`),加密 DPAPI `LocalMachine` 输入 `config/.env` (`protect-env-secrets.ps1`),反通道封锁. DoT `853/TCP` 编辑 `853/UDP`, mDNS `5353` 和 IPS 软件 DoH 输入 `443`, Chrome / 边缘 / 勇敢 / Firefox 无 DoH 或直接WebRTC,投手 不不安全的抬头看 `PATH` 和加硬的容器(`USER tor`, `cap_drop: ALL`, `read_only`).
 - **A和一个私人标志**: 由Tor SOCKS5(`AI_USE_TOR=1`, Fault-closed),HMAC(`data/checked_domains.json`),TTL(`data/ai_quarantine.json`,`--list-blocked`,`--unblock`),外部列表治疗器(`audit-filter-lists.ps1`)和诱导生成器与CSPRNG(`crypto.randomInt`)和三角分布进行暂时隔离.
-- **来自宿主和无摩擦的IDS** 显示: 2.9.x 鼻涕虫 Win64 被动模式(N)`2.2.3`27条规则 `SnortIDS` 服务, `ntfy` 通过 Tor 、 旋转和重置提醒) 和安装, 单双点击()`2.2.4`, `INSTALAR-TODO.cmd`,官方下载和API AdGuard协助).
-- **核实供应链**数字: 全部 GitHub Actions 由不可改变的SHA、SLSA在站台改造时的验证密码所建立, **CodeQL** 联合来文,AST发现 `[switch]` 碰撞、美人鱼验证器和 **28号套房** 检查。
+- **来自宿主和无摩擦的IDS** 显示: 2.9.x 鼻涕虫 Win64 被动模式(N)`2.2.3`27条规则 `SnortIDS` 服务, `ntfy` 通过 Tor 、 旋转和重置提醒) 和安装, 单双点击`2.2.4`, `INSTALAR-TODO.cmd`,官方下载和API AdGuard协助).
+- **核实供应链**数字: 全部 GitHub Actions 由不可改变的SHA、SLSA在站台改造时的验证密码所建立,**CodeQL**联合来文,AST发现 `[switch]` 碰撞、美人鱼验证器和**28号套房** 检查。
 
 ---
 
@@ -20,12 +20,12 @@
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Actual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>Observabilidad Loopback"]
-    V23 --> V24["v2.4.0<br/>SBOM + Reproducible +<br/>Sandbox CI + Fuzzing"]
-    V24 --> V30["v3.0.0<br/>Paridad Linux systemd +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>Sharding Multi-DoH +<br/>ODoH + Post-Cuántico"]
-    V35 --> V40["v4.0.0<br/>WFP Kernel Killswitch +<br/>Hora Tor + Anti-Forense"]
-    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>Pasarela Hyper-V Whonix"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>（当前）"] --> V23["v2.3.0<br/>Windows 端点 +<br/>回环可观测性"]
+    V23 --> V24["v2.4.0<br/>SBOM + 可复现构建 +<br/>CI 沙箱 + 模糊测试"]
+    V24 --> V30["v3.0.0<br/>Linux systemd 对等 +<br/>AllSigned + HMAC"]
+    V30 --> V35["v3.5.0<br/>多 DoH 分片 +<br/>ODoH + 后量子"]
+    V35 --> V40["v4.0.0<br/>WFP 内核终止开关 +<br/>Tor 时间 + 反取证"]
+    V40 --> V50["v5.0.0<br/>Rust Arti + Vanguards +<br/>Hyper-V Whonix 网关"]
 ```
 
 ---
@@ -39,7 +39,7 @@ flowchart LR
 | **3.0.0** | Linux / Ruster 均等和最低特权 | `systemd`, VLAN / OpenWrt 单元, `NT SERVICE`, `AllSigned` 账户, HMAC 倍数 |
 | **3.5.0** | 重新分配 DNS 和 量子后加密 | 多功能断裂、ODOH RFC 9230、SPKI Pinning、 `X25519MLKEM768`  |
 | **4.0.0** | 来自内核(WFP)的杀手和完整的反法医学宿主 | `default-deny`切成内核,小时由Tor / NTS,没有`hiberfil.sys` / NCSI,MAC随机化 |
-| **5.0.0** | 最大自动隔间堡垒 | **Arti**(Rust) + `vanguards` 电动机,隔热超V载体型 Whonix, 仅RAM, eBPF Linux, A 100%本地 |
+| **5.0.0**| 最大自动隔间堡垒 |**Arti**(Rust) + `vanguards` 电动机,隔热超V载体型 Whonix, 仅RAM, eBPF Linux, A 100%本地 |
 
 ---
 
@@ -54,10 +54,10 @@ flowchart LR
 - [ ] **临时原因模式(`scripts/captive-portal.ps1 -Minutes 5`)**: 安全暂停,可认证为酒店、机场或列车网络,并按规定时间自动恢复(不可能忘记开放的要塞)和关闭时清除插座/缓存。
 - [ ] **无遥测循环监测(`127.0.0.1`独家)**:
   - `scripts/fortress-status.ps1`(`npm run status`): (中文(简体)). 即时摘要 `53` / `5336` / `9050` 秘密状态 DPAPI 配置规则 AI Sentinel最后状态和过滤审计.
-  - 本地静态面板 HTML + JSON 和 Prometheus Meter Exporter 可选循环()`METRICS_PORT` 时间 `127.0.0.1`从不接触局域网。
+  - 本地静态面板 HTML + JSON 和 Prometheus Meter Exporter 可选循环`METRICS_PORT` 时间 `127.0.0.1`从不接触局域网。
 - [ ] **Pester套房+监测** 电源: 自动测试 `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor` / `privacy`), `-DryRun` 和双轨运行 `install_fortress.ps1` 不重复任务和规则。
 
-**输出标准(2.3.0):** SMHNR和`test_fortress.ps1`(**32 / 32**)监测的代理主机/主机,`captive-portal.ps1`通过自动实际关闭测试,小组/Prometheus只在`127.0.0.1`核实,Premer Suite Green在CI(`windows-latest`).
+**输出标准(2.3.0):**SMHNR和`test_fortress.ps1`(**32 / 32**)监测的代理主机/主机,`captive-portal.ps1`通过自动实际关闭测试,小组/Prometheus只在`127.0.0.1`核实,Premer Suite Green在CI(`windows-latest`).
 
 ---
 
@@ -100,7 +100,7 @@ flowchart LR
 
 从上游消除独特的观测点,保护DoH会话免受未来量子捕捉和破解的影响.
 
-- [ ] **共享多决定论多解析**数字: 通过使用按供应商细分的Tor电路,将每个域一致地重新使用含盐的HMAC到独立管辖区(Quad9、Mullvad、DNS.SB、Wikimedia、AdGuard和LibreDNS)的旋转解析剂组中,以便 **将没有唯一的** 解析以构建您的所有协商。
+- [ ] **共享多决定论多解析**数字: 通过使用按供应商细分的Tor电路,将每个域一致地重新使用含盐的HMAC到独立管辖区(Quad9、Mullvad、DNS.SB、Wikimedia、AdGuard和LibreDNS)的旋转解析剂组中,以便**将没有唯一的** 解析以构建您的所有协商。
 - [ ] **关闭的DoH(OdoH - RFC 9230)以上Tor**: `doh-tor-bridge.js`支持端到端的HpKE加密通过不同OdoH中继器的目标(放轻松看到输出的Tor电路但不咨询它们) 目标表示咨询,但不知道入口中继器和您的电路.
 - [ ] **Pinning SPKI 密码学 + 量子后 TLS(`X25519MLKEM768`)** 谈判:
   - 填充每张的SPKI SHA-256(主+备份)指纹 DoH / ODOH 上游以中和故障的 CA 和节点.
@@ -150,7 +150,7 @@ flowchart LR
 - [ ] **全面认证v 5.0(60+检查和独立审计)**:
   - 全面现场监测套件,涵盖超V隔离、粮食署内核政策、Arti / vangardes、OdoH、SPKI pinning、MAC旋转、匿名时间、光盘和HMAC-全签名完整性。
 
-**产出标准(5.0.0):** 从非特权用户流程和Hyper-V + WFP隔间cero-disc内存下专用浏览器中以失忆测试模式进行的可减少旁路阻力演示; 0 明确支出和所需的云依赖套房 **60 / 60** 绿色与Windows和Linux。
+**产出标准(5.0.0):**从非特权用户流程和Hyper-V + WFP隔间cero-disc内存下专用浏览器中以失忆测试模式进行的可减少旁路阻力演示; 0 明确支出和所需的云依赖套房**60 / 60** 绿色与Windows和Linux。
 
 ---
 

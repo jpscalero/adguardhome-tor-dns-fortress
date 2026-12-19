@@ -96,7 +96,7 @@ Legend: ✅ applied or checked; — skipped.
 | **DNS/Tor core** | ✅ | ✅ | ✅ | ✅ | AdGuard Home, Tor SOCKS5, DoH, `.onion` DNSPort, filters, cache, anti-leak firewall, failsafe, watchdog, browser DoH and `.env` ACL. |
 | **Firewall logging** | — | ✅ | ✅ | ✅ | Enables blocked-packet logging on the Domain/Private/Public profiles. |
 | **DNS Client logging** | — | ✅ | ✅ | ✅ | Enables the `Microsoft-Windows-DNS-Client/Operational` channel for diagnostics. |
-| **Defender in audit** | — | ✅ | ✅ | ✅ | ASR, Network Protection and Controlled Folder Access in **audit** mode, without blocking applications. |
+| **Defender in audit**| — | ✅ | ✅ | ✅ | ASR, Network Protection and Controlled Folder Access in**audit** mode, without blocking applications. |
 | **App Control/WDAC** | — | ✅ | ✅ | ✅ | Checks for active `.cip` policies; does not modify them. |
 | **BitLocker** | — | ✅ | ✅ | ✅ | Checks the encryption state; does not enable BitLocker or generate keys. |
 | **Hyper-V / Sandbox** | — | ✅ | ✅ | ✅ | Checks whether the features are available; does not install them. |
@@ -281,7 +281,7 @@ fortress.
    ```
    On normal dual-stack networks IPv4 works and the firewall rules block direct
    IPv6 DNS so there is no leak.
-4. **Router handing out its own DNS**: the installer changes the DNS **of this
+4. **Router handing out its own DNS**: the installer changes the DNS**of this
    PC**, not of the router. Other LAN devices will keep using the router's DNS. To
    protect the whole LAN, the router must point to AdGuard Home; that is outside
    this repository.

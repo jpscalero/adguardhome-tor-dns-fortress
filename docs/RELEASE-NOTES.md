@@ -16,12 +16,12 @@ Base `2.2.2` más los parches **`2.2.3`** (Snort IDS), **`2.2.4`** (instalación
 - **`lint:ps`**: excluye `.git`, `node_modules` y `dist`; CI alinea parseo, BOM y PSSA con el mismo filtro.
 - **`test_fortress.ps1`**: pausa final en ejecuciones interactivas y parámetro `-Pause`.
 - **i18n real**: `check-i18n.py` bloquea resúmenes y exige paridad de secciones, longitud y versión; 12 familias traducidas íntegramente en 12 idiomas y Wiki completa en 12 idiomas.
-- **Operación**: hashes SHA-256 100 % idénticos entre repo y `C:\Snort` (EOL CRLF fijado en `.gitattributes`); `VER_SNORT.exe` retirado de `C:\Snort` y documentado; `AdGuardHome.exe` v1.0.2 firmado documentado frente al pin v1.0.0; manifiesto regenerado.
+- **Operación**: hashes SHA-256 100 % idénticos entre repo y `C:\Snort` (EOL CRLF fijado en `.gitattributes`); `VER_SNORT.exe` retirado de `C:\Snort` y documentado; `AdGuardHome.exe` v1.0.2 firmado y pin del instalador/Docker alineado a v1.0.2; manifiesto regenerado.
 
 ## 2.2.9 — auditoría completa: privacidad fail-closed, instalador verificado y 12 idiomas
 
 - **Snort notify fail-closed**: con Tor activo no hay fallback silencioso a `https-direct`; solo con `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. Reintento con `--max-time 8`, credencial SOCKS rotativa, cooldown de 60 s y `[WARN]` siempre trazado.
-- **Instalador verificado**: SHA-256 fijado para AdGuard Home v1.0.0, Tor 16.0.4 y GoodbyeDPI 0.2.2; Authenticode obligatorio del firmante de `AdGuardHome.exe`; fallo fatal con código 1.
+- **Instalador verificado**: SHA-256 fijado para AdGuard Home v1.0.2, Tor 16.0.4 y GoodbyeDPI 0.2.2; Authenticode obligatorio del firmante de `AdGuardHome.exe`; fallo fatal con código 1.
 - **Secretos fuera de la CLI**: contraseñas por fichero efímero con ACL exclusiva y destruido en `finally`; ACL restrictiva inmediata en `PANEL-CREDENCIALES.txt` y `.env`.
 - **Failsafe tolerante**: sonda UDP DNS real con 6,5 s de timeout, reintentos y verificación de servicio/SOCKS antes de abrir reglas anti-fuga.
 - **Snort unificado**: 55 reglas afinadas, rotación de logs NSSM y `snort-notify.log`, mutex watchdog/`Snort_Health`, `verify_snort.ps1` y `snort-manager.ps1` alineados con `snort-fortress` v1.1.0.

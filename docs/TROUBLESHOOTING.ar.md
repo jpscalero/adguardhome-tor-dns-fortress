@@ -2,6 +2,8 @@
 
 [English](TROUBLESHOOTING.en.md) · [Español](TROUBLESHOOTING.md) · [Français](TROUBLESHOOTING.fr.md) · [Deutsch](TROUBLESHOOTING.de.md) · [Português](TROUBLESHOOTING.pt.md) · [Italiano](TROUBLESHOOTING.it.md) · [Polski](TROUBLESHOOTING.pl.md) · [Русский](TROUBLESHOOTING.ru.md) · [中文](TROUBLESHOOTING.zh.md) · [العربية](TROUBLESHOOTING.ar.md) · [Ελληνικά](TROUBLESHOOTING.el.md) · [Svenska](TROUBLESHOOTING.sv.md)
 
+> يغطي هذا الدليل الإصدار 2.0.0 (والإصدارات اللاحقة).
+
 ## بدون شبكة إنترنت بعد تركيبها
 
 1. تحقق من رد (أدغارد)
@@ -252,8 +254,8 @@ Get-Content C:\AdGuardHome\data\upstream-rotation.state.json
 
 يعمل الشخير في IDS سلبية **لا** صفائح على الشبكة إذا عرض المصفح `ERR_ADDRESS_INVALID`, AdGuard Home الاستجابة `0.0.0.0` لأن الخدمة تظهر في `filtering.blocked_services.ids` أو `C:\AdGuardHome\AdGuardHome.yaml` تحجب القاعدة
 
-1. تحقق من القواعد التي تمنعهم من الدخول إلى الشبكة`http://127.0.0.1:3000` - > *المصورون* أو ** محضر المشاورات.
-2. سحب الخدمة المقابلة من ** الخدمات المغلقة والتطهير من الوحوش`Clear-DnsClientCache`واعادة تحميل `Ctrl+F5`.
+1. تحقق من القواعد التي تمنعهم من الدخول إلى الشبكة`http://127.0.0.1:3000` - > *المصورون* أو  محضر المشاورات.
+2. سحب الخدمة المقابلة من  الخدمات المغلقة والتطهير من الوحوش`Clear-DnsClientCache`واعادة تحميل `Ctrl+F5`.
 
 ## `snort.exe -V` or `SnortIDS` fails with DLs x86 or `Npcap`
 
@@ -269,11 +271,11 @@ The official Snort 2.9.20 Win64 Installer includes 32-bit Winpchap DLs (Ls)`wpca
 
 ```mermaid
 flowchart TD
-    Red["🏫 Red Universitaria / VPN"] --> Gate{"¿Portal cautivo o bloqueo Tor/53?"}
-    Gate -->|"Portal cautivo / Sin internet previo"| Fail1["⚠️ Failsafe ve 127.0.0.1:53 TCP vivo<br/>No pasa a EMERGENCIA; Firewall bloquea :53 DHCP"]
-    Gate -->|"Firewall NGFW bloquea Tor o UDP :53"| Fail2["⚠️ Tor 9050 o Unbound 5335 bloqueados<br/>Puente 5336 devuelve SERVFAIL"]
-    Gate -->|"VPN Split-DNS o Kill-Switch activa"| Fail3["⚠️ failsafe/analyzer fuerzan 127.0.0.1 en NIC VPN<br/>Bloqueo :53/NRPT rompe intranet o Kill-Switch"]
-    Gate -->|"Filtro HaGeZi + GoodbyeDPI MTU"| Fail4["⚠️ filter_52 bloquea host VPN o WinDivert<br/>fragmenta paquetes con MTU bajo"]
+    Red["🏫 شبكة جامعية / VPN"] --> Gate{"بوابة التقاط أم حظر Tor/53؟"}
+    Gate -->|"بوابة التقاط / لا إنترنت مسبق"| Fail1["⚠️ يرى failsafe أن 127.0.0.1:53 TCP حي<br/>لا ينتقل إلى EMERGENCY؛ الجدار الناري يحظر :53 DHCP"]
+    Gate -->|"جدار NGFW يحظر Tor أو UDP :53"| Fail2["⚠️ Tor 9050 أو Unbound 5335 محظور<br/>الجسر 5336 يعيد SERVFAIL"]
+    Gate -->|"VPN بتقسيم DNS أو مفتاح إيقاف نشط"| Fail3["⚠️ failsafe/analyzer يفرضان 127.0.0.1 على بطاقة VPN<br/>حظر :53/NRPT يقطع الشبكة الداخلية أو مفتاح الإيقاف"]
+    Gate -->|"مرشح HaGeZi + MTU الخاص بـ GoodbyeDPI"| Fail4["⚠️ filter_52 يحظر مضيف VPN أو WinDivert يجزئ الحزم عند MTU منخفض"]
 ```
 
 ### السيناريو 1: مقطع على الإنترنت في الجامعة/المركز باستخدام فقط حصنة DNS
@@ -287,7 +289,7 @@ flowchart TD
 2. **University firewalls that block direct nodes or public** Tor DoH:
    - العديد من المعسكرات تستخدم الجدران النارية التي تحجب موانئ (تور) أو بصماتها`9001`, `9030`"أدلة تور" DoH صور عامة
    - النوافذ تشير إلى محدودية الوصول أو *بدون* الوصول إلى الإنترنت `127.0.0.1:53` يستمع إلى المشاورات غير المأجورة تنتهي (`upstream_timeout: 5s` في الساعة `AdGuardHome.yaml` تنتهي حتى قبل `12s` من `doh-tor-bridge.js` جسر).
-   - الحل: تم تنشيطه **الجسور `snowflake` أو `obfs4`)** مع `scripts\tor-bridges.ps1` واستخدام الملف **`censorship`** (`upstream_timeout: 10s`).
+   - الحل: تم تنشيطه **الجسور `snowflake` أو `obfs4`)**مع `scripts\tor-bridges.ps1` واستخدام الملف**`censorship`** (`upstream_timeout: 10s`).
 3. **Inspection TLS (institutional proxy MITM) or WPAD / PAC**:
    - `doh-tor-bridge.js` strictly valid with the server TLS certificate DoH remote (`dns.quad9.net`, `cloudflare-dns.com`) by DoH a Fixed pics on SOCKS5. If the centre forces an HTTPS proxy with its own certificate before leaving or intercetes SSL without function Tor bridge, the TLS connection fails closed.
    - أيضاً `scripts/harden-network-protocols.ps1` مجموعات `AutoDetect = 0` و `DisableWpad = 1`: إذا احتاج المركز WPAD / PAC autodiscovery to give HTTP / HTTPS output to browsers, the webلاح will be blocked even if the DNS responded.
@@ -298,7 +300,7 @@ flowchart TD
 
 ### السيناريو 2: مقطع على شبكة الإنترنت باستخدام شبكة الإنترنت + الحصن
 
-عندما ينشط **VPN** (الجامعة) *Cisco AnyConnect*, *Palo Alto GlobalProtect*, *FortiClient*, *OpenVPN*, *WireGuard* and or commercial as *مولفاد*, *PrononVPN*, *Tailscale* أعلاه **الحصن** يمكنهم التواطؤ **سبع آليات في آن واحد** وقطع كل من الشبكة الداخلية للمركز والإنترنت:
+عندما ينشط **VPN** (الجامعة) *Cisco AnyConnect*, *Palo Alto GlobalProtect*, *FortiClient*, *OpenVPN*, *WireGuard* and or commercial as *مولفاد*, *PrononVPN*, *Tailscale* أعلاه **الحصن**يمكنهم التواطؤ**سبع آليات في آن واحد** وقطع كل من الشبكة الداخلية للمركز والإنترنت:
 
 1. **VPN virtual adapter hijacking by `failsafe-dns.ps1` and `fortress-analyzer.ps1`**:
    - كلاهما `Get-TargetAdapters` (`failsafe-dns.ps1` كما `Get-FortressAdapters` (`fortress-analyzer.ps1` قائمة بجميع المكيفين `Get-NetAdapter -IncludeHidden` مع آي بي و بدون اسم `*Loopback*` ماذا **تتضمن بطاقة الشبكة الافتراضية** (`Wintun`, `TAP-Windows`, `WireGuard`, `AnyConnect`, `FortiSSL`, `Tailscale`).
@@ -313,9 +315,9 @@ flowchart TD
 5. **Rebuilding Tor circuits over VPN and timeouts (VPN and timeouts)`5s` vs. `12s`)**:
    - عندما تنهض أو تسقط الناموسيات تُغيّر منضدة (ويندوز) `tor.exe` (`9050`يفقدون مسارهم المادي ويضطرون لإعادة التفاوض 3 *قفزات إلى* خلال تلك الـ10-30 ثانية - أو إذا كان للناقلة - `5s` وقت مستقطع في أدغارد`upstream_timeout: 5s`يقطع الطلب من قبل `doh-tor-bridge.js` (`TIMEOUT_MS = 12000`نهاية، الفيضانات مع `SERVFAIL`.
 6. **Double fragmentation by `GoodbyeDPI` + MTU reduced from VPN**:
-   - Tunes such as WireGuard ()`MTU ~1420`أو الشبكة المفتوحة للشبكة (IPsec)`MTU 1280–1380`(أ) خفض حمولة IP. `GoodbyeDPI` (`WinDivert`(ج) تجمّد دورات برنامج المقارنات الدولية أو مركز تبادل المعلومات عن التكنولوجيا بعد حلّ هذه النظم.
+   - Tunes such as WireGuard `MTU ~1420`أو الشبكة المفتوحة للشبكة (IPsec)`MTU 1280–1380`(أ) خفض حمولة IP. `GoodbyeDPI` (`WinDivert`(ج) تجمّد دورات برنامج المقارنات الدولية أو مركز تبادل المعلومات عن التكنولوجيا بعد حلّ هذه النظم.
 7. **A private range with `VirtualAddrNetworkIPv4 10.192.0.0/10` from Tor**:
-   - At `config/torrc.template`Tor mapia `.onion` في الساعة `10.192.0.0/10` (`10.192.0.0` - `10.255.255.255`() إذا عيّنت الشبكة الجامعية أو مجموعة برنامج التنمية البشرية التابع لشبكة البرامج المواضيعية صوراً في نفس الجزء، سيكون هناك تضارب في المسار مع حركة المرور المحلية/شبكة البرامج المواضيعية.
+   - At `config/torrc.template`Tor mapia `.onion` في الساعة `10.192.0.0/10` (`10.192.0.0` - `10.255.255.255` إذا عيّنت الشبكة الجامعية أو مجموعة برنامج التنمية البشرية التابع لشبكة البرامج المواضيعية صوراً في نفس الجزء، سيكون هناك تضارب في المسار مع حركة المرور المحلية/شبكة البرامج المواضيعية.
 
 ### تشخيص محدد في البيئة الجامعية أو في شبكة البرامج المواضيعية
 
@@ -364,7 +366,7 @@ curl.exe --socks5-hostname 127.0.0.1:9050 -I --max-time 12 https://check.torproj
 
 #### الخيار باء: الوقت النظيف (البوابات الرأسمالية، WPAD)
 
-> مهم **:** ليس كافياً للهرب `failsafe-dns.ps1 -Restore`لأنه `AdGuardHome_Fortress_Analyzer` (1 ميم) `AdGuardHome_Fortress_Failsafe`)دقيقتان(`AdGuardHome_Fortress_Watchdog` (5 دقائق) `AdGuardHome_Fortress_Guard`)10 ميم(ستستعيد المهام `127.0.0.1` وقواعد الجدار الناري تلقائيا بعد بضع دقائق.
+> **مهم:** ليس كافياً للهرب `failsafe-dns.ps1 -Restore`لأنه `AdGuardHome_Fortress_Analyzer` (1 ميم) `AdGuardHome_Fortress_Failsafe`)دقيقتان(`AdGuardHome_Fortress_Watchdog` (5 دقائق) `AdGuardHome_Fortress_Guard`)10 ميم(ستستعيد المهام `127.0.0.1` وقواعد الجدار الناري تلقائيا بعد بضع دقائق.
 
 **1. (أ) أن تُكرّر الحصن لتوثيق البوابة الأسرية أو استخدام شبكة الإنترنت غير المتوافقة مع الشركات:**
 ```powershell
@@ -415,8 +417,8 @@ powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 
 | سبب المحكمة | الأعراض النمطية | التشخيص المكثف | القرار |
 |---|---|---|---|
-| **Hotel / airport / train captive gate** | (واي فاي) يقول "إتواصل بدون الإنترنت" "المصفوف لا يفتح الصفحة أو المواقع" | `failsafe-dns.ps1` انظر `127.0.0.1:53` على قيد الحياة وقطع الطريق `:53` إلى DHCP من جهاز التوجيه. | ليدير مؤقتاً **الخيار باء (نموذج كليان)** من القسم السابق لتوثيق البوابة وإعادة تنشيطها فيما بعد. |
-| **Fold System Watch (NTP / CMOS / dual-boot)** | تقريبا **كل شيء** الفشل في المجالات (`SERVFAIL`و(تور) لا ينهيان الحذاء حتى لو كان للشبكة المادية ناتج | وقت الفحص `Get-Date` و `w32tm /query /status`رفض تور توافق الآراء خارج النافذة DNSSEC (`enable_dnssec: true`إبطال مفعوله `RRSIG` التوقيعات | ترجمة`w32tm /resync /force` أو تسويات الوقت في ويندوس `tor` و `AdGuardHome`. |
+| **Hotel / airport / train captive gate**| (واي فاي) يقول "إتواصل بدون الإنترنت" "المصفوف لا يفتح الصفحة أو المواقع" | `failsafe-dns.ps1` انظر `127.0.0.1:53` على قيد الحياة وقطع الطريق `:53` إلى DHCP من جهاز التوجيه. | ليدير مؤقتاً**الخيار باء (نموذج كليان)** من القسم السابق لتوثيق البوابة وإعادة تنشيطها فيما بعد. |
+| **Fold System Watch (NTP / CMOS / dual-boot)**| تقريبا**كل شيء** الفشل في المجالات (`SERVFAIL`و(تور) لا ينهيان الحذاء حتى لو كان للشبكة المادية ناتج | وقت الفحص `Get-Date` و `w32tm /query /status`رفض تور توافق الآراء خارج النافذة DNSSEC (`enable_dnssec: true`إبطال مفعوله `RRSIG` التوقيعات | ترجمة`w32tm /resync /force` أو تسويات الوقت في ويندوس `tor` و `AdGuardHome`. |
 | **Profile `privacy` (Unbound `5335`في نظام ISP / جهاز تصفية `:53` خارجا** | عندما يمر `-Profile privacy` كل الملاحه تضيع في الحال `tor` عودي | `Resolve-DnsName example.com -Server 127.0.0.1 -Port 5335` وقت الاستقالة: برنامج متطوعي الأمم المتحدة/برنامج TCP `:53` شبكة قصيرة مباشرة من Unbound. | العودة إلى `tor` موجز: `powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile tor -Restart`. |
 | **Network IPv6-only or RDNSS `fec0:...` with `aaaa_disabled: true`** | والشبكات المتنقلة أو الحرم الجامعي المزدوج لا تخصص سوى خادم تشغيلي من طراز IPv6 أو خادوم آخر من طراز DHCPv6. | وتظهر شركة `Get-DnsClientServerAddress -AddressFamily IPv6` المشغل DNS أو IPv4 أخطاء في المسار في `Get-NetRoute`. | In networks with an actual native and non-operational IPv6 stack, check `ClientUseIPv6` at `torrc` and `aaaa_disabled` at `AdGuardHome.yaml`, or pause with Option B. |
 | **Fast Switch WiFi ↔ Ethernet/ USB Dock or** Hibernation Awaking | بعد إستئناف الحاسوب المحمول أو الاستيلاء على مكيّف من طراز Ethernet USB-C (`Ethernet 2`)، يعطي كل شيء الوقت ل30-90 s أو لا يحل. | `watchdog.ps1` only coincidehronizes `bind_hosts` for `Wi-Fi` and `Ethernet` letters and previous TCP / TLS sessions of Tor and `doh-tor-bridge.js` are hung. | `Restart-Service tor -Force`, reset `AdGuardHome_Fortress_DoHBridge`, `Clear-DnsClientCache` and `brave://restart` / `chrome://restart` task. |

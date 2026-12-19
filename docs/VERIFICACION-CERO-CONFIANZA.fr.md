@@ -2,7 +2,7 @@
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-Pour avoir la certitude technique que **La Forteresse** C'est protéger les paquets réels et ce n'est pas seulement afficher des messages verts ou répondre à partir du cache, mais juste une vérification interne: combine un dépôt automatisé avec **8 tests empiriques externes et destructeurs** de **PowerShell en tant qu'administrateur**.
+Pour avoir la certitude technique que **La Forteresse**C'est protéger les paquets réels et ce n'est pas seulement afficher des messages verts ou répondre à partir du cache, mais juste une vérification interne: combine un dépôt automatisé avec**8 tests empiriques externes et destructeurs**de**PowerShell en tant qu'administrateur**.
 
 ---
 
@@ -34,7 +34,7 @@ Test-NetConnection -ComputerName 1.1.1.1 -Port 853
 curl.exe -I --max-time 5 https://1.1.1.1/dns-query
 ```
 
-* Ce que montre **:** confirme que `AdGuard_Block_Outbound_DNS_UDP`, `AdGuard_Block_Outbound_DOT_853` et `AdGuard_Block_Outbound_DOH_IPs_TCP` sont appliqués au noyau et coupent tout pilonnage. Si `8.8.8.8` a répondu avec une IP valide, il y a eu une fuite.
+* **Ce que montre:** confirme que `AdGuard_Block_Outbound_DNS_UDP`, `AdGuard_Block_Outbound_DOT_853` et `AdGuard_Block_Outbound_DOH_IPs_TCP` sont appliqués au noyau et coupent tout pilonnage. Si `8.8.8.8` a répondu avec une IP valide, il y a eu une fuite.
 
 ---
 
@@ -51,7 +51,7 @@ Get-NetTCPConnection -OwningProcess $aghPid -State Established -ErrorAction Sile
   Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort
 ```
 
-* Ce que montre **:** garantit que `SharedAccess` (`svchost.exe`) n'a pas détourné IPv4 `:53` et que `AdGuardHome.exe` ne résout pas directement sur Internet (`9.9.9.9`, `1.1.1.1`, etc.) mais seulement contre le loopback (`127.0.0.1:5336` ou `5350`).
+* **Ce que montre:** garantit que `SharedAccess` (`svchost.exe`) n'a pas détourné IPv4 `:53` et que `AdGuardHome.exe` ne résout pas directement sur Internet (`9.9.9.9`, `1.1.1.1`, etc.) mais seulement contre le loopback (`127.0.0.1:5336` ou `5350`).
 
 ---
 
@@ -67,7 +67,7 @@ Resolve-DnsName 2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion 
 ```
 
 En outre, ouvrez un oracle de fuite externe comme **`https://dnsleaktest.com`** (*Extended Test*) ou **`https://ipleak.net`**:
-* **Ce qu'il montre:** `check.torproject.org` doit retourner `"IsTor":true` avec une IP autre que votre domaine de connexion réel `.onion` doit retourner une IP synthétique à l'intérieur de `10.192.0.0/10` (`AutomapHostsOnResolve`); et serveurs DNS détectés par le web externe **jamais** Ils peuvent appartenir à votre IAPA domestique ou votre adresse IP réelle.
+* **Ce qu'il montre:**`check.torproject.org` doit retourner `"IsTor":true` avec une IP autre que votre domaine de connexion réel `.onion` doit retourner une IP synthétique à l'intérieur de `10.192.0.0/10` (`AutomapHostsOnResolve`); et serveurs DNS détectés par le web externe**jamais** Ils peuvent appartenir à votre IAPA domestique ou votre adresse IP réelle.
 
 ---
 
@@ -92,7 +92,7 @@ Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -Dns
 
 ## 5. Vérifiez que les navigateurs ne sautent pas dans le système avec leur propre DoH
 
-* Chez **Chrome / Edge / Brave**: Ouvrez `chrome://policy`, `edge://policy` ou `brave://policy` et confirmez que `DnsOverHttpsMode` apparaît appliqué avec la valeur **`off`**.
+* Chez **Chrome / Edge / Brave**: Ouvrez `chrome://policy`, `edge://policy` ou `brave://policy` et confirmez que `DnsOverHttpsMode` apparaît appliqué avec la valeur**`off`**.
 * Chez **Firefox**: entré `about:config` et vérifié que `network.trr.mode` était valide pour `0` ou `5` (délégation de la résolution AdGuard Home du système).
 
 ---
@@ -141,7 +141,7 @@ Get-Content C:\Snort\etc\notify.env
 powershell.exe -ExecutionPolicy Bypass -File C:\Snort\snort-notify.ps1 -Test
 ```
 
-* Ce que montre **:** `alert.ids` augmente sa taille à la fois avec le moment de l'équipement, `notify.env` stocke l'URL chiffrée avec le préfixe `DPAPI:` (`LocalMachine`) et reçoit sur votre appareil la notification envoyée par Tor SOCKS5.
+* **Ce que montre:** `alert.ids` augmente sa taille à la fois avec le moment de l'équipement, `notify.env` stocke l'URL chiffrée avec le préfixe `DPAPI:` (`LocalMachine`) et reçoit sur votre appareil la notification envoyée par Tor SOCKS5.
 
 ---
 

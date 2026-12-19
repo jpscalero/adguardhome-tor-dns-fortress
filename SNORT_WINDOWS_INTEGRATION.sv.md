@@ -33,7 +33,7 @@
 
 - **Snort installer och integrator:** `scripts/setup-snort.ps1` (autodetect aktiv LAN adapter, subnetwork, lokal IP, NPF gateway och path) stöder `-DryRun` och `-Undo`).
 - **Konfigurera mall:** `config/snort.conf.template` (genererar `C:\Snort\etc\snort.conf`).
-- **Lokala regler** `config/local.rules` och `extras/snort/local.rules` (samma som **55 regler** I ASCII, SID `1000001` - `1000112` med `$HOME_NET`, `$LOCAL_IP` och `$GATEWAY_IP` variabler) inkluderar `1000072` För `/wpad.dat` och de 23 nya reglerna för 2.2.7.
+- **Lokala regler**`config/local.rules` och `extras/snort/local.rules` (samma som**55 regler** I ASCII, SID `1000001` - `1000112` med `$HOME_NET`, `$LOCAL_IP` och `$GATEWAY_IP` variabler) inkluderar `1000072` För `/wpad.dat` och de 23 nya reglerna för 2.2.7.
 - **Watcher tryck säkert (`ntfy`):** `scripts/snort-notify.ps1` (utplacerad på `C:\Snort\snort-notify.ps1`).
 - **Log Rotation:** `scripts/snort-logrotate.ps1` (utplacerad på `C:\Snort\snort-logrotate.ps1`).
 - **Watchdog från fästningen:** `scripts/watchdog.ps1` (utplacerad på `C:\AdGuardHome\watchdog.ps1`).
@@ -87,8 +87,8 @@ Viktig lista över `snort -W` (kräver `C:\Windows\System32\Npcap` och `C:\Snort
 
 | Rollen | Typiskt gränssnitt | NPF-rutten | Användning |
 | :---: | :--- | :--- | :--- |
-| **Main** | Aktiv fysisk adapter (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` | **Service `SnortIDS`**: `<SUBRED_LAN>` subnetwork, outsourcad trafik, DNS / DoT läckor, LAN upptäckt |
-| **valfria** | `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` | **Under efterfrågan**: `127.0.0.1`-trafik (AdGuard `127.0.0.1:53`, Tor `9050`, lokala tester mot `<IP_LOCAL>`) |
+| **Main**| Aktiv fysisk adapter (`Wi-Fi` / `Ethernet`) | `\Device\NPF_{<INTERFACE_GUID>}` |**Service `SnortIDS`**: `<SUBRED_LAN>` subnetwork, outsourcad trafik, DNS / DoT läckor, LAN upptäckt |
+| **valfria**| `Adapter for loopback traffic capture` | `\Device\NPF_Loopback` |**Under efterfrågan**: `127.0.0.1`-trafik (AdGuard `127.0.0.1:53`, Tor `9050`, lokala tester mot `<IP_LOCAL>`) |
 
 ### Dokumenterade tekniska anteckningar och begränsningar
 
@@ -102,7 +102,7 @@ Viktig lista över `snort -W` (kräver `C:\Windows\System32\Npcap` och `C:\Snort
    Pop-Location
    ```
 
-4. **Promiscuo Mode på WiFi (802.11 Managed Mode):** med Npcap om Wi-Fi (`Dot11Support=0`), Snort fångar faktisk trafik från tredje part på **multicast / Roadcast / cape 2** av LAN (kontrollerad med modeller) mDNS IPv4 / IPv6 från annan lokal nätverksutrustning till `224.0.0.251:5353` / `ff02::fb:5353`). På Wi-Fi i infrastrukturläge utan *Mode Monitor* eller Ethernet-kabel, kabel med firmware 802.11 kassera unicast avsedd uteslutande för andra LAN MAC.
+4. **Promiscuo Mode på WiFi (802.11 Managed Mode):**med Npcap om Wi-Fi (`Dot11Support=0`), Snort fångar faktisk trafik från tredje part på**multicast / Roadcast / cape 2** av LAN (kontrollerad med modeller) mDNS IPv4 / IPv6 från annan lokal nätverksutrustning till `224.0.0.251:5353` / `ff02::fb:5353`). På Wi-Fi i infrastrukturläge utan *Mode Monitor* eller Ethernet-kabel, kabel med firmware 802.11 kassera unicast avsedd uteslutande för andra LAN MAC.
 5. **Interaction med Windows Firewall (WFP) och AdGuard Home:**
    - `AdGuard_Block_Outbound_DNS_UDP/TCP`-reglerna blockerar utgående WFP DNS-konsultationer innan de når Npcap LWF-föraren. Snort fungerar som en andra detektorer om brandväggen var inaktiverad eller eluded.
    - AdGuard Home blockerar etablerade domäner genom att returnera `0.0.0.0` till DNS (`127.0.0.1:53`); Om en klient försöker IP-direkt HTTP / HTTPS med övervakning av `Host` eller SNI upptäcker Snort det även med aktiv `GoodbyeDPI`.
@@ -146,9 +146,9 @@ Viktig lista över `snort -W` (kräver `C:\Windows\System32\Npcap` och `C:\Snort
 | 3f | Lokal upptäckt och WPAD | **PASS** |  `SID 1000060` (mDNS ansvar), `SID 1000061` (LLMNR `:5355`), `SID 1000062` (NBT-NS `:137`), `SID 1000070` (WPAD UDP), `SID 1000071` (WPAD `Host: wpad` in i `http_header`) och `SID 1000072` (WPAD `/wpad.dat` in i `http_uri`) registrerad hos `alert.ids`  |
 | 4 | Promiskuös läge / annan trafik än LAN | **PASS (gräns 802.11)** | Multicast gropar mDNS IPv4 / IPv6 från passivt fångade tredje parter Unicast 802.11 bland tredje parter begränsade av autoFi firmware utan Monitor Mode |
 | 5 | `C:\Snort\log\alert.ids` och rotation | **PASS** | `alert.ids` aktiveras och växer under testning `snort-logrotate.ps1` (`ExitCode: 0`) och verifierad `C:\Snort\log\archive\alert-*.ids.zip` komprimerad fil |
-| 6 | Windows-tjänsten ihållande och Watchdog | **PASS** | `SnortIDS` (`Automatic`, `Running`) efter `Stop-Service SnortIDS -Force`, `watchdog.ps1` återfick det på **4** och registrerade `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (`49` filer) |
+| 6 | Windows-tjänsten ihållande och Watchdog | **PASS**| `SnortIDS` (`Automatic`, `Running`) efter `Stop-Service SnortIDS -Force`, `watchdog.ps1` återfick det på**4** och registrerade `SNORT_RESTART`. `integrity-check.ps1 -Verify` OK (`49` filer) |
 | 7 | Säkra push-meddelanden (`ntfy`) | **PASS** | Manuellt test (`snort-notify.ps1 -Test`) och faktiska varningar som levereras med hjälp av `tor-socks5` (med direkt HTTPS-backup) Farmer begränsade till 6 transporter / `15 s` och `20 s` / `60 s` av SID; Retiered interna bilder (`LAN(.xxx)`, `LAN-IPv6`) |
-| 8 | samexistens med fästningen och latensen | **PASS** | `test_fortress.ps1` **28 / 28 OK** och `verify_snort.ps1` **28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS lokal `40 ms` (utan cache) / `1 ms` (cache) Tor `223 ms` |
+| 8 | samexistens med fästningen och latensen | **PASS**| `test_fortress.ps1`**28 / 28 OK**och `verify_snort.ps1`**28 / 28 OK** `AdGuardHome`, `tor`, `GoodbyeDPI`, `npcap`, `WinDivert` `Running` DNS lokal `40 ms` (utan cache) / `1 ms` (cache) Tor `223 ms` |
 
 > **Repetition:** `C:\Snort\etc\threshold.conf` (`extras/snort/threshold.append`) begränsar varje SID med ursprung från 60 till 300 g. Om `verify_snort.ps1` körs igen i det fönstret, är vissa SID inte registrerade och checken visar AVSO. Vänta 5 minuter eller återställ `SnortIDS` för en klar passering.
 

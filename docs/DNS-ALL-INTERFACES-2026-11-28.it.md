@@ -4,7 +4,7 @@
 
 **Data:** 2026-11-28
 **Aggiornamento:** 2026-11-30
-**:** Windows 11, AdGuard Home + Tor + DoH / ponte Tor
+**Data:** Windows 11, AdGuard Home + Tor + DoH / ponte Tor
 
 > **Situazione attuale:** questo computer ha IPv6 disabilitato dalla politica
 > (`DisabledComponents=255`) e non ci sono indirizzi IPv6 nelle interfacce. Per
@@ -117,12 +117,12 @@ stato.
 
 - **Loopback:** è escluso dalla configurazione. Non e' una via d'uscita.
 - Interfaccia **senza IP:** non può essere toccato perché non possono essere risolti.
-- VPN **:** una VPN può far rispettare il proprio DNS connettendosi. Se lo fa, dobbiamo
+- **VPN:** una VPN può far rispettare il proprio DNS connettendosi. Se lo fa, dobbiamo
 rivedere le impostazioni o aggiungere un'esclusione esplicita.
-- Modalità di emergenza **:** se AdGuard smette di rispondere, Failsecure mette IPv4
+- **Modalità di emergenza:** se AdGuard smette di rispondere, Failsecure mette IPv4
 pubblico per recuperare la rete e disattivare le regole anti-escape. Questo è un modo
 recupero, non stato normale.
-- Le reti IPv6 di **:** richiede abilitazione IPv6 e accesso a IPv6 a monte
+- **Le reti IPv6:** richiede abilitazione IPv6 e accesso a IPv6 a monte
 Il profilo corrente utilizza il ponte DoH / Tor locale o Tor DNSPort per IPv4.
 - **IPv6 disabilitato:** non è configurato `::1` perché non c'è direzione
 utilizzabile IPv6 Nessuna fuga da quel protocollo.

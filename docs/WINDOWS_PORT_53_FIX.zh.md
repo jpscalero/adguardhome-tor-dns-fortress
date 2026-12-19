@@ -4,7 +4,7 @@
 
 ## 问题
 
-在 Windows 11 或 Windows 10 上安装本地 DNS 服务器（如 **AdGuard Home**、**Pi-hole** 或 **Unbound**）时，服务器常常无法监听 `0.0.0.0:53` 或 `127.0.0.1:53` 的 UDP，或者请求被静默丢弃，浏览器因此出现类似错误：
+在 Windows 11 或 Windows 10 上安装本地 DNS 服务器（如 **AdGuard Home**、**Pi-hole**或**Unbound**）时，服务器常常无法监听 `0.0.0.0:53` 或 `127.0.0.1:53` 的 UDP，或者请求被静默丢弃，浏览器因此出现类似错误：
 ```text
 DNS_PROBE_POSSIBLE
 DNS_PROBE_FINISHED_BAD_CONFIG

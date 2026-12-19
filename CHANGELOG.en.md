@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stability (`scripts/failsafe-dns.ps1`)**: real UDP DNS probe with `TimeoutMs=6500` (above `upstream_timeout`), several rounds with `ProbeAttempts`/`ProbeDelaySeconds`, and an extra service/SOCKS 9050 check before opening anti-leak rules.
 - **Unified Snort**: rules `1000103` (`dsize:>512`) and `1000110`–`1000112` (`pcre` bounded to a real extension); `snort-logrotate.ps1` prunes NSSM logs (keeps 10) and rotates `snort-notify.log`; `Global\FortressSnortService` mutex between `watchdog.ps1` and `snort-health.ps1`; `setup-snort.ps1` registers `Snort_Health` and Npcap `AdminOnly=1`; `extras/snort/*` are wrappers over `scripts/`; `verify_snort.ps1` and `snort-manager.ps1` aligned with `jpscalero/snort-fortress` v1.1.0.
 - **CI and PSSA**: universal UTF-8 BOM, `PSAvoidUsingPlainTextForPassword`/`PSAvoidAssignmentToAutomaticVariable`/`PSPossibleIncorrectComparisonWithNull`/`PSReviewUnusedParameter` at 0, `tools/check-version.py`, `tools/check-links.py` and `tools/check-i18n.py` wired in.
-- **Documentation**: fixed links (`ROADMAP`, `LIMITS`), coherent 2.2.9 version and **12-language** coverage across the 21 doc families and the Wiki.
+- **Documentation**: fixed links (`ROADMAP`, `LIMITS`), coherent 2.2.9 version and**12-language** coverage across the 21 doc families and the Wiki.
 
 ## [2.2.8] - 2026-12-18
 
@@ -41,13 +41,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Verified
 
-- **Real machine (2026-12-18)**: with the elevated script, `test_fortress.ps1` **28/28** and `integrity-check.ps1 -Verify` **49 files unchanged**; `integrity-check.ps1 -Create` regenerated `fortress.manifest.json` and `config\baseline` after deploying `C:\AdGuardHome\test_fortress.ps1`. CI and CodeQL green on `main` (`e3487c3`).
+- **Real machine (2026-12-18)**: with the elevated script, `test_fortress.ps1`**28/28**and `integrity-check.ps1 -Verify`**49 files unchanged**; `integrity-check.ps1 -Create` regenerated `fortress.manifest.json` and `config\baseline` after deploying `C:\AdGuardHome\test_fortress.ps1`. CI and CodeQL green on `main` (`e3487c3`).
 
 ## [2.2.7] - 2026-12-18
 
 ### Added
 
-- **23 new local rules (`SID 1000090`–`1000112`, rev 1)**: SSH (`1000090`) and RDP (`1000091`) brute force, common-port scan (`1000092`), SYN sweep (`1000093`) and ICMP flood (`1000094`) against the protected machine; remote access from outside the LAN (`1000095`); Internet egress over Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP/UPnP (`1000100`) and VNC (`1000104`); outbound (`1000101`) and inbound (`1000102`) backdoor/C2 ports; large ICMP exfiltration (`1000103`); user agents `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) and `Go-http-client` (`1000109`); `.exe` (`1000110`), `.ps1` (`1000111`) and `.bat` (`1000112`) downloads over HTTP. Total: **55 rules** in `config/local.rules` and `extras/snort/local.rules`.
+- **23 new local rules (`SID 1000090`–`1000112`, rev 1)**: SSH (`1000090`) and RDP (`1000091`) brute force, common-port scan (`1000092`), SYN sweep (`1000093`) and ICMP flood (`1000094`) against the protected machine; remote access from outside the LAN (`1000095`); Internet egress over Telnet (`1000096`), FTP (`1000097`), SMB (`1000098`), RDP (`1000099`), SSDP/UPnP (`1000100`) and VNC (`1000104`); outbound (`1000101`) and inbound (`1000102`) backdoor/C2 ports; large ICMP exfiltration (`1000103`); user agents `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) and `Go-http-client` (`1000109`); `.exe` (`1000110`), `.ps1` (`1000111`) and `.bat` (`1000112`) downloads over HTTP. Total:**55 rules** in `config/local.rules` and `extras/snort/local.rules`.
 - **Snort IDS manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: console program with 12 options (status, alerts, rules and SID search, config, verification, service, rotation, ntfy notifications, integrity, full report, tasks and detailed help) plus direct mode `-Opcion N` with `-Lineas`, `-Sid` and `-VerifyArgs`.
 - **Noise filters for the new rules**: `extras/snort/threshold.append` and `C:\Snort\etc\threshold.conf` limit each new SID per source (60 s for `1000090`–`1000095`, 120 s for `1000096`–`1000112`).
 - **Local multicast in `HOME_NET`**: `config/snort.conf.template` uses `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]` so LAN SSDP/UPnP does not match `!$HOME_NET` and does not trigger rule `1000100`.
@@ -58,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Verified
 
-- **Snort 2.9.20 in production (2026-12-18)**: `snort -T` OK with **55 rules**; `SnortIDS` `Running`; live triggers verified for `1000090` (SSH brute force on Loopback), `1000101` (port 4444), `1000105` (curl user agent) and `1000110` (`.exe` download); local SSDP no longer produces `1000100` alerts; `verify_snort.ps1` **28/28 OK**; manager tested in direct mode (options 1–4, 10–12) and through the interactive menu.
+- **Snort 2.9.20 in production (2026-12-18)**: `snort -T` OK with**55 rules**; `SnortIDS` `Running`; live triggers verified for `1000090` (SSH brute force on Loopback), `1000101` (port 4444), `1000105` (curl user agent) and `1000110` (`.exe` download); local SSDP no longer produces `1000100` alerts; `verify_snort.ps1`**28/28 OK**; manager tested in direct mode (options 1–4, 10–12) and through the interactive menu.
 
 ## [2.2.6] - 2026-12-18
 
@@ -69,18 +69,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Verified
 
-- **Snort 2.9.20 in production (2026-12-18)**: `SnortIDS` service (`Automatic`, `Running`), `snort.exe` active, `alert.ids` growing, `Snort_Health`, `Snort_LogRotate` and `Snort_Notify_Watcher` tasks correct, `integrity-check.ps1 -Verify` OK (49 files) and `verify_snort.ps1` **28/28 OK**. The inherited permissions of `C:\Snort\snort-notify.ps1` were restored (it only allowed `SERVICIO LOCAL` and blocked the manual push test).
+- **Snort 2.9.20 in production (2026-12-18)**: `SnortIDS` service (`Automatic`, `Running`), `snort.exe` active, `alert.ids` growing, `Snort_Health`, `Snort_LogRotate` and `Snort_Notify_Watcher` tasks correct, `integrity-check.ps1 -Verify` OK (49 files) and `verify_snort.ps1`**28/28 OK**. The inherited permissions of `C:\Snort\snort-notify.ps1` were restored (it only allowed `SERVICIO LOCAL` and blocked the manual push test).
 
 ## [2.2.5] - 2026-12-18
 
 ### Fixed
 
-- **Failsafe DNS with a real resolution probe (`scripts/failsafe-dns.ps1`)**: besides checking that AdGuard Home opens port 53 (TCP), it sends a real DNS query (UDP 53 to `127.0.0.1`) for known names. If AdGuard answers but does not resolve (DoH/Tor bridge down), it switches to **emergency mode** (public DNS `1.1.1.1`/`1.0.0.1` and anti-leak rules disabled) so the computer keeps Internet access; when resolution returns, it restores fortress mode only (`127.0.0.1` + rules). Before, a Tor outage with AdGuard alive left DNS unanswered and the computer offline without triggering emergency mode.
+- **Failsafe DNS with a real resolution probe (`scripts/failsafe-dns.ps1`)**: besides checking that AdGuard Home opens port 53 (TCP), it sends a real DNS query (UDP 53 to `127.0.0.1`) for known names. If AdGuard answers but does not resolve (DoH/Tor bridge down), it switches to**emergency mode** (public DNS `1.1.1.1`/`1.0.0.1` and anti-leak rules disabled) so the computer keeps Internet access; when resolution returns, it restores fortress mode only (`127.0.0.1` + rules). Before, a Tor outage with AdGuard alive left DNS unanswered and the computer offline without triggering emergency mode.
 - **Tor restart on failed exit (`scripts/watchdog.ps1`)**: if the end-to-end audit finds the Tor exit failing in 2 consecutive audits (even if SOCKS5 port 9050 stays open), it restarts the `tor` service with a 5-minute cooldown between restarts. Before, it only restarted when port 9050 was closed.
 
 ### Verified
 
-- **Real machine (2026-12-18)**: the `scripts/test_fortress.ps1` suite passes **28/28**. The deployed scripts still on older versions (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) were updated, the SHA-256 manifest was regenerated with `integrity-check.ps1 -Create` (49 files), and `data\adguard-home.sha256` was updated to the signed AdGuard Home v1.0.2 binary. DNS, HTTPS, Tor, DoH bridge and watchdog were checked and work.
+- **Real machine (2026-12-18)**: the `scripts/test_fortress.ps1` suite passes**28/28**. The deployed scripts still on older versions (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) were updated, the SHA-256 manifest was regenerated with `integrity-check.ps1 -Create` (49 files), and `data\adguard-home.sha256` was updated to the signed AdGuard Home v1.0.2 binary. DNS, HTTPS, Tor, DoH bridge and watchdog were checked and work.
 
 ## [2.2.4] - 2026-12-14
 
@@ -97,7 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
 - **`scripts/instalar-todo.ps1`**: runs the 8 steps and writes
   `instalar-todo.log`.
-- **`scripts/instalar-snort-opcional.ps1`** and **`extras\snort\`**: integrate
+- **`scripts/instalar-snort-opcional.ps1`**and**`extras\snort\`**: integrate
   Snort only when it is already installed. If it is missing, they show the guide
   and do not fail.
 - **`LEEME-PRIMERO.txt`**: 4-step summary inside the package.
@@ -266,6 +266,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Known limits**: live delivery to external Telegram servers was not tested
   (validated against a local HTTP mock); live `privacy` profile was not tested
   because Unbound is not installed on the local host.
+
+## [2.0.7] - 2026-12-01
+
+### Fixed
+
+- **HTTP/2 bridge multiplexing and stability (`scripts/doh-tor-bridge.js`)**: reuses active `ClientHttp2Session` sessions per resolver with concurrent handshake joining (`connectingPromise`), neutralises late background rejections after `withCallerTimeout` to avoid `unhandledRejection` crashes, normalises the DNS Transaction ID in cached DoH responses (RFC 8484), supports TCP pipelining without closing the socket on an individual `SERVFAIL` and writes `doh-bridge-status.json` with a safe fallback against Windows file locks.
+- **Network, model and panel protection (`scripts/ai_dns_guard.js`)**: loads `.env` before deriving `AGH_PORT` (`3000` by default), uses the `x-goog-api-key` header, always applies `heuristicVerdict` on network errors or timeouts to Gemini (closing the `SAFE` bypass), switches automatically to the alternate model (`gemini-2.5-flash-lite` <-> `gemini-3.5-flash-lite`) if the API returns `HTTP 404`, pauses scanning for 31 minutes on `HTTP 401/403/429` and deduplicates `querylog` timestamps to avoid C2 false positives.
+- **Anti-cascade and loop protection (`scripts/decoy_dns.js`)**: limits the internal resolver to `tries: 1`, keeps the loop active with a 5-minute circuit breaker when AdGuard/Tor are slow, fixes the deployed `BASE_DIR` and protects the atomic write of `decoy-status.json` on Windows.
+- **`.cmd` and `.vbs` launchers (`launchers/*`)**: fixes `FORTRESS_DIR` overwrite in repository mode, normalises CRLF line endings and unifies VBScript delegation to `.cmd` with portable `node\node.exe` under `SYSTEM`.
+- **Self-healing without cache flushes or false positives (`scripts/watchdog.ps1`, `scripts/fortress-analyzer.ps1`, `scripts/fortress-health.ps1`, `scripts/failsafe-dns.ps1`)**: removes the unconditional `Clear-DnsClientCache` every 60/120 s when there were no repairs, probes `5350` with `.onion` while bridge `5336` is active (avoiding false degradations and preserving `5336` unless `-AllowUpstreamFallback`), extends Tor timeouts to 12 s with exit verification on `443` if a node rejects `80`, and waits for `AdGuardHome` to stop before writing `AdGuardHome.yaml`.
+- **ACL, guardian and installer consistency (`protect-fortress.ps1`, `watchdog-guard.ps1`, `install_fortress.ps1`, `integrity-check.ps1`, `repair-system.ps1`, `uninstall_fortress.ps1`)**: updates the manifest when it already exists even with `-SkipProtection` (avoiding guardian rollbacks), keeps S4U read access on `data`/`logs`, creates direct `443` blocking rules for `AdGuardHome.exe`, removes duplicate inherited tasks and starts `unbound` only in the `privacy` profile.
+- **Diagnostics without false positives (`scripts/fortress-doctor.ps1`, `scripts/fortress-health.ps1`)**: `Get-FortressProcessList` always returns an array (in PowerShell 5.1 a single process was unwrapped and `.Count` was `$null`), and the doctor only analyses the last 15 minutes of log (and since the current bridge start) instead of errors from previous days.
+- **Deployment that reloads new code (`install_fortress.ps1`, `protect-fortress.ps1`)**: stops the previous bridge before relaunching the task (`-MultipleInstances IgnoreNew` ignored startup), recycles watchdog, sentinel and decoy, and repairs root items with an empty ACL.
+- **Default Gemini model**: `gemini-3.5-flash-lite` (with automatic fallback to `gemini-2.5-flash-lite` on `HTTP 404`).
+- **Docker profile and YAML generators (`docker/*`, `tools/*.js`)**: adds a `healthcheck` to the `doh-bridge` sidecar before starting `adguardhome`, fixes top-level YAML section splitting in `tools/generate_config.js` and `tools/build_master_fortress.js` (no duplicate keys) and prevents `tools/apply_*.js` and `tools/update_adguard_settings.js` from injecting bootstraps or public upstreams outside Tor.
 
 ## [2.0.6] - 2026-11-30
 

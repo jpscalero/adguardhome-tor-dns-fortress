@@ -74,7 +74,7 @@ rejeitada.
 
 - **DoH próprio navegador**: Chrome, Edge e Firefox podem ativar seus próprios
 DoH e saltar o AdGuard. Mitigação na `scripts/harden-browser-doh.ps1`.
-- **** aplicações DNS incorporadas: alguns clientes (jogos, VPN comercial,
+- **aplicações DNS incorporadas:** alguns clientes (jogos, VPN comercial,
 alguns softwares de segurança) resolver independentemente. Regras de firewall
 `53/UDP`, `53/TCP`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` e
 `443` TCP / UDP porta diretamente para o público conhecido DoH resolução

@@ -2,7 +2,7 @@
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
-> **المبدأ التوجيهي:** لا تُنشر أي نسخة حتى الآن أو بواسطة مادة التجميل كل مرحلة من مراحل التطور إلا على أنها **كل شيء** معايير إنتاجها قد أُمتمت إلى شركة CI وشركة Suite الفعلية`scripts/test_fortress.ps1`التحقق، دون التضحية بالاستقرار أو الوعد بضمانات كاذبة [docs/LIMITS.md](LIMITS.ar.md).
+> **المبدأ التوجيهي:**لا تُنشر أي نسخة حتى الآن أو بواسطة مادة التجميل كل مرحلة من مراحل التطور إلا على أنها**كل شيء** معايير إنتاجها قد أُمتمت إلى شركة CI وشركة Suite الفعلية`scripts/test_fortress.ps1`التحقق، دون التضحية بالاستقرار أو الوعد بضمانات كاذبة [docs/LIMITS.md](LIMITS.ar.md).
 
 ## الحالة الراهنة`2.2.4` قاعدة الإنتاج)
 
@@ -12,7 +12,7 @@ The current core currently resolves the DNS plane with verified guarantees:
 -  **رصد الأسرار**: `CookieAuthentication 1` مطلوبة في تور `ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600` - التشفير DPAPI `LocalMachine` في `config/.env` (`protect-env-secrets.ps1`)، حصار مضاد للتجاوزات(DoT `853/TCP` دوك `853/UDP`, mDNS `5353` IPS DoH في `443` (كروم) / (إدج) / (براف)/ DoH أو يُوجّهُ ويب آر تي سي، مَرْكُونُ بدون نظرة غير آمنة `PATH` وحاويات دوكر المكدسة `USER tor`, `cap_drop: ALL`, `read_only`).
 -  **A and a private signage**:مشاورات مع غيميني توحدها تور SOCKS5 (`AI_USE_TOR=1` &quot; Fail- closed &quot;, HMAC (HMAC) `data/checked_domains.json` - حجر صحي مؤقت مع شركة TTL `data/ai_quarantine.json`, `--list-blocked`, `--unblock` معالج القائمة الخارجية `audit-filter-lists.ps1` وتشريد المولدات مع CSPRNG `crypto.randomInt` والتوزيع الثلاثي.
 - **IDS from host and frictionless** Snort 2.9.x Win64 في حالة سلبية (بشكل سلبي)`2.2.3`27 قاعدة `SnortIDS` الخدمة `ntfy` تنبيهات عن طريق البر، والتناوب، وإعادة التحويل) وتركيبها بنقطة ضعف واحدة (`2.2.4`, `INSTALAR-TODO.cmd`- التحميلات الرسمية والمساعدة المقدمة من المنظمة.
-- **Supply Chain verified**: All GitHub Actions established by immutable SHA, SLSA Provenance cryptographic atstation Reforms, **CodeQL** JS, AST detection of `[switch]` collisions, Mermaid validator and **Suite 28** checks.
+- **Supply Chain verified**: All GitHub Actions established by immutable SHA, SLSA Provenance cryptographic atstation Reforms,**CodeQL**JS, AST detection of `[switch]` collisions, Mermaid validator and**Suite 28** checks.
 
 ---
 
@@ -20,12 +20,12 @@ The current core currently resolves the DNS plane with verified guarantees:
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Actual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>Observabilidad Loopback"]
-    V23 --> V24["v2.4.0<br/>SBOM + Reproducible +<br/>Sandbox CI + Fuzzing"]
-    V24 --> V30["v3.0.0<br/>Paridad Linux systemd +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>Sharding Multi-DoH +<br/>ODoH + Post-Cuántico"]
-    V35 --> V40["v4.0.0<br/>WFP Kernel Killswitch +<br/>Hora Tor + Anti-Forense"]
-    V40 --> V50["v5.0.0<br/>Arti Rust + Vanguards +<br/>Pasarela Hyper-V Whonix"]
+    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(الحالية)"] --> V23["v2.3.0<br/>نقطة نهاية Windows +<br/>قابلية مراقبة الاسترجاع"]
+    V23 --> V24["v2.4.0<br/>SBOM + بناء قابل للتكرار +<br/>صندوق CI + اختبار التهيئة"]
+    V24 --> V30["v3.0.0<br/>تكافؤ Linux systemd +<br/>AllSigned + HMAC"]
+    V30 --> V35["v3.5.0<br/>تجزئة DoH متعددة +<br/>ODoH + ما بعد الكم"]
+    V35 --> V40["v4.0.0<br/>مفتاح إيقاف نواة WFP +<br/>وقت Tor + مكافحة التحليل الجنائي"]
+    V40 --> V50["v5.0.0<br/>Rust Arti + Vanguards +<br/>بوابة Hyper-V Whonix"]
 ```
 
 ---
@@ -39,7 +39,7 @@ flowchart LR
 | **3.0.0** | Linux / Ruster Parity and Minimum privilege | `systemd`, VLAN / OpenWrt Units, `NT SERVICE`, `AllSigned` accounts, HMAC manifold |
 | **3.5.0** | Reistributed DNS and post-quantum cryptography | شاحنات متعددة أجهات، RFC 9230 `X25519MLKEM768`  |
 | **4.0.0** | قتل الساحرة من الكينل (WFP) والمضيف الكامل المضاد للطب الشرعي | `default-deny` cut into kernel, hour by Tor / NTS, without `hiberfil.sys` / NCSI, MAC randomized |
-| **5.0.0** | الحد الأقصى للحصن المستقل | **Arti** (Rust) + `vanguards` |
+| **5.0.0**| الحد الأقصى للحصن المستقل |**Arti** (Rust) + `vanguards` |
 
 ---
 
@@ -57,7 +57,7 @@ flowchart LR
   - Local Static Panel HTML + JSON and Prometheus Meter Exporter Optional Loopback (`METRICS_PORT` at `127.0.0.1`, never exposed to LAN).
 - [ ] **Suite Pester + monitoring of** الطاقة: اختبارات التشغيل الآلي `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor` / `privacy`), `-DryRun` and dual run of `install_fortress.ps1` دون ازدواج المهام والقواعد.
 
-**معايير النواتج (2.3.0):** SMHNR and proxy/ hosts monitored at `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` تم اختباره بإغلاق فعلي للسيارات (فريق)/(بروميثيوس) تم التحقق منه فقط `127.0.0.1` وسوستر سويت غرين في مركز التحقيقات`windows-latest`).
+**معايير النواتج (2.3.0):**SMHNR and proxy/ hosts monitored at `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` تم اختباره بإغلاق فعلي للسيارات (فريق)/(بروميثيوس) تم التحقق منه فقط `127.0.0.1` وسوستر سويت غرين في مركز التحقيقات`windows-latest`).
 
 ---
 
@@ -65,7 +65,7 @@ flowchart LR
 
 زيادة ثقة المنشأ من الروابط الخارجية إلى الإنجاب والاختبارات السلبية المستمرة.
 
-- [ ] **ثنائي مبكِّر موحد`scripts/bootstrap-binaries.ps1`)** الحمولة والتحقق: موظف **GPG sign check at Tor Project** (Tor Expert Bundle), `SHASUMS256.txt.sig` الرسمي **Node.js** وتوقيع عجلات/توقيعات AdGuard Home, Unbound و GoodbyeDPI (إجهاض في وضع مغلق إذا فشلت أي إشارة).
+- [ ] **ثنائي مبكِّر موحد`scripts/bootstrap-binaries.ps1`)**الحمولة والتحقق: موظف**GPG sign check at Tor Project**(Tor Expert Bundle), `SHASUMS256.txt.sig` الرسمي**Node.js** وتوقيع عجلات/توقيعات AdGuard Home, Unbound و GoodbyeDPI (إجهاض في وضع مغلق إذا فشلت أي إشارة).
 - [ ] **SBOM CycloneDX + Reducible Reducible Reductionible Reductionible**: تولد `fortress-vX.Y.Z.sbom.json` في `release.yml`، وتحزم حزمة ZIP مع التواريخ النظامية والتواريخ الكانتونية (`SOURCE_DATE_EPOCH`) من أجل رصد شركة `SHA256` قليلا، وتنشر كلا القطعتين الأثريتين مع شركة SLSA Provenance.
 - [ ] **Scherecard + commitments and signed** tags: integrate Scherecard into CI with `>= 8.5` الهدف: تدفق التوقيع على الوثيقة SSH/ GPG المطلوب لقواعد الصيانة والحماية عند `main`.
 - [ ] **Fuzing of the DNS parser and pounding RFC 8467**: البطارية الآلية`fuzz-dns.js`() عن طريق إطلاق الآلاف من حزمات الـ دي إن إس المضللة، ولوحات دورية، وطول الحدود، وفساد SOCKS5 حلقات على `doh-tor-bridge.js`.
@@ -100,7 +100,7 @@ flowchart LR
 
 القضاء على نقطة المراقبة الفريدة من أعلى المجرى والحماية DoH جلسات من التقاط الكمي في المستقبل والشفرة.
 
-- [ ] **Sharing Multideterminist Multi- Resolution**: Retiring each domain consistently by using HMAC with salt to a rotary set of resolution agents in independent jurisdictions (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard and LibreDNS) using Tor circuits broken down by suppliers so that **will have no unique** resolution to shape up all your consultations.
+- [ ] **Sharing Multideterminist Multi- Resolution**: Retiring each domain consistently by using HMAC with salt to a rotary set of resolution agents in independent jurisdictions (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard and LibreDNS) using Tor circuits broken down by suppliers so that**will have no unique** resolution to shape up all your consultations.
 - [ ] **closed DoH (OdoH - RFC 9230) above Tor**: دعم `doh-tor-bridge.js` للتشفير من نهاية إلى نهاية HpKE إلى الهدف من المرور من خلال نقلة مختلفة من OdoH (يرى الاسترخاء دائرة إنتاج تور ولكن لا يتشاور معها)
 - [ ] **Pinning SPKI cryptographic + Post- quantum TLS (`X25519MLKEM768`)** المفاوضات:
   - ملء SPKI SHA-256 (primary +back) طبعات من كل DoH / ODOH upstream to neutralise malfunctioning CAs and nodes.
@@ -150,12 +150,12 @@ flowchart LR
 - [ ] **Comprehensive Certification v5.0 (60 + checks and independent audit)**:
   - رصد مباشر كامل لسوايت يغطي عزلة هايبر - في، وسياسات برنامج الأغذية العالمي في كيرنيل، وأرتي/فانغاردز، وأودوه، وسبيكي، وتناوب لجنة الهدنة العسكرية، والوقت المجهول، والقرص، ووحدة HMAC-Allتوقيع.
 
-**معايير النواتج** انخفاض مظاهرة مقاومة التجاوزات الجانبية من عملية المستخدمين غير الممنوحين ومن المصفوفين المكرسين في إطار &quot; هايبر &quot; + &quot; برنامج الأغذية العالمي &quot; (Hper-V+) **60 / 60** خضراء مع (ويندوز) و(لينكس)
+**معايير النواتج**انخفاض مظاهرة مقاومة التجاوزات الجانبية من عملية المستخدمين غير الممنوحين ومن المصفوفين المكرسين في إطار &quot; هايبر &quot; + &quot; برنامج الأغذية العالمي &quot; (Hper-V+)**60 / 60** خضراء مع (ويندوز) و(لينكس)
 
 ---
 
 ## تقييم الأفكار ورفضها (أو مدرجة حسب التصميم)
 
-- **To block QUIC (`443/UDP`) globally without distinction of process / IP**: Degrade YouTube, HTTP / 3 and legitimate video calls. In `2.2.x` We block **`443/UDP` just to pics DoH public information** and `853/UDP` (DOQ) select monitoring by application arrives at `4.0.0`.
+- **To block QUIC (`443/UDP`) globally without distinction of process / IP**: Degrade YouTube, HTTP / 3 and legitimate video calls. In `2.2.x` We block**`443/UDP` just to pics DoH public information** and `853/UDP` (DOQ) select monitoring by application arrives at `4.0.0`.
 - **Double commercial VPN onto Tor without** compartments: يضيف النزاهة والثقة المركزية دون تحسين عدم الكشف عن الهوية إلى دائرة ثلاثية الأبعاد.
 - **Handle DLLL protected from system ((`ServiceDll` / `ipnathlp.dll.disabled`)**: It violates [SECURITY.md](../SECURITY.ar.md)مبادئ وتقود إلى الإنفصال بعد تحديث (ويندوز) `53` ويتم التحكيم في الموانئ حصرا من خلال تشكيلة محلية (التشكيل المحلي)`IcsDnsEnabled = 0`() أو برنامج الأغذية العالمي/مركبة هيبر-V.

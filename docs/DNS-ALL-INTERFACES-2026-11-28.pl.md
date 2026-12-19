@@ -119,7 +119,7 @@ status.
 - Interfejsy **bez IP:** nie może zostać dotknięty, ponieważ nie można ich rozwiązać.
 - **VPN:** VPN może egzekwować własne DNS poprzez połączenie. Jeśli tak, to musimy.
 Sprawdź ustawienia lub dodaj wyraźne wyłączenie.
-- Tryb awaryjny **:** Jeśli AdGuard przestanie odpowiadać, Secure umieszcza IPv4
+- **Tryb awaryjny:** Jeśli AdGuard przestanie odpowiadać, Secure umieszcza IPv4
 publiczne do odzyskania sieci i dezaktywować zasady anty-escape. To jest sposób.
 Odzysk, nienormalny stan.
 - Tylko sieci **IPv6:** wymagają IPv6 włączone i dostępne IPv6 w górę

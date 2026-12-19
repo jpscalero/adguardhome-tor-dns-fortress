@@ -3,7 +3,9 @@
 
 const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -336,16 +338,32 @@ test('decoy_dns: CSPRNG pickRandomDomain y pickRealisticDelayMs respetan rango a
   }
 });
 
-test('instalador y docker fijan AdGuard Home v1.0.0 con verificacion SHA-256', () => {
+test('instalador y docker fijan AdGuard Home v1.0.2 con verificacion SHA-256', () => {
   const root = path.resolve(__dirname, '..');
   const compose = fs.readFileSync(path.join(root, 'docker', 'docker-compose.yml'), 'utf8');
-  assert.match(compose, /image:\s*adguard\/adguardhome:v1\.0\.0\b/);
+  assert.match(compose, /image:\s*adguard\/adguardhome:v1\.0\.2\b/);
 
   const bootstrap = fs.readFileSync(path.join(root, 'scripts', 'bootstrap-adguard-home.ps1'), 'utf8');
-  assert.match(bootstrap, /\$PinnedVersion\s*=\s*'v1\.0\.0'/);
-  assert.match(bootstrap, /538f3863db11a054087e8b31eb7417a2c4b09a4cb689e29d59a49105dad45521/);
+  assert.match(bootstrap, /\$PinnedVersion\s*=\s*'v1\.0\.2'/);
+  assert.match(bootstrap, /\$Version\s*=\s*'v1\.0\.2'/);
+  assert.match(bootstrap, /3ebb7126f159271870586c591a5506225f9e3aeea933b3b9a21f0a00cf13c04a/);
+  assert.match(bootstrap, /e5d19389b3399818532b2cf3aa3aaea28888594fc563bd564f5ca06d889634c9/);
+  assert.match(bootstrap, /6c2525c05c40a588d97144ab82e520b214efc0eb8cc96ea418e36ba0b5586bd4/);
+  assert.match(bootstrap, /Adguard Software Limited/);
+
+  const downloader = fs.readFileSync(path.join(root, 'scripts', 'descargar-componentes.ps1'), 'utf8');
+  assert.match(downloader, /\$PinnedAdGuardVersion\s*=\s*'v1\.0\.2'/);
+  assert.match(downloader, /3ebb7126f159271870586c591a5506225f9e3aeea933b3b9a21f0a00cf13c04a/);
+  assert.match(downloader, /e5d19389b3399818532b2cf3aa3aaea28888594fc563bd564f5ca06d889634c9/);
+  assert.match(downloader, /6c2525c05c40a588d97144ab82e520b214efc0eb8cc96ea418e36ba0b5586bd4/);
+  assert.match(downloader, /Adguard Software Limited/);
+
+  const installPs1Bootstrap = fs.readFileSync(path.join(root, 'scripts', 'bootstrap-adguard-home.ps1'), 'utf8');
+  assert.match(installPs1Bootstrap, /Get-AuthenticodeSignature/);
+  assert.match(installPs1Bootstrap, /--check-config/);
 
   const installerCmd = fs.readFileSync(path.join(root, 'INSTALAR.cmd'), 'utf8');
+  assert.match(installerCmd, /AdGuard Home \(v1\.0\.2\)/);
   assert.match(installerCmd, /bootstrap-adguard-home\.ps1/);
   assert.match(installerCmd, /AdGuardHome_Fortress_Failsafe/);
 
@@ -404,6 +422,106 @@ test('snort IDS: plantillas, reglas, watcher, verificador y reversion cumplen in
   const thresholdAppend = fs.readFileSync(path.join(root, 'extras', 'snort', 'threshold.append'), 'utf8');
   assert.match(thresholdAppend, /sig_id 1000090,/);
   assert.match(thresholdAppend, /sig_id 1000112,/);
+});
+
+test('snort-notify: cola persistente fail-closed, restauracion de contadores y timeouts ampliados', () => {
+  const root = path.resolve(__dirname, '..');
+  const notify = fs.readFileSync(path.join(root, 'scripts', 'snort-notify.ps1'), 'utf8');
+  assert.match(notify, /\$script:TorMaxTimeSeconds\s*=\s*20/);
+  assert.match(notify, /\$script:TorConnectTimeoutSeconds\s*=\s*12/);
+  assert.match(notify, /\$script:QueueMaxEvents\s*=\s*200/);
+  assert.match(notify, /\[int\]\$ConnectTimeoutSeconds\s*=\s*12/);
+  assert.match(notify, /'--max-time', \[string\]\$MaxTimeSeconds/);
+  assert.match(notify, /'--connect-timeout', \[string\]\$ConnectTimeoutSeconds/);
+  assert.match(notify, /\[string\]\$QueueFile\s*=\s*'C:\\Snort\\state\\notify-queue\.json'/);
+  assert.match(notify, /function Initialize-NotifyQueue/);
+  assert.match(notify, /function Read-NotifyQueue/);
+  assert.match(notify, /function Save-NotifyQueue/);
+  assert.match(notify, /function Add-NotifyQueueEvent/);
+  assert.match(notify, /function Invoke-NotifyQueueDrain/);
+  assert.match(notify, /Select-Object -Last \$script:QueueMaxEvents/);
+  assert.match(notify, /icacls \$dir \/inheritance:r \/grant:r '\*S-1-5-18:\(OI\)\(CI\)F' '\*S-1-5-32-544:\(OI\)\(CI\)F' '\*S-1-5-19:\(OI\)\(CI\)F'/);
+  assert.match(notify, /icacls \$tmp \/inheritance:r \/grant:r '\*S-1-5-18:F' '\*S-1-5-32-544:F' '\*S-1-5-19:F'/);
+  assert.match(notify, /icacls \$Path \/inheritance:r \/grant:r '\*S-1-5-18:F' '\*S-1-5-32-544:F' '\*S-1-5-19:F'/);
+  assert.match(notify, /\$LASTEXITCODE -ne 0/);
+  assert.ok(!notify.includes('S-1-5-32-519'));
+  assert.match(notify, /\$suppressedBySid\[\$sid\] = \[Math\]::Min\(\$script:SuppressedCap, \(\[int\]\$suppressedBySid\[\$sid\]\) \+ 1 \+ \$supCount\)/);
+  const sendIdx = notify.indexOf('$push = Send-SnortNtfyPush -Title $title');
+  const failIdx = notify.indexOf('if ($push.Sent)', sendIdx);
+  const restoreIdx = notify.indexOf('$suppressedBySid[$sid] = [Math]::Min($script:SuppressedCap, ([int]$suppressedBySid[$sid]) + 1 + $supCount)', failIdx);
+  const enqueueIdx = notify.indexOf('Add-NotifyQueueEvent -Path $QueueFile -Title $title -Body $body', restoreIdx);
+  assert.ok(sendIdx > 0 && failIdx > sendIdx, 'debe existir el bloque de envio y su comprobacion');
+  assert.ok(restoreIdx > failIdx, 'debe restaurar $suppressedBySid cuando falla el push');
+  assert.ok(enqueueIdx > restoreIdx, 'debe encolar el evento estructurado cuando falla el push');
+  const backoffIdx = notify.indexOf('if ($now -lt $torBackoffUntil)');
+  const backoffEnqueue = notify.indexOf('Add-NotifyQueueEvent -Path $QueueFile', backoffIdx);
+  assert.ok(backoffIdx > 0 && backoffEnqueue > backoffIdx, 'los eventos durante backoff tambien se encolan');
+  assert.match(notify, /Invoke-NotifyQueueDrain -QueuePath \$QueueFile/);
+  assert.match(notify, /Cola drenada en orden/);
+  assert.match(notify, /contador\s+de eventos agrupados/i);
+});
+
+test('fortress-health: Send-FortressAlert sale por Tor SOCKS5 fail-closed, con excepcion local y opt-in explicito', () => {
+  const root = path.resolve(__dirname, '..');
+  const script = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
+  assert.match(script, /function Invoke-FortressTorPost/);
+  assert.match(script, /'--socks5-hostname', '127\.0\.0\.1:9050'/);
+  assert.match(script, /'--max-time', \[string\]\$MaxTimeSeconds/);
+  assert.match(script, /'--connect-timeout', \[string\]\$ConnectTimeoutSeconds/);
+  assert.match(script, /Test-FortressTcpPort -Server '127\.0\.0\.1' -Port 9050/);
+  assert.match(script, /'fortress-alert-' \+ \[guid\]::NewGuid\(\)\.ToString\('N'\) \+ '\.curlcfg'/);
+  assert.match(script, /icacls \$cfgFile \/inheritance:r \/grant:r '\*S-1-5-18:F' '\*S-1-5-32-544:F' '\*S-1-5-19:R'/);
+  const aclIdx = script.indexOf('icacls $cfgFile', script.indexOf('function Invoke-FortressTorPost'));
+  const writeIdx = script.indexOf('WriteAllLines($cfgFile', aclIdx);
+  assert.ok(aclIdx > 0 && writeIdx > aclIdx, 'la ACL del .curlcfg debe aplicarse antes de escribir secretos');
+  assert.match(script.slice(aclIdx, writeIdx), /\$LASTEXITCODE -ne 0/);
+  assert.match(script, /tor-socks5-down/);
+  assert.match(script, /ALERTS_ALLOW_DIRECT/);
+  assert.match(script, /FORTRESS_ALERTS_ALLOW_DIRECT/);
+  assert.match(script, /Test-FortressLocalHttpUrl/);
+  assert.match(script, /tor-failed fail-closed/);
+  assert.match(script, /FORTRESS_TELEGRAM_API_BASE/);
+  assert.match(script, /if \(-not \$ntfySent -and \$allowDirect\)/);
+  assert.match(script, /if \(-not \$tgSent -and \$allowDirect\)/);
+  const sendStart = script.indexOf('function Send-FortressAlert');
+  const sendBody = script.slice(sendStart);
+  assert.ok(sendBody.includes('Invoke-FortressTorPost -Url $config.NtfyUrl -Headers $ntfyHeaders -Body $text'));
+  assert.ok(sendBody.includes('Invoke-FortressTorPost -Url $tgApi -Headers $tgHeaders -Body $formBody'));
+  const envExample = fs.readFileSync(path.join(root, 'config', '.env.example'), 'utf8');
+  assert.match(envExample, /ALERTS_ALLOW_DIRECT=0/);
+});
+
+test('tools/check-md-quality.py: fixture limpio pasa y detecta Markdown roto o artefactos MT', () => {
+  const root = path.resolve(__dirname, '..');
+  const validator = path.join(root, 'tools', 'check-md-quality.py');
+  assert.ok(fs.existsSync(validator), 'debe existir tools/check-md-quality.py');
+  const candidates = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
+  let python = null;
+  for (const c of candidates) {
+    const r = spawnSync(c, ['--version'], { encoding: 'utf8' });
+    if (!r.error && r.status === 0) { python = c; break; }
+  }
+  assert.ok(python, 'se necesita Python para ejecutar check-md-quality.py');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mdq-test-'));
+  try {
+    fs.writeFileSync(path.join(tmp, 'README.md'), '# Guia limpia\n\nTexto con `codigo` y **negrita** correcta.\n\n| Col A | Col B |\n|---|---|\n| 1 | 2 |\n');
+    let r = spawnSync(python, [validator, '--root', tmp, '--mode', 'repo'], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /OK: 1 ficheros Markdown validados sin errores/);
+
+    fs.writeFileSync(path.join(tmp, 'README.md'), '# Guia rota\n\n- **:** texto\n- **** roto\n- ( ) y [ ]\n- `sin cerrar\n- Troublehooting Meerwasser\n\n| A | B |\n|---|---|\n| solo |\n');
+    r = spawnSync(python, [validator, '--root', tmp, '--mode', 'repo'], { encoding: 'utf8' });
+    assert.notStrictEqual(r.status, 0, 'el validador debe fallar ante Markdown roto');
+    assert.match(r.stdout, /negrita vacia o solo con puntuacion/);
+    assert.match(r.stdout, /cuatro o mas asteriscos seguidos/);
+    assert.match(r.stdout, /comillas invertidas sin cerrar/);
+    assert.match(r.stdout, /literal MT roto/);
+    assert.match(r.stdout, /fila con 1 columnas; se esperaban 2/);
+    assert.match(r.stdout, /parentesis vacios en prosa/);
+    assert.match(r.stdout, /corchetes vacios en prosa/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('snort-notify: fail-closed por defecto con ViaTor y fallback directo solo opt-in', () => {

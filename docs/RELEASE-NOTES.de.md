@@ -7,7 +7,7 @@
 > Workflow berechnet `# Fortaleza DNS <tag>` und setzt es früher, also ein Release
 > neu erbt niemals die Nummer der vorherigen.
 
-Basis `2.2.2` plus Patches **`2.2.3`** (Snort ids) **`2.2.4`** (1-stufige Installation), **`2.2.5`** (Failsecure mit tatsächlicher DNS-Sonde und Tor-Reset, wenn seine Ausgabe fehlschlägt), **`2.2.6`** (Unified Snort Checks und Regeln), **`2.2.7`** (Snort wurde auf 55 Regeln und Manager von Snort erweitert) und **`2.2.8`** (Autoelevation von) `test_fortress.ps1` und das Ende falscher Urteile ohne Administrator und **`2.2.9`** (vollständiges Audit): Nicht geschlossene Privatsphäre, verifizierter Installer, toleranter Failsecure und 12 Sprachen: `INSTALAR-TODO.cmd` Download AdGuard Home und GoodbyeDPI, füllen Sie den Assistenten AdGuard Home per API und überprüfen Sie das Ergebnis. Snort bleibt optional.
+Basis `2.2.2` plus Patches **`2.2.3`**(Snort ids)**`2.2.4`**(1-stufige Installation),**`2.2.5`**(Failsecure mit tatsächlicher DNS-Sonde und Tor-Reset, wenn seine Ausgabe fehlschlägt),**`2.2.6`**(Unified Snort Checks und Regeln),**`2.2.7`**(Snort wurde auf 55 Regeln und Manager von Snort erweitert) und**`2.2.8`**(Autoelevation von) `test_fortress.ps1` und das Ende falscher Urteile ohne Administrator und**`2.2.9`** (vollständiges Audit): Nicht geschlossene Privatsphäre, verifizierter Installer, toleranter Failsecure und 12 Sprachen: `INSTALAR-TODO.cmd` Download AdGuard Home und GoodbyeDPI, füllen Sie den Assistenten AdGuard Home per API und überprüfen Sie das Ergebnis. Snort bleibt optional.
 
 ## 2.2.10 - Abschluss eines Audits: Panel-Passwort, temporäre ACL und vollständige Übersetzungen
 
@@ -18,7 +18,7 @@ Basis `2.2.2` plus Patches **`2.2.3`** (Snort ids) **`2.2.4`** (1-stufige Instal
 - **i18N real**: `check-i18n.py` blockiert Zusammenfassungen und erfordert Parität von Abschnitten, Länge und Version. 12 Familien vollständig in 12 Sprachen übersetzt und komplettes Wiki in 12 Sprachen.
 - **Operation**: Hashes SHA-256 100% identisch zwischen re und `C:\Snort` (`.gitattributes`-set EOL CRLF) Abgelehnt und dokumentiert `C:\Snort` `VER_SNORT.exe` `AdGuardHome.exe` v1.0.2 signiert dokumentiert gegen Pin v1.0.0 Regrown Manifest.
 
-## 2.2.9 - vollständiges Audit: Nicht geschlossene Privatsphäre, verifizierter Installer und 12 Sprachen
+## 2.2.10 - vollständiges Audit: Nicht geschlossene Privatsphäre, verifizierter Installer und 12 Sprachen
 
 - **Snort meldet fehlgeschlagenes -geschlossenes**: Mit Tor active gibt es keinen stillen Fallback zu `https-direct` Just with `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. Wiederholen mit `--max-time 8`, Dreh Socken Credential, 60er Abklingzeit und `[WARN]` immer gezeichnet.
 - **Controlled** Installer: SHA-256 für AdGuard Home v1.0.0, Tor 16.0.4 und GoodbyeDPI 0.2.2 Mandatory Authenticode von `AdGuardHome.exe` Unterzeichner Fatal Failure mit Code 1.
@@ -27,55 +27,55 @@ Basis `2.2.2` plus Patches **`2.2.3`** (Snort ids) **`2.2.4`** (1-stufige Instal
 - **Snort vereint**: 55 abgestimmte Regeln, NSSM und `snort-notify.log` Log Rotation, Mutex Watch Dog / `Snort_Health`, `verify_snort.ps1` und `snort-manager.ps1` ausgerichtet auf `snort-fortress` v1.1.1.g.
 - **Qualität**: CI mit universeller Stückliste, PSSA-Blockierung, Versionsprüfung, Links und i18N 21 Dokumentationsfamilien in 12 Sprachen und aktualisiertem Wiki.
 
-## 2.2.8 - `test_fortress.ps1` erhöht sich und hört auf, falsche Fehler zu machen
+## 2.2.9 - `test_fortress.ps1` erhöht sich und hört auf, falsche Fehler zu machen
 
 - **Testautoelevation (`scripts/test_fortress.ps1`)**: Wenn Sie ohne die Berechtigung eines Administrators ausgeführt werden, überprüfen Sie die Rolle (`WindowsPrincipal.IsInRole`) und starten Sie mit UAC erneut in ein erhöhtes Fenster (`Start-Process -Verb RunAs`, `-NoExit`, um die Ausgabe zu erhalten). Wenn das UAC storniert wird, verwenden Sie `COMPROBAR.cmd` oder PowerShell als Administrator. Zuvor provozierte die ACL von `C:\AdGuardHome` "Rejected Access" und falsche Fehler bei den Kontrollen 14, 16, 20, 21 und 23 (21 / 28), auch wenn das Gerät in Ordnung war.
 - **Check 16 sicherer**: Verwenden Sie `$env:FORTRESS_DIR` (standardmäßig `C:\AdGuardHome`) und `Test-Path -LiteralPath... -ErrorAction SilentlyContinue`, um eine Abtreibung mit Erlaubnis zu vermeiden.
 - **Audit und Changelog**: H8 bei `AUDITORIA.md` / `AUDITORIA.en.md` gefunden und die Korrektur bei `CHANGELOG.md` / `CHANGELOG.en.md` dokumentiert.
-- **Check**: `test_fortress.ps1` **28 / 28** hoch, `integrity-check.ps1 -Verify` **49 unverändert** und mannigfaltige und Basiskopien regeneriert mit `integrity-check.ps1 -Create` CI und CodeQL in Grün.
+- **Check**: `test_fortress.ps1`**28 / 28**hoch, `integrity-check.ps1 -Verify`**49 unverändert** und mannigfaltige und Basiskopien regeneriert mit `integrity-check.ps1 -Create` CI und CodeQL in Grün.
 
-## 2.2.7 - Stärkerer Snort und kompletter Manager
+## 2.2.8 - Stärkerer Snort und kompletter Manager
 
 -  **55 lokale Regeln () `config/local.rules`, `extras/snort/local.rules`)**: 23 neue Regeln () `SID 1000090` – `1000112`) für SSH / RDP Bruttokraft, ICMP Scans und Flut, Fernzugriff von außerhalb des LAN, Telnet / FTP / SMB / RDP / VNC / SSDP zum Internet, Backdoor-Ports / C2 (`1337, 4444, 4445, 6667, 31337`), große ICMP-Exfiltration, User-Agenten (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) und Downloads `.exe` / `.ps1` / `.bat` von HTTP.
 - **Weniger Fake Positive**: `HOME_NET` enthält lokale Multicast-`224.0.0.0/4` und LAN SSDP / UPnP (`239.255.255.250:1900`) Stop-Markierung `1000100`. Neue `event_filter` Filter für alle DIIs.
 - **Snort Manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: 12 Optionen Menü (Status, Warnungen, Regeln und Suche nach SID, Konfiguration, Verifizierung, Service, Rotation, ntfy-Benachrichtigungen, Integrität, vollständiger Bericht, Aufgaben und detaillierte Hilfe) und Direktmodus `-Opcion N`.
 
-## 2.2.6 Snort Monitoring mit Rev 3 Regeln
+## 2.2.7 Snort Monitoring mit Rev 3 Regeln
 
 - **`verify_snort.ps1`**: Testen Sie RDP auf `$LOCAL_IP:3389` bei Loopback (`SID 1000040`), senden Sie `Host: wpad` für `SID 1000071` und überprüfen Sie `SID 1000072` (`/wpad.dat` bei `http_uri`).
 - **Unified rules (`config/local.rules`, `extras/snort/local.rules`)**: 32 Rev 3 Regeln bei ASCII mit `$GATEWAY_IP` anstelle des festen Routers IP.
 
-## 2.2.5 - DNS ohne Einschnitte, wenn Tor ausfällt
+## 2.2.6 - DNS ohne Einschnitte, wenn Tor ausfällt
 
 - **Failsecure mit aktueller DNS-Sonde (`scripts/failsafe-dns.ps1`)**: Prüfen Sie, ob AdGuard Home nicht nur Port 53 öffnet, sondern auch echte Namen auflöst (UDP 53 bis `127.0.0.1`). Wenn reagiert, aber nicht gelöst wurde (DoH / Tor Bridge), aktivierter Notfallmodus mit öffentlichem DNS (`1.1.1.1` / `1.0.0.1`) und Anti-Lecking-Regeln deaktiviert. Sich allein auf `127.0.0.1` zurückzuziehen und die Regeln zu reaktivieren.
 - **Watchdog startet Tor neu, wenn seine Ausgabe fehlschlägt (`scripts/watchdog.ps1`)**: Nach 2 Audits, die mit dem Ausstieg des Tor-Falls folgten (auch wenn Port 9050 offen bleibt), setzen Sie den `tor`-Dienst mit einer Wartezeit von 5 Minuten zwischen den Neustarts zurück.
 
-## 2.2.4 - Installation in einem Schritt für Anfänger
+## 2.2.5 - Installation in einem Schritt für Anfänger
 
 - **Ein einzelner Doppelklick (`INSTALAR-TODO.cmd`, `scripts/instalar-todo.ps1`)**: Ein Pitcher mit UAC läuft 8 Schritte, lädt AdGuard Home, Tor Expert Bundy und GoodbyeDPI von seinen offiziellen Seiten herunter, wendet die Festung an, installiert die Dienste und überprüft das Ergebnis. Snort ist optional und sie fragt sich am ende. Wenn es fehlt, zeigen Sie den Guide und verpassen Sie nicht.
 - **Automatische Komponenten und Anmeldeinformationen (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: idempotentes Herunterladen und Extrahieren von Komponenten (`-SoloLista`, `-Force`) und Benutzererstellung und Panel-Passwort durch `/control/install/configure`, ohne Browser.
 - **Passwort außerhalb von** Logs: `instalar-todo.log` enthält nicht mehr das Passwort des Panels. Es bleibt nur bei `C:\AdGuardHome\PANEL-CREDENCIALES.txt` und `config\.env`.
 - **`LEEME-PRIMERO.txt`** mit 4 Installationsschritten und `scripts/instalar-snort-opcional.ps1` mit `extras/snort/`.
 
-## 2.2.3 - Snort 2.9.x Win64 IDS nativ für Windows 11
+## 2.2.4 - Snort 2.9.x Win64 IDS nativ für Windows 11
 
 -  **Parametrierte Bereitstellung und Regeln () `scripts/setup-snort.ps1`, `config/snort.conf.template`, `config/local.rules`)**: passive Detektion bei physikalischem NIC über Npcap koexistieren mit `WinDivert` (GoodbyeDPI mit 27 Regeln () `SID 1000001` – `1000081`) für überwachte Domänen, ICMP, Nmap (SYN / FIN / XMas / NULL / Payload), SSH / RDP, DNS / DoT, mDNS / LLMNR / NBT-NS und WPAD.
 - **Beständigkeit, Benachrichtigungen und Betrieb (`scripts/watchdog.ps1`, `scripts/snort-notify.ps1`, `scripts/snort-logrotate.ps1`, `COMPROBAR_SNORT.cmd`, `verify_snort.ps1`, `revert_snort.ps1`)**: NSSM `SnortIDS`-Service, `ntfy`-Informationen mit DPAPI-Chiffre mit Tor SOCKS5 mit *-Ratenbegrenzung* und IP-Entsorgung, `alert.ids`-Rotation, 1-Klick-Suite und vollständige Reversion.
 
-## 2.2.2 - AdGuard Home v1.0.0 verifiziert und Failsafe Task ohne falsche Ankündigung
+## 2.2.3 - AdGuard Home v1.0.0 verifiziert und Failsafe Task ohne falsche Ankündigung
 
 - **Bootstrap offiziell AdGuard Home `v1.0.0` (`scripts/bootstrap-adguard-home.ps1`, `INSTALAR.cmd`, `docker/docker-compose.yml`)**: Automatisches Herunterladen oder Aktualisieren von `AdGuardHome.exe` auf `v1.0.0` durch Überprüfen seines offiziellen SHA-256 (mit Rollback und `--check-config` ohne `AdGuardHome.yaml` und `.env` zu berühren) und Aktualisieren des Docker-Images auf `adguard/adguardhome:v1.0.0`.
 - **Check 14 (`AdGuardHome_Fortress_Failsafe`)** Korrektur: fügt `-AtStartup` + `-RepetitionDuration` Trigger hinzu, feuert zuerst während der Installation und verwaltet `267011` (`SCHED_S_TASK_HAS_NOT_RUN`) bei `scripts/test_fortress.ps1`, um `28/28` bei der ersten Installation zu erreichen.
 
-## 2.2.1 - Gesamtkorrektur von Bugs und Roadmap 5.0.0
+## 2.2.2 - Gesamtkorrektur von Bugs und Roadmap 5.0.0
 
 - **Profile `privacy` nonconflict Firewall Operation**: Automatische Profileinstellung in Windows (`setup-unbound.ps1`, `apply-dns-profile.ps1`, `failsafe-dns.ps1`, `watchdog-guard.ps1`, `fortress-analyzer.ps1`) und Unterstützung von `--unbound-uid` in Linux (`nftables-fortress.sh`).
-- **AdGuard / Unbound / Tor /** Blaze: `hostsfile_enabled: false`, `handle_ddr: false`, `statistics.interval: 24h`, `private-address:` Anti-Reeling und `deny-any: yes` Regeln bei Unbound, `NumEntryGuards 1` und `MaxCircuitDirtiness 600` bei Tor und Anti-DoH / WebRTC Richtlinien für **Brave** mit Chrome / Edge / Firefox.
+- **AdGuard / Unbound / Tor /**Blaze: `hostsfile_enabled: false`, `handle_ddr: false`, `statistics.interval: 24h`, `private-address:` Anti-Reeling und `deny-any: yes` Regeln bei Unbound, `NumEntryGuards 1` und `MaxCircuitDirtiness 600` bei Tor und Anti-DoH / WebRTC Richtlinien für**Brave** mit Chrome / Edge / Firefox.
 - **Sentinel AI und** Seer: `data/checked_domains.json` hält HMAC-Hashes mit 24 Stunden TTL (mit klaren Domänen), vorübergehender Quarantäne (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), neue `scripts/audit-filter-lists.ps1` und `decoy_dns.js` mit `crypto.randomInt`.
 - **Launcher und Docker**: Abgelehnt `PATH` Blindsuche durch `.cmd` / `.vbs` Pitcher Container mit `USER tor`, `cap_drop: ALL`, `read_only`, `no-new-privileges` und `adguard/adguardhome:v0.107.80`.
 - **Dokumentation und Roadmap**: Einheitliches spanisches `SECURITY.md`, `.gitattributes`, GitHubs Wiki ohne `ipnathlp.dll.disabled` und neues [ROADMAP-5.0.0.md](ROADMAP-5.0.0.de.md), um alte Roadmaps zu ersetzen.
 
-## 2.0.0 - Kryptografische Beschichtung, DoH / Tor Privatsphäre und Lieferkette
+## 2.2.1 - Kryptografische Beschichtung, DoH / Tor Privatsphäre und Lieferkette
 
 - **Brücke DoH / Tor (`scripts/doh-tor-bridge.js`)**: Ohne `User-Agent` Header,
 *EDNS0 pflastert* in 128 Byte Blöcken (`--padding-block`, RFC 8467) und
@@ -97,7 +97,7 @@ Authenticode, GitHub Actions gesetzt durch unveränderliche SHA, **CodeQL** Anal
 - **Suite mit 28** Checks: Check 28 (`ControlPort` authentifiziert und)
 `DOQ_853` / `DOH_IPs` Regeln.
 
-## 2.0.0 - Netzwerk und Tor-Verbindung
+## 2.2.0 - Netzwerk und Tor-Verbindung
 
 - **Puente Tor assistiert (`scripts/tor-bridges.ps1`)**: Bootstrap-Lesung
 von `ControlPort 9051` (`-EnsureControl`) und von `firstFailureAt` Persistenz
@@ -115,7 +115,7 @@ Festung ` por UID numérico de Tor (` --tor-uid N `), ` --dry-run ` y ` --check 
 - **Suite mit 27** Checks: 24-27 Prüfungen (`privacy`, Opt-in-Benachrichtigungen),
 Bridge / Output Tor und Nondrift-Rotation.
 
-## Plate 2.0.6 - Die E-Mail verlässt den DNS-Server
+## Plate 2.1.0 - Die E-Mail verlässt den DNS-Server
 
 - **Retirement Mail Kanal:** werden gelöscht `alert-email.ps1`, Konfiguration
 SMTP und `.eml` Nachrichten. Mail ist eine separate Angelegenheit. Analysator
@@ -124,7 +124,7 @@ seine Warnungen bei `data/analyzer-events.jsonl` und `analyzer.log` aufzuzeichne
 JSON Status ist immer noch derselbe.
 - **Suite:** bleibt bei 23 Kontrollen.
 
-## Parch 2.0.5 - Analysator und private Post
+## Parch 2.0.6 - Analysator und private Post
 
 - **Echtzeit-Analysator:** Aufgabe `AdGuardHome_Fortress_Analyzer` jede
 Minute `data/analyzer-state.json` Status, `data/analyzer-events.jsonl` Events
@@ -140,7 +140,7 @@ enthält kein Guthaben oder Konto im Paket.
 - **Suite:** bleibt 23 Kontrollen. Die 23 akzeptiert 5350 oder die Brücke
 Gemäß der Einrichtung stromaufwärts.
 
-## Platte 2.0.4 - Verifikation und Schließung
+## Platte 2.0.5 - Verifikation und Schließung
 
 Die komplette Suite kehrte zu **23 / 23** unter Windows 11 zurück. Der Heartbeat wurde korrigiert
 und ACL von watchdog, Zugang zum Manifest, hervorragende NetBIOS und Tests
@@ -214,7 +214,7 @@ powershell -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 `
 
 Um auf das DoH-Profil von Tor zurückzukommen: `apply-dns-profile.ps1 -Profile tor -Restart`.
 
-## Aktualisierung von 2.0.1 / 2.0.2 / 2.0.3
+## Aktualisierung von 2.0.4 / 2.0.2 / 2.0.3
 
 1. Kopieren Sie `config/.env` (nicht verlieren).
 2. Ausschneiden des Installateurs; behält bestehendes `AdGuardHome.yaml` aber `-Force` bei.

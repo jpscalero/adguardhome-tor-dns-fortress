@@ -30,7 +30,7 @@ Formatet är baserat på [Keep to Changelog](https://keepachangelog.com/es-ES/1.
 - **Stability (`scripts/failsafe-dns.ps1`)**: faktiska UDP DNS med `TimeoutMs=6500` (tiggare än `upstream_timeout`), flera rundor med `ProbeAttempts` / `ProbeDelaySeconds` och extra servicekontroll och SOCKS 9050 innan du öppnar anti-escape regler.
 - **Snort Unified**: `1000103` (`dsize:>512`) och `1000110` - `1000112` (`pcre` bunden till faktiska förlängningsregler) `snort-logrotate.ps1` purga inloggning NSSM (bevarar 10) och bruten `snort-notify.log` mutex `Global\FortressSnortService` mellan `watchdog.ps1` och `snort-health.ps1` `setup-snort.ps1` Register `Snort_Health` och `AdminOnly=1` på Npcap `extras/snort/*` är `scripts/` Wrappers `verify_snort.ps1` och `snort-manager.ps1` i linje med `jpscalero/snort-fortress` v1.1.0.
 - **CI och PSSA**Från: Universal BOM UTF-8, `PSAvoidUsingPlainTextForPassword` / `PSAvoidAssignmentToAutomaticVariable` / `PSPossibleIncorrectComparisonWithNull` / `PSReviewUnusedParameter` vid 0, `tools/check-version.py`, `tools/check-links.py` och `tools/check-i18n.py` integrerad.
-- **Documentation**: Reagerade länkar (`ROADMAP`, `LIMITS`), konsekvent version 2.2.9 och **täcker 12**-språk i de 21 dokumentärfamiljerna och i Wiki.
+- **Documentation**: Reagerade länkar (`ROADMAP`, `LIMITS`), konsekvent version 2.2.9 och**täcker 12**-språk i de 21 dokumentärfamiljerna och i Wiki.
 
 ## [2.2.8] - 2026-12-18
 
@@ -40,13 +40,13 @@ Formatet är baserat på [Keep to Changelog](https://keepachangelog.com/es-ES/1.
 
 ### Kolla in
 
-- **Real utrustning (2026-12-18)**: med hög skript, `test_fortress.ps1` **28 / 28** och `integrity-check.ps1 -Verify` **49 oförändrade filer** `integrity-check.ps1 -Create` regenererade `fortress.manifest.json` och `config\baseline` efter att ha distribuerat `C:\AdGuardHome\test_fortress.ps1`. CI och CodeQL grön på `main` (`e3487c3`).
+- **Real utrustning (2026-12-18)**: med hög skript, `test_fortress.ps1`**28 / 28**och `integrity-check.ps1 -Verify`**49 oförändrade filer** `integrity-check.ps1 -Create` regenererade `fortress.manifest.json` och `config\baseline` efter att ha distribuerat `C:\AdGuardHome\test_fortress.ps1`. CI och CodeQL grön på `main` (`e3487c3`).
 
 ## [2.2.7] - 2026-12-18
 
 ### Tillagd
 
--  **23 nya lokala regler (`SID 1000090` – `1000112` Rev (1)** Från: SSH grov kraft (`1000090` och RDP (`1000091`), vanlig port skanning (`1000092` SYN (SYN) `1000093` och Flood ICMP (`1000094` mot den skyddade maskinen, fjärråtkomst utanför LAN (LAN) `1000095`); Internet utlägg av Telnet (Telnet) `1000096` FTP (FTP) `1000097` SMB (SMB) `1000098` RDP (RDP) `1000099` SSDP / UPnP (`1000100` och VNC (`1000104`); bakdörr port / C2 utgående (`1000101` och innings () `1000102`); hög (hög) `1000103`); användare `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) och `Go-http-client` (`1000109`); nedladdningar `.exe` (`1000110`), `.ps1` (`1000111`) och `.bat` (`1000112` av HTTP. Totalt: **55 regler** in i `config/local.rules` och `extras/snort/local.rules`.
+-  **23 nya lokala regler (`SID 1000090` – `1000112` Rev (1)**Från: SSH grov kraft (`1000090` och RDP (`1000091`), vanlig port skanning (`1000092` SYN (SYN) `1000093` och Flood ICMP (`1000094` mot den skyddade maskinen, fjärråtkomst utanför LAN (LAN) `1000095`); Internet utlägg av Telnet (Telnet) `1000096` FTP (FTP) `1000097` SMB (SMB) `1000098` RDP (RDP) `1000099` SSDP / UPnP (`1000100` och VNC (`1000104`); bakdörr port / C2 utgående (`1000101` och innings () `1000102`); hög (hög) `1000103`); användare `curl` (`1000105`), `wget` (`1000106`), PowerShell (`1000107`), `python-requests` (`1000108`) och `Go-http-client` (`1000109`); nedladdningar `.exe` (`1000110`), `.ps1` (`1000111`) och `.bat` (`1000112` av HTTP. Totalt:**55 regler** in i `config/local.rules` och `extras/snort/local.rules`.
 - **Snort IDS Manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: konsolprogram med 12 alternativ (status, varningar, regler och sökningar av SID, konfiguration, verifiering, service, rotation, ntfy-meddelanden, integritet, fullständig rapport, uppgifter och detaljerad hjälp) och `-Opcion N` direkt med `-Lineas`, `-Sid` och `-VerifyArgs`.
 - **Anti-noise filter för nya** regler: `extras/snort/threshold.append` och `C:\Snort\etc\threshold.conf` begränsar varje ny IAD efter källa (60 g för `1000090` - `1000095`, 120 g för `1000096` - `1000112`).
 - **Multicast lokalt på `HOME_NET`**: `config/snort.conf.template` använder `[__HOME_NET__,127.0.0.1/32,224.0.0.0/4]` så att LAN SSDP / UPnP inte sammanfaller med `!$HOME_NET` och inte markerar `1000100`-regeln.
@@ -57,7 +57,7 @@ Formatet är baserat på [Keep to Changelog](https://keepachangelog.com/es-ES/1.
 
 ### Kolla in
 
-- **Snort 2.9.20 i produktion (2026-12-18)**: `snort -T` OK med **55 regler**; `SnortIDS` `Running` och rapporterade faktisk skjutning av `1000090` (SSH bruttokraft vid Loopback), `1000101` (port 4444), `1000105` (användar-agent curl) och `1000110` (nedladdning) `.exe`). lokal SSDP genererar inte längre varningar `1000100` `verify_snort.ps1` **28 / 28 OK** och direkt testad chef (alternativ 1-4, 10-12) och med interaktiv meny.
+- **Snort 2.9.20 i produktion (2026-12-18)**: `snort -T` OK med**55 regler**; `SnortIDS` `Running` och rapporterade faktisk skjutning av `1000090` (SSH bruttokraft vid Loopback), `1000101` (port 4444), `1000105` (användar-agent curl) och `1000110` (nedladdning) `.exe`). lokal SSDP genererar inte längre varningar `1000100` `verify_snort.ps1`**28 / 28 OK** och direkt testad chef (alternativ 1-4, 10-12) och med interaktiv meny.
 
 ## [2.2.6] - 2026-12-18
 
@@ -68,18 +68,18 @@ Formatet är baserat på [Keep to Changelog](https://keepachangelog.com/es-ES/1.
 
 ### Kolla in
 
-- **Snort 2.9.20 produktion (2026-12-18)**: `SnortIDS` service (`Automatic`, `Running`), `snort.exe` aktiverad, `alert.ids` växande, `Snort_Health`, `Snort_LogRotate` och `Snort_Notify_Watcher` uppgifter korrekt, `integrity-check.ps1 -Verify` OK (49 filer) och `verify_snort.ps1` **28 / 28 OK**. De ärvda tillstånden i `C:\Snort\snort-notify.ps1` återställdes (endast tillåtet `SERVICIO LOCAL` och blockerat manuellt tryckprov).
+- **Snort 2.9.20 produktion (2026-12-18)**: `SnortIDS` service (`Automatic`, `Running`), `snort.exe` aktiverad, `alert.ids` växande, `Snort_Health`, `Snort_LogRotate` och `Snort_Notify_Watcher` uppgifter korrekt, `integrity-check.ps1 -Verify` OK (49 filer) och `verify_snort.ps1`**28 / 28 OK**. De ärvda tillstånden i `C:\Snort\snort-notify.ps1` återställdes (endast tillåtet `SERVICIO LOCAL` och blockerat manuellt tryckprov).
 
 ## [2.2.5] - 2026-12-18
 
 ### Korrigerad
 
-- **Failsafe DNS med faktisk upplösning sond (`scripts/failsafe-dns.ps1`)**: samt kontrollera att AdGuard Home öppnar port 53 (TCP), gör en verklig DNS (UDP 53 till `127.0.0.1`) konsultation av kända namn. Om AdGuard svarar men inte löser (DoH / Tor bridge), flytta till **nödläge** (offentlig DNS `1.1.1.1` / `1.0.0.1` och anti-läcker regler) för att undvika att lämna utrustning utan Internet. Återigen återställa endast fästningsläget (`127.0.0.1` + regler). Innan en fall av Tor med AdGuard levande lämnade DNS utan svar och datorn utan Internet utan nöd aktiveras.
+- **Failsafe DNS med faktisk upplösning sond (`scripts/failsafe-dns.ps1`)**: samt kontrollera att AdGuard Home öppnar port 53 (TCP), gör en verklig DNS (UDP 53 till `127.0.0.1`) konsultation av kända namn. Om AdGuard svarar men inte löser (DoH / Tor bridge), flytta till**nödläge** (offentlig DNS `1.1.1.1` / `1.0.0.1` och anti-läcker regler) för att undvika att lämna utrustning utan Internet. Återigen återställa endast fästningsläget (`127.0.0.1` + regler). Innan en fall av Tor med AdGuard levande lämnade DNS utan svar och datorn utan Internet utan nöd aktiveras.
 - **Reinitiation av Tor av misslyckad produktion (`scripts/watchdog.ps1`)**: Om en end-to-end-revision upptäcker Tors utgång vid 2 på varandra följande revisioner (även om SOCKS5 9050-porten är öppen), återställ `tor`-tjänsten med en 5-minuters väntan mellan omstart. När den återinitierades endast om port 9050 stängdes.
 
 ### Kolla in
 
-- **Real utrustning (2026-12-18)**: `scripts/test_fortress.ps1` Suite da **28 / 28**. Redeployed scripts som följde tidigare versioner (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) uppdaterades, SHA-256 med `integrity-check.ps1 -Create` (49 filer) regenererades och `data\adguard-home.sha256` uppdaterades till den signerade binära AdGuard Home v1.0.2. DNS, HTTPS, Tor, DoH bro och vakthund testas i drift.
+- **Real utrustning (2026-12-18)**: `scripts/test_fortress.ps1` Suite da**28 / 28**. Redeployed scripts som följde tidigare versioner (`install_fortress.ps1`, `test_fortress.ps1`, `uninstall_fortress.ps1`, `integrity-check.ps1`) uppdaterades, SHA-256 med `integrity-check.ps1 -Create` (49 filer) regenererades och `data\adguard-home.sha256` uppdaterades till den signerade binära AdGuard Home v1.0.2. DNS, HTTPS, Tor, DoH bro och vakthund testas i drift.
 
 ## [2.2.4] - 2026-12-14
 
@@ -97,7 +97,7 @@ med `/control/install/configure` och håller referenserna på
 `C:\AdGuardHome\PANEL-CREDENCIALES.txt`.
 - **`scripts/instalar-todo.ps1`**: köra alla 8 steg och skriva
 `instalar-todo.log`.
-- **`scripts/instalar-snort-opcional.ps1`** och **`extras\snort\`**: Integrera
+- **`scripts/instalar-snort-opcional.ps1`**och**`extras\snort\`**: Integrera
 Snort endast om det redan är installerat. Om det saknas visar de guiden och de saknar inte.
 - **`LEEME-PRIMERO.txt`**: 4 steg kort inuti paketet.
 
@@ -155,7 +155,7 @@ Snort endast om det redan är installerat. Om det saknas visar de guiden och de 
 
 -  **Ny färdplan förenas till `5.0.0` (`docs/ROADMAP-5.0.0.md`, `docs/ROADMAP-5.0.0.en.md`)** Från: ersättare och avlägsnar gamla `docs/ROADMAP*.md` och `docs/ROADMAP-3.0.0*.md` stärker alla milstolpar och exitkriterier (`2.3.0` → `2.4.0` → `3.0.0` → `3.5.0` → `4.0.0` → `5.0.0`).
 
-## [2.0.0] - 2026-12-01
+## [2.2.0] - 2026-12-01
 
 ### Tillagd
 
@@ -195,7 +195,7 @@ JavaScript och Auto Diagram Valtifier Mermaid i CI.
 - **Suite förstoras till 28 kontroller (`scripts/test_fortress.ps1`)**: tillägg
 Kontrollera 28 (`ControlPort` autentiserade + `DOQ_853` / `DOH_IPs` regler).
 
-## [2.0.0] - 2026-12-01
+## [2.1.0] - 2026-12-01
 
 ### Tillagd
 
@@ -386,7 +386,7 @@ Det är det.
 Som SYSTEM, eftersom AdGuards `permcheck` tar bort SYSTEM från ACL.
 - **`repair-system.ps1`** ändrar endast system DNS med `-SetSystemDns`
 Tidigare satte han på `127.0.0.1` på varje körning.
-- **** installer kopierar `fortress-health.ps1`, `fortress-doctor.ps1`,
+-  **installer** kopierar `fortress-health.ps1`, `fortress-doctor.ps1`,
 `dns-probe.js` och `set-adguard-upstreams.js` och registrera klockan med
 Nuvarande konto.
 - **Test 17** returnerar WRNA om DNS är automatiska: Det är aktiveringen.
@@ -448,12 +448,12 @@ AdGuard har inga direkta etablerade kontakter vid 53/443/853.
 
 ### Ändrad
 
-- **** installer: Ny `-SkipNetworkHardening`-modifierare Hardening
+- **installer:** Ny `-SkipNetworkHardening`-modifierare Hardening
 nätverket tillämpas efter webbläsarens integritet. DNS-profilen
 defekt passerar till `tor` och loggar `AdGuardHome_Fortress_DoHBridge` uppgift
 med upprepning var 5: e minut. `-SkipUnbound` utelämnar för närvarande endast Unbound, inte
 DNS-profil.
-- **** Uninstaller: revere network tightening och radera deras status med
+- **Uninstaller:** revere network tightening och radera deras status med
 `-RemoveData`.
 - **Test Suite**: från 21 till 23 kontroller (22 lokala nätverk, 23
 DoH / Tor bridge och direkta läckor).
@@ -522,12 +522,12 @@ En ofullständig ZIP kommer aldrig att publiceras igen.
 - **Släpp (`release.yml`)**: `workflow_dispatch` kräver en `vX.Y.Z`-tagg
 en befintlig, gör exakt check ut, avvisar grenar, beräknar titeln
 `# Fortaleza DNS <tag>` och verifierar ZIP-innehåll innan du publicerar.
-- **** installer: nya `-Profile`, `-SkipUnbound`-modifierare,
+- **installer:** nya `-Profile`, `-SkipUnbound`-modifierare,
 `-SkipProtection` och `-SkipBrowserPrivacy` Klockhunden är registrerad hos
 Pensionering och väktare går med displayen.
-- **** Uninstaller: vördnadsskydd, webbläsarens integritet och Unbound, och
+- **Uninstaller:** vördnadsskydd, webbläsarens integritet och Unbound, och
 tar bort nya inträdesregler.
-- **** paketversion: `2.0.2`.
+- **paketversion:** `2.0.2`.
 
 ### Korrigerad
 

@@ -28,7 +28,7 @@ You do not need to know how to program: just download, unpack and double-click.
 | **GoodbyeDPI** | Helps your ISP not block pages through traffic inspection (DPI). | Recommended |
 | **Portable Node.js** | Feeds the sentinel that detects suspicious domains and the decoy traffic generator. | Recommended |
 
-**Important:** this fortress protects **DNS queries** (the Internet's "address
+**Important:**this fortress protects**DNS queries** (the Internet's "address
 book"), not all your browsing. Your normal web and video traffic does not go
 through Tor. What you do get is that your ISP cannot see which domains you
 resolve, and that advertising and malware are blocked before connecting.
@@ -93,7 +93,7 @@ not required: the installer works from any folder.
 
 1. Open this address in your browser:
    <https://github.com/jpscalero/adguardhome-tor-dns-fortress>
-2. Press the green **`Code`** button and choose **`Download ZIP`**.
+2. Press the green **`Code`**button and choose**`Download ZIP`**.
 3. Open your **Downloads** folder. You will see a file called
    `adguardhome-tor-dns-fortress-main.zip`.
 4. Right-click it and choose **Extract All…**. On Windows 11 it may be under
@@ -123,7 +123,7 @@ AdGuard Home is the program that filters DNS. We install it first because its
 wizard creates the panel password; the fortress installer reuses it.
 
 > If you prefer not to download it manually, `INSTALAR.cmd` can also download or
-> update `AdGuardHome.exe` (`v1.0.0`, SHA-256 verified) automatically into
+> update `AdGuardHome.exe` (`v1.0.2`, SHA-256 verified) automatically into
 > `C:\AdGuardHome` and prompt you to run the wizard.
 
 1. Open <https://github.com/AdguardTeam/AdGuardHome/releases/latest>.
@@ -147,7 +147,7 @@ wizard creates the panel password; the fortress installer reuses it.
    browser.
 9. Complete the wizard:
    - Create a **user** (for example `admin`).
-   - Create a **password** and **write it down**. You will need it two more times.
+   - Create a **password**and**write it down**. You will need it two more times.
    - Leave the options that come by default.
    - If it asks about the DNS port and says 53 is taken, choose **5353** and
      continue. The installer fixes it later.
@@ -165,7 +165,7 @@ wizard creates the panel password; the fortress installer reuses it.
 ## Step 3 — Unpack Tor into `C:\Tor`
 
 1. Open <https://www.torproject.org/download/tor/>.
-2. In the **Expert Bundle** section, download the **Windows** version. Do not
+2. In the **Expert Bundle**section, download the**Windows** version. Do not
    download Tor Browser: for this guide you need the *Expert Bundle*, which
    includes `tor.exe`.
 3. Unpack the ZIP.
@@ -215,7 +215,7 @@ expected and does not affect DNS privacy.
 1. Open `C:\fortaleza`.
 2. **Double-click** **`INSTALAR.cmd`**.
 3. If Windows shows **"Windows protected your PC"**, press
-   **More info → Run anyway**. Then the **User Account Control** warning will
+   **More info → Run anyway**. Then the**User Account Control** warning will
    appear: press **Yes**. If the warning does not appear, right-click
    `INSTALAR.cmd` and choose **Run as administrator**.
 4. A blue window will open. You will see something like:
@@ -231,7 +231,7 @@ expected and does not affect DNS privacy.
    you type: that is normal, it is how passwords are protected. If `config\.env`
    already existed, it will not ask again.
 6. The installer will do the rest by itself:
-   - downloads or updates AdGuard Home (`v1.0.0`, SHA-256 verified) if missing or outdated;
+   - downloads or updates AdGuard Home (`v1.0.2`, SHA-256 verified) if missing or outdated;
    - copies your user into the hardened configuration;
    - creates `config\.env` with your credentials;
    - downloads portable Node if it is missing;
@@ -458,4 +458,4 @@ If you also want passive network intrusion detection (Nmap scans, SSH, RDP, DNS/
    powershell -ExecutionPolicy Bypass -File scripts\setup-snort.ps1
    ```
 
-3. Verify everything in one click via **`COMPROBAR_SNORT.cmd`**. To remove only Snort without touching AdGuard/Tor/GoodbyeDPI, run `revert_snort.ps1` (see [SNORT_WINDOWS_INTEGRATION.md](../SNORT_WINDOWS_INTEGRATION.md)).
+3. Verify everything in one click via **`COMPROBAR_SNORT.cmd`**. To remove only Snort without touching AdGuard/Tor/GoodbyeDPI, run `revert_snort.ps1` (see [SNORT_WINDOWS_INTEGRATION.en.md](../SNORT_WINDOWS_INTEGRATION.en.md)).

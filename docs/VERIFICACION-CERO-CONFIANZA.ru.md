@@ -2,7 +2,7 @@
 
 [English](VERIFICACION-CERO-CONFIANZA.en.md) · [Español](VERIFICACION-CERO-CONFIANZA.md) · [Français](VERIFICACION-CERO-CONFIANZA.fr.md) · [Deutsch](VERIFICACION-CERO-CONFIANZA.de.md) · [Português](VERIFICACION-CERO-CONFIANZA.pt.md) · [Italiano](VERIFICACION-CERO-CONFIANZA.it.md) · [Polski](VERIFICACION-CERO-CONFIANZA.pl.md) · [Русский](VERIFICACION-CERO-CONFIANZA.ru.md) · [中文](VERIFICACION-CERO-CONFIANZA.zh.md) · [العربية](VERIFICACION-CERO-CONFIANZA.ar.md) · [Ελληνικά](VERIFICACION-CERO-CONFIANZA.el.md) · [Svenska](VERIFICACION-CERO-CONFIANZA.sv.md)
 
-иметь техническую уверенность в том, что **Крепость** Он защищает фактические пакеты, и он не просто показывает зеленые сообщения или отвечает из кэша, а просто внутренняя проверка: сочетает в себе автоматизированные наборы репозиториев с кэшем. **8 внешних и деструктивных эмпирических тестов** из **PowerShell как администратор**.
+иметь техническую уверенность в том, что **Крепость**Он защищает фактические пакеты, и он не просто показывает зеленые сообщения или отвечает из кэша, а просто внутренняя проверка: сочетает в себе автоматизированные наборы репозиториев с кэшем.**8 внешних и деструктивных эмпирических тестов**из**PowerShell как администратор**.
 
 ---
 
@@ -34,7 +34,7 @@ Test-NetConnection -ComputerName 1.1.1.1 -Port 853
 curl.exe -I --max-time 5 https://1.1.1.1/dns-query
 ```
 
-* Что показывает **:** подтверждает, что `AdGuard_Block_Outbound_DNS_UDP`, `AdGuard_Block_Outbound_DOT_853` и `AdGuard_Block_Outbound_DOH_IPs_TCP` наносятся на ядро и отсекают любой стук. Если `8.8.8.8` ответил действительным IP, произошла утечка.
+* **Что показывает:** подтверждает, что `AdGuard_Block_Outbound_DNS_UDP`, `AdGuard_Block_Outbound_DOT_853` и `AdGuard_Block_Outbound_DOH_IPs_TCP` наносятся на ядро и отсекают любой стук. Если `8.8.8.8` ответил действительным IP, произошла утечка.
 
 ---
 
@@ -51,7 +51,7 @@ Get-NetTCPConnection -OwningProcess $aghPid -State Established -ErrorAction Sile
   Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort
 ```
 
-* Что показывает **:** гарантирует, что `SharedAccess` (`svchost.exe`) не захватывал IPv4 `:53` и что `AdGuardHome.exe` не решает напрямую в Интернет (`9.9.9.9`, `1.1.1.1` и т. Д.), Но только против обратной связи (`127.0.0.1:5336` или `5350`).
+* **Что показывает:** гарантирует, что `SharedAccess` (`svchost.exe`) не захватывал IPv4 `:53` и что `AdGuardHome.exe` не решает напрямую в Интернет (`9.9.9.9`, `1.1.1.1` и т. Д.), Но только против обратной связи (`127.0.0.1:5336` или `5350`).
 
 ---
 
@@ -67,7 +67,7 @@ Resolve-DnsName 2gzyxa5ihm7nsggfxnu52r2g264425uzqm32my2tko6sqpnxuvjpageyd.onion 
 ```
 
 Также откройте внешний оракул утечки как **`https://dnsleaktest.com`** (*Extended Test*) или **`https://ipleak.net`**:
-*  **Что он показывает:** `check.torproject.org` Должен вернуться `"IsTor":true` с IP, отличным от вашего фактического домена подключения `.onion` Нужно вернуть синтетический IP внутри `10.192.0.0/10` (`AutomapHostsOnResolve`); и DNS-серверы, обнаруженные внешней сетью **никогда** Они могут принадлежать вашему внутреннему IAPA или вашему фактическому IP-адресу.
+*  **Что он показывает:**`check.torproject.org` Должен вернуться `"IsTor":true` с IP, отличным от вашего фактического домена подключения `.onion` Нужно вернуть синтетический IP внутри `10.192.0.0/10` (`AutomapHostsOnResolve`); и DNS-серверы, обнаруженные внешней сетью**никогда** Они могут принадлежать вашему внутреннему IAPA или вашему фактическому IP-адресу.
 
 ---
 
@@ -92,7 +92,7 @@ Resolve-DnsName ("test-" + (Get-Random) + ".example.org") -Server 127.0.0.1 -Dns
 
 ## 5. Убедитесь, что браузеры не подключаются к системе с помощью DoH
 
-* В **Chrome / Edge / Brave**: Откройте `chrome://policy`, `edge://policy` или `brave://policy` и подтвердите, что `DnsOverHttpsMode` используется с значением **`off`**.
+* В **Chrome / Edge / Brave**: Откройте `chrome://policy`, `edge://policy` или `brave://policy` и подтвердите, что `DnsOverHttpsMode` используется с значением**`off`**.
 * В **Firefox**: Введите `about:config` и убедитесь, что `network.trr.mode` действителен для `0` или `5` (делегирование разрешения AdGuard Home системы).
 
 ---
@@ -141,7 +141,7 @@ Get-Content C:\Snort\etc\notify.env
 powershell.exe -ExecutionPolicy Bypass -File C:\Snort\snort-notify.ps1 -Test
 ```
 
-* Что показывает **:** `alert.ids` увеличивает свой размер одновременно со временем оборудования, `notify.env` хранит зашифрованный URL с префиксом `DPAPI:` (`LocalMachine`) и получает на ваше устройство уведомление, отправленное через Tor SOCKS5.
+* **Что показывает:** `alert.ids` увеличивает свой размер одновременно со временем оборудования, `notify.env` хранит зашифрованный URL с префиксом `DPAPI:` (`LocalMachine`) и получает на ваше устройство уведомление, отправленное через Tor SOCKS5.
 
 ---
 

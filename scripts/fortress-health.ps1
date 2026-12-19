@@ -685,6 +685,7 @@ function Get-FortressAlertConfig {
         TelegramToken = ''
         TelegramChatId = ''
         MinIntervalSeconds = 300
+        AllowDirect = $false
         EnvFile = (Join-Path $AdGuardDir 'config\.env')
     }
     try {
@@ -700,6 +701,8 @@ function Get-FortressAlertConfig {
         if ($interval -match '^\d+$' -and [int]$interval -ge 30) {
             $config.MinIntervalSeconds = [int]$interval
         }
+        $allowDirect = Get-FortressEnvValue -Text $text -Key 'ALERTS_ALLOW_DIRECT'
+        $config.AllowDirect = ($allowDirect -eq '1' -or $allowDirect -ieq 'true' -or $allowDirect -ieq 'yes')
     } catch { }
     return [pscustomobject]$config
 }
@@ -724,6 +727,104 @@ function Test-FortressNtfyUrl {
         return $false
     } catch {
         return $false
+    }
+}
+
+function Test-FortressLocalHttpUrl {
+    param([string]$Url)
+    if (-not $Url) { return $false }
+    try {
+        $uri = [Uri]$Url
+        if (-not $uri.IsAbsoluteUri) { return $false }
+        return ($uri.Scheme -ieq 'http' -and ($uri.Host -in @('127.0.0.1', 'localhost', '::1', '[::1]')))
+    } catch {
+        return $false
+    }
+}
+
+function ConvertTo-FortressCurlQuoted {
+    param([string]$Value)
+    if ($null -eq $Value) { return '""' }
+    return ('"' + ($Value -replace '\\', '\\\\' -replace '"', '\"' -replace '[\r\n]', ' ') + '"')
+}
+
+function Invoke-FortressTorPost {
+    param(
+        [string]$Url,
+        [System.Collections.IDictionary]$Headers = @{},
+        [string]$Body = '',
+        [int]$MaxTimeSeconds = 20,
+        [int]$ConnectTimeoutSeconds = 12
+    )
+    # Envio fail-closed por Tor SOCKS5. La URL y las cabeceras (token incluido)
+    # van en un .curlcfg efimero con ACL restringida, nunca en la linea de comandos.
+    if (-not (Test-FortressTcpPort -Server '127.0.0.1' -Port 9050 -TimeoutMs 800)) {
+        return [pscustomobject]@{ Ok = $false; Output = ''; Error = 'tor-socks5-down'; ExitCode = -1 }
+    }
+    $curlPath = if (Test-Path (Join-Path $env:SystemRoot 'System32\curl.exe')) { Join-Path $env:SystemRoot 'System32\curl.exe' } else { 'curl.exe' }
+    $cfgFile = Join-Path $env:TEMP ('fortress-alert-' + [guid]::NewGuid().ToString('N') + '.curlcfg')
+    $proc = $null
+    try {
+        $lines = New-Object System.Collections.Generic.List[string]
+        $lines.Add('url = ' + (ConvertTo-FortressCurlQuoted -Value $Url))
+        foreach ($key in $Headers.Keys) {
+            $lines.Add('header = ' + (ConvertTo-FortressCurlQuoted -Value ([string]$key + ': ' + [string]$Headers[$key])))
+        }
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($cfgFile, '', $utf8NoBom)
+        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:R' 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            $code = $LASTEXITCODE
+            try { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+            return [pscustomobject]@{ Ok = $false; Output = ''; Error = ('acl-failed-' + $code); ExitCode = -1 }
+        }
+        [System.IO.File]::WriteAllLines($cfgFile, $lines, $utf8NoBom)
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $curlPath
+        $argList = @(
+            '-sS',
+            '--socks5-hostname', '127.0.0.1:9050',
+            '--max-time', [string]$MaxTimeSeconds,
+            '--connect-timeout', [string]$ConnectTimeoutSeconds,
+            '-K', $cfgFile,
+            '--data-binary', '@-'
+        )
+        $psi.Arguments = ($argList | ForEach-Object {
+            if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ }
+        }) -join ' '
+        $psi.RedirectStandardInput = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+        $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $bytes = $utf8NoBom.GetBytes($Body)
+        $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        $proc.StandardInput.Close()
+        $exited = $proc.WaitForExit(($MaxTimeSeconds + 5) * 1000)
+        if (-not $exited) {
+            try { $proc.Kill() } catch { $null = $_ }
+            return [pscustomobject]@{ Ok = $false; Output = ''; Error = 'curl-timeout-local'; ExitCode = -1 }
+        }
+        $out = ''
+        $err = ''
+        try { $out = $proc.StandardOutput.ReadToEnd() } catch { $null = $_ }
+        try { $err = $proc.StandardError.ReadToEnd() } catch { $null = $_ }
+        if ($proc.ExitCode -eq 0) {
+            return [pscustomobject]@{ Ok = $true; Output = $out; Error = $null; ExitCode = 0 }
+        }
+        $errShort = ($err -replace '[\r\n]+', ' ').Trim()
+        if ($errShort.Length -gt 160) { $errShort = $errShort.Substring(0, 160) }
+        return [pscustomobject]@{ Ok = $false; Output = $out; Error = ('curl-exit-' + $proc.ExitCode + $(if ($errShort) { ': ' + $errShort } else { '' })); ExitCode = $proc.ExitCode }
+    } catch {
+        return [pscustomobject]@{ Ok = $false; Output = ''; Error = ('curl-exception-' + $_.Exception.GetType().Name); ExitCode = -1 }
+    } finally {
+        if ($proc) { try { $proc.Dispose() } catch { $null = $_ } }
+        if (Test-Path -LiteralPath $cfgFile) {
+            try { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+        }
     }
 }
 
@@ -786,54 +887,117 @@ function Send-FortressAlert {
             'WARN' { 'high' }
             default { 'default' }
         }
+        $allowDirect = $false
+        if ($config.PSObject.Properties['AllowDirect'] -and $config.AllowDirect) { $allowDirect = $true }
+        if ($env:FORTRESS_ALERTS_ALLOW_DIRECT -match '^(1|true|yes)$') { $allowDirect = $true }
 
         if ($hasNtfy) {
             if (-not (Test-FortressNtfyUrl -Url $config.NtfyUrl)) {
                 $result.Errors += 'ntfy: URL rechazada (usa https:// o http://127.0.0.1/localhost)'
             } else {
-                try {
-                    $headers = @{ Title = $title; Priority = $priority; Tags = 'shield' }
-                    if ($config.NtfyToken) { $headers['Authorization'] = 'Bearer ' + $config.NtfyToken }
-                    $body = [System.Text.Encoding]::UTF8.GetBytes($text)
-                    $response = Invoke-WebRequest -Uri $config.NtfyUrl -Method Post -Body $body -Headers $headers -TimeoutSec 8 -UseBasicParsing
-                    if ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 300) {
-                        $result.Channels += 'ntfy'
-                    } else {
-                        $result.Errors += ('ntfy HTTP ' + [int]$response.StatusCode)
+                $ntfyLocal = Test-FortressLocalHttpUrl -Url $config.NtfyUrl
+                $ntfyHeaders = [ordered]@{ Title = $title; Priority = $priority; Tags = 'shield'; 'Content-Type' = 'text/plain; charset=utf-8' }
+                if ($config.NtfyToken) { $ntfyHeaders['Authorization'] = 'Bearer ' + $config.NtfyToken }
+                $ntfySent = $false
+                $ntfyErr = ''
+                if ($ntfyLocal) {
+                    try {
+                        $localHeaders = @{ Title = $title; Priority = $priority; Tags = 'shield' }
+                        if ($config.NtfyToken) { $localHeaders['Authorization'] = 'Bearer ' + $config.NtfyToken }
+                        $bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($text)
+                        $response = Invoke-WebRequest -Uri $config.NtfyUrl -Method Post -Body $bodyBytes -Headers $localHeaders -TimeoutSec 8 -UseBasicParsing
+                        if ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 300) { $ntfySent = $true } else { $ntfyErr = ('HTTP ' + [int]$response.StatusCode) }
+                    } catch {
+                        $ntfyErr = $_.Exception.GetType().Name
                     }
-                } catch {
-                    # El mensaje puede contener la URL: se registra solo el tipo de fallo.
-                    $result.Errors += ('ntfy: ' + $_.Exception.GetType().Name)
+                } else {
+                    $torRes = Invoke-FortressTorPost -Url $config.NtfyUrl -Headers $ntfyHeaders -Body $text
+                    if ($torRes.Ok -and ($torRes.Output -match '"id"\s*:')) {
+                        $ntfySent = $true
+                    } else {
+                        $ntfyErr = if (-not $torRes.Ok) { $torRes.Error } else { 'respuesta sin id' }
+                    }
+                    if (-not $ntfySent -and $allowDirect) {
+                        # Opt-in explicito documentado (ALERTS_ALLOW_DIRECT=1): unico caso con HTTPS directo.
+                        try {
+                            $directHeaders = @{ Title = $title; Priority = $priority; Tags = 'shield' }
+                            if ($config.NtfyToken) { $directHeaders['Authorization'] = 'Bearer ' + $config.NtfyToken }
+                            $bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($text)
+                            $response = Invoke-WebRequest -Uri $config.NtfyUrl -Method Post -Body $bodyBytes -Headers $directHeaders -TimeoutSec 12 -UseBasicParsing
+                            if ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 300) { $ntfySent = $true; $result.Channels += 'ntfy-direct-optin' } else { $ntfyErr += ('; directo HTTP ' + [int]$response.StatusCode) }
+                        } catch {
+                            $ntfyErr += ('; directo ' + $_.Exception.GetType().Name)
+                        }
+                    }
+                }
+                if ($ntfySent) {
+                    if (-not $ntfyLocal -and -not ($result.Channels -contains 'ntfy-direct-optin')) { $result.Channels += 'ntfy' }
+                } else {
+                    if (-not $allowDirect -and -not $ntfyLocal) {
+                        $result.Errors += ('ntfy: tor-failed fail-closed (' + $ntfyErr + ')')
+                    } else {
+                        $result.Errors += ('ntfy: ' + $ntfyErr)
+                    }
                 }
             }
         }
 
         if ($hasTelegram) {
-            try {
-                $tgBase = 'https://api.telegram.org'
-                if ($env:FORTRESS_TELEGRAM_API_BASE) {
-                    $customBase = $env:FORTRESS_TELEGRAM_API_BASE.Trim().TrimEnd('/')
+            $tgBase = 'https://api.telegram.org'
+            if ($env:FORTRESS_TELEGRAM_API_BASE) {
+                $customBase = $env:FORTRESS_TELEGRAM_API_BASE.Trim().TrimEnd('/')
+                try {
+                    $customUri = [Uri]$customBase
+                    if ($customUri.Scheme -ieq 'http' -and ($customUri.Host -in @('127.0.0.1', 'localhost'))) {
+                        $tgBase = $customBase
+                    }
+                } catch { }
+            }
+            $tgLocal = Test-FortressLocalHttpUrl -Url $tgBase
+            $tgText = ($title + [Environment]::NewLine + $text)
+            $tgApi = $tgBase + '/bot' + $config.TelegramToken + '/sendMessage'
+            $tgSent = $false
+            $tgErr = ''
+            if ($tgLocal) {
+                try {
+                    $form = @{ chat_id = $config.TelegramChatId; text = $tgText; disable_web_page_preview = 'true' }
+                    $response = Invoke-RestMethod -Uri $tgApi -Method Post -Body $form -TimeoutSec 8
+                    if ($response.ok) { $tgSent = $true } else { $tgErr = 'respuesta no ok' }
+                } catch {
+                    $tgErr = $_.Exception.GetType().Name
+                }
+            } else {
+                $formBody = 'chat_id=' + [Uri]::EscapeDataString([string]$config.TelegramChatId) + '&text=' + [Uri]::EscapeDataString($tgText) + '&disable_web_page_preview=true'
+                $tgHeaders = @{ 'Content-Type' = 'application/x-www-form-urlencoded' }
+                $torRes = Invoke-FortressTorPost -Url $tgApi -Headers $tgHeaders -Body $formBody
+                if ($torRes.Ok) {
                     try {
-                        $customUri = [Uri]$customBase
-                        if ($customUri.Scheme -ieq 'http' -and ($customUri.Host -in @('127.0.0.1', 'localhost'))) {
-                            $tgBase = $customBase
-                        }
-                    } catch { }
-                }
-                $api = $tgBase + '/bot' + $config.TelegramToken + '/sendMessage'
-                $form = @{
-                    chat_id = $config.TelegramChatId
-                    text = ($title + [Environment]::NewLine + $text)
-                    disable_web_page_preview = 'true'
-                }
-                $response = Invoke-RestMethod -Uri $api -Method Post -Body $form -TimeoutSec 8
-                if ($response.ok) {
-                    $result.Channels += 'telegram'
+                        $parsed = $torRes.Output | ConvertFrom-Json -ErrorAction Stop
+                        if ($parsed.ok) { $tgSent = $true } else { $tgErr = 'respuesta no ok' }
+                    } catch {
+                        $tgErr = 'respuesta JSON invalida'
+                    }
                 } else {
-                    $result.Errors += 'telegram: respuesta no ok'
+                    $tgErr = $torRes.Error
                 }
-            } catch {
-                $result.Errors += ('telegram: ' + $_.Exception.GetType().Name)
+                if (-not $tgSent -and $allowDirect) {
+                    try {
+                        $form = @{ chat_id = $config.TelegramChatId; text = $tgText; disable_web_page_preview = 'true' }
+                        $response = Invoke-RestMethod -Uri $tgApi -Method Post -Body $form -TimeoutSec 12
+                        if ($response.ok) { $tgSent = $true; $result.Channels += 'telegram-direct-optin' } else { $tgErr += '; directo respuesta no ok' }
+                    } catch {
+                        $tgErr += ('; directo ' + $_.Exception.GetType().Name)
+                    }
+                }
+            }
+            if ($tgSent) {
+                if (-not $tgLocal -and -not ($result.Channels -contains 'telegram-direct-optin')) { $result.Channels += 'telegram' }
+            } else {
+                if (-not $allowDirect -and -not $tgLocal) {
+                    $result.Errors += ('telegram: tor-failed fail-closed (' + $tgErr + ')')
+                } else {
+                    $result.Errors += ('telegram: ' + $tgErr)
+                }
             }
         }
 
