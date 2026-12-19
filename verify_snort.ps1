@@ -181,13 +181,24 @@ if (-not (Test-Path $snortExe)) {
             $hashNote = ''
             $hashOk = $true
             $hashSidecar = 'C:\Snort\bin\snort.exe.sha256'
-            if (Test-Path -LiteralPath $hashSidecar) {
+            if (-not (Test-Path -LiteralPath $hashSidecar)) {
+                # El sidecar SHA-256 es obligatorio: su ausencia es un fallo de integridad.
+                $hashOk = $false
+                $hashNote = ' | SHA-256 sidecar ausente (snort.exe.sha256)'
+            } else {
                 try {
                     $expectedHash = ((Get-Content -LiteralPath $hashSidecar -ErrorAction Stop | Select-Object -First 1) -split '\s+')[0]
                     $currentHash = (Get-FileHash -LiteralPath $snortExe -Algorithm SHA256 -ErrorAction Stop).Hash
-                    if ($expectedHash -and ($expectedHash -ieq $currentHash)) { $hashNote = ' | SHA-256 verificado' }
-                    else { $hashOk = $false; $hashNote = ' | SHA-256 NO coincide con snort.exe.sha256' }
-                } catch { $hashNote = ' | SHA-256 no verificable' }
+                    if ($expectedHash -and ($expectedHash -match '^[0-9A-Fa-f]{64}$') -and ($expectedHash -ieq $currentHash)) {
+                        $hashNote = ' | SHA-256 verificado'
+                    } else {
+                        $hashOk = $false
+                        $hashNote = ' | SHA-256 NO coincide o sidecar corrupto (snort.exe.sha256)'
+                    }
+                } catch {
+                    $hashOk = $false
+                    $hashNote = ' | SHA-256 no verificable (sidecar corrupto o snort.exe ilegible)'
+                }
             }
             if ($hashOk) {
                 Write-CheckResult -Label 'snort -V' -Status 'OK' -Detail ($verLine.Trim() + $hashNote)

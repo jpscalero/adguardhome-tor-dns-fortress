@@ -418,7 +418,9 @@ function ConvertTo-CurlQuoted {
     param([string]$Value)
     if ($null -eq $Value) { return '""' }
     $clean = ($Value -replace '[\x00-\x1F\x7F]', ' ')
-    return ('"' + ($clean -replace '\\', '\\\\' -replace '"', '\"') + '"')
+    # curl desescapa \\ y \" dentro de comillas dobles: 1 barra -> 2 barras.
+    $escaped = $clean.Replace('\', '\\').Replace('"', '\"')
+    return ('"' + $escaped + '"')
 }
 
 function Invoke-NtfyTorPush {
@@ -609,8 +611,15 @@ if ($Test) {
     }
 }
 
-# Mutex unico para evitar duplicacion de watcher
-$mutex = New-Object System.Threading.Mutex($false, 'Local\FortressSnortNotify')
+# Mutex global con DACL explicita (SYSTEM/Administradores/Servicio local/Usuarios)
+# para evitar duplicacion del watcher entre sesiones y cuentas distintas.
+$fortressHealth = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path -LiteralPath $fortressHealth) { . $fortressHealth }
+$mutex = if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+    New-FortressSharedMutex -Name 'Global\FortressSnortNotify'
+} else {
+    New-Object System.Threading.Mutex($false, 'Global\FortressSnortNotify')
+}
 $acquired = $false
 try {
     $acquired = $mutex.WaitOne(0)

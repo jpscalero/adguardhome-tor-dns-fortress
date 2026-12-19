@@ -8,6 +8,12 @@ Il formato si basa su [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0
 
 ## [2.2.10] - 2026-12-18
 
+### Fase 3 — correzione forense e validazione (2026-12-19)
+
+- **Failsafe e ACL**: regole verificate per profilo e configurazione, DNS IPv4/IPv6 con stati successo, parziale ed errore, avvisi fuori dal blocco, risoluzione reale dopo l’avvio di AdGuard, parsing CRLF di `.env` e ACL rigorose verificate in `repair-system.ps1` per `config`, `data` e `logs`.
+- **AI DNS Guard, Snort e concorrenza**: quarantena dopo `set_rules` con rollback e scrittura atomica, validazione RFC e PSL reale, log oscurati, installazione Snort in entrambi i layout con errore esplicito senza servizio, sidecar SHA-256 obbligatorio, `Snort_NetRefresh` ogni 15 minuti, mutex con DACL esplicita e cooldown GoodbyeDPI.
+- **Debito tecnico e test**: quoting curl corretto, Decoy DNS meno rumoroso (90–240 s predefiniti), variabili di rete Snort dinamiche e 59 test Node con simulazioni AI Guard, failsafe, mutex, ACL e layout Snort in `tests/fixtures`.
+
 ### Corretto (audit chiuso)
 
 - **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` Ho scritto `Password:` vuoto perché la linea 164 stava ancora usando `$Password` (eliminato dalla migrazione a `-InputFile`). Ora utilizzare `$panelSecret`, cancellare la variabile in memoria solo dopo aver scritto il file e controllare `$LASTEXITCODE` dopo `icacls` (se l'ACL non riesce, eliminare il file e interrompere prima di scrivere la password).

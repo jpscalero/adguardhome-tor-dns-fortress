@@ -8,13 +8,40 @@
 $script:FortressDirDefault = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
 $script:FortressStateMutex = $null
 
+# Crea un mutex Global con DACL explicita para que SYSTEM, Administradores y
+# tareas S4U (grupo Usuarios) puedan abrirlo aunque lo cree otra cuenta.
+# Usuarios solo recibe Synchronize+Modify (tomar y liberar), no FullControl.
+function New-FortressSharedMutex {
+    param([Parameter(Mandatory=$true)][string]$Name)
+    try {
+        $security = New-Object System.Security.AccessControl.MutexSecurity
+        $full = [System.Security.AccessControl.MutexRights]::FullControl
+        $syncModify = [System.Security.AccessControl.MutexRights]::Synchronize -bor [System.Security.AccessControl.MutexRights]::Modify
+        $allow = [System.Security.AccessControl.AccessControlType]::Allow
+        foreach ($sidText in @('S-1-5-18', 'S-1-5-32-544')) {
+            $sid = New-Object System.Security.Principal.SecurityIdentifier($sidText)
+            $rule = New-Object System.Security.AccessControl.MutexAccessRule($sid, $full, $allow)
+            $security.AddAccessRule($rule)
+        }
+        foreach ($limitedSidText in @('S-1-5-32-545', 'S-1-5-19')) {
+            $limitedSid = New-Object System.Security.Principal.SecurityIdentifier($limitedSidText)
+            $limitedRule = New-Object System.Security.AccessControl.MutexAccessRule($limitedSid, $syncModify, $allow)
+            $security.AddAccessRule($limitedRule)
+        }
+        $created = $false
+        return (New-Object System.Threading.Mutex($false, $Name, [ref]$created, $security))
+    } catch {
+        return (New-Object System.Threading.Mutex($false, $Name))
+    }
+}
+
 # Cerrojo global entre sesiones (SYSTEM, tareas S4U y consola) para cambios de
 # DNS, firewall, AdGuardHome.yaml y servicios. Local\ no coordina sesiones.
 function Enter-FortressStateLock {
     param([int]$TimeoutMs = 15000)
     try {
         if ($script:FortressStateMutex) { return $true }
-        $mutex = New-Object System.Threading.Mutex($false, 'Global\FortressStateLock')
+        $mutex = New-FortressSharedMutex -Name 'Global\FortressStateLock'
         $acquired = $false
         try { $acquired = $mutex.WaitOne($TimeoutMs) } catch [System.Threading.AbandonedMutexException] { $acquired = $true } catch { $acquired = $false }
         if ($acquired) {
@@ -698,7 +725,9 @@ function Get-FortressEnvValue {
         [string]$Key
     )
     if (-not $Text) { return '' }
-    $match = [regex]::Match($Text, '(?m)^[ \t]*' + [regex]::Escape($Key) + '[ \t]*=[ \t]*([^\r\n]*)$')
+    # Consumir el CR opcional antes de $ para que los .env con CRLF (Windows)
+    # tambien se parseen; sin \r? el valor quedaba vacio y el perfil caia a tor.
+    $match = [regex]::Match($Text, '(?m)^[ \t]*' + [regex]::Escape($Key) + '[ \t]*=[ \t]*([^\r\n]*)\r?$')
     if (-not $match.Success) { return '' }
     $rawVal = $match.Groups[1].Value.Trim().Trim('"').Trim("'")
     if ($rawVal.StartsWith('DPAPI:')) {
@@ -777,7 +806,10 @@ function ConvertTo-FortressCurlQuoted {
     param([string]$Value)
     if ($null -eq $Value) { return '""' }
     $clean = ($Value -replace '[\x00-\x1F\x7F]', ' ')
-    return ('"' + ($clean -replace '\\', '\\\\' -replace '"', '\"') + '"')
+    # curl desescapa \\ y \" dentro de comillas dobles: cada barra invertida
+    # original se escribe como doble barra (1 -> 2), no como cuadruple.
+    $escaped = $clean.Replace('\', '\\').Replace('"', '\"')
+    return ('"' + $escaped + '"')
 }
 
 function Invoke-FortressTorPost {
@@ -903,7 +935,7 @@ function Send-FortressAlert {
 
         $statePath = Get-FortressAlertStatePath -AdGuardDir $AdGuardDir
         $state = @{}
-        $stateMutex = New-Object System.Threading.Mutex($false, 'Global\FortressAlertState')
+        $stateMutex = New-FortressSharedMutex -Name 'Global\FortressAlertState'
         $stateMutexGot = $false
         try {
             try { $stateMutexGot = $stateMutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $stateMutexGot = $true } catch { $stateMutexGot = $false }
@@ -1062,7 +1094,7 @@ function Send-FortressAlert {
         if ($result.Channels.Count -gt 0) {
             $result.Sent = $true
             try {
-                $writeLock = New-Object System.Threading.Mutex($false, 'Global\FortressAlertState')
+                $writeLock = New-FortressSharedMutex -Name 'Global\FortressAlertState'
                 $writeLockGot = $false
                 try {
                     try { $writeLockGot = $writeLock.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $writeLockGot = $true } catch { $writeLockGot = $false }

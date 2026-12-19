@@ -175,6 +175,41 @@ if ($aghSvcState -and $aghSvcState.Status -eq 'Running') {
             $script:actions += ('rule_' + $name + '_restored')
         }
     }
+    if ($activeProfileGuard -eq 'privacy') {
+        $unboundExeGuard = ''
+        if (Get-Command Resolve-FortressUnboundExe -ErrorAction SilentlyContinue) {
+            $unboundExeGuard = Resolve-FortressUnboundExe -TargetDir $TargetDir
+        }
+        if (-not $unboundExeGuard) {
+            foreach ($ubCandidate in @((Join-Path $TargetDir 'unbound\unbound.exe'), $(if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'Unbound\unbound.exe' } else { '' }))) {
+                if ($ubCandidate -and (Test-Path -LiteralPath $ubCandidate)) { $unboundExeGuard = $ubCandidate; break }
+            }
+        }
+        $aghExeGuard = Join-Path $TargetDir 'AdGuardHome.exe'
+        $privacySpecs = @(
+            @{ Name = 'AdGuard_Allow_Unbound_DNS_UDP'; Display = 'AdGuard - Allow Unbound Recursive DNS UDP 53'; Action = 'Allow'; Protocol = 'UDP'; Program = $unboundExeGuard },
+            @{ Name = 'AdGuard_Allow_Unbound_DNS_TCP'; Display = 'AdGuard - Allow Unbound Recursive DNS TCP 53'; Action = 'Allow'; Protocol = 'TCP'; Program = $unboundExeGuard },
+            @{ Name = 'AdGuard_Block_AdGuard_Direct_DNS_UDP'; Display = 'AdGuard - Block AdGuardHome Direct DNS UDP 53'; Action = 'Block'; Protocol = 'UDP'; Program = $aghExeGuard },
+            @{ Name = 'AdGuard_Block_AdGuard_Direct_DNS_TCP'; Display = 'AdGuard - Block AdGuardHome Direct DNS TCP 53'; Action = 'Block'; Protocol = 'TCP'; Program = $aghExeGuard }
+        )
+        foreach ($spec in $privacySpecs) {
+            $rule = Get-NetFirewallRule -Name $spec.Name -ErrorAction SilentlyContinue
+            if ($rule -and $rule.Enabled -ne 'True') {
+                Enable-NetFirewallRule -Name $spec.Name -ErrorAction SilentlyContinue
+                $script:actions += ('rule_' + $spec.Name + '_restored')
+            } elseif (-not $rule -and $spec.Program -and (Test-Path -LiteralPath $spec.Program)) {
+                New-NetFirewallRule -Name $spec.Name -DisplayName $spec.Display -Direction Outbound -Action $spec.Action -Protocol $spec.Protocol -RemotePort 53 -Program $spec.Program -Enabled True | Out-Null
+                $script:actions += ('rule_' + $spec.Name + '_restored')
+            }
+        }
+        foreach ($globalName in @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')) {
+            $globalRule = Get-NetFirewallRule -Name $globalName -ErrorAction SilentlyContinue
+            if ($globalRule -and $globalRule.Enabled -eq 'True') {
+                Disable-NetFirewallRule -Name $globalName -ErrorAction SilentlyContinue
+                $script:actions += ('rule_' + $globalName + '_disabled_for_privacy')
+            }
+        }
+    }
 }
 
 # 4. Integridad del codigo.

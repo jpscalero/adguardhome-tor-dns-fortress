@@ -43,8 +43,10 @@ const BASE_DIR = process.env.FORTRESS_DIR || (IS_DEPLOYED ? __dirname : path.res
 const AGH_HOST = String(opts.host || process.env.DECOY_HOST || '127.0.0.1');
 const AGH_PORT = Number(opts.port || process.env.DECOY_PORT || 53);
 const DNS_TIMEOUT_MS = Number(opts.timeout || process.env.DECOY_TIMEOUT || 8000);
-const MIN_DELAY_MS = Number(opts.minDelay || 20000);
-const MAX_DELAY_MS = Number(opts.maxDelay || 55000);
+// Menos ruido por defecto: 1.5-4 min entre senuelos (antes 20-55 s). El ruido
+// sigue rompiendo el perfilado sin generar cientos de consultas por hora.
+const MIN_DELAY_MS = Number(opts.minDelay || process.env.DECOY_MIN_DELAY || 90000);
+const MAX_DELAY_MS = Number(opts.maxDelay || process.env.DECOY_MAX_DELAY || 240000);
 const FAILURE_PAUSE_MS = Number(opts.failurePause || 300000);
 const MAX_CONSECUTIVE_FAILURES = Number(opts.maxFailures || 3);
 const LOG_PATH = String(opts.logFile || process.env.DECOY_LOG || path.join(BASE_DIR, 'logs', 'decoy.log'));

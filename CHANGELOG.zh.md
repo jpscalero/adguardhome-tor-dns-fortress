@@ -10,6 +10,12 @@
 
 ## [2.2.10] - 2026-12-18
 
+### 第三阶段 — 取证修复与验证（2026-12-19）
+
+- **Failsafe 与 ACL**：按配置文件和规则配置进行校验，IPv4/IPv6 DNS 支持成功、部分成功和失败状态，锁外告警，启动 AdGuard 后真实解析，修复 `.env` 的 CRLF 解析，并在 `repair-system.ps1` 中严格校验 `config`、`data` 和 `logs` 的 ACL。
+- **AI DNS Guard、Snort 与并发**：在 `set_rules` 成功后保存隔离列表并支持回滚与原子写入，RFC 校验和真实 PSL，日志脱敏，两种布局安装 Snort 且缺少服务时明确报错，强制 SHA-256 sidecar，每 15 分钟运行 `Snort_NetRefresh`，显式 DACL 互斥锁及 GoodbyeDPI 冷却。
+- **技术债与测试**：修复 curl 引号转义，降低 Decoy DNS 噪音（默认 90–240 秒），动态 Snort 网络变量，以及 `tests/fixtures` 中覆盖 AI Guard、failsafe、互斥锁、ACL 和 Snort 布局模拟的 59 项 Node 测试。
+
 ### 已更正(已结束审计)
 
 - **`scripts/asistente-adguard.ps1`**: (中文(简体)). `PANEL-CREDENCIALES.txt` I写`Password:`空,因为164号线仍然使用`$Password`(从迁移到`-InputFile`). 现在使用`$panelSecret`,在写入文件后将变量清除为内存,并在`icacls`后检查`$LASTEXITCODE`(如果ACL失败,删除文件并在写入密码前中止).

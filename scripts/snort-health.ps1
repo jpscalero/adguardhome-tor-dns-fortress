@@ -12,6 +12,8 @@
 #>
 
 $ErrorActionPreference = 'Continue'
+$fortressHealth = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path -LiteralPath $fortressHealth) { . $fortressHealth }
 $logFile = 'C:\Snort\log\snort-health.log'
 $stateFile = 'C:\Snort\log\snort-health-state.json'
 $alertFile = 'C:\Snort\log\alert.ids'
@@ -60,13 +62,27 @@ if ($needRestart) {
         Write-HealthLog 'ERROR' 'Tres reinicios en una hora; no se reinicia otra vez. Revisa SnortIDS y alert.ids.'
         exit 1
     }
-    $svcMutex = New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+    $svcMutex = if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+        New-FortressSharedMutex -Name 'Global\FortressSnortService'
+    } else {
+        New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+    }
     $svcMutexGot = $false
     try { $svcMutexGot = $svcMutex.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $svcMutexGot = $true } catch { $svcMutexGot = $false }
     if (-not $svcMutexGot) {
         Write-HealthLog 'SKIP' 'El watchdog u otro proceso esta operando SnortIDS; se omite el reinicio.'
         $svcMutex.Dispose()
         exit 0
+    }
+    $stateLockHeld = $false
+    if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+        $stateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 10000)
+        if (-not $stateLockHeld) {
+            Write-HealthLog 'SKIP' 'Bloqueo de estado ocupado; se omite el reinicio de SnortIDS.'
+            try { $svcMutex.ReleaseMutex() } catch { $null = $_ }
+            $svcMutex.Dispose()
+            exit 0
+        }
     }
     try {
         $svc = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
@@ -87,6 +103,7 @@ if ($needRestart) {
             }
         }
     } finally {
+        if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
         try { $svcMutex.ReleaseMutex() } catch { $null = $_ }
         $svcMutex.Dispose()
     }

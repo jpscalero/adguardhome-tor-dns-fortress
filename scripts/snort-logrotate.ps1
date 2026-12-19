@@ -21,6 +21,8 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+$fortressHealth = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path -LiteralPath $fortressHealth) { . $fortressHealth }
 $alertFile = Join-Path $LogDir 'alert.ids'
 $archiveDir = Join-Path $LogDir 'archive'
 $rotateLock = Join-Path $LogDir '.rotating'
@@ -89,13 +91,27 @@ $wasRunning = ($svc -and $svc.Status -eq 'Running')
 $exitCode = 0
 $moved = $false
 
-$rotateMutex = New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+$rotateMutex = if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+    New-FortressSharedMutex -Name 'Global\FortressSnortService'
+} else {
+    New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+}
 $rotateMutexGot = $false
 try { $rotateMutexGot = $rotateMutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $rotateMutexGot = $true } catch { $rotateMutexGot = $false }
 if (-not $rotateMutexGot) {
     Write-RotateLog 'SKIP' 'Otro proceso opera SnortIDS; rotacion omitida.'
     $rotateMutex.Dispose()
     exit 0
+}
+$stateLockHeld = $false
+if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+    $stateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 5000)
+    if (-not $stateLockHeld) {
+        Write-RotateLog 'SKIP' 'Bloqueo de estado ocupado por otro componente; rotacion omitida.'
+        try { $rotateMutex.ReleaseMutex() } catch { $null = $_ }
+        $rotateMutex.Dispose()
+        exit 0
+    }
 }
 'rotating' | Out-File -FilePath $rotateLock -Encoding ASCII -Force
 try {
@@ -148,6 +164,7 @@ if ($archives.Count -gt $KeepArchives) {
     $archives | Select-Object -Skip $KeepArchives | Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
+if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
 try { $rotateMutex.ReleaseMutex() } catch { $null = $_ }
 $rotateMutex.Dispose()
 exit $exitCode

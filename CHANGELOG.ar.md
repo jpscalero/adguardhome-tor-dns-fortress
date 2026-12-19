@@ -8,6 +8,12 @@
 
 ## [2.2.10] - 2026-12-18
 
+### المرحلة 3 — الإصلاح الجنائي والتحقق (2026-12-19)
+
+- **Failsafe وACL**: التحقق من القواعد حسب الملف التعريفي والإعداد، DNS لنظامي IPv4/IPv6 بحالات نجاح وجزئي وفشل، تنبيهات خارج القفل، تحليل حقيقي بعد تشغيل AdGuard، قراءة CRLF لـ `.env`، وACL صارمة مُتحقَّق منها في `repair-system.ps1` لـ `config` و`data` و`logs`.
+- **AI DNS Guard وSnort والتزامن**: حفظ الحجر بعد `set_rules` مع الاسترجاع والكتابة الذرية، تحقق RFC وPSL حقيقية، إخفاء السجلات، تثبيت Snort في التخطيطين مع فشل صريح عند غياب الخدمة، sidecar SHA-256 إلزامي، `Snort_NetRefresh` كل 15 دقيقة، mutex مع DACL صريحة وتهدئة GoodbyeDPI.
+- **الدين التقني والاختبارات**: إصلاح اقتباس curl، تقليل ضجيج Decoy DNS (افتراضي 90–240 ثانية)، متغيرات شبكة Snort الديناميكية، و59 اختبار Node مع محاكاة AI Guard وfailsafe وmutex وACL وتخطيطات Snort في `tests/fixtures`.
+
 ### تصحيحها (مراجعة حسابات مغلقة)
 
 - **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` I wrote `Password:` empty because line 164 was still using `$Password` (eliminated from migration to `-InputFile`). الآن إستعملْ `$panelSecret`، يُوضّحُ المتغيرَ إلى الذاكرةِ مباشرةً بعد كتابة الملفِ ويُدقّقُ `$LASTEXITCODE` بعد `icacls` (إذا فشلت ACL، يُحذفُ الملفَ ويُجهضُ قبل كتابة كلمة السرّ).

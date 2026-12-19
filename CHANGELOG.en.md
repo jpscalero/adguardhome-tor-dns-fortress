@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.2.10] - 2026-12-18
 
+### Phase 3 — forensic remediation and validation (2026-12-19)
+
+- **Failsafe and ACL**: rules verified per profile and configuration, IPv4/IPv6 DNS with success, partial and failure states, alerts outside the lock, real resolution after starting AdGuard, CRLF `.env` parsing and strict verified ACLs in `repair-system.ps1` for `config`, `data` and `logs`.
+- **AI DNS Guard, Snort and concurrency**: quarantine saved after `set_rules` with rollback and atomic writes, RFC validation and real PSL, redacted logs, Snort installation in both layouts with explicit failure without the service, mandatory SHA-256 sidecar, `Snort_NetRefresh` every 15 minutes, mutex with explicit DACL and GoodbyeDPI cooldown.
+- **Technical debt and tests**: fixed curl quoting, lower-noise Decoy DNS (90–240 s default), dynamic Snort network variables, and 59 Node tests with AI Guard, failsafe, mutex, ACL and Snort layout simulations in `tests/fixtures`.
+
 ### Integral audit 2026-12-19 (work branch, unpublished)
 
 - **Failsafe and concurrency**: fail-closed by default with explicit emergency opt-in (`FAILSAFE_ALLOW_FAILOPEN=0`), alert after the state change, IPv6 `::1` reset, shared `Global\FortressStateLock` and global mutexes in failsafe, watchdog and watchdog-guard.

@@ -57,7 +57,8 @@ test('la redaccion no filtra el dominio original', () => {
   assert.ok(!out.includes('secreto'), 'no debe contener la etiqueta original');
   assert.ok(!out.includes('secreto-muy-privado'));
   assert.match(out, /^sha256:[0-9a-f]{20}/);
-  assert.match(out, /tld=com/);
+  assert.match(out, /apex_len=\d+, entropy=\d+\.\d{2}, digits=\d+/);
+  assert.ok(!out.includes('example') && !out.includes('com'), 'la redaccion no debe exponer etiquetas ni TLD');
 });
 
 test('la redaccion es estable para el mismo dominio', () => {
@@ -665,8 +666,24 @@ test('regresion auditoria 2026-12-19: AI DNS Guard redacta logs, valida dominios
   assert.match(script, /Apex Label: \[redacted\]/);
   assert.match(script, /ReadToEndAsync|tlsSocket\.destroy\(\)/);
   assert.match(script, /function isSafeDomainName/);
-  assert.ok(script.includes('await aghRequest(\'/control/filtering/set_rules\', \'POST\', JSON.stringify({ rules }));\n    }\n    saveQuarantine(quarantine);'), 'la cuarentena debe guardarse despues de set_rules');
-  assert.match(script, /QUARANTINE_PATH \+ '\.' \+ process\.pid \+ '\.tmp'/);
+  const blockStart = script.indexOf('async function blockDomain');
+  const blockEnd = script.indexOf('async function unblockDomainCli', blockStart);
+  const blockFn = script.slice(blockStart, blockEnd);
+  const setRulesIdx = blockFn.indexOf("await aghRequest('/control/filtering/set_rules'");
+  const saveQIdx = blockFn.indexOf('saveQuarantine(quarantine)');
+  assert.ok(setRulesIdx > 0 && saveQIdx > setRulesIdx, 'la cuarentena debe guardarse despues de set_rules');
+  assert.match(blockFn, /rollbackFilteringRules\(originalRules/);
+  const syncStart = script.indexOf('async function syncQuarantineExpiry');
+  const syncEnd = script.indexOf('async function blockDomain', syncStart);
+  const syncFn = script.slice(syncStart, syncEnd);
+  const syncSetIdx = syncFn.indexOf("await aghRequest('/control/filtering/set_rules'");
+  const syncSaveIdx = syncFn.indexOf('saveQuarantine(');
+  assert.ok(syncSetIdx > 0 && syncSaveIdx > syncSetIdx, 'syncQuarantineExpiry no debe guardar antes de confirmar set_rules');
+  assert.match(script, /function writeFileAtomic/);
+  assert.match(script, /base \+ '\.' \+ process\.pid \+ '\.' \+ crypto\.randomBytes\(6\)\.toString\('hex'\) \+ '\.tmp'/);
+  assert.match(script, /function rollbackFilteringRules/);
+  assert.match(script, /isIPv4Literal/);
+  assert.match(script, /loadPublicSuffixRules/);
 });
 
 test('regresion auditoria 2026-12-19: recordDomainTimestamp ordena y conserva los timestamps mas recientes', () => {
@@ -776,9 +793,19 @@ test('regresion auditoria 2026-12-19: Snort despliega threshold, evita catch-22,
   assert.match(setup, /threshold\.conf/);
   assert.match(setup, /snort\.exe\.sha256/);
   assert.match(setup, /Get-FileHash -LiteralPath \$snortExe -Algorithm SHA256/);
-  const catchBlock = inst.slice(inst.indexOf('if (-not $servicio)'), inst.indexOf('$setup = Join-Path'));
+  const catchBlock = inst.slice(inst.indexOf('if (-not $servicio)'), inst.indexOf('$setup = Resolve-SetupScript'));
   assert.ok(catchBlock.length > 0 && !catchBlock.includes('exit 0'), 'sin servicio SnortIDS no debe salir con exito');
   assert.match(inst, /Se ejecutara setup-snort\.ps1/);
+  assert.match(inst, /function Resolve-SetupScript/);
+  assert.ok(inst.includes("Join-Path $scriptDir 'scripts\\setup-snort.ps1'"));
+  assert.match(inst, /if \(-not \$svc\)/);
+  assert.match(inst, /integracion NO satisfactoria/);
+  assert.match(setup, /-RefreshNetwork/);
+  assert.match(setup, /Snort_NetRefresh/);
+  assert.match(setup, /Enter-FortressStateLock/);
+  assert.match(setup, /FortressSnortService/);
+  assert.match(setup, /Exit-FortressStateLock/);
+  assert.match(setup, /if \(-not \$registeredSnortSvc\)/);
   assert.match(rot, /'Global\\FortressSnortService'/);
   assert.match(rot, /WaitOne\(0\)/);
   assert.match(rot, /ReleaseMutex/);
@@ -834,4 +861,137 @@ test('regresion auditoria 2026-12-19: snort-notify valida HTTP, lee asincrono y 
   assert.match(notify, /\$httpCode -ge 200 -and \$httpCode -lt 300/);
   assert.match(notify, /ReadToEndAsync\(\)/);
   assert.match(notify, /\[\\x00-\\x1F\\x7F\]/);
+});
+
+test('regresion fase 3: failsafe verifica reglas por perfil, DNS IPv4/IPv6 y restauracion reportada', () => {
+  const root = path.resolve(__dirname, '..');
+  const fsSafe = fs.readFileSync(path.join(root, 'scripts', 'failsafe-dns.ps1'), 'utf8');
+  const health = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
+  for (const needle of [
+    'function Get-FortressProfileContext',
+    'function Test-FortressRuleConfiguration',
+    'Get-NetFirewallPortFilter',
+    'Get-NetFirewallAddressFilter',
+    'Get-NetFirewallApplicationFilter',
+    'Remove-NetFirewallRule',
+    'function Test-FortressRuleMatches',
+    '$misconfigured',
+    'function Invoke-FortressModeRestore',
+    'function Invoke-FailsafeRestoreReport',
+    'FAILSAFE_RESTORE_PARTIAL',
+    'FAILSAFE_RESTORE_FAILED',
+    'FAILSAFE_FAILCLOSED',
+    "$MyInvocation.InvocationName -ne '.'",
+    'if (-not $script:FailOpenAllowed)',
+    "Invoke-FailsafeRestoreReport -Context 'fail-closed'",
+    'VerifiedAdapters',
+    'FailedAdapters',
+    'IPv6Disabled'
+  ]) {
+    assert.ok(fsSafe.includes(needle), 'failsafe sin: ' + needle);
+  }
+  assert.ok(fsSafe.includes("if ($activeProfile -eq 'privacy')"));
+  assert.ok(fsSafe.includes('$required = @($FortressRules | Where-Object { $_ -notin $script:GlobalPlainDnsRules }) + @($script:PrivacyRules)'));
+  assert.ok(fsSafe.includes('$disabled = @($script:GlobalPlainDnsRules)'));
+  assert.ok(fsSafe.includes("elseif ($verified.Count -gt 0)"));
+  assert.ok(fsSafe.includes("elseif ($rulesOk -or $dnsOk)"));
+  assert.ok(fsSafe.includes('$code = 2') && fsSafe.includes('$code = 1'));
+  assert.ok(fsSafe.includes('$v6Ok = (-not $isFortressV6) -or'));
+  assert.ok(fsSafe.includes('Start-Service -Name \'AdGuardHome\''));
+  assert.ok(fsSafe.includes('Test-AdGuardResolves -Attempts 1 -DelaySeconds 0'));
+  assert.ok(fsSafe.includes('if ($adguardUp -and $adguardResolves)'));
+  assert.ok(health.includes('([^\\r\\n]*)\\r?$'), 'Get-FortressEnvValue debe aceptar CRLF');
+});
+
+test('regresion fase 3: concurrencia watchdog, cooldown GoodbyeDPI y alertas fuera del cerrojo', () => {
+  const root = path.resolve(__dirname, '..');
+  const wd = fs.readFileSync(path.join(root, 'scripts', 'watchdog.ps1'), 'utf8');
+  assert.ok(wd.includes('function Invoke-WithWatchdogStateLock'));
+  assert.ok(wd.includes("New-FortressSharedMutex -Name 'Global\\FortressWatchdog'"));
+  assert.ok(wd.includes('Test-RepairCooldown -Last $lastGoodbyeRestart -Seconds 300'));
+  for (const op of [
+    'Start-Service -Name "tor"',
+    'Stop-Service -Name "tor"',
+    'Start-Service -Name "GoodbyeDPI"',
+    'Start-Service -Name "SnortIDS"',
+    'Restart-Service -Name "SnortIDS"',
+    'Stop-Service -Name "AdGuardHome"',
+    'Start-Service -Name "AdGuardHome"',
+    'Restart-Service -Name "AdGuardHome"',
+    'Stop-Service SharedAccess'
+  ]) {
+    const idx = wd.indexOf(op);
+    assert.ok(idx > 0, 'watchdog sin operacion: ' + op);
+    const near = wd.slice(Math.max(0, idx - 700), idx + 80);
+    assert.ok(near.includes('Invoke-WithWatchdogStateLock') || near.includes('$lockHeld'), op + ' debe estar bajo cerrojo');
+  }
+  const wdLines = wd.split(/\r?\n/);
+  const alertLines = wdLines.filter((l) => l.includes('Send-FortressAlert'));
+  assert.ok(alertLines.length >= 3, 'watchdog debe conservar alertas');
+  for (const line of alertLines) assert.ok(!line.includes('Invoke-WithWatchdogStateLock'));
+  for (const rel of ['snort-health.ps1', 'snort-logrotate.ps1', 'snort-notify.ps1']) {
+    const s = fs.readFileSync(path.join(root, 'scripts', rel), 'utf8');
+    assert.ok(s.includes('fortress-health.ps1'), rel + ' debe cargar helper compartido');
+    assert.ok(s.includes('New-FortressSharedMutex'), rel + ' debe usar mutex con DACL explicita');
+  }
+  const guardPs = fs.readFileSync(path.join(root, 'scripts', 'watchdog-guard.ps1'), 'utf8');
+  assert.ok(guardPs.includes('fortress-health.ps1'));
+  assert.ok(guardPs.includes('Enter-FortressStateLock'));
+  assert.ok(guardPs.includes('Exit-FortressStateLock'));
+});
+
+test('regresion fase 3: verify_snort exige sidecar SHA-256 obligatorio y falla si falta o discrepa', () => {
+  const root = path.resolve(__dirname, '..');
+  const verify = fs.readFileSync(path.join(root, 'verify_snort.ps1'), 'utf8');
+  assert.ok(verify.includes('if (-not (Test-Path -LiteralPath $hashSidecar))'));
+  assert.ok(verify.includes('SHA-256 sidecar ausente (snort.exe.sha256)'));
+  assert.ok(verify.includes('$hashOk = $false'));
+  assert.ok(verify.includes("$expectedHash -match '^[0-9A-Fa-f]{64}$'"));
+  assert.ok(verify.includes('SHA-256 NO coincide o sidecar corrupto'));
+  assert.ok(verify.includes('SHA-256 no verificable'));
+  assert.ok(!verify.includes('SHA-256 sidecar ausente (opcional'));
+});
+
+test('regresion fase 3: Decoy DNS reduce ruido por defecto y permite override por entorno', () => {
+  const root = path.resolve(__dirname, '..');
+  const script = fs.readFileSync(path.join(root, 'scripts', 'decoy_dns.js'), 'utf8');
+  assert.ok(script.includes('process.env.DECOY_MIN_DELAY || 90000'));
+  assert.ok(script.includes('process.env.DECOY_MAX_DELAY || 240000'));
+  const d = decoy.pickRealisticDelayMs();
+  assert.ok(d >= 90000 && d <= 240000, `delay por defecto fuera de rango: ${d}`);
+});
+
+test('regresion fase 3: simulacion AI DNS Guard con servidor AdGuard falso (cuarentena, rollback, PSL, CLI)', () => {
+  const fixture = path.join(__dirname, 'fixtures', 'ai_guard_simulation.js');
+  const r = spawnSync(process.execPath, [fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_AI_GUARD_TESTS_OK/);
+});
+
+test('regresion fase 3: simulacion PowerShell failsafe (reglas, DNS, restauracion y alertas)', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'failsafe_simulation.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 120000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_FAILSAFE_TESTS_OK/);
+});
+
+test('regresion fase 3: simulacion PowerShell health (CRLF .env, mutex SYSTEM/S4U y curl)', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'health_simulation.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_HEALTH_SIMULATION_TESTS_OK/);
+});
+
+test('regresion fase 3: simulacion PowerShell ACL repair-system (SYSTEM/Admins y herencia)', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'acl_simulation.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_ACL_TESTS_OK|SKIP_ACL_NOT_ADMIN/);
+});
+
+test('regresion fase 3: simulacion PowerShell layouts Snort (repo y desplegado) y propagacion de errores', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'snort_simulation.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_SNORT_LAYOUT_TESTS_OK/);
 });

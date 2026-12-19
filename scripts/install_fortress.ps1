@@ -146,6 +146,24 @@ if (Test-Path $unboundTemplate) {
     Copy-Item -Path $unboundTemplate -Destination (Join-Path $TargetDir "unbound.conf.template") -Force
 }
 
+# 2.4b. Recursos de Snort (layout desplegado C:\AdGuardHome) y PSL para AI Guard.
+$extraDeployFiles = @(
+    @{ Src = 'config\public_suffix_list.dat'; Dst = 'config\public_suffix_list.dat' },
+    @{ Src = 'config\snort.conf.template'; Dst = 'config\snort.conf.template' },
+    @{ Src = 'config\local.rules'; Dst = 'config\local.rules' },
+    @{ Src = 'extras\snort\threshold.append'; Dst = 'extras\snort\threshold.append' },
+    @{ Src = 'revert_snort.ps1'; Dst = 'revert_snort.ps1' }
+)
+foreach ($extra in $extraDeployFiles) {
+    $extraSrc = Join-Path $repoRoot $extra.Src
+    if (Test-Path -LiteralPath $extraSrc) {
+        $extraDst = Join-Path $TargetDir $extra.Dst
+        $extraDir = Split-Path -Parent $extraDst
+        if (-not (Test-Path -LiteralPath $extraDir)) { New-Item -ItemType Directory -Path $extraDir -Force | Out-Null }
+        Copy-Item -Path $extraSrc -Destination $extraDst -Force
+    }
+}
+
 # 2.5. Tor Configuration Deployment
 Write-Host "[2.5/6] Verificando y desplegando configuración de Tor..." -ForegroundColor Yellow
 $torPaths = @("C:\Tor\torrc", "C:\Program Files\Tor\torrc")
@@ -197,7 +215,11 @@ $scriptsToCopy = @(
     "instalar-todo.ps1",
     "descargar-componentes.ps1",
     "asistente-adguard.ps1",
-    "instalar-snort-opcional.ps1"
+    "instalar-snort-opcional.ps1",
+    "setup-snort.ps1",
+    "snort-notify.ps1",
+    "snort-logrotate.ps1",
+    "snort-health.ps1"
 )
 foreach ($s in $scriptsToCopy) {
     $src = Join-Path $repoRoot "scripts\$s"

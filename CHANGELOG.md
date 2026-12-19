@@ -8,6 +8,12 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ## [2.2.10] - 2026-12-18
 
+### Fase 3 — corrección forense y validación (2026-12-19)
+
+- **Failsafe y ACL**: reglas verificadas por perfil y configuración, DNS IPv4/IPv6 con estados éxito, parcial y fallo, alertas fuera del cerrojo, resolución real tras arrancar AdGuard, parseo CRLF de `.env` y ACL estricta verificada en `repair-system.ps1` para `config`, `data` y `logs`.
+- **AI DNS Guard, Snort y concurrencia**: cuarentena posterior a `set_rules` con rollback y escritura atómica, validación RFC y PSL real, logs redactados, instalación Snort en ambos layouts con fallo explícito sin servicio, sidecar SHA-256 obligatorio, `Snort_NetRefresh` cada 15 minutos, mutex con DACL explícita y cooldown de GoodbyeDPI.
+- **Deuda técnica y pruebas**: comillas curl corregidas, Decoy DNS con menos ruido (90–240 s por defecto), variables de red Snort dinámicas, y 59 pruebas Node con simulaciones de AI Guard, failsafe, mutex, ACL y layouts Snort en `tests/fixtures`.
+
 ### Auditoría integral 2026-12-19 (rama de trabajo, sin publicar)
 
 - **Failsafe y concurrencia**: fail-closed por defecto con opt-in explícito para emergencia (`FAILSAFE_ALLOW_FAILOPEN=0`), alerta tras el cambio de estado, reset de IPv6 `::1`, cerrojo compartido `Global\FortressStateLock` y mutex globales en failsafe, watchdog y watchdog-guard.
