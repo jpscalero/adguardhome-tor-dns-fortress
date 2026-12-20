@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.2.10] - 2026-12-18
 
+### Phases 4–4j — integral audit, deployable Snort watcher and docs (2026-12-20)
+
+- **Phase 4 (`1dba99e`)**: forensic correction of the defects from audit `e8a597b`: per-profile failsafe, strict ACL in `repair-system.ps1` and `protect-fortress.ps1`, IPv6 in failsafe, Snort `event_filter` and 7 base rules documented in 12 languages.
+- **Phase 4b (`4075f12`)**: focused correction: dedicated `Global\FortressAnalyzer` lock separate from the watchdog, mandatory `fortress-health.ps1` and locks in `setup-snort.ps1`, and scope-based Snort ACL plan.
+- **Phase 4c (`2cb25ea`)**: `protect-fortress.ps1` builds `icacls` arguments with separate grants and propagates the exit code; `setup-snort.ps1` avoids the `revert_snort.ps1` self-copy.
+- **Phase 4d (`bfaf825`)**: `watchdog.ps1` self-copy through `Copy-SnortRevertIfNeeded -FileName`; `install_fortress.ps1` propagates the `protect-fortress.ps1` exit code.
+- **Phase 4e (`4302a87`)**: `harden-env-acl.ps1` grants no Modify to the owner, removes its ACE and checks `$LASTEXITCODE`; `install_fortress.ps1` propagates the exit code.
+- **Phase 4f (`e445c48`)**: `test_fortress.ps1` separates failures and warnings, and its exit depends only on `$failCount`; `install_fortress.ps1` checks its exit and ends with explicit `exit 0`.
+- **Phase 4g (`81e22e5`)**: `Assert-SnortScriptNotUserWritable` allows RX and rejects only write permissions for non-privileged SIDs.
+- **Phase 4h (`73c30ac`)**: `harden-env-acl.ps1` removes ACEs by privileged SID and is elevation-agnostic; `setup-snort.ps1` restarts `Snort_Notify_Watcher` after deploying the updated script.
+- **Phase 4i (`7a3744f`)**: `snort-notify.ps1` does not apply `icacls` on `state` or the queue as LOCAL SERVICE; writes the startup log before initializing the queue and catches the failure with `WARN`.
+- **Phase 4j (this branch)**: P0/P1/P2 fixes (F-02..F-15, F-17, F-18): `alert.ids` ACL after rotation, `fortress-health.ps1` in the ACL with RX, atomic queue with Modify, CI with `npm test`, PSSA without blocking rules, lock in `rotate-upstream.ps1`, watcher started after ACL with Ready/Running and 5 min trigger, Snort task monitoring, `$LASTEXITCODE` in ACL and integrity, `InnerException` without secrets, balanced `suppressedBySid`, `decoy_dns.js` ignoring `ENOTFOUND`/`ENODATA`, Snort task uninstall and cryptographic RNG; documentation in 12 languages and 102 tests. Deferred to 4k: F-16, F-19, F-20, F-23..F-28 and full exponential backoff.
+
+
 ### Phase 3 — forensic remediation and validation (2026-12-19)
 
 - **Failsafe and ACL**: rules verified per profile and configuration, IPv4/IPv6 DNS with success, partial and failure states, alerts outside the lock, real resolution after starting AdGuard, CRLF `.env` parsing and strict verified ACLs in `repair-system.ps1` for `config`, `data` and `logs`.

@@ -1,4 +1,6 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Mocks de test con parametros usados por las funciones simuladas.')]
+param()
+$ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $base = Join-Path $env:TEMP ('fortress-a1-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $base -Force | Out-Null

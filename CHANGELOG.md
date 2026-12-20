@@ -8,6 +8,20 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ## [2.2.10] - 2026-12-18
 
+### Fases 4–4j — auditoría integral, watcher Snort desplegable y docs (2026-12-20)
+
+- **Fase 4 (`1dba99e`)**: corrección forense de los defectos de la auditoría `e8a597b`: failsafe por perfil, ACL estricta en `repair-system.ps1` y `protect-fortress.ps1`, IPv6 en el failsafe, `event_filter` de Snort y documentación de las 7 reglas base en 12 idiomas.
+- **Fase 4b (`4075f12`)**: corrección focalizada: cerrojo propio `Global\FortressAnalyzer` separado del watchdog, `fortress-health.ps1` y cerrojos obligatorios en `setup-snort.ps1`, y plan de ACL de Snort por ámbitos.
+- **Fase 4c (`2cb25ea`)**: `protect-fortress.ps1` construye los argumentos de `icacls` con permisos separados y propaga el código de salida; `setup-snort.ps1` evita la autocopia de `revert_snort.ps1`.
+- **Fase 4d (`bfaf825`)**: autocopia de `watchdog.ps1` mediante `Copy-SnortRevertIfNeeded -FileName`; `install_fortress.ps1` propaga el código de salida de `protect-fortress.ps1`.
+- **Fase 4e (`4302a87`)**: `harden-env-acl.ps1` no concede Modify al propietario, retira su ACE y comprueba `$LASTEXITCODE`; `install_fortress.ps1` propaga el código de salida.
+- **Fase 4f (`e445c48`)**: `test_fortress.ps1` separa fallos y avisos, y su salida depende solo de `$failCount`; `install_fortress.ps1` comprueba su salida y termina con `exit 0` explícito.
+- **Fase 4g (`81e22e5`)**: `Assert-SnortScriptNotUserWritable` permite RX y rechaza solo permisos de escritura de SIDs no privilegiados.
+- **Fase 4h (`73c30ac`)**: `harden-env-acl.ps1` retira ACEs por SID privilegiado y es agnóstico a la elevación; `setup-snort.ps1` reinicia `Snort_Notify_Watcher` al desplegar el script actualizado.
+- **Fase 4i (`7a3744f`)**: `snort-notify.ps1` no aplica `icacls` sobre `state` ni la cola como LOCAL SERVICE; escribe el log de arranque antes de inicializar la cola y captura el fallo con `WARN`.
+- **Fase 4j (esta rama)**: fixes P0/P1/P2 (F-02..F-15, F-17, F-18): ACL de `alert.ids` tras rotar, `fortress-health.ps1` en la ACL con RX, cola atómica con Modify, CI con `npm test`, PSSA sin bloqueantes, cerrojo en `rotate-upstream.ps1`, watcher arrancado tras la ACL con Ready/Running y trigger de 5 min, vigilancia de tareas Snort, `$LASTEXITCODE` en ACL e integridad, `InnerException` sin secretos, contador `suppressedBySid` equilibrado, `decoy_dns.js` sin contar `ENOTFOUND`/`ENODATA`, desinstalación de tareas Snort y RNG criptográfico; documentación en 12 idiomas y 102 pruebas. Diferido a 4k: F-16, F-19, F-20, F-23..F-28 y el backoff exponencial completo.
+
+
 ### Fase 3 — corrección forense y validación (2026-12-19)
 
 - **Failsafe y ACL**: reglas verificadas por perfil y configuración, DNS IPv4/IPv6 con estados éxito, parcial y fallo, alertas fuera del cerrojo, resolución real tras arrancar AdGuard, parseo CRLF de `.env` y ACL estricta verificada en `repair-system.ps1` para `config`, `data` y `logs`.

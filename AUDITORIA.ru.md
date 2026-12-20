@@ -40,7 +40,7 @@
 - **Реализованное решение:** Парсер более строгих переменных среды, который игнорирует строки комментариев`#` и `;`) и приветствия в связи с проведением матчей. `SECURITY.md` Предупреждение было добавлено в `config/.env.example`.
 
 ### С7. `torrc.template` имеет директиву без реального эффекта + опасные значения - `[CORREGIDO]`
-- **Реализованное решение:** в `config/torrc.template`, `MaxCircuitDirtiness 1800` был обновлен (предотвращение массивного оттока цепи), `ControlPort 127.0.0.1:9051` была активирована, процедура аутентификации была задокументирована с помощью `HashedControlPassword`Для каждого параметра были добавлены подробные комментарии и `scripts/watchdog.ps1` (`Invoke-TorNewNym`) поддержка была добавлена для вращающихся цепей с контролируемой формой, если `TOR_CONTROL_PASSWORD` была создана.
+- **Реализованное решение:** в `config/torrc.template`, `MaxCircuitDirtiness 600` был обновлен (предотвращение массивного оттока цепи), `ControlPort 127.0.0.1:9051` была активирована, процедура аутентификации была задокументирована с помощью `HashedControlPassword`Для каждого параметра были добавлены подробные комментарии и `scripts/watchdog.ps1` (`Invoke-TorNewNym`) поддержка была добавлена для вращающихся цепей с контролируемой формой, если `TOR_CONTROL_PASSWORD` была создана.
 
 ---
 
@@ -179,7 +179,7 @@ Pro и принудительный профиль Enterprise, проверяя 
 
 ### H6. Ограниченное и ложное положительное покрытие SSDP - `[CORREGIDO]`
 - **Причина:** IRS имел только 32 локальных правила (SID `1000001` - `1000081`), без обнаружения грубой силы SSH / RDP, медленного сканирования, Flood ICMP, удаленного доступа, небезопасных протоколов, портов бэкдора, эксфильтрации ICMP, пользовательских агентов и загрузок HTTP. Правило `1000100` (SSDP / UPnP) также отметило законный локальный мультикаст в `239.255.255.250:1900`, поскольку `!$HOME_NET` не включал многокастовый диапазон.
-- **Отклонено решение:**23 новых правила (SID) `1000090` - `1000112` Rev 1) в `config/local.rules` и `extras/snort/local.rules` (всего 55) `event_filter` по происхождению в `extras/snort/threshold.append` и `C:\Snort\etc\threshold.conf` (60 или 120 с) и `HOME_NET` увеличились с `224.0.0.0/4` в `config/snort.conf.template` и `snort.conf` развернуты. `snort -T` с**55 правил**.
+- **Отклонено решение:**23 новых правила (SID) `1000090` - `1000112` Rev 1) в `config/local.rules` и `extras/snort/local.rules` (всего 56) `event_filter` по происхождению в `extras/snort/threshold.append` и `C:\Snort\etc\threshold.conf` (60 или 120 с) и `HOME_NET` увеличились с `224.0.0.0/4` в `config/snort.conf.template` и `snort.conf` развернуты. `snort -T` с**56 правил**.
 - Проверка **: Фактический огонь** от `1000090` (6 + SYN до `$LOCAL_IP:22` в Loopback), `1000101` (SYN до порта 4444), `1000105` (User-Agent curl) и `1000110` (URI `.exe`) локальный SSDP больше не генерирует оповещения `1000100`.
 
 ### H7. Без единой программы управления - `[AÑADIDO]`
@@ -187,7 +187,7 @@ Pro и принудительный профиль Enterprise, проверяя 
 - **Проверка:**Варианты 1-4, 10-12 напрямую и интерактивное меню (12) → 0) с правильным выходом; `verify_snort.ps1`**28/28 OK**.
 
 ### Доказательства версии 2.2.7
-- `snort -T` Хорошо **55 Правила** `SnortIDS` `Running` `alert.ids` Растущий проверенный отчет менеджера, созданный `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28/28 OK**.
+- `snort -T` Хорошо **56 Правила** `SnortIDS` `Running` `alert.ids` Растущий проверенный отчет менеджера, созданный `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28/28 OK**.
 - Участвуйте в `main` CI и CodeQL в зеленом цвете.
 
 ## Приложение - Пересмотр 2.2.8: `test_fortress.ps1` без администратора (2026-12-18)
@@ -205,7 +205,7 @@ Pro и принудительный профиль Enterprise, проверяя 
 
 - **Закрытая** конфиденциальность: `scripts/snort-notify.ps1` не имеет бесшумного Fallback к `https-direct` с Active Tor только с `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. 60-х Backoff, `--max-time 8`, роторные носки и построенный `[WARN]`.
 - **цепочка поставок**: `scripts/descargar-componentes.ps1` Устанавливает версию и SHA-256AdGuard Home v1.0.0, Tor 16.0.4, GoodbyeDPI 0.2.2) и Authenticode действительный от `AdGuardHome.exe`.
-- **Секреты**: Полезные файловые пароли с эксклюзивными ACL (без аргументов CLI), немедленная ACL в `PANEL-CREDENCIALES.txt` и `.env`, без `-SkipEnvAcl`.
+- **Секреты**: пароли через временный файл с эксклюзивным ACL (без аргументов CLI), немедленный ACL для `PANEL-CREDENCIALES.txt` и `.env`. Параметр `-SkipEnvAcl` существует как документированный opt-in в `install_fortress.ps1`, чтобы пропустить только этот ACL.
 - **наличие**: `failsafe-dns.ps1` Использует UDP`TimeoutMs=6500`) зондирование, повторные попытки и сервисная проверка/SOCKS 9050 до чрезвычайной ситуации.
 - **Соррит и качество**: Настроенные правила, повернутые журналы NSSM, mutex watch dog / `Snort_Health`, CI с универсальным BOM, блокировщиком PSSA, ссылками, версиями и семействами i18N 21 на 12 языках.
 
@@ -318,3 +318,11 @@ Pro и принудительный профиль Enterprise, проверяя 
 - **Запуск с журналом**: первая строка журнала (`Watcher snort-notify iniciado...`) пишется до `Initialize-NotifyQueue`, а вызов обёрнут в `try/catch`, который при ошибке пишет `Write-NotifyLog 'WARN'`, не завершая процесс.
 - **A2 без изменений**: `icacls` для временного `.curlcfg` сохранён с `*S-1-5-19:M`.
 - **Тесты**: два новых статических теста в `tests/guard.test.js` проверяют, что `Initialize-NotifyQueue` не применяет `icacls`, `.curlcfg` с LOCAL SERVICE:M и журнал до инициализации очереди.
+
+### Приложение, фаза 4j — P0/P1/P2 аудита, развёртываемый watcher Snort и документация
+
+- **P0 исправлено (F-02, F-03, F-04)**: `snort-logrotate.ps1` повторно применяет ограниченный ACL к `alert.ids` после каждой ротации (SYSTEM/Администраторы Full; LOCAL SERVICE только чтение); `fortress-health.ps1` включает `fortress-health.ps1` в план и проверку ACL с LOCAL SERVICE:RX; `Save-NotifyQueue` использует уникальный временный файл с GUID, ACL Modify (`*S-1-5-19:M`, без FullControl), проверяет `$LASTEXITCODE` и атомарно заменяет файл, удаляя временный при ошибке.
+- **P1 исправлено (F-05, F-06, F-07, F-08, F-10, F-11)**: CI запускает `npm test` и убирает устаревшие исключения Snort; PSScriptAnalyzer имеет 0 блокирующих правил (переименован `$Profile` в `failsafe_simulation.ps1` и обоснованно подавлен `PSReviewUnusedParameter` для параметров, используемых в функциях и моках); `rotate-upstream.ps1` синхронизируется через `Global\FortressStateLock` и завершается с кодом 2 при сбое блокировки; `setup-snort.ps1` применяет ACL до запуска `Snort_Notify_Watcher`, охватывает состояния Ready и Running с проверкой через 5 с и 30 с, добавляет периодический триггер на 5 минут, атомарную запись `snort.conf`, `local.rules` и `threshold.conf`, проверяет `$LASTEXITCODE` в `-RotateTopic` и `integrity-check -Create`; `snort-health.ps1` следит за состоянием, `LastTaskResult` и `Snort_NetRefresh`; `watchdog.ps1` фильтрует по имени процесса, ограничивает попытки с оповещением после лимита и берёт пути Snort из конфигурации; `test_fortress.ps1` добавляет проверку 29 для Snort как необязательное ПРЕДУПРЕЖДЕНИЕ; `$LASTEXITCODE` проверяется в `setup-unbound.ps1`, `protect-fortress.ps1`, `protect-env-secrets.ps1` и `install_fortress.ps1`.
+- **P2 исправлено (F-12, F-13, F-14, F-15, F-17, F-18)**: 12 файлов `AUDITORIA` документируют, что `-SkipEnvAcl` существует; `snort-notify.ps1` добавляет тип `InnerException` без секретов, балансирует `suppressedBySid` при постановке в очередь и документирует `SNORT_NTFY_STRICT_TOR`; `decoy_dns.js` не считает `ENOTFOUND`/`ENODATA` последовательными сбоями; `uninstall_fortress.ps1` удаляет четыре задачи Snort; `dns-probe.js` и `ai_dns_guard.js` используют криптографический RNG.
+- **Отложено на 4k**: F-10 (полный экспоненциальный backoff перезапуска watcher с базой 180 с и лимитом 3 попытки), F-16 (IPv6 DoH в nftables), F-19, F-20, F-23, F-24, F-25, F-26, F-27 и F-28 (merge, версия, push и release).
+- **Тесты**: `tests/guard.test.js` расширяет набор статическими и поведенческими тестами для F-02..F-18; `npm test` (102 теста), `lint:ps`, `PSScriptAnalyzer` без блокирующих правил и валидаторы конфигурации, ссылок, версии, i18n и Markdown проходят.

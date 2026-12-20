@@ -229,6 +229,10 @@ if (-not $DryRun) {
     if (-not (Test-Path $configDir)) { New-Item -ItemType Directory -Path $configDir -Force | Out-Null }
     if (-not (Test-Path $backupFile)) {
         & icacls $TargetDir /save $backupFile /t /c 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error ('No se pudo guardar la ACL original de {0} (icacls codigo {1}).' -f $TargetDir, $LASTEXITCODE)
+            exit 1
+        }
     }
 }
 

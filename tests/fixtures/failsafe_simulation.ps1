@@ -1,4 +1,6 @@
 ﻿# Harness temporal de pruebas fase 3 (sin tocar DNS/firewall/servicios reales)
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Mocks de test con parametros usados por las funciones simuladas.')]
+param()
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:TEMP ('fortress-fs-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root -Force | Out-Null
@@ -8,7 +10,7 @@ New-Item -ItemType Directory -Path (Join-Path $root 'logs') -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $root 'unbound') -Force | Out-Null
 Set-Content -LiteralPath (Join-Path $root 'AdGuardHome.exe') -Value 'fake' -Encoding ASCII
 Set-Content -LiteralPath (Join-Path $root 'unbound\unbound.exe') -Value 'fake' -Encoding ASCII
-$script:Profile = 'tor'
+$script:DnsProfile = 'tor'
 Set-Content -LiteralPath (Join-Path $root 'config\.env') -Value 'DNS_PROFILE=tor' -Encoding ASCII
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -169,7 +171,7 @@ function Test-AdGuardResolves {
 function Test-TcpPortOpen { param([string]$HostName = '', [int]$Port = 0, [Parameter(ValueFromRemainingArguments=$true)]$Rest) return [bool]$script:TorPortUp }
 
 function Reset-Mocks {
-    param([string]$Profile = 'tor', [string]$RulesPreset = 'on')
+    param([string]$DnsProfile = 'tor', [string]$RulesPreset = 'on')
     $script:RuleStore = @{}
     $all = @(
         'AdGuard_Block_Outbound_DNS_UDP','AdGuard_Block_Outbound_DNS_TCP','AdGuard_Block_Outbound_DOT_853',
@@ -179,7 +181,7 @@ function Reset-Mocks {
         'AdGuard_Block_AdGuard_Direct_DNS_UDP','AdGuard_Block_AdGuard_Direct_DNS_TCP'
     )
     foreach ($n in $all) { $script:RuleStore[$n] = New-MockRuleRecord -Name $n }
-    if ($Profile -eq 'privacy') {
+    if ($DnsProfile -eq 'privacy') {
         foreach ($n in @('AdGuard_Block_Outbound_DNS_UDP','AdGuard_Block_Outbound_DNS_TCP')) { $script:RuleStore[$n].Enabled = 'False' }
     } else {
         foreach ($n in @('AdGuard_Allow_Unbound_DNS_UDP','AdGuard_Allow_Unbound_DNS_TCP','AdGuard_Block_AdGuard_Direct_DNS_UDP','AdGuard_Block_AdGuard_Direct_DNS_TCP')) { $script:RuleStore[$n].Enabled = 'False' }
@@ -187,15 +189,15 @@ function Reset-Mocks {
     if ($RulesPreset -eq 'absent') { $script:RuleStore = @{} }
     elseif ($RulesPreset -eq 'partial') {
         $keep = @('AdGuard_Block_Outbound_DNS_UDP')
-        if ($Profile -eq 'privacy') { $keep = @('AdGuard_Block_Outbound_DOT_853') }
+        if ($DnsProfile -eq 'privacy') { $keep = @('AdGuard_Block_Outbound_DOT_853') }
         foreach ($n in @($script:RuleStore.Keys)) { if ($n -notin $keep) { $script:RuleStore.Remove($n) } }
         foreach ($n in @($script:RuleStore.Keys)) { $script:RuleStore[$n].Enabled = 'False' }
     } elseif ($RulesPreset -eq 'partial-disabled') {
-        $disabledName = if ($Profile -eq 'privacy') { 'AdGuard_Block_Outbound_DOT_853' } else { 'AdGuard_Block_Outbound_MDNS' }
+        $disabledName = if ($DnsProfile -eq 'privacy') { 'AdGuard_Block_Outbound_DOT_853' } else { 'AdGuard_Block_Outbound_MDNS' }
         $script:RuleStore[$disabledName].Enabled = 'False'
     } elseif ($RulesPreset -eq 'misconfigured') {
         $badName = 'AdGuard_Block_Outbound_MDNS'
-        if ($Profile -eq 'privacy') { $badName = 'AdGuard_Block_Outbound_DOH_IPs_TCP' }
+        if ($DnsProfile -eq 'privacy') { $badName = 'AdGuard_Block_Outbound_DOH_IPs_TCP' }
         $script:RuleStore[$badName].Port = 1234
     } elseif ($RulesPreset -eq 'privacy-specific-missing') {
         foreach ($n in @('AdGuard_Allow_Unbound_DNS_UDP','AdGuard_Allow_Unbound_DNS_TCP','AdGuard_Block_AdGuard_Direct_DNS_UDP','AdGuard_Block_AdGuard_Direct_DNS_TCP')) {
@@ -216,8 +218,8 @@ function Reset-Mocks {
     $script:FailStartService = $false
     $script:CreatedRules = @()
     $script:RemovedRules = @()
-    $script:Profile = $Profile
-    Set-Content -LiteralPath (Join-Path $root 'config\.env') -Value ("DNS_PROFILE=" + $Profile) -Encoding ASCII
+    $script:DnsProfile = $DnsProfile
+    Set-Content -LiteralPath (Join-Path $root 'config\.env') -Value ("DNS_PROFILE=" + $DnsProfile) -Encoding ASCII
     $script:FailOpenAllowed = $false
     $script:DryRun = $false
     $script:Trace = $false
@@ -234,45 +236,45 @@ function Assert-Eq {
 
 try {
     # 1. perfil tor: estado completo, ausente, parcial, deshabilitada
-    Reset-Mocks -Profile 'tor' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'on'
     Assert-Eq (Get-FortressRulesState) 'on' 'tor_on'
-    Reset-Mocks -Profile 'tor' -RulesPreset 'absent'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'absent'
     Assert-Eq (Get-FortressRulesState) 'absent' 'tor_absent'
     Assert-Eq (Set-FortressRules $true) $true 'tor_recreate_result'
     Assert-Eq (Get-FortressRulesState) 'on' 'tor_recreated_state'
     Assert-Eq (@($script:CreatedRules | Where-Object { $_ -eq 'AdGuard_Block_Outbound_DOH_IPs_TCP' }).Count) 1 'tor_creates_doh'
-    Reset-Mocks -Profile 'tor' -RulesPreset 'partial-disabled'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'partial-disabled'
     Assert-Eq (Get-FortressRulesState) 'partial' 'tor_partial_disabled'
     Assert-Eq (Set-FortressRules $true) $true 'tor_enable_result'
     Assert-Eq (Get-FortressRulesState) 'on' 'tor_enabled_state'
 
     # 2. privacy: requiere 5 base + 4 especificas; globales deshabilitadas
-    Reset-Mocks -Profile 'tor' -RulesPreset 'misconfigured'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'misconfigured'
     Assert-Eq (Get-FortressRulesState) 'partial' 'tor_misconfigured_state'
     Assert-Eq (Set-FortressRules $true) $true 'tor_misconfigured_repaired'
     Assert-Eq (Get-FortressRulesState) 'on' 'tor_misconfigured_on'
     Assert-Eq (@($script:RemovedRules | Where-Object { $_ -eq 'AdGuard_Block_Outbound_MDNS' }).Count) 1 'tor_misconfigured_removed'
 
-    Reset-Mocks -Profile 'privacy' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'privacy' -RulesPreset 'on'
     Assert-Eq (Get-FortressRulesState) 'on' 'privacy_on'
-    Reset-Mocks -Profile 'privacy' -RulesPreset 'privacy-specific-missing'
+    Reset-Mocks -DnsProfile 'privacy' -RulesPreset 'privacy-specific-missing'
     Assert-Eq (Get-FortressRulesState) 'partial' 'privacy_missing_specific'
     Assert-Eq (Set-FortressRules $true) $true 'privacy_recreate_result'
     Assert-Eq (Get-FortressRulesState) 'on' 'privacy_recreated_state'
-    Reset-Mocks -Profile 'privacy' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'privacy' -RulesPreset 'on'
     $script:RuleStore['AdGuard_Block_Outbound_DNS_UDP'].Enabled = 'True'
     Assert-Eq (Get-FortressRulesState) 'partial' 'privacy_conflict_global'
     Assert-Eq (Set-FortressRules $true) $true 'privacy_disable_conflict_result'
     Assert-Eq (Get-FortressRulesState) 'on' 'privacy_resolved_conflict'
 
     # 3. fallo al crear regla -> no declara exito
-    Reset-Mocks -Profile 'tor' -RulesPreset 'absent'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'absent'
     $script:FailRuleCreate = $true
     Assert-Eq (Set-FortressRules $true) $false 'rule_create_failure_result'
     Assert-Eq (Get-FortressRulesState) 'absent' 'rule_create_failure_state'
 
     # 4. DNS DHCP cambiado, IPv4 e IPv6, verificacion
-    Reset-Mocks -Profile 'tor' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'on'
     $dnsRes = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
     Assert-Eq $dnsRes.Status 'success' 'dns_success_status'
     Assert-Eq $dnsRes.Success $true 'dns_success_bool'
@@ -280,26 +282,26 @@ try {
     Assert-Eq (@($script:DnsStore['Wi-Fi']['IPv4']) -join ',') '127.0.0.1' 'dns_v4_applied'
     Assert-Eq (@($script:DnsStore['Wi-Fi']['IPv6']) -join ',') '::1' 'dns_v6_applied'
     # IPv6 deshabilitada por politica
-    Reset-Mocks -Profile 'tor' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'on'
     $script:Ipv6Disabled = 255
     $dnsRes2 = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
     Assert-Eq $dnsRes2.Status 'success' 'dns_ipv6_disabled_status'
     Assert-Eq (@($script:DnsStore['Wi-Fi']['IPv6']) -join ',') 'fe80::1' 'dns_ipv6_disabled_untouched'
     # fallo total al aplicar DNS
-    Reset-Mocks -Profile 'tor' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'on'
     $script:FailDnsSet = $true
     $dnsRes3 = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
     Assert-Eq $dnsRes3.Status 'failure' 'dns_failure_status'
     Assert-Eq $dnsRes3.Success $false 'dns_failure_bool'
     # restauracion parcial (reglas ok, DNS falla)
-    Reset-Mocks -Profile 'tor' -RulesPreset 'partial-disabled'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'partial-disabled'
     $script:FailDnsSet = $true
     $rep = Invoke-FailsafeRestoreReport -Context 'test'
     Assert-Eq $rep.Result.Status 'partial' 'restore_partial_status'
     Assert-Eq $rep.ExitCode 2 'restore_partial_exit'
     Assert-Eq (@($rep.Alerts | ForEach-Object { $_.Code }) -contains 'FAILSAFE_RESTORE_PARTIAL') $true 'restore_partial_alert'
     # restauracion fallida (reglas sin crear + DNS falla)
-    Reset-Mocks -Profile 'tor' -RulesPreset 'absent'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'absent'
     $script:FailRuleCreate = $true
     $script:FailDnsSet = $true
     $rep2 = Invoke-FailsafeRestoreReport -Context 'test'
@@ -308,7 +310,7 @@ try {
     Assert-Eq (@($rep2.Alerts | ForEach-Object { $_.Code }) -contains 'FAILSAFE_RESTORE_FAILED') $true 'restore_failed_alert'
 
     # 5. AdGuard caido: fail-closed aplica reglas y DNS
-    Reset-Mocks -Profile 'tor' -RulesPreset 'partial'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'partial'
     $script:AdguardPortUp = $false
     $script:AdguardResolves = $false
     $script:AdguardServiceStatus = 'Stopped'
@@ -321,7 +323,7 @@ try {
     Assert-Eq (@($cyc.Alerts | ForEach-Object { $_.Code }) -contains 'FAILSAFE_FAILCLOSED') $true 'failclosed_alert'
 
     # 6. AdGuard detenido pero arranca y resuelve de verdad -> restaura fortaleza
-    Reset-Mocks -Profile 'tor' -RulesPreset 'partial'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'partial'
     $script:AdguardPortUp = $false
     $script:AdguardResolves = $false
     $script:AdguardServiceStatus = 'Stopped'
@@ -333,7 +335,7 @@ try {
     Assert-Eq (@($script:DnsStore['Wi-Fi']['IPv4']) -join ',') '127.0.0.1' 'adguard_restarted_dns'
 
     # 6b. AdGuard arranca pero NO resuelve -> fail-closed, no restauracion falsa
-    Reset-Mocks -Profile 'tor' -RulesPreset 'partial'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'partial'
     $script:AdguardPortUp = $false
     $script:AdguardResolves = $false
     $script:AdguardServiceStatus = 'Stopped'
@@ -345,7 +347,7 @@ try {
     Assert-Eq (@($cycBadStart.Alerts | ForEach-Object { $_.Code }) -contains 'FAILSAFE_FAILCLOSED') $true 'adguard_start_no_dns_failclosed'
 
     # 6c. Tor detenido con AdGuard sin resolver (perfil privacy/Unbound caido) -> fail-closed
-    Reset-Mocks -Profile 'privacy' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'privacy' -RulesPreset 'on'
     $script:AdguardPortUp = $true
     $script:AdguardResolves = $false
     $script:AdguardServiceStatus = 'Running'
@@ -357,7 +359,7 @@ try {
     Assert-Eq (@($cycTorDown.Alerts | ForEach-Object { $_.Code }) -contains 'FAILSAFE_FAILCLOSED') $true 'tor_down_failclosed'
 
     # 6d. Tor lento: ronda extra de resolucion recupera y restaura sin emergencia
-    Reset-Mocks -Profile 'tor' -RulesPreset 'partial'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'partial'
     $script:AdguardPortUp = $true
     $script:AdguardResolves = $false
     $script:AdguardServiceStatus = 'Running'
@@ -372,7 +374,7 @@ try {
     Assert-Eq (@($cycSlowTor.Alerts).Count) 0 'tor_slow_recovery_no_alert'
 
     # 6e. Unbound ausente en privacy: no se declara reglas OK; restauracion parcial (exit 2)
-    Reset-Mocks -Profile 'privacy' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'privacy' -RulesPreset 'on'
     $ubFake = Join-Path $root 'unbound\unbound.exe'
     Move-Item -LiteralPath $ubFake -Destination ($ubFake + '.bak') -Force
     try {
@@ -389,7 +391,7 @@ try {
     }
 
     # 6f. DNS ajeno puesto por DHCP sin ForceFortress -> no se verifica ni declara exito
-    Reset-Mocks -Profile 'tor' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'on'
     $script:DnsStore = @{ 'Wi-Fi' = @{ 'IPv4' = @('8.8.8.8'); 'IPv6' = @('fe80::1') } }
     $dnsForeign = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1')
     Assert-Eq $dnsForeign.Status 'failure' 'dns_foreign_failure_status'
@@ -397,7 +399,7 @@ try {
     Assert-Eq (@($script:DnsStore['Wi-Fi']['IPv4']) -join ',') '8.8.8.8' 'dns_foreign_untouched'
 
     # 6g. Dos adaptadores, uno falla -> restauracion parcial con lista de fallidos
-    Reset-Mocks -Profile 'tor' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'on'
     $script:Adapters = @(
         [pscustomobject]@{ Name = 'Wi-Fi'; InterfaceIndex = 1; Status = 'Up'; InterfaceDescription = 'Intel Wi-Fi' },
         [pscustomobject]@{ Name = 'Ethernet'; InterfaceIndex = 2; Status = 'Up'; InterfaceDescription = 'Realtek Ethernet' }
@@ -415,7 +417,7 @@ try {
     $script:Adapters = @([pscustomobject]@{ Name = 'Wi-Fi'; InterfaceIndex = 1; Status = 'Up'; InterfaceDescription = 'Intel Wi-Fi' })
 
     # 7. fail-open solo opt-in
-    Reset-Mocks -Profile 'tor' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'on'
     $script:DnsStore = @{ 'Wi-Fi' = @{ 'IPv4' = @('127.0.0.1'); 'IPv6' = @('::1') } }
     $script:AdguardPortUp = $false
     $script:AdguardResolves = $false
@@ -429,7 +431,7 @@ try {
     Assert-Eq (@($cyc2.Alerts | ForEach-Object { $_.Code }) -contains 'FAILSAFE_EMERGENCY') $true 'emergency_alert'
 
     # 8. residencia de alertas: main libera cerrojo antes de Send-FortressAlert
-    Reset-Mocks -Profile 'tor' -RulesPreset 'on'
+    Reset-Mocks -DnsProfile 'tor' -RulesPreset 'on'
     $script:AdguardPortUp = $false
     $script:AdguardResolves = $false
     $script:AdguardServiceStatus = 'Running'

@@ -170,6 +170,10 @@ Copy-Item -LiteralPath $EnvFile -Destination $backupPath -Force
 $aclHelper = Join-Path $PSScriptRoot 'harden-env-acl.ps1'
 if (Test-Path $aclHelper) {
     & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $aclHelper -EnvFile $backupPath -BackupDir (Split-Path -Parent $backupPath) | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error ('harden-env-acl.ps1 fallo sobre el respaldo {0} (codigo {1}).' -f $backupPath, $LASTEXITCODE)
+        exit $LASTEXITCODE
+    }
 }
 
 $updatedText = $outLines -join $newline
@@ -177,6 +181,10 @@ $updatedText = $outLines -join $newline
 
 if ((-not $Unprotect) -and (Test-Path $aclHelper)) {
     & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $aclHelper -EnvFile $EnvFile -BackupDir (Split-Path -Parent $EnvFile) | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error ('harden-env-acl.ps1 fallo sobre {0} (codigo {1}).' -f $EnvFile, $LASTEXITCODE)
+        exit $LASTEXITCODE
+    }
 }
 
 $doneVerb = if ($Unprotect) { 'descifrada(s)' } else { 'cifrada(s) con DPAPI' }

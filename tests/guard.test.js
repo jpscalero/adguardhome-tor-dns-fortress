@@ -441,7 +441,9 @@ test('snort-notify: cola persistente fail-closed, restauracion de contadores y t
   assert.match(notify, /function Add-NotifyQueueEvent/);
   assert.match(notify, /function Invoke-NotifyQueueDrain/);
   assert.match(notify, /Select-Object -Last \$script:QueueMaxEvents/);
-  assert.match(notify, /icacls \$tmp \/inheritance:r \/grant:r '\*S-1-5-18:F' '\*S-1-5-32-544:F' '\*S-1-5-19:F'/);
+  // Fase 4j (F-04): la asercion anterior exigia '*S-1-5-19:F' (FullControl) sobre la cola;
+  // ese permiso excesivo era el bug corregido: ahora LOCAL SERVICE recibe Modify (:M).
+  assert.match(notify, /icacls \$tmp \/inheritance:r \/grant:r '\*S-1-5-18:F' '\*S-1-5-32-544:F' '\*S-1-5-19:M'/);
   assert.match(notify, /\$LASTEXITCODE -ne 0/);
   assert.ok(!notify.includes('S-1-5-32-519'));
   assert.match(notify, /\$suppressedBySid\[\$sid\] = \[Math\]::Min\(\$script:SuppressedCap, \(\[int\]\$suppressedBySid\[\$sid\]\) \+ 1 \+ \$supCount\)/);
@@ -1453,4 +1455,194 @@ test('regresion fase 4i (snort-notify): Initialize-NotifyQueue sin throw y log a
   const logIdx = snort.indexOf('Watcher snort-notify iniciado sobre $AlertFile');
   const initIdx = snort.indexOf('Initialize-NotifyQueue -Path $QueueFile');
   assert.ok(logIdx > 0 && initIdx > logIdx, 'la primera linea de log debe escribirse antes de Initialize-NotifyQueue');
+});
+
+// ---------------------------------------------------------------------------
+// Fase 4j (P0): F-02, F-03, F-04
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4j (F-02): snort-logrotate re-aplica ACL a alert.ids tras la rotacion', () => {
+  const root = path.resolve(__dirname, '..');
+  const rotate = fs.readFileSync(path.join(root, 'scripts', 'snort-logrotate.ps1'), 'utf8');
+  const icaclsIdx = rotate.search(/icacls\s+\$alertFile[^\r\n]*'\*S-1-5-19:R'/);
+  assert.ok(icaclsIdx > 0, 'debe aplicar icacls a alert.ids con LOCAL SERVICE:R');
+  assert.ok(/icacls\s+\$alertFile[^\r\n]*'\*S-1-5-18:F'/.test(rotate), 'debe conservar SYSTEM:F');
+  assert.ok(/icacls\s+\$alertFile[^\r\n]*'\*S-1-5-32-544:F'/.test(rotate), 'debe conservar Administradores:F');
+  const newAlertIdx = rotate.indexOf('[System.IO.File]::WriteAllText($alertFile');
+  assert.ok(newAlertIdx > 0 && icaclsIdx > newAlertIdx, 'la ACL debe aplicarse despues de crear el alert.ids nuevo');
+  assert.ok(rotate.slice(icaclsIdx).includes('$LASTEXITCODE -ne 0'), 'debe comprobar $LASTEXITCODE tras icacls');
+});
+
+test('regresion fase 4j (F-03): fortress-health.ps1 se incluye en el plan y la verificacion ACL con RX', () => {
+  const root = path.resolve(__dirname, '..');
+  const health = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
+  const plan = health.slice(health.indexOf('function Get-FortressSnortAclPlan'), health.indexOf('function Get-FortressAclSidRights'));
+  assert.ok(plan.includes("Name = 'fortress_health_ps1'"), 'el plan debe incluir fortress_health_ps1');
+  assert.ok(/Name = 'fortress_health_ps1'[^\r\n]*Rel = 'fortress-health\.ps1'[^\r\n]*LocalAccess = 'RX'[^\r\n]*S-1-5-19:RX/.test(plan), 'fortress-health.ps1 debe tener LOCAL SERVICE:RX en el plan');
+  const check = health.slice(health.indexOf('function Assert-FortressSnortAcl'), health.indexOf('function Set-FortressPathAcl'));
+  assert.ok(/Label = 'fortress_health_ps1'[^\r\n]*fortress-health\.ps1[^\r\n]*Local = 'RX'[^\r\n]*Optional = \$false/.test(check), 'Assert-FortressSnortAcl debe verificar fortress-health.ps1 con RX');
+});
+
+test('regresion fase 4j (F-04): Save-NotifyQueue usa temporal unico, ACL Modify y reemplazo atomico', () => {
+  const root = path.resolve(__dirname, '..');
+  const snort = fs.readFileSync(path.join(root, 'scripts', 'snort-notify.ps1'), 'utf8');
+  const start = snort.indexOf('function Save-NotifyQueue');
+  assert.ok(start > 0, 'debe existir Save-NotifyQueue');
+  const end = snort.indexOf('\nfunction Add-NotifyQueueEvent', start);
+  assert.ok(end > start, 'debe delimitarse Save-NotifyQueue');
+  const fn = snort.slice(start, end);
+  assert.ok(/NewGuid\(\)/.test(fn), 'el temporal debe usar un nombre unico con NewGuid');
+  assert.ok(fn.includes("'*S-1-5-19:M'"), 'la ACL del temporal debe ser LOCAL SERVICE:M');
+  assert.ok(!fn.includes("'*S-1-5-19:F'"), 'la ACL del temporal no debe ser FullControl (:F)');
+  assert.ok(/Move-Item|File\.Replace/.test(fn), 'debe reemplazar el destino con Move-Item o File.Replace');
+  assert.ok(fn.includes("$LASTEXITCODE -ne 0"), 'debe comprobar $LASTEXITCODE de icacls');
+  assert.ok(fn.includes("Write-NotifyLog 'WARN'"), 'debe registrar el fallo con Write-NotifyLog WARN');
+});
+
+// ---------------------------------------------------------------------------
+// Fase 4j (P1/P2)
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4j (F-05): CI ejecuta npm test y corrige exclusiones obsoletas de Snort', () => {
+  const root = path.resolve(__dirname, '..');
+  const ci = fs.readFileSync(path.join(root, '.github', 'workflows', 'main.yml'), 'utf8');
+  assert.ok(ci.includes('run: npm test'), 'CI debe ejecutar npm test');
+  assert.ok(!ci.includes('node --test tests/'), 'CI no debe ejecutar node --test tests/');
+  const m = ci.match(/\$exclusions\s*=\s*@\(([\s\S]*?)\)/);
+  assert.ok(m, 'debe existir la lista $exclusions');
+  for (const name of ['setup-snort.ps1', 'snort-health.ps1', 'snort-logrotate.ps1', 'snort-notify.ps1']) {
+    assert.ok(!m[1].includes(name), `${name} no debe estar en exclusiones (ya se copia en scriptsToCopy)`);
+  }
+});
+
+test('regresion fase 4j (F-06): failsafe_simulation no usa $Profile y PSSA sin bloqueantes', () => {
+  const root = path.resolve(__dirname, '..');
+  const sim = fs.readFileSync(path.join(root, 'tests', 'fixtures', 'failsafe_simulation.ps1'), 'utf8');
+  assert.ok(!/\$Profile\b/.test(sim), 'failsafe_simulation.ps1 no debe usar $Profile');
+  assert.ok(sim.includes('SuppressMessageAttribute'), 'debe declarar la supresion justificada de PSReviewUnusedParameter');
+});
+
+test('regresion fase 4j (F-07): rotate-upstream usa Global\\FortressStateLock con exit 2 si falla', () => {
+  const root = path.resolve(__dirname, '..');
+  const rotate = fs.readFileSync(path.join(root, 'scripts', 'rotate-upstream.ps1'), 'utf8');
+  assert.ok(rotate.includes('Enter-FortressStateLock -TimeoutMs 15000'), 'debe adquirir el cerrojo global con timeout');
+  assert.ok(rotate.includes('Exit-FortressStateLock'), 'debe liberar el cerrojo en finally');
+  const lockIdx = rotate.indexOf('Enter-FortressStateLock -TimeoutMs 15000');
+  const stopIdx = rotate.indexOf("Stop-Service -Name 'AdGuardHome'");
+  assert.ok(lockIdx > 0 && stopIdx > lockIdx, 'el cerrojo debe adquirirse antes de parar AdGuardHome');
+  const failSlice = rotate.slice(lockIdx, lockIdx + 400);
+  assert.ok(/if \(-not \(Enter-FortressStateLock/.test(rotate.slice(lockIdx - 120, lockIdx + 120)) || failSlice.includes('exit 2'), 'debe salir con codigo 2 si el cerrojo falla');
+  assert.ok(rotate.includes('exit 2'), 'debe usar exit 2 cuando el cerrojo no se obtiene');
+});
+
+test('regresion fase 4j (F-08): setup-snort aplica ACL antes de arrancar watcher, cubre Ready/Running, trigger periodico y LASTEXITCODE', () => {
+  const root = path.resolve(__dirname, '..');
+  const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
+  const aclIdx = setup.indexOf('Set-FortressSnortAcl -SnortDir');
+  const startIdx = setup.indexOf("Start-ScheduledTask -TaskName 'Snort_Notify_Watcher'");
+  assert.ok(aclIdx > 0 && startIdx > aclIdx, 'Set-FortressSnortAcl debe ejecutarse antes de Start-ScheduledTask del watcher');
+  assert.ok(setup.includes("$notifyTaskFinal.State -eq 'Ready'"), 'debe cubrir State Ready');
+  assert.ok(setup.includes("$notifyTaskFinal.State -eq 'Running'"), 'debe cubrir State Running');
+  assert.ok(setup.includes('Start-Sleep -Seconds 30'), 'debe verificar que sigue Running a los 30s');
+  assert.ok(/New-ScheduledTaskTrigger -Once[^\r\n]*-RepetitionInterval \(New-TimeSpan -Minutes 5\)/.test(setup), 'debe anadir trigger periodico de 5 minutos');
+  assert.ok(setup.includes('Write-SnortTextAtomic'), 'debe escribir snort.conf/rules/threshold de forma atomica');
+  assert.ok(/RotateTopic[\s\S]{0,400}\$LASTEXITCODE -ne 0/.test(setup), 'debe comprobar LASTEXITCODE tras -RotateTopic');
+  assert.ok(/intScript -Create[\s\S]{0,300}\$LASTEXITCODE -ne 0/.test(setup), 'debe comprobar LASTEXITCODE tras integrity-check -Create');
+});
+
+test('regresion fase 4j (F-10): snort-health vigila State/LastTaskResult/Snort_NetRefresh y watchdog filtra y limita reintentos', () => {
+  const root = path.resolve(__dirname, '..');
+  const health = fs.readFileSync(path.join(root, 'scripts', 'snort-health.ps1'), 'utf8');
+  assert.ok(health.includes('Snort_NetRefresh'), 'snort-health debe vigilar Snort_NetRefresh');
+  assert.ok(health.includes("$task.State -ne 'Running'"), 'snort-health debe avisar si el watcher no esta Running');
+  assert.ok(health.includes('LastTaskResult'), 'snort-health debe revisar LastTaskResult');
+  assert.ok(health.includes('267009'), 'debe excluir 267009 (tarea en ejecucion)');
+  const wd = fs.readFileSync(path.join(root, 'scripts', 'watchdog.ps1'), 'utf8');
+  assert.ok(wd.includes("$_.Name -eq 'powershell.exe'"), 'watchdog debe filtrar por Name=powershell.exe');
+  assert.ok(wd.includes('$maxRetries = 3'), 'watchdog debe fijar tope de reintentos');
+  assert.ok(wd.includes('SNORT_NOTIFY_FAILED'), 'watchdog debe alertar tras el tope');
+  assert.ok(wd.includes("Join-Path $snortDirSetting 'log\\alert.ids'"), 'watchdog debe derivar rutas de alert.ids desde config');
+  assert.ok(!wd.includes("'C:\\Snort\\log\\alert.ids'"), 'watchdog sin ruta fija de alert.ids');
+  const tf = fs.readFileSync(path.join(root, 'scripts', 'test_fortress.ps1'), 'utf8');
+  assert.ok(tf.includes('Snort_Notify_Watcher'), 'test_fortress debe mencionar Snort_Notify_Watcher');
+  assert.ok(tf.includes('return "WARN"'), 'Snort no activo debe ser AVISO, no fallo');
+});
+
+test('regresion fase 4j (F-11): comprobacion de LASTEXITCODE en scripts de ACL e integridad', () => {
+  const root = path.resolve(__dirname, '..');
+  const checks = [
+    ['scripts/setup-unbound.ps1', /icacls \$UnboundDir[\s\S]{0,300}\$LASTEXITCODE -ne 0/],
+    ['scripts/protect-fortress.ps1', /icacls \$TargetDir \/save[\s\S]{0,300}\$LASTEXITCODE -ne 0/],
+    ['scripts/protect-env-secrets.ps1', /-File \$aclHelper[\s\S]{0,300}\$LASTEXITCODE -ne 0/],
+    ['scripts/install_fortress.ps1', /-File \$browserScript[\s\S]{0,300}\$LASTEXITCODE -ne 0/],
+    ['scripts/install_fortress.ps1', /-File \$privacyScript[\s\S]{0,300}\$LASTEXITCODE -ne 0/],
+    ['scripts/install_fortress.ps1', /-Create -TargetDir \$TargetDir[\s\S]{0,300}\$LASTEXITCODE -ne 0/]
+  ];
+  for (const [rel, re] of checks) {
+    const content = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(re.test(content), `${rel} debe comprobar $LASTEXITCODE (${re})`);
+  }
+});
+
+test('regresion fase 4j (F-13): snort-notify registra el tipo de InnerException sin secretos', () => {
+  const root = path.resolve(__dirname, '..');
+  const snort = fs.readFileSync(path.join(root, 'scripts', 'snort-notify.ps1'), 'utf8');
+  assert.ok(snort.includes('InnerException.GetType().Name'), 'debe incluir InnerException.GetType().Name');
+  assert.ok(snort.includes("-inner-"), 'debe anadir el sufijo -inner- al error');
+});
+
+test('regresion fase 4j (F-15): decoy_dns no cuenta ENOTFOUND/ENODATA como fallo consecutivo', () => {
+  assert.strictEqual(typeof decoy.nextConsecutiveFailures, 'function');
+  assert.strictEqual(decoy.isDecoyFailureCode('ENOTFOUND'), false);
+  assert.strictEqual(decoy.isDecoyFailureCode('ENODATA'), false);
+  assert.strictEqual(decoy.isDecoyFailureCode('ETIMEOUT'), true);
+  assert.strictEqual(decoy.nextConsecutiveFailures(2, 'ENOTFOUND'), 2);
+  assert.strictEqual(decoy.nextConsecutiveFailures(2, 'ENODATA'), 2);
+  assert.strictEqual(decoy.nextConsecutiveFailures(2, 'ETIMEOUT'), 3);
+});
+
+test('regresion fase 4j (F-17): uninstall_fortress retira las tareas programadas de Snort', () => {
+  const root = path.resolve(__dirname, '..');
+  const un = fs.readFileSync(path.join(root, 'scripts', 'uninstall_fortress.ps1'), 'utf8');
+  for (const name of ['Snort_Notify_Watcher', 'Snort_Health', 'Snort_LogRotate', 'Snort_NetRefresh']) {
+    assert.ok(un.includes(name), `uninstall_fortress.ps1 debe retirar ${name}`);
+  }
+});
+
+test('regresion fase 4j (F-18): dns-probe y ai_dns_guard usan RNG criptografico', () => {
+  const root = path.resolve(__dirname, '..');
+  const probe = fs.readFileSync(path.join(root, 'scripts', 'dns-probe.js'), 'utf8');
+  const guardJs = fs.readFileSync(path.join(root, 'scripts', 'ai_dns_guard.js'), 'utf8');
+  assert.ok(!probe.includes('Math.random('), 'dns-probe.js no debe usar Math.random');
+  assert.ok(probe.includes('crypto.randomInt'), 'dns-probe.js debe usar crypto.randomInt');
+  assert.ok(!guardJs.includes('fortress-fallback-salt'), 'ai_dns_guard.js no debe usar sal fija');
+  assert.ok(/crypto\.randomBytes\(16\)\.toString\('hex'\)/.test(guardJs), 'ai_dns_guard.js debe generar sal efimera con crypto.randomBytes');
+});
+
+test('regresion fase 4j (F-12/F-21/F-22): docs 12 idiomas con -SkipEnvAcl, 56 reglas, 600s y anexo 4j', () => {
+  const root = path.resolve(__dirname, '..');
+  const docs = fs.readdirSync(root).filter((f) => /^AUDITORIA(\.[a-z]{2})?\.md$/.test(f));
+  assert.strictEqual(docs.length, 12, 'debe haber 12 AUDITORIA');
+  for (const file of docs) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.ok(!/sin -SkipEnvAcl/i.test(text), `${file} no debe decir "sin -SkipEnvAcl"`);
+    assert.ok(text.includes('-SkipEnvAcl'), `${file} debe documentar que -SkipEnvAcl existe`);
+    assert.ok(text.includes('MaxCircuitDirtiness 600'), `${file} debe declarar MaxCircuitDirtiness 600`);
+    assert.ok(!text.includes('MaxCircuitDirtiness 1800'), `${file} no debe declarar MaxCircuitDirtiness 1800`);
+    const ruleLines = text.split(/\r?\n/).filter((l) => l.includes('1000090') || l.includes('informe-snort'));
+    assert.ok(ruleLines.length > 0, `${file} sin lineas de reglas Snort`);
+    for (const line of ruleLines) {
+      assert.ok(!/\b55\b/.test(line), `${file} aun declara 55 reglas: ${line.slice(0, 80)}`);
+    }
+    assert.ok(text.includes('F-02') && text.includes('F-18') && text.includes('4j'), `${file} debe incluir el anexo Fase 4j`);
+  }
+  const cl = fs.readdirSync(root).filter((f) => /^CHANGELOG(\.[a-z]{2})?\.md$/.test(f));
+  assert.strictEqual(cl.length, 12, 'debe haber 12 CHANGELOG');
+  for (const file of cl) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const phase of ['4b', '4c', '4d', '4e', '4f', '4g', '4h', '4i', '4j']) {
+      assert.ok(text.includes(phase), `${file} debe incluir la fase ${phase}`);
+    }
+    assert.ok(/`1dba99e`/.test(text) && /`4075f12`/.test(text) && /`7a3744f`/.test(text), `${file} debe referenciar commits de fases 4, 4b y 4i`);
+  }
 });

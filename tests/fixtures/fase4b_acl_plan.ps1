@@ -56,6 +56,12 @@ $notifyOp = Get-Op 'snort_notify_ps1'
 if ((Get-JoinedArgs $notifyOp) -notmatch '\*S-1-5-19:RX') { throw 'snort-notify.ps1 sin RX para LOCAL SERVICE' }
 if ((Get-JoinedArgs $notifyOp) -match '\*S-1-5-19:.*M') { throw 'snort-notify.ps1 no puede tener Modify' }
 
+# F-03 (4j): fortress-health.ps1 (cargado por el watcher LOCAL SERVICE) va en el plan con RX.
+$healthOp = Get-Op 'fortress_health_ps1'
+if ($healthOp.Path -ne 'C:\Snort\fortress-health.ps1') { throw 'fortress-health.ps1 path incorrecto' }
+if ((Get-JoinedArgs $healthOp) -notmatch '\*S-1-5-19:RX') { throw 'fortress-health.ps1 sin RX para LOCAL SERVICE' }
+if ((Get-JoinedArgs $healthOp) -match '\*S-1-5-19:.*M') { throw 'fortress-health.ps1 no puede tener Modify' }
+
 foreach ($sysScript in @('snort-logrotate.ps1', 'snort-health.ps1', 'setup-snort.ps1')) {
     $hits = @($plan | Where-Object { $_.Path -like ('*' + $sysScript) })
     if ($hits.Count -gt 0) { throw ($sysScript + ' ejecutado por SYSTEM no puede recibir ACE de LOCAL SERVICE') }

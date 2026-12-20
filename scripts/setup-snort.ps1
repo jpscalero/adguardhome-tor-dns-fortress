@@ -154,6 +154,22 @@ function Copy-SnortRevertIfNeeded {
     Copy-Item -Path $SourcePath -Destination $destPath -Force
 }
 
+function Write-SnortTextAtomic {
+    param(
+        [string]$Path,
+        [string]$Content
+    )
+    $dir = Split-Path -Parent $Path
+    if ($dir -and (-not (Test-Path -LiteralPath $dir))) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $tmp = $Path + '.tmp-' + [guid]::NewGuid().ToString('N')
+    try {
+        [System.IO.File]::WriteAllText($tmp, $Content, (New-Object System.Text.UTF8Encoding($false)))
+        Move-Item -LiteralPath $tmp -Destination $Path -Force -ErrorAction Stop
+    } finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Get-LanNetworkContext {
     param([string]$PreferredAlias = '')
     $defaultRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
@@ -416,8 +432,10 @@ if ((Test-Path $confDest) -and (-not (Test-Path $confOrig))) {
 
 $confText = [System.IO.File]::ReadAllText($confTplPath, [System.Text.Encoding]::UTF8)
 $confText = $confText.Replace('__HOME_NET__', $lan.SubnetCidr).Replace('__LOCAL_IP__', $lan.LocalIp).Replace('__GATEWAY_IP__', $lan.GatewayIp).Replace('__SNORT_DIR__', $SnortDir.TrimEnd('\'))
-[System.IO.File]::WriteAllText($confDest, $confText, (New-Object System.Text.UTF8Encoding($false)))
-Copy-Item -Path $rulesSrcPath -Destination (Join-Path $SnortDir 'rules\local.rules') -Force
+# F-08 (4j): escritura atomica de snort.conf, local.rules y threshold.conf.
+Write-SnortTextAtomic -Path $confDest -Content $confText
+$rulesText = [System.IO.File]::ReadAllText($rulesSrcPath, [System.Text.Encoding]::UTF8)
+Write-SnortTextAtomic -Path (Join-Path $SnortDir 'rules\local.rules') -Content $rulesText
 
 # 5b. Copiar filtros anti-ruido (threshold.conf): snort.conf lo incluye y sin el
 # la validacion snort -T falla en una instalacion limpia.
@@ -427,7 +445,8 @@ $thresholdDest = Join-Path $SnortDir 'etc\threshold.conf'
 if ((Test-Path $thresholdDest) -and (-not (Test-Path ($thresholdDest + '.orig')))) {
     Copy-Item -Path $thresholdDest -Destination ($thresholdDest + '.orig') -Force
 }
-Copy-Item -Path $thresholdSrc -Destination $thresholdDest -Force
+$thresholdText = [System.IO.File]::ReadAllText($thresholdSrc, [System.Text.Encoding]::UTF8)
+Write-SnortTextAtomic -Path $thresholdDest -Content $thresholdText
 Write-Host '  -> threshold.conf (filtros anti-ruido) desplegado.' -ForegroundColor Green
 
 # 6. Validar configuracion con snort -T
@@ -465,22 +484,22 @@ $notifyScript = Join-Path $SnortDir 'snort-notify.ps1'
 $notifyEnv = Join-Path $SnortDir 'etc\notify.env'
 if ((Test-Path $notifyScript) -and (-not (Test-Path $notifyEnv))) {
     & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $notifyScript -EnvFile $notifyEnv -NtfyBaseUrl $NtfyBaseUrl -RotateTopic | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error ('snort-notify.ps1 -RotateTopic fallo con codigo ' + $LASTEXITCODE + '; no se continua sin canal ntfy.')
+        exit 1
+    }
     Write-Host "  -> Canal ntfy aleatorio cifrado con DPAPI generado en $notifyEnv." -ForegroundColor Green
 }
 
+# F-08 (4j): si el watcher estaba Running se detiene ahora para que el
+# re-registro de la tarea y la ACL se apliquen antes de arrancarlo de nuevo.
+# El arranque y la verificacion Running (Ready/Running) quedan al final,
+# despues de Set-FortressSnortAcl.
 $notifyTask = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
 if ($notifyTask -and $notifyTask.State -eq 'Running') {
-    Write-Host '  -> Reiniciando Snort_Notify_Watcher para cargar el script actualizado...'
+    Write-Host '  -> Deteniendo Snort_Notify_Watcher para recargar el script actualizado...'
     Stop-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 3
-    Start-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    $notifyTask2 = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
-    if ($notifyTask2 -and $notifyTask2.State -eq 'Running') {
-        Write-Host '  -> Snort_Notify_Watcher reiniciado.'
-    } else {
-        Write-Warning '  -> Snort_Notify_Watcher no arranco tras el reinicio.'
-    }
 }
 
 # 8. Registrar servicio NSSM SnortIDS y tareas programadas
@@ -534,12 +553,14 @@ if ($registeredSnortSvc.Status -ne [System.ServiceProcess.ServiceControllerStatu
 
 if (Test-Path $notifyScript) {
     $nAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "{0}"' -f $notifyScript)
-    $nTrigger = New-ScheduledTaskTrigger -AtStartup
+    $nTrigger = @(
+        (New-ScheduledTaskTrigger -AtStartup),
+        (New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(5)) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650))
+    )
     $nSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Days 3650)
     $localSvcAccount = ([System.Security.Principal.SecurityIdentifier]'S-1-5-19').Translate([System.Security.Principal.NTAccount]).Value
     $nPrincipal = New-ScheduledTaskPrincipal -UserId $localSvcAccount -LogonType ServiceAccount
     Register-ScheduledTask -TaskName 'Snort_Notify_Watcher' -Action $nAction -Trigger $nTrigger -Settings $nSettings -Principal $nPrincipal -Force | Out-Null
-    Start-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
 }
 
 $logRotateScript = Join-Path $SnortDir 'snort-logrotate.ps1'
@@ -598,6 +619,10 @@ if (Test-Path $TargetDir) {
     $intScript = Join-Path $TargetDir 'integrity-check.ps1'
     if (Test-Path $intScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $intScript -Create -TargetDir $TargetDir | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error ('integrity-check.ps1 -Create fallo con codigo ' + $LASTEXITCODE + '.')
+            exit 1
+        }
     }
 }
 
@@ -612,6 +637,37 @@ try {
 } catch {
     throw ('No se pudo endurecer la ACL de ' + $SnortDir + ': ' + $_.Exception.Message)
 }
+
+# F-08 (4j): el watcher se arranca SOLO despues de aplicar la ACL completa.
+# Cubre State Ready y State Running; exige Running a los 5s y a los 30s.
+$notifyTaskFinal = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+if (-not $notifyTaskFinal) {
+    Write-Error 'No existe la tarea Snort_Notify_Watcher tras la integracion.'
+    exit 1
+}
+if ($notifyTaskFinal.State -eq 'Ready') {
+    Start-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+} elseif ($notifyTaskFinal.State -eq 'Running') {
+    Stop-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Start-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+} else {
+    Write-Error ('Snort_Notify_Watcher en estado inesperado: ' + $notifyTaskFinal.State)
+    exit 1
+}
+Start-Sleep -Seconds 5
+$notifyTaskAfter5 = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+if (-not $notifyTaskAfter5 -or $notifyTaskAfter5.State -ne 'Running') {
+    Write-Error 'Snort_Notify_Watcher no quedo Running 5s despues del arranque.'
+    exit 1
+}
+Start-Sleep -Seconds 30
+$notifyTaskAfter30 = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+if (-not $notifyTaskAfter30 -or $notifyTaskAfter30.State -ne 'Running') {
+    Write-Error 'Snort_Notify_Watcher no sigue Running 30s despues del arranque.'
+    exit 1
+}
+Write-Host '  -> Snort_Notify_Watcher Running y estable (5s y 30s).' -ForegroundColor Green
 
 Write-Host '[OK] Integracion de Snort IDS completada.' -ForegroundColor Green
 } finally {

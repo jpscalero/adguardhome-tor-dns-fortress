@@ -448,7 +448,8 @@ function Get-FortressSnortAclPlan {
     foreach ($item in @(
         @{ Name = 'alert'; Rel = 'log\alert.ids'; LocalAccess = 'R'; Rights = '*S-1-5-19:R'; Optional = $true },
         @{ Name = 'notify_env'; Rel = 'etc\notify.env'; LocalAccess = 'R'; Rights = '*S-1-5-19:R'; Optional = $true },
-        @{ Name = 'snort_notify_ps1'; Rel = 'snort-notify.ps1'; LocalAccess = 'RX'; Rights = '*S-1-5-19:RX'; Optional = $false }
+        @{ Name = 'snort_notify_ps1'; Rel = 'snort-notify.ps1'; LocalAccess = 'RX'; Rights = '*S-1-5-19:RX'; Optional = $false },
+        @{ Name = 'fortress_health_ps1'; Rel = 'fortress-health.ps1'; LocalAccess = 'RX'; Rights = '*S-1-5-19:RX'; Optional = $false }
     )) {
         $p = Join-Path $root $item.Rel
         $ops.Add(@{ Name = $item.Name; Path = $p; Mode = 'file'; LocalAccess = $item.LocalAccess; Optional = [bool]$item.Optional; Args = @($p, '/inheritance:r', '/remove:g') + $removeAll + @('/grant:r') + $privFull + @($item.Rights) })
@@ -484,6 +485,7 @@ function Assert-FortressSnortAcl {
         @{ Label = 'state'; Path = (Join-Path $root 'state'); Local = 'M'; Optional = $false },
         @{ Label = 'alert'; Path = (Join-Path $root 'log\alert.ids'); Local = 'R'; Optional = $true },
         @{ Label = 'snort_notify_ps1'; Path = (Join-Path $root 'snort-notify.ps1'); Local = 'RX'; Optional = $false },
+        @{ Label = 'fortress_health_ps1'; Path = (Join-Path $root 'fortress-health.ps1'); Local = 'RX'; Optional = $false },
         @{ Label = 'snort_logrotate_ps1'; Path = (Join-Path $root 'snort-logrotate.ps1'); Local = 'none'; Optional = $true },
         @{ Label = 'snort_health_ps1'; Path = (Join-Path $root 'snort-health.ps1'); Local = 'none'; Optional = $true }
     )

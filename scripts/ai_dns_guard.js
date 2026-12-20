@@ -221,7 +221,8 @@ function ensureHashSalt() {
     fs.writeFileSync(AI_SALT_PATH, generated, { encoding: 'utf8', mode: 0o600 });
     return generated;
   } catch (e) {
-    return 'fortress-fallback-salt';
+    // F-18 (4j): sal efimera CSPRNG si falla el fichero; nunca una sal fija.
+    return crypto.randomBytes(16).toString('hex');
   }
 }
 

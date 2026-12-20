@@ -9,20 +9,20 @@ try {
     foreach ($d in @('bin', 'etc', 'log', 'log\notify', 'state')) {
         New-Item -ItemType Directory -Path (Join-Path $snortDir $d) -Force | Out-Null
     }
-    foreach ($f in @('bin\snort.exe', 'etc\snort.conf', 'etc\notify.env', 'log\alert.ids', 'snort-notify.ps1', 'snort-logrotate.ps1', 'snort-health.ps1')) {
+    foreach ($f in @('bin\snort.exe', 'etc\snort.conf', 'etc\notify.env', 'log\alert.ids', 'snort-notify.ps1', 'snort-logrotate.ps1', 'snort-health.ps1', 'fortress-health.ps1')) {
         Set-Content -LiteralPath (Join-Path $snortDir $f) -Value 'x' -Encoding ASCII
     }
     $ok = Set-FortressSnortAcl -SnortDir $snortDir
     if (-not $ok) { throw 'Set-FortressSnortAcl no devolvio true' }
     Write-Output 'OK a3_set_snort_acl_succeeded'
 
-    foreach ($rel in @('bin', 'bin\snort.exe', 'etc', 'etc\notify.env', 'snort-notify.ps1', 'log\notify', 'state', 'log\alert.ids', 'log', 'snort-logrotate.ps1', 'snort-health.ps1')) {
+    foreach ($rel in @('bin', 'bin\snort.exe', 'etc', 'etc\notify.env', 'snort-notify.ps1', 'log\notify', 'state', 'log\alert.ids', 'log', 'snort-logrotate.ps1', 'snort-health.ps1', 'fortress-health.ps1')) {
         $info = Get-FortressAclSidRights -Path (Join-Path $snortDir $rel)
         if (-not $info.Protected) { throw ('ACL sin proteger en ' + $rel) }
         if (-not $info.Rights.ContainsKey('S-1-5-18') -or -not $info.Rights.ContainsKey('S-1-5-32-544')) { throw ('Faltan SYSTEM/Admins en ' + $rel) }
     }
     $writeMask = [int]([System.Security.AccessControl.FileSystemRights]::Write -bor [System.Security.AccessControl.FileSystemRights]::Delete -bor [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor [System.Security.AccessControl.FileSystemRights]::TakeOwnership)
-    foreach ($rel in @('bin', 'bin\snort.exe', 'etc', 'etc\notify.env', 'snort-notify.ps1', 'log\alert.ids')) {
+    foreach ($rel in @('bin', 'bin\snort.exe', 'etc', 'etc\notify.env', 'snort-notify.ps1', 'log\alert.ids', 'fortress-health.ps1')) {
         $info = Get-FortressAclSidRights -Path (Join-Path $snortDir $rel)
         if (-not $info.Rights.ContainsKey('S-1-5-19')) { throw ('LOCAL SERVICE sin lectura en ' + $rel) }
         $r = [int]$info.Rights['S-1-5-19']

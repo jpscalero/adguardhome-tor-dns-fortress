@@ -109,12 +109,27 @@ if ($needRestart) {
     }
 }
 
-foreach ($name in @('Snort_Notify_Watcher', 'Snort_LogRotate')) {
+foreach ($name in @('Snort_Notify_Watcher', 'Snort_LogRotate', 'Snort_NetRefresh')) {
     $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
     if (-not $task) {
         Write-HealthLog 'ERROR' "La tarea $name no existe."
-    } elseif ($task.State -eq 'Disabled') {
+        continue
+    }
+    if ($task.State -eq 'Disabled') {
         Write-HealthLog 'ERROR' "La tarea $name esta deshabilitada."
+        continue
+    }
+    # F-10 (4j): el watcher debe estar Running de forma continua.
+    if (($name -eq 'Snort_Notify_Watcher') -and ($task.State -ne 'Running')) {
+        Write-HealthLog 'WARN' "La tarea $name no esta Running (estado=$($task.State))."
+    }
+    # LastTaskResult distinto de 0 (excluyendo 267009 = tarea en ejecucion) indica fallo.
+    $taskInfo = Get-ScheduledTaskInfo -TaskName $name -ErrorAction SilentlyContinue
+    if ($taskInfo -and ($null -ne $taskInfo.LastTaskResult)) {
+        $lastResult = [int64]$taskInfo.LastTaskResult
+        if (($lastResult -ne 0) -and ($lastResult -ne 267009)) {
+            Write-HealthLog 'WARN' "La tarea $name termino con LastTaskResult=$lastResult."
+        }
     }
 }
 

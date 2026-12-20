@@ -40,7 +40,7 @@ Rena bokstavliga bilder hölls på `bootstrap_dns` (`9.9.9.9`, `1.1.1.2`, `149.1
 - **-lösning implementerad:** En parser av mer strikta miljövariabler som ignorerar kommentarlinjer (`#` och `;`) och jubel kring matcher genomfördes. De bästa säkerhetspraxisen dokumenterades på `SECURITY.md` och den relaterade varningen lades till på `config/.env.example`.
 
 ### C7. `torrc.template` har ett direktiv utan verklig effekt + farliga värden - `[CORREGIDO]`
-- **-lösning implementerad:** I `config/torrc.template` uppdaterades `MaxCircuitDirtiness 1800` (förhindra massiv krets churn), `ControlPort 127.0.0.1:9051` aktiverades, autentiseringsproceduren dokumenterades med hjälp av `HashedControlPassword`, detaljerade kommentarer lades till för varje parameter och `scripts/watchdog.ps1` (`Invoke-TorNewNym`) stöd lades till för att rotera kretsar med en kontrollerad form om `TOR_CONTROL_PASSWORD` etablerades.
+- **-lösning implementerad:** I `config/torrc.template` uppdaterades `MaxCircuitDirtiness 600` (förhindra massiv krets churn), `ControlPort 127.0.0.1:9051` aktiverades, autentiseringsproceduren dokumenterades med hjälp av `HashedControlPassword`, detaljerade kommentarer lades till för varje parameter och `scripts/watchdog.ps1` (`Invoke-TorNewNym`) stöd lades till för att rotera kretsar med en kontrollerad form om `TOR_CONTROL_PASSWORD` etablerades.
 
 ---
 
@@ -179,7 +179,7 @@ Intune / GPO företag.
 
 ### H6. Begränsad och falsk SSDP positiv täckning - `[CORREGIDO]`
 - **Orsak:** IRS hade endast 32 lokala regler (SID `1000001` - `1000081`), utan att upptäcka SSH / RDP bruttokraft, långsamma skanningar, Flood ICMP, fjärråtkomster, osäkra protokoll, bakdörrportar, ICMP exfiltration, användaragenter och HTTP nedladdningar. Regeln `1000100` (SSDP / UPnP) markerade också den legitima lokala multicasten till `239.255.255.250:1900`, eftersom `!$HOME_NET` inte inkluderade multicastområdet.
-- **Avvisad lösning:**23 nya regler (SID) `1000090` - `1000112` Rev 1) på `config/local.rules` och `extras/snort/local.rules` (55 totalt) `event_filter` med ursprung på `extras/snort/threshold.append` och `C:\Snort\etc\threshold.conf` (60 s eller 120 s) och `HOME_NET` ökade med `224.0.0.0/4` i `config/snort.conf.template` och `snort.conf` distribuerade. `snort -T` med**55 regler**.
+- **Avvisad lösning:**23 nya regler (SID) `1000090` - `1000112` Rev 1) på `config/local.rules` och `extras/snort/local.rules` (56 totalt) `event_filter` med ursprung på `extras/snort/threshold.append` och `C:\Snort\etc\threshold.conf` (60 s eller 120 s) och `HOME_NET` ökade med `224.0.0.0/4` i `config/snort.conf.template` och `snort.conf` distribuerade. `snort -T` med**56 regler**.
 - **-verifiering:** faktiska eld från `1000090` (6 + SYN till `$LOCAL_IP:22` vid Loopback), `1000101` (SYN till port 4444), `1000105` (användar-agent curl) och `1000110` (URI `.exe`) lokal SSDP genererar inte längre `1000100`-varningar.
 
 ### H7. Utan enhetligt förvaltningsprogram - `[AÑADIDO]`
@@ -187,7 +187,7 @@ Intune / GPO företag.
 - **-verifiering:**alternativ 1-4, 10-12 direkt och interaktiv meny (12 → 0) med korrekt utgång; `verify_snort.ps1`**28/28 OK**.
 
 ### Bevis på version 2.2.7
-- `snort -T` OK med **55 regler** `SnortIDS` `Running` `alert.ids` växande testade chefsrapport som genereras av `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 OK**.
+- `snort -T` OK med **56 regler** `SnortIDS` `Running` `alert.ids` växande testade chefsrapport som genereras av `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 OK**.
 - Engagera på `main` CI och CodeQL i grönt.
 
 ## Bilaga - Revidering 2.2.8: `test_fortress.ps1` utan administratör (2026-12-18)
@@ -205,7 +205,7 @@ Intune / GPO företag.
 
 - **Fail-closed** sekretess: `scripts/snort-notify.ps1` har inte en tyst Fallback till `https-direct` med Active Tor endast med `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. 60-talet Backoff, `--max-time 8`, roterande strumpor och byggde `[WARN]`.
 - **Supply Chain**: `scripts/descargar-componentes.ps1` sätter version och SHA-256 (AdGuard Home v1.0.0, Tor 16.0.4, GoodbyeDPI 0.2.2) och Authenticode giltig från `AdGuardHome.exe`.
-- **Hemligheter**: Användbara fillösenord med exklusiva ACL (utan CLI-argument), omedelbar ACL på `PANEL-CREDENCIALES.txt` och `.env`, utan `-SkipEnvAcl`.
+- **Hemligheter**: lösenord via en tillfällig fil med exklusiv ACL (utan CLI-argument), omedelbar ACL på `PANEL-CREDENCIALES.txt` och `.env`. Växeln `-SkipEnvAcl` finns som dokumenterat opt-in i `install_fortress.ps1` för att hoppa över endast den ACL:en.
 - **Tillgänglighet**: `failsafe-dns.ps1` använder faktiska UDP (`TimeoutMs=6500`) sond, reattempts och service check / SOCKS 9050 före nödsituation.
 - **Sorrit och kvalitet**: inställda regler, roterade NSSM-loggar, mutex klockhund / `Snort_Health`, CI med universell BOM, PSSA-blockerare, länkar, version och i18N 21 familjer på 12 språk.
 
@@ -318,3 +318,11 @@ Rättelser från den andra revisionen på grenen `auditoria/integral-20261219` (
 - **Start med logg**: den första loggrader (`Watcher snort-notify iniciado...`) skrivs före `Initialize-NotifyQueue`, och anropet ligger i `try/catch` som loggar `Write-NotifyLog 'WARN'` vid fel, utan att avsluta processen.
 - **A2 intakt**: `icacls` på den temporära `.curlcfg` behålls med `*S-1-5-19:M`.
 - **Tester**: två nya statiska tester i `tests/guard.test.js` kontrollerar att `Initialize-NotifyQueue` inte tillämpar `icacls`, `.curlcfg` med LOCAL SERVICE:M och loggen före köinitieringen.
+
+### Bilaga fas 4j — P0/P1/P2 för revision, distribuerbar Snort-watcher och dokumentation
+
+- **P0 åtgärdade (F-02, F-03, F-04)**: `snort-logrotate.ps1` återställer den begränsade ACL:en på `alert.ids` efter varje rotation (SYSTEM/Administratörer Full; LOCAL SERVICE endast läsning); `fortress-health.ps1` inkluderar `fortress-health.ps1` i ACL-planen och verifieringen med LOCAL SERVICE:RX; `Save-NotifyQueue` använder en unik temporär fil med GUID, ACL Modify (`*S-1-5-19:M`, utan FullControl), kontrollerar `$LASTEXITCODE` och ersätter atomiskt med städning av tempfilen vid fel.
+- **P1 åtgärdade (F-05, F-06, F-07, F-08, F-10, F-11)**: CI kör `npm test` och tar bort föråldrade Snort-undantag; PSScriptAnalyzer har 0 blockerande regler (omdöpt `$Profile` i `failsafe_simulation.ps1` och motiverad undertryckning av `PSReviewUnusedParameter` för parametrar som används i funktioner och mockar); `rotate-upstream.ps1` serialiseras med `Global\FortressStateLock` och avslutar med kod 2 om låset misslyckas; `setup-snort.ps1` tillämpar ACL före start av `Snort_Notify_Watcher`, täcker Ready och Running med kontroll efter 5 s och 30 s, lägger till en periodisk trigger var 5:e minut, atomisk skrivning av `snort.conf`, `local.rules` och `threshold.conf`, och kontrollerar `$LASTEXITCODE` i `-RotateTopic` och `integrity-check -Create`; `snort-health.ps1` övervakar status, `LastTaskResult` och `Snort_NetRefresh`; `watchdog.ps1` filtrerar efter processnamn, begränsar försök med larm efter taket och härleder Snort-sökvägar från konfigurationen; `test_fortress.ps1` lägger till kontroll 29 för Snort som valfritt VARNING; `$LASTEXITCODE` kontrolleras i `setup-unbound.ps1`, `protect-fortress.ps1`, `protect-env-secrets.ps1` och `install_fortress.ps1`.
+- **P2 åtgärdade (F-12, F-13, F-14, F-15, F-17, F-18)**: de 12 `AUDITORIA`-filerna dokumenterar att `-SkipEnvAcl` finns; `snort-notify.ps1` lägger till typen av `InnerException` utan hemligheter, balanserar `suppressedBySid` vid köning och dokumenterar `SNORT_NTFY_STRICT_TOR`; `decoy_dns.js` räknar inte `ENOTFOUND`/`ENODATA` som följdmisslyckanden; `uninstall_fortress.ps1` tar bort de fyra Snort-uppgifterna; `dns-probe.js` och `ai_dns_guard.js` använder kryptografisk RNG.
+- **Uppskjutet till 4k**: F-10 (full exponentiell backoff för omstart av watchern, med 180 s bas och taket 3 försök), F-16 (IPv6 DoH i nftables), F-19, F-20, F-23, F-24, F-25, F-26, F-27 och F-28 (merge, version, push och release).
+- **Tester**: `tests/guard.test.js` utökar sviten med statiska test och beteendetest för F-02..F-18; `npm test` (102 test), `lint:ps`, `PSScriptAnalyzer` utan blockerande regler samt validatorerna för konfiguration, länkar, version, i18n och Markdown passerar.

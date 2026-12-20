@@ -45,6 +45,7 @@
     segun que caracteres no ASCII en scripts sin BOM.
 #>
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parametros usados dentro de funciones del script (ambito dinamico); falso positivo de PSSA en PS 5.1.')]
 [CmdletBinding()]
 param(
     [string]$AdGuardDir = '',

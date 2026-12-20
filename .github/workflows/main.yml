@@ -68,10 +68,6 @@ jobs:
             'instalar-servicios.ps1',
             'install_fortress.ps1',
             'preparar-config-inicial.ps1',
-            'setup-snort.ps1',
-            'snort-health.ps1',
-            'snort-logrotate.ps1',
-            'snort-notify.ps1',
             'test-dhcp-mode.ps1',
             'uninstall_fortress.ps1'
           )
@@ -121,7 +117,7 @@ jobs:
           done
 
       - name: Tests unitarios (sin red, sin admin)
-        run: node --test tests/
+        run: npm test
 
       - name: Validar diagramas Mermaid
         run: node tools/check-mermaid.js

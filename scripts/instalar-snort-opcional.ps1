@@ -20,6 +20,7 @@
     powershell -ExecutionPolicy Bypass -File scripts\instalar-snort-opcional.ps1
 #>
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'TargetDir se usa dentro de Resolve-TargetDir (ambito dinamico); falso positivo de PSSA en PS 5.1.')]
 [CmdletBinding()]
 param(
     [string]$SnortDir = 'C:\Snort',

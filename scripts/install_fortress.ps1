@@ -490,7 +490,11 @@ if (-not $SkipBrowserDoh) {
     $browserScript = Join-Path $TargetDir "harden-browser-doh.ps1"
     if (Test-Path $browserScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $browserScript
-        Write-Host "  -> DoH propio de los navegadores desactivado (Chrome/Edge/Firefox)." -ForegroundColor Green
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning ("  -> harden-browser-doh.ps1 devolvio codigo " + $LASTEXITCODE + "; revisa las politicas de navegador.")
+        } else {
+            Write-Host "  -> DoH propio de los navegadores desactivado (Chrome/Edge/Firefox)." -ForegroundColor Green
+        }
     }
 }
 
@@ -498,7 +502,11 @@ if (-not $SkipBrowserPrivacy) {
     $privacyScript = Join-Path $TargetDir "harden-browser-privacy.ps1"
     if (Test-Path $privacyScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $privacyScript
-        Write-Host "  -> Fingerprint uniforme y cookies aisladas (Firefox/Chrome/Edge)." -ForegroundColor Green
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning ("  -> harden-browser-privacy.ps1 devolvio codigo " + $LASTEXITCODE + "; revisa las politicas de navegador.")
+        } else {
+            Write-Host "  -> Fingerprint uniforme y cookies aisladas (Firefox/Chrome/Edge)." -ForegroundColor Green
+        }
     }
 }
 
@@ -570,6 +578,10 @@ if (-not $SkipProtection) {
     if ((Test-Path $existingManifest) -and (Test-Path $integrityScript)) {
         Write-Host "[5.9/6] Actualizando manifiesto de integridad existente (-SkipProtection)..." -ForegroundColor Yellow
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrityScript -Create -TargetDir $TargetDir
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error ('integrity-check.ps1 -Create fallo con codigo ' + $LASTEXITCODE + '.')
+            exit $LASTEXITCODE
+        }
     }
 }
 

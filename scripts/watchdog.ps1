@@ -342,8 +342,18 @@ while ($true) {
         $snortLogBytes = 0
         $snortNotifyRunning = $false
         try {
-            $snortLogPath = 'C:\Snort\log\alert.ids'
-            $snortRotateLock = 'C:\Snort\log\.rotating'
+            # F-10 (4j): rutas reales desde config (.env SNORT_DIR / FORTRESS_SNORT_DIR / defecto).
+            $snortDirSetting = ''
+            $snortEnvCfg = Join-Path $AdGuardDir 'config\.env'
+            if ((Test-Path -LiteralPath $snortEnvCfg) -and (Get-Command Get-FortressEnvValue -ErrorAction SilentlyContinue)) {
+                try {
+                    $snortEnvText = [System.IO.File]::ReadAllText($snortEnvCfg)
+                    $snortDirSetting = Get-FortressEnvValue -Text $snortEnvText -Key 'SNORT_DIR'
+                } catch { $snortDirSetting = '' }
+            }
+            if (-not $snortDirSetting) { $snortDirSetting = if ($env:FORTRESS_SNORT_DIR) { $env:FORTRESS_SNORT_DIR } else { 'C:\Snort' } }
+            $snortLogPath = Join-Path $snortDirSetting 'log\alert.ids'
+            $snortRotateLock = Join-Path $snortDirSetting 'log\.rotating'
             $isRotating = $false
             if (Test-Path $snortRotateLock) {
                 $lockAge = ((Get-Date) - (Get-Item $snortRotateLock).LastWriteTime).TotalSeconds
@@ -408,30 +418,50 @@ while ($true) {
                 Write-WatchdogLog "INFO" "SnortIDS activo; aun no se ha generado C:\Snort\log\alert.ids (sin alertas nuevas)."
             }
 
+            # F-10 (4j): filtrar por nombre de proceso y aplicar tope de reintentos.
             $notifyProc = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-                Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like "*-File*snort-notify.ps1*" })
+                Where-Object { $_.Name -eq 'powershell.exe' -and $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like "*-File*snort-notify.ps1*" })
             $snortNotifyRunning = ($notifyProc.Count -gt 0)
             if (-not $snortNotifyRunning) {
                 $notifyTask = Get-ScheduledTask -TaskName "Snort_Notify_Watcher" -ErrorAction SilentlyContinue
                 if ($notifyTask) {
+                    $maxRetries = 3
+                    if ($null -eq $script:snortNotifyRetries) { $script:snortNotifyRetries = 0 }
                     if ($null -eq $script:launchBackoff) { $script:launchBackoff = @{} }
                     $lastNotifyStart = $script:launchBackoff["snort_notify"]
+                    # Periodicidad base sin cambios (180 s); solo se anade tope de reintentos.
                     $coolingNotify = ($lastNotifyStart -and ((Get-Date) - $lastNotifyStart).TotalSeconds -lt 180)
-                    if (-not $coolingNotify) {
+                    if ($script:snortNotifyRetries -ge $maxRetries) {
+                        if (-not $script:snortNotifyAlerted) {
+                            $script:snortNotifyAlerted = $true
+                            Write-WatchdogLog "ERROR" "Snort_Notify_Watcher no arranca tras $maxRetries intentos; se deja de relanzar hasta que vuelva a estar activo."
+                            if (Get-Command Add-FortressEvent -ErrorAction SilentlyContinue) {
+                                Add-FortressEvent -Code 'SNORT_NOTIFY_FAILED' -Level 'ERROR' -Message 'Snort_Notify_Watcher no arranca tras el tope de reintentos.' -AdGuardDir $AdGuardDir
+                            }
+                            if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+                                [void](Send-FortressAlert -Code 'SNORT_NOTIFY_FAILED' -Level 'ERROR' -Message 'Snort_Notify_Watcher no arranca tras el tope de reintentos.' -AdGuardDir $AdGuardDir)
+                            }
+                        }
+                    } elseif (-not $coolingNotify) {
                         $script:launchBackoff["snort_notify"] = Get-Date
-                        Write-WatchdogLog "WARN" "Watcher Snort_Notify_Watcher no esta activo. Iniciando tarea..."
+                        $script:snortNotifyRetries++
+                        Write-WatchdogLog "WARN" "Watcher Snort_Notify_Watcher no esta activo. Iniciando tarea (intento $($script:snortNotifyRetries)/$maxRetries)..."
                         [void](Invoke-WithWatchdogStateLock -Reason 'iniciar Snort_Notify_Watcher' -Action {
                             Start-ScheduledTask -TaskName "Snort_Notify_Watcher" -ErrorAction SilentlyContinue
                         })
                     }
                 }
-            } elseif ($notifyProc.Count -gt 1) {
-                [void](Invoke-WithWatchdogStateLock -Reason 'terminar snort-notify duplicado' -Action {
-                    $notifyProc | Select-Object -Skip 1 | ForEach-Object {
-                        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-                        Write-WatchdogLog "WARN" "Terminada instancia duplicada de snort-notify.ps1 (PID: $($_.ProcessId))."
-                    }
-                })
+            } else {
+                $script:snortNotifyRetries = 0
+                $script:snortNotifyAlerted = $false
+                if ($notifyProc.Count -gt 1) {
+                    [void](Invoke-WithWatchdogStateLock -Reason 'terminar snort-notify duplicado' -Action {
+                        $notifyProc | Select-Object -Skip 1 | ForEach-Object {
+                            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+                            Write-WatchdogLog "WARN" "Terminada instancia duplicada de snort-notify.ps1 (PID: $($_.ProcessId))."
+                        }
+                    })
+                }
             }
         } catch {
             Write-WatchdogLog "ERROR" "Error comprobando SnortIDS: $($_.Exception.Message)"

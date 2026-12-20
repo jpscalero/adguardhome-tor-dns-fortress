@@ -54,6 +54,20 @@ const STATUS_PATH = String(opts.statusFile || process.env.DECOY_STATUS || path.j
 const MAX_LOG_SIZE = 1 * 1024 * 1024;
 const ONCE = Boolean(opts.once);
 
+// F-15 (4j): ENOTFOUND/ENODATA son respuestas DNS sin dato, no fallos de
+// transporte; no deben abrir el circuit breaker. Solo cuentan estos codigos.
+const DECOY_FAILURE_CODES = new Set([
+    'ETIMEOUT', 'ECONNREFUSED', 'ESERVFAIL', 'EREFUSED', 'ECONNRESET', 'ETIMEDOUT'
+]);
+
+function isDecoyFailureCode(code) {
+    return DECOY_FAILURE_CODES.has(String(code || '').toUpperCase());
+}
+
+function nextConsecutiveFailures(current, code) {
+    return isDecoyFailureCode(code) ? (Number(current) || 0) + 1 : (Number(current) || 0);
+}
+
 const ACADEMIC_DOMAINS = [
     'mit.edu', 'stanford.edu', 'harvard.edu', 'ox.ac.uk', 'cam.ac.uk',
     'ethz.ch', 'epfl.ch', 'cern.ch', 'uam.es', 'upm.es', 'ub.edu',
@@ -318,7 +332,8 @@ async function runOnce(domain) {
         log(`[DECOY #${queryCount}] ${target} -> ${result.address}`);
     } else {
         failures++;
-        consecutiveFailures++;
+        // F-15 (4j): solo los codigos de fallo de transporte abren el circuit breaker.
+        consecutiveFailures = nextConsecutiveFailures(consecutiveFailures, result.error);
         lastError = result.error;
         log(`[DECOY #${queryCount}] ${target} fallo: ${result.error}`);
     }
@@ -414,5 +429,7 @@ module.exports = {
     pickRealisticDelayMs,
     buildDecoyQueryName,
     DECOY_BASE_DOMAINS,
-    isKnownDecoyBase
+    isKnownDecoyBase,
+    isDecoyFailureCode,
+    nextConsecutiveFailures
 };

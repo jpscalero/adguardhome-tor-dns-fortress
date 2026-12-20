@@ -10,6 +10,20 @@
 
 ## [2.2.10] - 2026-12-18
 
+### 阶段 4–4j — 综合审计、可部署的 Snort watcher 与文档 (2026-12-20)
+
+- **阶段 4 (`1dba99e`)**：修复审计 `e8a597b` 缺陷的取证纠正：按配置的 failsafe、`repair-system.ps1` 与 `protect-fortress.ps1` 的严格 ACL、failsafe 中的 IPv6、Snort `event_filter`，以及 12 种语言的 7 条基础规则文档。
+- **阶段 4b (`4075f12`)**：定向纠正：独立的 `Global\FortressAnalyzer` 锁与 watchdog 分离，`setup-snort.ps1` 强制要求 `fortress-health.ps1` 和锁，以及按范围的 Snort ACL 计划。
+- **阶段 4c (`2cb25ea`)**：`protect-fortress.ps1` 用独立授权构建 `icacls` 参数并传播退出码；`setup-snort.ps1` 避免 `revert_snort.ps1` 自复制。
+- **阶段 4d (`bfaf825`)**：通过 `Copy-SnortRevertIfNeeded -FileName` 自复制 `watchdog.ps1`；`install_fortress.ps1` 传播 `protect-fortress.ps1` 的退出码。
+- **阶段 4e (`4302a87`)**：`harden-env-acl.ps1` 不向所有者授予 Modify，移除其 ACE 并检查 `$LASTEXITCODE`；`install_fortress.ps1` 传播退出码。
+- **阶段 4f (`e445c48`)**：`test_fortress.ps1` 分离失败与警告，其退出仅取决于 `$failCount`；`install_fortress.ps1` 检查其退出并以显式 `exit 0` 结束。
+- **阶段 4g (`81e22e5`)**：`Assert-SnortScriptNotUserWritable` 允许 RX，仅拒绝非特权 SID 的写权限。
+- **阶段 4h (`73c30ac`)**：`harden-env-acl.ps1` 按特权 SID 移除 ACE，且与提权无关；`setup-snort.ps1` 在部署更新脚本后重启 `Snort_Notify_Watcher`。
+- **阶段 4i (`7a3744f`)**：`snort-notify.ps1` 不以 LOCAL SERVICE 对 `state` 或队列执行 `icacls`；在初始化队列前写入启动日志，并以 `WARN` 捕获失败。
+- **阶段 4j（本分支）**：P0/P1/P2 修复（F-02..F-15、F-17、F-18）：轮换后的 `alert.ids` ACL、`fortress-health.ps1` 以 RX 纳入 ACL、带 Modify 的原子队列、CI 使用 `npm test`、PSSA 无阻塞规则、`rotate-upstream.ps1` 加锁、ACL 后启动 watcher（Ready/Running 与 5 分钟触发器）、Snort 任务监控、ACL 与完整性中的 `$LASTEXITCODE`、不含秘密的 `InnerException`、平衡的 `suppressedBySid`、`decoy_dns.js` 不计 `ENOTFOUND`/`ENODATA`、卸载 Snort 任务和密码学 RNG；12 种语言文档与 102 项测试。推迟到 4k：F-16、F-19、F-20、F-23..F-28 以及完整指数退避。
+
+
 ### 第三阶段 — 取证修复与验证（2026-12-19）
 
 - **Failsafe 与 ACL**：按配置文件和规则配置进行校验，IPv4/IPv6 DNS 支持成功、部分成功和失败状态，锁外告警，启动 AdGuard 后真实解析，修复 `.env` 的 CRLF 解析，并在 `repair-system.ps1` 中严格校验 `config`、`data` 和 `logs` 的 ACL。

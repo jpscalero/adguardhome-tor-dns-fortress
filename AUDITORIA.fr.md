@@ -40,7 +40,7 @@ Des photos pures ont été enregistrées à `bootstrap_dns` (`9.9.9.9`, `1.1.1.2
 - Solution **mise en œuvre:** Un analyseur de variables d'environnement plus strictes qui ignore les lignes de commentaires (`#` et `;`) et encourage les matches environnants a été mis en place. Les meilleures pratiques de sécurité ont été documentées à `SECURITY.md` et l'avertissement connexe a été ajouté à `config/.env.example`.
 
 ### C7. `torrc.template` a une directive sans effet réel + valeurs dangereuses - `[CORREGIDO]`
-- Solution **mise en œuvre:** Dans `config/torrc.template`, `MaxCircuitDirtiness 1800` a été mis à jour (préventant des circuits massifs), `ControlPort 127.0.0.1:9051` a été activé, la procédure d'authentification a été documentée à l'aide de `HashedControlPassword`, des commentaires détaillés ont été ajoutés pour chaque paramètre et le support `scripts/watchdog.ps1` (`Invoke-TorNewNym`) a été ajouté aux circuits tournants avec une forme contrôlée si `TOR_CONTROL_PASSWORD` a été établi.
+- Solution **mise en œuvre:** Dans `config/torrc.template`, `MaxCircuitDirtiness 600` a été mis à jour (préventant des circuits massifs), `ControlPort 127.0.0.1:9051` a été activé, la procédure d'authentification a été documentée à l'aide de `HashedControlPassword`, des commentaires détaillés ont été ajoutés pour chaque paramètre et le support `scripts/watchdog.ps1` (`Invoke-TorNewNym`) a été ajouté aux circuits tournants avec une forme contrôlée si `TOR_CONTROL_PASSWORD` a été établi.
 
 ---
 
@@ -179,7 +179,7 @@ Examen de la production du SNO 2.9.20 et correction de la vérification, des rè
 
 ### H6. Couverture positive limitée et fausse SSDP - `[CORREGIDO]`
 - **Cause:** l'IRS n'avait que 32 règles locales (SID `1000001` - `1000081`), sans détection de force brute SSH / RDP, scans lents, ICMP d'inondation, accès à distance, protocoles dangereux, ports de porte arrière, exfiltration ICMP, utilisateurs-agents et téléchargements HTTP. La règle `1000100` (SSDP / UPnP) marquait également le multicast local légitime à `239.255.255.250:1900`, car `!$HOME_NET` n'incluait pas la gamme multicast.
-- **Solution rejetée:**23 nouvelles règles (SID) `1000090` – `1000112` Rev 1) à `config/local.rules` et `extras/snort/local.rules` (55 au total) `event_filter` par origine à `extras/snort/threshold.append` et `C:\Snort\etc\threshold.conf` (60 s ou 120 s) et `HOME_NET` ont augmenté avec `224.0.0.0/4` à `config/snort.conf.template` et `snort.conf` déployés. `snort -T` avec**55 règles**.
+- **Solution rejetée:**23 nouvelles règles (SID) `1000090` – `1000112` Rev 1) à `config/local.rules` et `extras/snort/local.rules` (56 au total) `event_filter` par origine à `extras/snort/threshold.append` et `C:\Snort\etc\threshold.conf` (60 s ou 120 s) et `HOME_NET` ont augmenté avec `224.0.0.0/4` à `config/snort.conf.template` et `snort.conf` déployés. `snort -T` avec**56 règles**.
 - Vérification **: L'incendie réel de** à partir de `1000090` (6 + SYN à `$LOCAL_IP:22` à Loopback), `1000101` (SYN au port 4444), `1000105` (courroie utilisateur-agent) et `1000110` (URI `.exe`) local SSDP ne génère plus d'alertes `1000100`.
 
 ### H7. Sans programme unifié de gestion - `[AÑADIDO]`
@@ -187,7 +187,7 @@ Examen de la production du SNO 2.9.20 et correction de la vérification, des rè
 - Vérification **: Options**1-4, 10-12 directement et menu interactif (12 → 0) avec sortie correcte; `verify_snort.ps1`**28 / 28 OK**.
 
 ### Preuve de la version 2.2.7
-- `snort -T` OK avec **55 règles** `SnortIDS` `Running` `alert.ids` rapport de gestion testé en croissance généré par `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 OK**.
+- `snort -T` OK avec **56 règles** `SnortIDS` `Running` `alert.ids` rapport de gestion testé en croissance généré par `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 OK**.
 - Engager à `main` CI et CodeQL en vert.
 
 ## Annexe - Révision 2.2.8: `test_fortress.ps1` sans administrateur (2026-12-18)
@@ -205,7 +205,7 @@ Examen de la production du SNO 2.9.20 et correction de la vérification, des rè
 
 - **Fail-fermé** vie privée: `scripts/snort-notify.ps1` n'a pas de Fallback silencieux vers `https-direct` avec Tor actif uniquement avec `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. 60's Backoff, `--max-time 8`, chaussettes rotatives et `[WARN]` construit.
 - **Chaîne d'approvisionnement**: `scripts/descargar-componentes.ps1` set version et SHA-256 (AdGuard Home v1.0.0, Tor 16.0.4, GoodbyeDPI 0.2.2) et Authenticode valides de `AdGuardHome.exe`.
-- **Secrets**: Mots de passe de fichiers utiles avec ACL exclusif (sans arguments CLI), ACL immédiat à `PANEL-CREDENCIALES.txt` et `.env`, sans `-SkipEnvAcl`.
+- **Secrets**: Mots de passe de fichiers utiles avec ACL exclusif (sans arguments CLI), ACL immédiat à `PANEL-CREDENCIALES.txt` et `.env`. Le commutateur `-SkipEnvAcl` existe comme option documentée de `install_fortress.ps1` pour omettre uniquement cet ACL.
 - **Disponibilité**: `failsafe-dns.ps1` utilise la sonde UDP (`TimeoutMs=6500`) réelle, réatteste et contrôle de service / SOCKS 9050 avant l'urgence.
 - **Sorit et qualité**: règles à l'écoute, logs NSSM tournants, chien de montre mutex / `Snort_Health`, CI avec BOM universel, bloqueur PSSA, liens, version et familles i18N 21 en 12 langues.
 
@@ -318,3 +318,11 @@ Corrections du deuxième audit sur la branche `auditoria/integral-20261219` (bas
 - **Démarrage avec journal** : la première ligne de journal (`Watcher snort-notify iniciado...`) est écrite avant `Initialize-NotifyQueue`, et l'appel est dans `try/catch` qui journalise `Write-NotifyLog 'WARN'` en cas d'échec, sans terminer le processus.
 - **A2 intact** : `icacls` sur le `.curlcfg` temporaire est conservé avec `*S-1-5-19:M`.
 - **Tests** : deux nouveaux tests statiques dans `tests/guard.test.js` vérifient que `Initialize-NotifyQueue` n'applique pas `icacls`, le `.curlcfg` avec LOCAL SERVICE:M et le journal avant l'initialisation de la file.
+
+### Annexe Phase 4j — P0/P1/P2 d'audit, watcher Snort déployable et documentation
+
+- **P0 corrigés (F-02, F-03, F-04)** : `snort-logrotate.ps1` réapplique l'ACL restreinte à `alert.ids` après chaque rotation (SYSTEM/Administrateurs Full ; LOCAL SERVICE lecture seule) ; `fortress-health.ps1` inclut `fortress-health.ps1` dans le plan et la vérification d'ACL avec LOCAL SERVICE:RX ; `Save-NotifyQueue` utilise un temporaire unique avec GUID, ACL Modify (`*S-1-5-19:M`, sans FullControl), vérifie `$LASTEXITCODE` et remplace atomiquement en supprimant le temporaire en cas d'erreur.
+- **P1 corrigés (F-05, F-06, F-07, F-08, F-10, F-11)** : la CI exécute `npm test` et retire les exclusions Snort obsolètes ; PSScriptAnalyzer reste à 0 règle bloquante (renommage de `$Profile` dans `failsafe_simulation.ps1` et suppression justifiée de `PSReviewUnusedParameter` pour les paramètres utilisés dans des fonctions et des mocks) ; `rotate-upstream.ps1` est sérialisé avec `Global\FortressStateLock` et sort avec le code 2 si le verrou échoue ; `setup-snort.ps1` applique l'ACL avant de démarrer `Snort_Notify_Watcher`, couvre les états Ready et Running avec vérification à 5 s et 30 s, ajoute un déclencheur périodique de 5 minutes, l'écriture atomique de `snort.conf`, `local.rules` et `threshold.conf`, et vérifie `$LASTEXITCODE` dans `-RotateTopic` et `integrity-check -Create` ; `snort-health.ps1` surveille l'état, `LastTaskResult` et `Snort_NetRefresh` ; `watchdog.ps1` filtre par nom de processus, limite les relances avec alerte après le plafond et dérive les chemins Snort depuis la configuration ; `test_fortress.ps1` ajoute le contrôle 29 de Snort en AVERTISSEMENT optionnel ; `$LASTEXITCODE` est vérifié dans `setup-unbound.ps1`, `protect-fortress.ps1`, `protect-env-secrets.ps1` et `install_fortress.ps1`.
+- **P2 corrigés (F-12, F-13, F-14, F-15, F-17, F-18)** : les 12 fichiers `AUDITORIA` documentent que `-SkipEnvAcl` existe ; `snort-notify.ps1` ajoute le type d'`InnerException` sans secrets, équilibre `suppressedBySid` lors de la mise en file et documente `SNORT_NTFY_STRICT_TOR` ; `decoy_dns.js` ne compte pas `ENOTFOUND`/`ENODATA` comme échecs consécutifs ; `uninstall_fortress.ps1` retire les quatre tâches Snort ; `dns-probe.js` et `ai_dns_guard.js` utilisent un RNG cryptographique.
+- **Reporté à 4k** : F-10 (backoff exponentiel complet de la relance du watcher, en gardant la base de 180 s et le plafond de 3 tentatives), F-16 (IPv6 DoH dans nftables), F-19, F-20, F-23, F-24, F-25, F-26, F-27 et F-28 (merge, version, push et release).
+- **Tests** : `tests/guard.test.js` étend la suite avec des tests statiques et comportementaux pour F-02..F-18 ; `npm test` (102 tests), `lint:ps`, `PSScriptAnalyzer` sans règles bloquantes et les validateurs de configuration, liens, version, i18n et Markdown passent.

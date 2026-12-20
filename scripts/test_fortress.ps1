@@ -789,6 +789,23 @@ Assert-Check "Endurecimiento v2.2 (ControlPort con auth, DoQ 853/UDP, IPs DoH)" 
     return $true
 }
 
+# 29. Integracion Snort IDS opcional (AVISO si no esta activa; nunca fallo del nucleo DNS)
+Assert-Check "Integracion Snort IDS opcional (SnortIDS y Snort_Notify_Watcher)" {
+    $snortSvc29 = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
+    $snortTask29 = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+    $svcOk29 = [bool]($snortSvc29 -and $snortSvc29.Status -eq 'Running')
+    $taskOk29 = [bool]($snortTask29 -and $snortTask29.State -eq 'Running')
+    if ($svcOk29 -and $taskOk29) {
+        Write-Host "(SnortIDS Running + Snort_Notify_Watcher Running) " -NoNewline -ForegroundColor Gray
+        return $true
+    }
+    $detail29 = @()
+    if (-not $svcOk29) { $detail29 += ('SnortIDS=' + $(if ($snortSvc29) { $snortSvc29.Status } else { 'ausente' })) }
+    if (-not $taskOk29) { $detail29 += ('Snort_Notify_Watcher=' + $(if ($snortTask29) { $snortTask29.State } else { 'ausente' })) }
+    Write-Host (" (opcional: Snort no activo -> {0}; no es fallo del nucleo DNS) " -f ($detail29 -join ', ')) -NoNewline -ForegroundColor Yellow
+    return "WARN"
+}
+
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
 if ($failCount -eq 0 -and $warnings -eq 0 -and $passed -eq $total) {

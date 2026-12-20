@@ -8,6 +8,20 @@
 
 ## [2.2.10] - 2026-12-18
 
+### Фазы 4–4j — комплексный аудит, развёртываемый watcher Snort и документация (2026-12-20)
+
+- **Фаза 4 (`1dba99e`)**: судебная корректировка дефектов аудита `e8a597b`: failsafe по профилям, строгий ACL в `repair-system.ps1` и `protect-fortress.ps1`, IPv6 в failsafe, `event_filter` Snort и документация 7 базовых правил на 12 языках.
+- **Фаза 4b (`4075f12`)**: точечная корректировка: отдельная блокировка `Global\FortressAnalyzer`, независимая от watchdog, обязательные `fortress-health.ps1` и блокировки в `setup-snort.ps1`, а также план ACL Snort по областям.
+- **Фаза 4c (`2cb25ea`)**: `protect-fortress.ps1` формирует аргументы `icacls` с отдельными разрешениями и передаёт код выхода; `setup-snort.ps1` избегает самокопии `revert_snort.ps1`.
+- **Фаза 4d (`bfaf825`)**: самокопия `watchdog.ps1` через `Copy-SnortRevertIfNeeded -FileName`; `install_fortress.ps1` передаёт код выхода `protect-fortress.ps1`.
+- **Фаза 4e (`4302a87`)**: `harden-env-acl.ps1` не даёт Modify владельцу, удаляет его ACE и проверяет `$LASTEXITCODE`; `install_fortress.ps1` передаёт код выхода.
+- **Фаза 4f (`e445c48`)**: `test_fortress.ps1` разделяет ошибки и предупреждения, а его выход зависит только от `$failCount`; `install_fortress.ps1` проверяет выход и завершается явным `exit 0`.
+- **Фаза 4g (`81e22e5`)**: `Assert-SnortScriptNotUserWritable` разрешает RX и отклоняет только права записи непривилегированных SID.
+- **Фаза 4h (`73c30ac`)**: `harden-env-acl.ps1` удаляет ACE по привилегированному SID и не зависит от повышения прав; `setup-snort.ps1` перезапускает `Snort_Notify_Watcher` после развёртывания обновлённого скрипта.
+- **Фаза 4i (`7a3744f`)**: `snort-notify.ps1` не применяет `icacls` к `state` и очереди как LOCAL SERVICE; пишет стартовый журнал до инициализации очереди и перехватывает сбой с `WARN`.
+- **Фаза 4j (эта ветка)**: исправления P0/P1/P2 (F-02..F-15, F-17, F-18): ACL `alert.ids` после ротации, `fortress-health.ps1` в ACL с RX, атомарная очередь с Modify, CI с `npm test`, PSSA без блокирующих правил, блокировка в `rotate-upstream.ps1`, watcher запускается после ACL с Ready/Running и триггером 5 мин, контроль задач Snort, `$LASTEXITCODE` в ACL и целостности, `InnerException` без секретов, сбалансированный `suppressedBySid`, `decoy_dns.js` без учёта `ENOTFOUND`/`ENODATA`, удаление задач Snort и криптографический RNG; документация на 12 языках и 102 теста. Отложено на 4k: F-16, F-19, F-20, F-23..F-28 и полный экспоненциальный backoff.
+
+
 ### Этап 3 — криминалистическое исправление и проверка (2026-12-19)
 
 - **Failsafe и ACL**: правила проверяются по профилю и конфигурации, DNS IPv4/IPv6 со статусами успеха, частичным и ошибки, предупреждения вне блокировки, реальное разрешение после запуска AdGuard, разбор CRLF в `.env` и строгие проверенные ACL в `repair-system.ps1` для `config`, `data` и `logs`.

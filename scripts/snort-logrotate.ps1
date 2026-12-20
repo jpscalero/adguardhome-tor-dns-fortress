@@ -139,6 +139,12 @@ try {
             if (-not $moved) { throw 'No se pudo mover alert.ids; Snort sigue bloqueandolo.' }
 
             [System.IO.File]::WriteAllText($alertFile, '', (New-Object System.Text.UTF8Encoding($false)))
+            # F-02 (4j): el alert.ids nuevo conserva la ACL restringida tras cada rotacion
+            # (SYSTEM/Admins Full; LOCAL SERVICE solo lectura).
+            & icacls $alertFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:R' 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                throw ('No se pudo aplicar la ACL restringida a alert.ids (icacls codigo ' + $LASTEXITCODE + ').')
+            }
             Write-RotateLog 'INFO' "alert.ids archivado en $zipPath"
         } catch {
             $innerOk = $false

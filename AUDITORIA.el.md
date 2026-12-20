@@ -40,7 +40,7 @@
 - Η λύση **υλοποιήθηκε:** Ένας αναλυτής πιο αυστηρών μεταβλητών περιβάλλοντος που αγνοεί τις γραμμές σχολίων (`#` και `;`) και επευφημίες γύρω από αγώνες υλοποιήθηκε. Οι βέλτιστες πρακτικές ασφάλειας τεκμηριώθηκαν στο `SECURITY.md` και η σχετική προειδοποίηση προστέθηκε στο `config/.env.example`.
 
 ### Γ7. `torrc.template` έχει μια οδηγία χωρίς πραγματικό αποτέλεσμα + επικίνδυνες τιμές - `[CORREGIDO]`
-- Η λύση **υλοποιήθηκε:** Σε `config/torrc.template`, `MaxCircuitDirtiness 1800` ενημερώθηκε (προληπτική μαζική churn κύκλωμα), `ControlPort 127.0.0.1:9051` ενεργοποιήθηκε, η διαδικασία ταυτοποίησης τεκμηριώθηκε χρησιμοποιώντας `HashedControlPassword`, προστέθηκαν λεπτομερή σχόλια για κάθε παράμετρο και `scripts/watchdog.ps1` (`Invoke-TorNewNym`) υποστήριξη προστέθηκε για την περιστροφή κυκλωμάτων με ελεγχόμενη μορφή, εάν `TOR_CONTROL_PASSWORD` ιδρύθηκε.
+- Η λύση **υλοποιήθηκε:** Σε `config/torrc.template`, `MaxCircuitDirtiness 600` ενημερώθηκε (προληπτική μαζική churn κύκλωμα), `ControlPort 127.0.0.1:9051` ενεργοποιήθηκε, η διαδικασία ταυτοποίησης τεκμηριώθηκε χρησιμοποιώντας `HashedControlPassword`, προστέθηκαν λεπτομερή σχόλια για κάθε παράμετρο και `scripts/watchdog.ps1` (`Invoke-TorNewNym`) υποστήριξη προστέθηκε για την περιστροφή κυκλωμάτων με ελεγχόμενη μορφή, εάν `TOR_CONTROL_PASSWORD` ιδρύθηκε.
 
 ---
 
@@ -179,7 +179,7 @@ Intune / GPO εταιρική.
 
 ### Η6. Περιορισμένη και ψευδής θετική κάλυψη SSDP - `[CORREGIDO]`
 - **Αιτία:** η IRS είχε μόνο 32 τοπικούς κανόνες (SID `1000001` - `1000081`), χωρίς ανίχνευση SSH / RDP ακαθάριστη δύναμη, αργές σαρώσεις, Flood ICMP, απομακρυσμένες προσβάσεις, μη ασφαλή πρωτόκολλα, backdoor θύρες, ICMP διείσδυση, user-agents και HTTP λήψεις. Ο κανόνας `1000100` (SSDP / UPnP) σηματοδότησε επίσης το νόμιμο τοπικό multicast στο `239.255.255.250:1900`, καθώς το `!$HOME_NET` δεν περιελάμβανε το εύρος multicast.
-- **Απορριφθέν διάλυμα:**23 νέοι κανόνες (SID) `1000090` – `1000112` Rev 1) σε `config/local.rules` και `extras/snort/local.rules` (55 συνολικά) `event_filter` κατά προέλευση σε `extras/snort/threshold.append` και `C:\Snort\etc\threshold.conf` (60 s ή 120 s) και `HOME_NET` αυξήθηκε με `224.0.0.0/4` σε `config/snort.conf.template` και `snort.conf` αναπτυχθεί. `snort -T` με**55 κανόνες**.
+- **Απορριφθέν διάλυμα:**23 νέοι κανόνες (SID) `1000090` – `1000112` Rev 1) σε `config/local.rules` και `extras/snort/local.rules` (56 συνολικά) `event_filter` κατά προέλευση σε `extras/snort/threshold.append` και `C:\Snort\etc\threshold.conf` (60 s ή 120 s) και `HOME_NET` αυξήθηκε με `224.0.0.0/4` σε `config/snort.conf.template` και `snort.conf` αναπτυχθεί. `snort -T` με**56 κανόνες**.
 - **Επαλήθευση:** πραγματική πυρκαγιά από `1000090` (6 + SYN σε `$LOCAL_IP:22` στο Loopback), `1000101` (SYN στη θύρα 4444), `1000105` (Κέρπη χρήστη-αγωνιστή) και `1000110` (URI `.exe`) τοπική SSDP δεν παράγει πλέον `1000100` ειδοποιήσεις.
 
 ### Η7. Χωρίς Ενοποιημένο Πρόγραμμα Διαχείρισης - `[AÑADIDO]`
@@ -187,7 +187,7 @@ Intune / GPO εταιρική.
 - **Επαλήθευση:**επιλογές 1-4, 10-12 άμεσα και διαδραστικό μενού (12 → 0) με σωστή έξοδο? `verify_snort.ps1`**28 / 28 OK**.
 
 ### Στοιχεία της έκδοσης 2.2.7
-- `snort -T` OK με **55 κανόνες** `SnortIDS` `Running` `alert.ids` αυξανόμενη δοκιμασμένη έκθεση διαχειριστή που παράγεται από `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 OK**.
+- `snort -T` OK με **56 κανόνες** `SnortIDS` `Running` `alert.ids` αυξανόμενη δοκιμασμένη έκθεση διαχειριστή που παράγεται από `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 OK**.
 - Ενεργοποίηση σε `main` CI και CodeQL σε πράσινο.
 
 ## Παράρτημα - Αναθεώρηση 2.2.8: `test_fortress.ps1` χωρίς διαχειριστή (2026-12-18)
@@ -205,7 +205,7 @@ Intune / GPO εταιρική.
 
 - **Αποτυχία κλειστού** απορρήτου: `scripts/snort-notify.ps1` δεν έχει ένα σιωπηλό Fallback στο `https-direct` με ενεργό Tor μόνο με `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. 60's Backoff, `--max-time 8`, περιστροφικές κάλτσες και κατασκεύασε `[WARN]`.
 - **Supply Chain**: `scripts/descargar-componentes.ps1` συνθέτει την έκδοση και SHA-256 (AdGuard Home v1.0, Tor 16.0.4, GoodbyeDPI 0.2.2) και Authenticode έγκυρη από `AdGuardHome.exe`.
-- **Μυστικά**: Χρήσιμοι κωδικοί πρόσβασης αρχείων με αποκλειστική ACL (χωρίς παραμέτρους CLI), άμεση ACL σε `PANEL-CREDENCIALES.txt` και `.env`, χωρίς `-SkipEnvAcl`.
+- **Μυστικά**: κωδικοί πρόσβασης μέσω προσωρινού αρχείου με αποκλειστικό ACL (χωρίς παραμέτρους CLI), άμεσο ACL σε `PANEL-CREDENCIALES.txt` και `.env`. Η παράμετρος `-SkipEnvAcl` υπάρχει ως τεκμηριωμένο opt-in του `install_fortress.ps1` για παράλειψη μόνο αυτού του ACL.
 - **Διαθεσιμότητα**: `failsafe-dns.ps1` χρησιμοποιεί πραγματικό ανιχνευτή UDP (`TimeoutMs=6500`), reattemps και τον έλεγχο υπηρεσιών / SOCKS 9050 πριν από την έκτακτη ανάγκη.
 - **Sorrit και ποιότητας**: συντονισμένοι κανόνες, περιστρεφόμενα αρχεία καταγραφής NSSM, mutex ρολόι σκύλος / `Snort_Health`, CI με καθολική BOM, PSSA μπλοκέρ, συνδέσμους, έκδοση και i18N 21 οικογένειες σε 12 γλώσσες.
 
@@ -318,3 +318,11 @@ Intune / GPO εταιρική.
 - **Εκκίνηση με log**: η πρώτη γραμμή log (`Watcher snort-notify iniciado...`) γράφεται πριν το `Initialize-NotifyQueue` και η κλήση βρίσκεται σε `try/catch` που καταγράφει `Write-NotifyLog 'WARN'` σε αποτυχία, χωρίς τερματισμό της διεργασίας.
 - **A2 άθικτο**: διατηρείται `icacls` στο προσωρινό `.curlcfg` με `*S-1-5-19:M`.
 - **Δοκιμές**: δύο νέες στατικές δοκιμές στο `tests/guard.test.js` ελέγχουν ότι το `Initialize-NotifyQueue` δεν εφαρμόζει `icacls`, το `.curlcfg` με LOCAL SERVICE:M και το log πριν την αρχικοποίηση της ουράς.
+
+### Παράρτημα Φάση 4j — P0/P1/P2 ελέγχου, watcher Snort έτοιμο για ανάπτυξη και τεκμηρίωση
+
+- **Διορθώσεις P0 (F-02, F-03, F-04)**: το `snort-logrotate.ps1` επαναφέρει το περιορισμένο ACL στο `alert.ids` μετά από κάθε περιστροφή (SYSTEM/Διαχειριστές Full; LOCAL SERVICE μόνο ανάγνωση); το `fortress-health.ps1` συμπεριλαμβάνει το `fortress-health.ps1` στο σχέδιο και την επαλήθευση ACL με LOCAL SERVICE:RX; το `Save-NotifyQueue` χρησιμοποιεί μοναδικό προσωρινό αρχείο με GUID, ACL Modify (`*S-1-5-19:M`, χωρίς FullControl), ελέγχει `$LASTEXITCODE` και αντικαθιστά ατομικά με καθαρισμό του προσωρινού σε σφάλμα.
+- **Διορθώσεις P1 (F-05, F-06, F-07, F-08, F-10, F-11)**: το CI εκτελεί `npm test` και αφαιρεί παρωχημένους αποκλεισμούς Snort· το PSScriptAnalyzer έχει 0 κανόνες αποκλεισμού (μετονομασία `$Profile` στο `failsafe_simulation.ps1` και αιτιολογημένη καταστολή του `PSReviewUnusedParameter` για παραμέτρους σε συναρτήσεις και mocks)· το `rotate-upstream.ps1` σειριοποιείται με `Global\FortressStateLock` και εξέρχεται με κωδικό 2 αν αποτύχει η κλειδαριά· το `setup-snort.ps1` εφαρμόζει το ACL πριν την εκκίνηση του `Snort_Notify_Watcher`, καλύπτει καταστάσεις Ready και Running με έλεγχο στα 5 s και 30 s, προσθέτει περιοδικό έναυσμα 5 λεπτών, ατομική εγγραφή των `snort.conf`, `local.rules` και `threshold.conf`, και ελέγχει `$LASTEXITCODE` στα `-RotateTopic` και `integrity-check -Create`· το `snort-health.ps1` παρακολουθεί κατάσταση, `LastTaskResult` και `Snort_NetRefresh`· το `watchdog.ps1` φιλτράρει κατά όνομα διεργασίας, περιορίζει τις επαναλήψεις με ειδοποίηση μετά το όριο και εξάγει τις διαδρομές Snort από τη διαμόρφωση· το `test_fortress.ps1` προσθέτει τον έλεγχο 29 για το Snort ως προαιρετική ΠΡΟΕΙΔΟΠΟΙΗΣΗ· το `$LASTEXITCODE` ελέγχεται στα `setup-unbound.ps1`, `protect-fortress.ps1`, `protect-env-secrets.ps1` και `install_fortress.ps1`.
+- **Διορθώσεις P2 (F-12, F-13, F-14, F-15, F-17, F-18)**: τα 12 αρχεία `AUDITORIA` τεκμηριώνουν ότι το `-SkipEnvAcl` υπάρχει· το `snort-notify.ps1` προσθέτει τον τύπο `InnerException` χωρίς μυστικά, εξισορροπεί το `suppressedBySid` κατά την ουρά και τεκμηριώνει το `SNORT_NTFY_STRICT_TOR`· το `decoy_dns.js` δεν μετρά `ENOTFOUND`/`ENODATA` ως διαδοχικές αποτυχίες· το `uninstall_fortress.ps1` αφαιρεί τις τέσσερις εργασίες Snort· τα `dns-probe.js` και `ai_dns_guard.js` χρησιμοποιούν κρυπτογραφικό RNG.
+- **Αναβολή στο 4k**: F-10 (πλήρες εκθετικό backoff επανεκκίνησης του watcher, με βάση 180 s και όριο 3 προσπαθειών), F-16 (IPv6 DoH στο nftables), F-19, F-20, F-23, F-24, F-25, F-26, F-27 και F-28 (merge, έκδοση, push και release).
+- **Δοκιμές**: το `tests/guard.test.js` επεκτείνει τη σουίτα με στατικές και συμπεριφορικές δοκιμές για F-02..F-18· περνούν τα `npm test` (102 δοκιμές), `lint:ps`, `PSScriptAnalyzer` χωρίς κανόνες αποκλεισμού και οι επαληθευτές διαμόρφωσης, συνδέσμων, έκδοσης, i18n και Markdown.

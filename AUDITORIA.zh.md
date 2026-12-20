@@ -42,7 +42,7 @@
 - **解决方案已执行:** A 解析更严格的环境变量,这些变量忽略了评论行(`#`和`;`),并欢呼周围的匹配. `SECURITY.md`记录了最佳安全做法,`config/.env.example`增加了相关的警告.
 
 ### C7. (法语). `torrc.template`有一个指令,没有实际效果+危险值 - `[CORREGIDO]`
-- **解决方案已执行:** In `config/torrc.template`,`MaxCircuitDirtiness 1800`被更新(防止大规模电路churn),`ControlPort 127.0.0.1:9051`被激活,使用`HashedControlPassword`记录认证程序,为每个参数添加详细评论,如果`TOR_CONTROL_PASSWORD`建立,则`scripts/watchdog.ps1`(`Invoke-TorNewNym`)支持被添加到一个控制形式的旋转电路中.
+- **解决方案已执行:** In `config/torrc.template`,`MaxCircuitDirtiness 600`被更新(防止大规模电路churn),`ControlPort 127.0.0.1:9051`被激活,使用`HashedControlPassword`记录认证程序,为每个参数添加详细评论,如果`TOR_CONTROL_PASSWORD`建立,则`scripts/watchdog.ps1`(`Invoke-TorNewNym`)支持被添加到一个控制形式的旋转电路中.
 
 ---
 
@@ -181,7 +181,7 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 
 ### H6. H. 有限和虚假的SSDP正面报道----`[CORREGIDO]`
 - **原因:** 国税局只有32条地方规则(SID) `1000001` - `1000081`),没有检测SSH / RDP毛力,慢扫描,洪水ICMP,远程访问,不安全协议,后门端口,ICMP过滤,用户代理和HTTP下载. 该 `1000100` (SSDP/UPnP)规则也标记了合法的本地多播到 `239.255.255.250:1900`,作为 `!$HOME_NET` 不包括多播范围。
--  **被拒绝的解决方案:**23条新规则(SID) `1000090` – `1000112` 第1次修订本 `config/local.rules` 和 `extras/snort/local.rules` (共计55个) `event_filter` 按来源分列 `extras/snort/threshold.append` 和 `C:\Snort\etc\threshold.conf` (60秒或120秒)和 `HOME_NET` 随 `224.0.0.0/4` 输入 `config/snort.conf.template` 和 `snort.conf` 已部署。 `snort -T` 与**55条**.
+-  **被拒绝的解决方案:**23条新规则(SID) `1000090` – `1000112` 第1次修订本 `config/local.rules` 和 `extras/snort/local.rules` (共计56个) `event_filter` 按来源分列 `extras/snort/threshold.append` 和 `C:\Snort\etc\threshold.conf` (60秒或120秒)和 `HOME_NET` 随 `224.0.0.0/4` 输入 `config/snort.conf.template` 和 `snort.conf` 已部署。 `snort -T` 与**56条**.
 - **核查:** 实际发射 `1000090` (6 + SYN 改为 `$LOCAL_IP:22` 在圆环, `1000101` (SYN改为第4444号港口), `1000105` (用户-代理卷轴)和 `1000110` (乌拉圭) `.exe`当地SSDP不再生成 `1000100` 警报
 
 ### H7. (英语). 没有统一管理方案-`[AÑADIDO]`
@@ -189,7 +189,7 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **核查:**选项1-4、10-12 直接互动菜单(12) → 0) 输出正确; `verify_snort.ps1`**28 / 28 问好**.
 
 ### 2.2.7版本的证据
-- `snort -T` 可以吗 **55条** `SnortIDS` `Running` `alert.ids` 生成的不断增长的测试管理器报告 `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 问好**.
+- `snort -T` 可以吗 **56条** `SnortIDS` `Running` `alert.ids` 生成的不断增长的测试管理器报告 `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28 / 28 问好**.
 - 开始 `main` CI 和 CodeQL 在绿色。
 
 ## 附件 - 订正2.2.8: 没有管理员的`test_fortress.ps1`(2026-12-18)
@@ -207,7 +207,7 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 
 - **未关闭** 隐私: `scripts/snort-notify.ps1` 没有沉默的退缩者 `https-direct` 仅使用活动托尔 `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`。 。 。 。 60号后退 `--max-time 8`旋转袜子并建造 `[WARN]`.
 - **供应链**: `scripts/descargar-componentes.ps1` 套装版本和SHA-256(AdGuard Home v1.0.0, Tor 16.0.4, (英语). GoodbyeDPI 0.2.2和0.2.2. 运输 Authenticode 有效的从 `AdGuardHome.exe`.
-- **秘诀**数字: 带有独家 ACL (没有 CLI 参数) 、 即时 ACL 的有用文件密码 `PANEL-CREDENCIALES.txt` 和 `.env`,没有 `-SkipEnvAcl`.
+- **秘诀**：通过临时文件设置独占 ACL 的密码（无 CLI 参数），立即为 `PANEL-CREDENCIALES.txt` 和 `.env` 设置 ACL。`-SkipEnvAcl` 开关作为 `install_fortress.ps1` 的文档化 opt-in 存在，仅跳过该 ACL。
 - **可用性**: `failsafe-dns.ps1` 使用实际UDP(`TimeoutMs=6500`探测器 重试 服务检查 / SOCKS 9050 在紧急情况前
 - **刺激和质量**数字: 调制规则,旋转NSSM日志,mutex表狗 / `Snort_Health`,CI有通用BOM,PSSA阻塞器,链接,版本以及12种语言的i18N 21个家庭.
 
@@ -320,3 +320,11 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **启动即写日志**：第一条日志行（`Watcher snort-notify iniciado...`）在 `Initialize-NotifyQueue` 之前写入，且调用位于 `try/catch` 中，失败时记录 `Write-NotifyLog 'WARN'` 而不终止进程。
 - **A2 保持不变**：保留对临时 `.curlcfg` 的 `icacls`，使用 `*S-1-5-19:M`。
 - **测试**：`tests/guard.test.js` 新增两个静态测试，验证 `Initialize-NotifyQueue` 不执行 `icacls`、`.curlcfg` 使用 LOCAL SERVICE:M，以及日志在队列初始化之前写入。
+
+### 附录 阶段 4j — 审计 P0/P1/P2、可部署的 Snort watcher 与文档
+
+- **已修复 P0（F-02、F-03、F-04）**：`snort-logrotate.ps1` 在每次轮换后重新对 `alert.ids` 应用受限 ACL（SYSTEM/Administrators Full；LOCAL SERVICE 只读）；`fortress-health.ps1` 将 `fortress-health.ps1` 纳入 ACL 计划与验证（LOCAL SERVICE:RX）；`Save-NotifyQueue` 使用带 GUID 的唯一临时文件、Modify ACL（`*S-1-5-19:M`，非 FullControl）、检查 `$LASTEXITCODE` 并原子替换，出错时清理临时文件。
+- **已修复 P1（F-05、F-06、F-07、F-08、F-10、F-11）**：CI 执行 `npm test` 并移除过时的 Snort 排除项；PSScriptAnalyzer 为 0 条阻塞规则（在 `failsafe_simulation.ps1` 中重命名 `$Profile`，并对函数和 mock 中使用的参数合理抑制 `PSReviewUnusedParameter`）；`rotate-upstream.ps1` 使用 `Global\FortressStateLock` 串行化，锁失败时以代码 2 退出；`setup-snort.ps1` 在启动 `Snort_Notify_Watcher` 前应用 ACL，覆盖 Ready 和 Running 状态并在 5 秒和 30 秒后验证，添加 5 分钟周期触发器，原子写入 `snort.conf`、`local.rules` 和 `threshold.conf`，并在 `-RotateTopic` 和 `integrity-check -Create` 后检查 `$LASTEXITCODE`；`snort-health.ps1` 监控状态、`LastTaskResult` 和 `Snort_NetRefresh`；`watchdog.ps1` 按进程名过滤，限制重试次数并在达到上限后告警，从配置推导 Snort 路径；`test_fortress.ps1` 添加第 29 项 Snort 检查作为可选警告；`setup-unbound.ps1`、`protect-fortress.ps1`、`protect-env-secrets.ps1` 和 `install_fortress.ps1` 检查 `$LASTEXITCODE`。
+- **已修复 P2（F-12、F-13、F-14、F-15、F-17、F-18）**：12 个 `AUDITORIA` 文件记录 `-SkipEnvAcl` 仍然存在；`snort-notify.ps1` 在不泄露秘密的情况下添加 `InnerException` 类型，入队时平衡 `suppressedBySid`，并记录 `SNORT_NTFY_STRICT_TOR`；`decoy_dns.js` 不将 `ENOTFOUND`/`ENODATA` 计为连续失败；`uninstall_fortress.ps1` 移除四个 Snort 任务；`dns-probe.js` 和 `ai_dns_guard.js` 使用密码学 RNG。
+- **推迟到 4k**：F-10（watcher 重启的完整指数退避，保留 180 秒基线和 3 次尝试上限）、F-16（nftables 中的 IPv6 DoH）、F-19、F-20、F-23、F-24、F-25、F-26、F-27 和 F-28（merge、版本、push 和 release）。
+- **测试**：`tests/guard.test.js` 为 F-02..F-18 增加静态和行为测试；`npm test`（102 项测试）、`lint:ps`、无阻塞规则的 `PSScriptAnalyzer` 以及配置、链接、版本、i18n 和 Markdown 验证器均通过。
