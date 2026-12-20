@@ -281,3 +281,9 @@ Rättelser från den andra revisionen på grenen `auditoria/integral-20261219` (
 - **C1 rättad**: `protect-fortress.ps1` bygger `$grantArgs` med varje `icacls`-behörighet inom parentes, så arrayen innehåller separata SID:er i stället för ett sammanfogat argument; om `icacls` returnerar en kod som inte är 0 kastas felet och skriptet avslutas med kod 1.
 - **C2 rättad**: `setup-snort.ps1` jämför de upplösta käll- och målvägarna för `revert_snort.ps1`; om de är lika skriver den `Write-Verbose` och hoppar över kopian i stället för att misslyckas.
 - **Tester**: `npm test` innehåller beteendetester för C1 (separata behörigheter och fel när `icacls` inte är 0) och C2 (källa lika med mål utan fel); testerna använder tillfälliga kataloger och ändrar inte värden.
+
+### Bilaga fas 4d — självkopiering av watchdog.ps1 och vidarebefordran av slutkoden från protect-fortress
+
+- **C1b rättad**: `setup-snort.ps1` kopierar `watchdog.ps1` med `Copy-SnortRevertIfNeeded` och den nya parametern `FileName`; om källa och mål är lika skriver den `Write-Verbose` och hoppar över kopian i stället för att misslyckas.
+- **C3 rättad**: `install_fortress.ps1` kontrollerar `$LASTEXITCODE` efter `protect-fortress.ps1`; vid fel visar den felet med koden och avslutas med den koden utan att skriva det gröna meddelandet.
+- **Tester**: ny fixture `tests/fixtures/fase4d_c1b.ps1` (källa lika med mål utan fel och kopiering när de skiljer sig) och två nya tester i `tests/guard.test.js`.

@@ -287,3 +287,9 @@ Fixes from the second audit on branch `auditoria/integral-20261219` (base `8419c
 - **C1 fixed**: `protect-fortress.ps1` builds `$grantArgs` with each `icacls` grant in parentheses, so the array holds separate SIDs instead of one concatenated argument; if `icacls` returns a code other than 0, the error is thrown and the script exits with code 1.
 - **C2 fixed**: `setup-snort.ps1` compares the resolved source and destination paths of `revert_snort.ps1`; if they are equal, it writes a `Write-Verbose` message and skips the copy instead of failing.
 - **Tests**: `npm test` includes behavior tests for C1 (separate grants and failure when `icacls` is not 0) and C2 (source equal to destination without error); the tests use temporary directories and do not change the host.
+
+### Annex Phase 4d — watchdog.ps1 self-copy and propagation of the protect-fortress exit code
+
+- **C1b fixed**: `setup-snort.ps1` copies `watchdog.ps1` with `Copy-SnortRevertIfNeeded` and the new `FileName` parameter; if source and destination are equal, it writes `Write-Verbose` and skips the copy instead of failing.
+- **C3 fixed**: `install_fortress.ps1` checks `$LASTEXITCODE` after `protect-fortress.ps1`; on failure it prints the error with the code and exits with that code without printing the green message.
+- **Tests**: new fixture `tests/fixtures/fase4d_c1b.ps1` (source equal to destination without error, and copy when they differ) and two new tests in `tests/guard.test.js`.

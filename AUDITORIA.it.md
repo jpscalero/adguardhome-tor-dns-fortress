@@ -281,3 +281,9 @@ Correzioni del secondo audit sul ramo `auditoria/integral-20261219` (base `8419c
 - **C1 corretto**: `protect-fortress.ps1` costruisce `$grantArgs` con ogni autorizzazione `icacls` tra parentesi, così l'array contiene SID separati invece di un solo argomento concatenato; se `icacls` restituisce un codice diverso da 0, l'errore viene sollevato e lo script termina con codice 1.
 - **C2 corretto**: `setup-snort.ps1` confronta i percorsi risolti di origine e destinazione di `revert_snort.ps1`; se coincidono, scrive un messaggio `Write-Verbose` e salta la copia invece di fallire.
 - **Test**: `npm test` include test di comportamento C1 (autorizzazioni separate e fallimento con `icacls` diverso da 0) e C2 (origine uguale a destinazione senza errore); i test usano directory temporanee e non modificano l'host.
+
+### Allegato Fase 4d — autocopia di watchdog.ps1 e propagazione del codice di uscita di protect-fortress
+
+- **C1b corretto**: `setup-snort.ps1` copia `watchdog.ps1` con `Copy-SnortRevertIfNeeded` e il nuovo parametro `FileName`; se origine e destinazione coincidono, scrive `Write-Verbose` e salta la copia invece di fallire.
+- **C3 corretto**: `install_fortress.ps1` controlla `$LASTEXITCODE` dopo `protect-fortress.ps1`; in caso di errore mostra l'errore con il codice ed esce con quel codice senza stampare il messaggio verde.
+- **Test**: nuovo fixture `tests/fixtures/fase4d_c1b.ps1` (origine uguale a destinazione senza errore e copia quando differiscono) e due nuovi test in `tests/guard.test.js`.

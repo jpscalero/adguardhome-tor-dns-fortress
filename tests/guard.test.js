@@ -1282,3 +1282,34 @@ test('regresion fase 4c (docs 12 idiomas): anexo Fase 4c en los 12 AUDITORIA', (
     assert.ok(text.includes('icacls'), file + ' sin referencia a icacls');
   }
 });
+
+// ---------------------------------------------------------------------------
+// Fase 4d: C1b (autocopia de watchdog.ps1) y C3 (propagacion de exit)
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4d (C1b): setup-snort copia watchdog.ps1 con Copy-SnortRevertIfNeeded y parametro FileName', { skip: process.platform !== 'win32' }, () => {
+  const root = path.resolve(__dirname, '..');
+  const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
+  assert.ok(setup.includes("Copy-SnortRevertIfNeeded -SourcePath $wdSrc -TargetDir $TargetDir -FileName 'watchdog.ps1'"), 'debe copiar watchdog.ps1 con el helper y FileName');
+  assert.ok(!setup.includes('Copy-Item -Path $wdSrc -Destination $wdDst'), 'sin autocopia directa de watchdog.ps1');
+  assert.ok(setup.includes("[string]$FileName = 'revert_snort.ps1'"), 'FileName debe tener revert_snort.ps1 por defecto');
+  assert.ok(setup.includes('$destPath = Join-Path $TargetDir $FileName'), 'el destino debe usar FileName');
+  const fixture = path.join(__dirname, 'fixtures', 'fase4d_c1b.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4D_C1B_OK/);
+});
+
+test('regresion fase 4d (C3): install_fortress propaga el exit code de protect-fortress sin imprimir verde', () => {
+  const root = path.resolve(__dirname, '..');
+  const installer = fs.readFileSync(path.join(root, 'scripts', 'install_fortress.ps1'), 'utf8');
+  const start = installer.indexOf('$protectScript = Join-Path $TargetDir "protect-fortress.ps1"');
+  assert.ok(start > 0, 'debe existir la zona de protect-fortress');
+  const zone = installer.slice(start, start + 900);
+  assert.ok(zone.includes('if ($LASTEXITCODE -ne 0)'), 'debe comprobar LASTEXITCODE tras protect-fortress');
+  assert.ok(zone.includes('-> ERROR: protect-fortress.ps1 fallo con exit '), 'debe informar del fallo de protect-fortress');
+  assert.ok(zone.includes('exit $LASTEXITCODE'), 'debe propagar el exit code');
+  const errIdx = zone.indexOf('exit $LASTEXITCODE');
+  const okIdx = zone.indexOf('ACL, recuperacion de servicios, guardian y manifiesto aplicados');
+  assert.ok(okIdx > errIdx, 'el mensaje verde solo debe aparecer despues de comprobar el exit code');
+});

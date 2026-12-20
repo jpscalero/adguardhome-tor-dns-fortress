@@ -283,3 +283,9 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **C1 已修复**：`protect-fortress.ps1` 在构建 `$grantArgs` 时给每个 `icacls` 授权加括号，使数组包含独立的 SID，而不是一个拼接参数；如果 `icacls` 返回非 0 代码，则抛出错误并以代码 1 退出。
 - **C2 已修复**：`setup-snort.ps1` 比较 `revert_snort.ps1` 解析后的源路径和目标路径；如果相同，则写入 `Write-Verbose` 消息并跳过复制，而不是失败。
 - **测试**：`npm test` 包含 C1（独立授权及 `icacls` 非 0 时明确失败）和 C2（源等于目标时不报错）的行为测试；测试使用临时目录，不修改主机。
+
+### 附录 阶段 4d — watchdog.ps1 自复制与 protect-fortress 退出码传播
+
+- **C1b 已修复**：`setup-snort.ps1` 使用 `Copy-SnortRevertIfNeeded` 和新参数 `FileName` 复制 `watchdog.ps1`；如果源与目标相同，则写入 `Write-Verbose` 并跳过复制，而不是失败。
+- **C3 已修复**：`install_fortress.ps1` 在 `protect-fortress.ps1` 之后检查 `$LASTEXITCODE`；若失败，则显示带退出码的错误并以该码退出，不打印绿色消息。
+- **测试**：新增 fixture `tests/fixtures/fase4d_c1b.ps1`（源等于目标时不报错，不同时执行复制）以及 `tests/guard.test.js` 中的两个新测试。

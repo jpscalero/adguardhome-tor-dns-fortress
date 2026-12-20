@@ -554,6 +554,10 @@ if (-not $SkipProtection) {
     $protectScript = Join-Path $TargetDir "protect-fortress.ps1"
     if (Test-Path $protectScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $protectScript -TargetDir $TargetDir
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ("  -> ERROR: protect-fortress.ps1 fallo con exit " + $LASTEXITCODE + ". ACL no aplicada correctamente.") -ForegroundColor Red
+            exit $LASTEXITCODE
+        }
         Write-Host "  -> ACL, recuperacion de servicios, guardian y manifiesto aplicados." -ForegroundColor Green
     }
 } else {

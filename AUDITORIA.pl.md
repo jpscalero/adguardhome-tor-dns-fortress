@@ -281,3 +281,9 @@ Poprawki z drugiego audytu na gałęzi `auditoria/integral-20261219` (baza `8419
 - **C1 poprawione**: `protect-fortress.ps1` buduje `$grantArgs` z każdym nadaniem `icacls` w nawiasach, więc tablica zawiera oddzielne SID-y zamiast jednego sklejonego argumentu; jeśli `icacls` zwróci kod różny od 0, zgłaszany jest błąd, a skrypt kończy się kodem 1.
 - **C2 poprawione**: `setup-snort.ps1` porównuje rozwiązane ścieżki źródła i celu dla `revert_snort.ps1`; gdy są równe, zapisuje `Write-Verbose` i pomija kopiowanie zamiast kończyć się błędem.
 - **Testy**: `npm test` zawiera testy zachowania C1 (oddzielne nadania i błąd przy `icacls` różnym od 0) oraz C2 (źródło równe celowi bez błędu); testy używają katalogów tymczasowych i nie zmieniają hosta.
+
+### Aneks Fazy 4d — samokopiowanie watchdog.ps1 i propagacja kodu wyjścia protect-fortress
+
+- **C1b poprawione**: `setup-snort.ps1` kopiuje `watchdog.ps1` za pomocą `Copy-SnortRevertIfNeeded` i nowego parametru `FileName`; gdy źródło i cel są równe, zapisuje `Write-Verbose` i pomija kopiowanie zamiast kończyć się błędem.
+- **C3 poprawione**: `install_fortress.ps1` sprawdza `$LASTEXITCODE` po `protect-fortress.ps1`; przy błędzie wyświetla błąd z kodem i kończy się tym kodem bez wypisywania zielonego komunikatu.
+- **Testy**: nowy fixture `tests/fixtures/fase4d_c1b.ps1` (źródło równe celowi bez błędu i kopia, gdy się różnią) oraz dwa nowe testy w `tests/guard.test.js`.

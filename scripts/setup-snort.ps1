@@ -133,10 +133,11 @@ function Get-SnortRevertPath {
 function Copy-SnortRevertIfNeeded {
     param(
         [string]$SourcePath,
-        [string]$TargetDir
+        [string]$TargetDir,
+        [string]$FileName = 'revert_snort.ps1'
     )
     if (-not $SourcePath) { return }
-    $destPath = Join-Path $TargetDir 'revert_snort.ps1'
+    $destPath = Join-Path $TargetDir $FileName
     $samePath = $false
     try {
         $samePath = [string]::Equals(
@@ -574,8 +575,7 @@ try {
 # 9. Sincronizar watchdog.ps1 y manifiesto en TargetDir si existe
 if (Test-Path $TargetDir) {
     $wdSrc = Join-Path $PSScriptRoot 'watchdog.ps1'
-    $wdDst = Join-Path $TargetDir 'watchdog.ps1'
-    if (Test-Path $wdSrc) { Copy-Item -Path $wdSrc -Destination $wdDst -Force }
+    if (Test-Path $wdSrc) { Copy-SnortRevertIfNeeded -SourcePath $wdSrc -TargetDir $TargetDir -FileName 'watchdog.ps1' }
 
     $revSrc = Get-SnortRevertPath
     if ($revSrc) { Copy-SnortRevertIfNeeded -SourcePath $revSrc -TargetDir $TargetDir }
