@@ -307,3 +307,9 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **C1 已修复**：在 `fortress-health.ps1` 中，`Assert-SnortScriptNotUserWritable` 的叶子文件检查现在区分读取与写入；仅当非特权 SID 具有写入位时才拒绝（`Write`、`Delete`、`DeleteSubdirectoriesAndFiles`、`ChangePermissions`、`TakeOwnership`，以及组合的 `Modify`/`FullControl`）。允许 `Read`/`ReadAndExecute`，与父目录检查保持一致。
 - **原因**：`C:\AdGuardHome\setup-snort.ps1`（根目录）按 `protect-fortress.ps1` 的设计具有 `Users:RX`；旧检查拒绝它，导致 6a-redeploy #3 中 `setup-snort.ps1` 失败。
 - **测试**：新增 fixture `tests/fixtures/fase4g_a1.ps1`（A：接受 RX，B：拒绝 M，C：无 Users 接受，使用真实 `icacls` 操作临时文件）以及 `tests/guard.test.js` 中的两个新测试。已更新 fixture `fase4b_a1.ps1`，因为其对叶子文件 `Users:Read` 的断言反映了旧行为（缺陷）；新行为验证接受 RX 并拒绝 M，由 `fase4g_a1.ps1` 补充。
+
+### 附录 阶段 4h — harden-env-acl 按特权 SID 处理以及重启 Snort_Notify_Watcher
+
+- **C1 已修复**：`harden-env-acl.ps1` 将 `/remove:g $owner` 块替换为对允许的 SID（`S-1-5-18`、`S-1-5-32-544`）的检查，并按 SID 使用 `/remove:g` 移除非特权 ACE。原因：在提升的 shell 中 `$owner` 是 `BUILTIN\Administrators`，`/remove:g` 会删除刚授予的 ACE，而使 `jpsca` 的 ACE 保持原样。
+- **setup-snort.ps1 已修复**：部署 `snort-notify.ps1` 后，如果 `Snort_Notify_Watcher` 正在运行，则停止并重新启动它。原因：`MultipleInstances=IgnoreNew` 使重新部署无法加载更新后的脚本。
+- **测试**：`tests/guard.test.js` 中新增两个静态测试，验证不含 `/remove:g $owner` 的按 SID 块以及 `Snort_Notify_Watcher` 的重启。阶段 4e 测试中的过时断言已更新以反映新行为。

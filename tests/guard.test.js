@@ -1323,7 +1323,7 @@ test('regresion fase 4e (C1): harden-env-acl no concede Modify al propietario, r
   const harden = fs.readFileSync(path.join(root, 'scripts', 'harden-env-acl.ps1'), 'utf8');
   assert.ok(!/owner\s*\+\s*':\(M\)'/.test(harden), 'harden-env-acl no debe conceder Modify al owner');
   assert.ok(!harden.includes(":(M)'"), 'sin concesion Modify en el script');
-  assert.ok(harden.includes("'/remove:g' $owner"), 'debe retirar el ACE del owner con /remove:g');
+  assert.ok(harden.includes("'/remove:g' ('*' + $sid)"), 'debe retirar los ACEs no privilegiados por SID con /remove:g');
   assert.ok(harden.includes('if ($LASTEXITCODE -ne 0)'), 'debe verificar LASTEXITCODE tras icacls');
   const fixture = path.join(__dirname, 'fixtures', 'fase4e_c1.ps1');
   const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
@@ -1401,4 +1401,25 @@ test('regresion fase 4g (A1 comportamiento): RX en hoja se acepta, M se rechaza 
   const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
   assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
   assert.match(r.stdout || '', /ALL_PHASE4G_A1_OK/);
+});
+
+// ---------------------------------------------------------------------------
+// Fase 4h: harden-env-acl por SID privilegiado y restart de Snort_Notify_Watcher
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4h (harden-env-acl): retira ACEs no privilegiados por SID y no usa /remove:g $owner', () => {
+  const root = path.resolve(__dirname, '..');
+  const harden = fs.readFileSync(path.join(root, 'scripts', 'harden-env-acl.ps1'), 'utf8');
+  assert.ok(harden.includes("$privileged = @('S-1-5-18', 'S-1-5-32-544')"), 'debe declarar los SIDs privilegiados permitidos');
+  assert.ok(/foreach\s*\(\s*\$rule\s+in\s+\$acl\.Access\s*\)/.test(harden), 'debe recorrer $acl.Access con foreach ($rule in ...)');
+  assert.ok(harden.includes("'/remove:g' ('*' + $sid)"), 'debe retirar cada ACE no privilegiado por su SID');
+  assert.ok(!harden.includes("'/remove:g' $owner"), 'no debe conservar el patron buggy /remove:g $owner');
+  assert.ok(!/\/remove:g['\"]?\s+\$owner/.test(harden), 'sin patron /remove:g $owner');
+});
+
+test('regresion fase 4h (setup-snort): reinicia Snort_Notify_Watcher tras desplegar snort-notify.ps1', () => {
+  const root = path.resolve(__dirname, '..');
+  const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
+  assert.ok(setup.includes("Stop-ScheduledTask -TaskName 'Snort_Notify_Watcher'"), 'debe detener Snort_Notify_Watcher si esta Running');
+  assert.ok(setup.includes("Start-ScheduledTask -TaskName 'Snort_Notify_Watcher'"), 'debe arrancar Snort_Notify_Watcher tras el reinicio');
 });

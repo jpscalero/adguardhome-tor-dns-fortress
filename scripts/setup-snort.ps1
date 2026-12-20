@@ -468,6 +468,21 @@ if ((Test-Path $notifyScript) -and (-not (Test-Path $notifyEnv))) {
     Write-Host "  -> Canal ntfy aleatorio cifrado con DPAPI generado en $notifyEnv." -ForegroundColor Green
 }
 
+$notifyTask = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+if ($notifyTask -and $notifyTask.State -eq 'Running') {
+    Write-Host '  -> Reiniciando Snort_Notify_Watcher para cargar el script actualizado...'
+    Stop-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 3
+    Start-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    $notifyTask2 = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+    if ($notifyTask2 -and $notifyTask2.State -eq 'Running') {
+        Write-Host '  -> Snort_Notify_Watcher reiniciado.'
+    } else {
+        Write-Warning '  -> Snort_Notify_Watcher no arranco tras el reinicio.'
+    }
+}
+
 # 8. Registrar servicio NSSM SnortIDS y tareas programadas
 $nssmExe = if ($NssmPath -and (Test-Path $NssmPath)) {
     $NssmPath

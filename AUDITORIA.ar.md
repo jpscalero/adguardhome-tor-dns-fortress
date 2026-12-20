@@ -305,3 +305,9 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **C1 مُصلح**: في `fortress-health.ps1`، فحص الملف الطرفي في `Assert-SnortScriptNotUserWritable` يفرّق الآن بين القراءة والكتابة؛ يرفض معرفات SID غير المميزة فقط إذا كانت تحتوي على بتات كتابة (`Write`، `Delete`، `DeleteSubdirectoriesAndFiles`، `ChangePermissions`، `TakeOwnership`، وعبر التركيب `Modify`/`FullControl`). يسمح بـ `Read`/`ReadAndExecute` ويتوافق مع فحص المجلد الأب.
 - **السبب**: `C:\AdGuardHome\setup-snort.ps1` (الجذر) لديه `Users:RX` بتصميم `protect-fortress.ps1`؛ الفحص السابق كان يرفضه ويسبب فشل `setup-snort.ps1` في 6a-redeploy #3.
 - **الاختبارات**: fixture جديد `tests/fixtures/fase4g_a1.ps1` (A: RX مقبول، B: M مرفوض، C: بدون Users مقبول، مع `icacls` حقيقي على ملف مؤقت) واختباران جديدان في `tests/guard.test.js`. تم تحديث fixture `fase4b_a1.ps1` لأن تأكيد `Users:Read` على الملف الطرفي كان يعكس السلوك السابق (خطأ)؛ السلوك الجديد يتحقق من قبول RX ورفض M، مكمّلًا بـ `fase4g_a1.ps1`.
+
+### ملحق المرحلة 4h — harden-env-acl حسب SID المميز وإعادة تشغيل Snort_Notify_Watcher
+
+- **C1 مُصلح**: يستبدل `harden-env-acl.ps1` كتلة `/remove:g $owner` بفحص معرفات SID المسموحة (`S-1-5-18`، `S-1-5-32-544`) وإزالة ACE غير المميزة عبر `/remove:g` حسب SID. السبب: في shell مرفوعة يكون `$owner` هو `BUILTIN\المسؤولون` وكان `/remove:g` يحذف ACE الممنوحة حديثًا ويترك ACE الخاص بـ `jpsca` سليمًا.
+- **setup-snort.ps1 مُصلح**: بعد نشر `snort-notify.ps1`، إذا كان `Snort_Notify_Watcher` قيد التشغيل، يوقفه ثم يعيد تشغيله. السبب: `MultipleInstances=IgnoreNew` كان يمنع إعادة النشر من تحميل السكربت المحدث.
+- **الاختبارات**: اختباران ساكنان جديدان في `tests/guard.test.js` يتحققان من الكتلة القائمة على SID بدون `/remove:g $owner` ومن إعادة تشغيل `Snort_Notify_Watcher`. تم تحديث التأكيد القديم في اختبار المرحلة 4e ليعكس السلوك الجديد.

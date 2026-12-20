@@ -116,13 +116,22 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$owner = (Get-Acl $EnvFile).Owner
-if ($owner) {
-    Write-Output 'Retirando acceso del propietario si existia...'
-    (& icacls $EnvFile '/remove:g' $owner) 2>&1 | ForEach-Object { Write-Output ('  ' + $owner + ': ' + $_) }
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error ('icacls /remove:g fallo con codigo ' + $LASTEXITCODE + ' para ' + $owner)
-        exit 1
+$privileged = @('S-1-5-18', 'S-1-5-32-544')
+$acl = Get-Acl $EnvFile
+foreach ($rule in $acl.Access) {
+    if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+    $sid = ''
+    try {
+        $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+    } catch {
+        $sid = [string]$rule.IdentityReference
+    }
+    if ($sid -notin $privileged) {
+        & icacls $EnvFile '/remove:g' ('*' + $sid)
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error ('icacls /remove:g fallo con codigo ' + $LASTEXITCODE + ' para ' + $sid)
+            exit 1
+        }
     }
 }
 
