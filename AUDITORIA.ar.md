@@ -293,3 +293,9 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **C1 مُصلح**: لم يعد `harden-env-acl.ps1` يمنح المالك `Modify` على `.env`؛ يزيل ACE السابق للمالك عبر `/remove:g` إن وُجد ويترك فقط SYSTEM وAdministrators بتحكم كامل. يتحقق من `$LASTEXITCODE` بعد كل `icacls` وينتهي بالرمز 1 عند الفشل.
 - **التمرير مُصلح**: يتحقق `install_fortress.ps1` من `$LASTEXITCODE` بعد `harden-env-acl.ps1`؛ وعند الفشل يعرض الخطأ مع الرمز وينتهي بذلك الرمز دون طباعة الرسالة الخضراء.
 - **الاختبارات**: fixture جديد `tests/fixtures/fase4e_c1.ps1` (ملف مؤقت مع ACE المستخدم الحالي، يشغّل السكربت الحقيقي ويتحقق من زوال ACE) واختباران جديدان في `tests/guard.test.js`.
+
+### ملحق المرحلة 4f — تحذيرات test_fortress ليست فشلًا وتمرير exit في install_fortress
+
+- **test_fortress.ps1 مُصلح**: يفصل العدادين `$failCount` و`$warnings`؛ التحذيرات المعلوماتية لم تعد تُحسب فشلًا. ينتهي السكربت بالرمز 0 إن لم توجد إخفاقات حقيقية حتى مع وجود تحذيرات، وبالرمز 1 فقط إذا `$failCount -gt 0`. الاختبارات الفاشلة أو التي بها خطأ تزيد `$failCount`.
+- **install_fortress.ps1 مُصلح**: يتحقق من `$LASTEXITCODE` بعد `test_fortress.ps1` في الخطوة `[6/6]`؛ مع exit 1 يعرض الخطأ بالأحمر وينتهي بالرمز 1، ومع رموز أخرى غير صفرية يمرر الرمز، ومع exit 0 يكمل. يضيف `exit 0` صريحًا في النهاية لكي ينجح تثبيت بلا إخفاقات حقيقية.
+- **الاختبارات**: اختباران ساكنان جديدان في `tests/guard.test.js` يتحققان من فصل fail/warn ورمز الخروج المعتمد على `$failCount`، ومن فحص `$LASTEXITCODE` و`exit 0` النهائي في `install_fortress.ps1`.

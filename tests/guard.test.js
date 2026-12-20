@@ -1344,3 +1344,32 @@ test('regresion fase 4e (C1 propaga exit): install_fortress comprueba el exit de
   const okIdx = zone.indexOf('ACL del .env restringida');
   assert.ok(okIdx > errIdx, 'el mensaje verde solo debe aparecer despues de comprobar el exit code');
 });
+
+// ---------------------------------------------------------------------------
+// Fase 4f: avisos de test_fortress no son fallo y propagacion de exit
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4f (test_fortress): avisos no son fallo y el exit code depende de failCount', () => {
+  const root = path.resolve(__dirname, '..');
+  const tf = fs.readFileSync(path.join(root, 'scripts', 'test_fortress.ps1'), 'utf8');
+  assert.ok(tf.includes('$failCount = 0'), 'debe inicializar failCount');
+  assert.ok((tf.match(/\$script:failCount\+\+/g) || []).length >= 2, 'FAILED y ERROR deben incrementar failCount');
+  assert.ok(tf.includes('if ($failCount -eq 0)'), 'debe distinguir avisos sin fallos');
+  assert.ok(tf.includes('$finalCode = if ($failCount -gt 0) { 1 } else { 0 }'), 'el exit code debe depender solo de failCount');
+  assert.ok(!tf.includes('$finalCode = if ($passed -eq $total)'), 'el exit no debe depender de passed -eq total');
+});
+
+test('regresion fase 4f (install_fortress): comprueba exit de test_fortress y fija exit 0 al final', () => {
+  const root = path.resolve(__dirname, '..');
+  const installer = fs.readFileSync(path.join(root, 'scripts', 'install_fortress.ps1'), 'utf8');
+  const start = installer.indexOf('$diagScript = Join-Path $repoRoot "scripts\\test_fortress.ps1"');
+  assert.ok(start > 0, 'debe existir la zona de test_fortress');
+  const zone = installer.slice(start, start + 900);
+  assert.ok(zone.includes('if ($LASTEXITCODE -eq 1)'), 'debe tratar exit 1 como fallos reales');
+  assert.ok(zone.includes('elseif ($LASTEXITCODE -ne 0)'), 'debe propagar otros codigos no cero');
+  const errIdx = zone.indexOf('ERROR: test_fortress.ps1');
+  const exitIdx = zone.indexOf('exit 1');
+  assert.ok(errIdx > 0 && exitIdx > errIdx, 'el mensaje de fallo debe ir antes del exit no cero');
+  const lines = installer.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  assert.strictEqual(lines[lines.length - 1], 'exit 0', 'el script debe fijar exit 0 explicito al final');
+});

@@ -295,3 +295,9 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **C1 已修复**：`harden-env-acl.ps1` 不再在 `.env` 上授予所有者 `Modify`；如存在旧的 owner ACE，则用 `/remove:g` 移除，只保留 SYSTEM 和 Administrators 的完全控制。每次 `icacls` 后检查 `$LASTEXITCODE`，失败时以代码 1 退出。
 - **传播已修复**：`install_fortress.ps1` 在 `harden-env-acl.ps1` 后检查 `$LASTEXITCODE`；失败时显示带退出码的错误并以该码退出，不打印绿色消息。
 - **测试**：新增 fixture `tests/fixtures/fase4e_c1.ps1`（临时文件含当前用户的 ACE，运行真实脚本并验证 ACE 消失）以及 `tests/guard.test.js` 中的两个新测试。
+
+### 附录 阶段 4f — test_fortress 的警告不是失败以及 install_fortress 中的 exit 传播
+
+- **test_fortress.ps1 已修复**：分离 `$failCount` 和 `$warnings` 计数器；信息性警告不再计为失败。没有真实失败时即使有警告也以代码 0 退出，仅当 `$failCount -gt 0` 时以代码 1 退出。失败或出错的测试会递增 `$failCount`。
+- **install_fortress.ps1 已修复**：在步骤 `[6/6]` 中检查 `test_fortress.ps1` 之后的 `$LASTEXITCODE`；exit 1 时以红色显示错误并以代码 1 退出，其他非零代码则传播该代码，exit 0 时继续。在末尾添加显式 `exit 0`，确保没有真实失败的安装成功结束。
+- **测试**：`tests/guard.test.js` 中新增两个静态测试，验证 fail/warn 分离和基于 `$failCount` 的退出码，以及 `install_fortress.ps1` 的 `$LASTEXITCODE` 检查和末尾 `exit 0`。

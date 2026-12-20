@@ -293,3 +293,9 @@ Poprawki z drugiego audytu na gałęzi `auditoria/integral-20261219` (baza `8419
 - **C1 poprawione**: `harden-env-acl.ps1` nie nadaje już właścicielowi `Modify` na `.env`; usuwa wcześniejszy ACE właściciela przez `/remove:g`, jeśli istnieje, i pozostawia tylko SYSTEM oraz Administrators z pełną kontrolą. Sprawdza `$LASTEXITCODE` po każdym `icacls` i kończy się kodem 1 przy błędzie.
 - **Propagacja poprawiona**: `install_fortress.ps1` sprawdza `$LASTEXITCODE` po `harden-env-acl.ps1`; przy błędzie wyświetla błąd z kodem i kończy się tym kodem bez wypisywania zielonego komunikatu.
 - **Testy**: nowy fixture `tests/fixtures/fase4e_c1.ps1` (plik tymczasowy z ACE bieżącego użytkownika, uruchamia prawdziwy skrypt i sprawdza, że ACE znika) oraz dwa nowe testy w `tests/guard.test.js`.
+
+### Aneks Fazy 4f — ostrzeżenia test_fortress nie są błędem i propagacja exit w install_fortress
+
+- **test_fortress.ps1 poprawione**: rozdziela liczniki `$failCount` i `$warnings`; ostrzeżenia informacyjne nie są już liczone jako błąd. Skrypt kończy się kodem 0, gdy nie ma prawdziwych błędów, nawet przy ostrzeżeniach, a kodem 1 tylko gdy `$failCount -gt 0`. Nieudane lub błędne testy zwiększają `$failCount`.
+- **install_fortress.ps1 poprawione**: sprawdza `$LASTEXITCODE` po `test_fortress.ps1` w kroku `[6/6]`; przy exit 1 pokazuje błąd na czerwono i kończy się kodem 1, przy innych kodach różnych od 0 propaguje kod, a przy exit 0 kontynuuje. Dodaje jawne `exit 0` na końcu, aby instalacja bez prawdziwych błędów zakończyła się powodzeniem.
+- **Testy**: dwa nowe testy statyczne w `tests/guard.test.js` sprawdzają podział fail/warn i kod wyjścia oparty na `$failCount` oraz sprawdzanie `$LASTEXITCODE` i końcowe `exit 0` w `install_fortress.ps1`.

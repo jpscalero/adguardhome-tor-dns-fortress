@@ -293,3 +293,9 @@ Corrections du deuxième audit sur la branche `auditoria/integral-20261219` (bas
 - **C1 corrigé** : `harden-env-acl.ps1` ne donne plus `Modify` au propriétaire sur `.env` ; il retire l'ACE existant du propriétaire avec `/remove:g` s'il est présent et ne laisse que SYSTEM et Administrateurs avec le contrôle total. Vérifie `$LASTEXITCODE` après chaque `icacls` et sort avec le code 1 en cas d'échec.
 - **Propagation corrigée** : `install_fortress.ps1` vérifie `$LASTEXITCODE` après `harden-env-acl.ps1` ; en cas d'échec, il affiche l'erreur avec le code et se termine avec ce code sans imprimer le message vert.
 - **Tests** : nouveau fixture `tests/fixtures/fase4e_c1.ps1` (fichier temporaire avec l'ACE de l'utilisateur courant, exécute le vrai script et vérifie la disparition de l'ACE) et deux nouveaux tests dans `tests/guard.test.js`.
+
+### Annexe Phase 4f — les avertissements de test_fortress ne sont pas des échecs et propagation de l'exit dans install_fortress
+
+- **test_fortress.ps1 corrigé** : il sépare les compteurs `$failCount` et `$warnings` ; les avertissements informatifs ne comptent plus comme échec. Le script sort avec le code 0 s'il n'y a pas d'échecs réels même avec des avertissements, et avec le code 1 seulement si `$failCount -gt 0`. Les tests en échec ou en erreur incrémentent `$failCount`.
+- **install_fortress.ps1 corrigé** : il vérifie `$LASTEXITCODE` après `test_fortress.ps1` à l'étape `[6/6]` ; avec exit 1, il affiche l'erreur en rouge et se termine avec le code 1, avec d'autres codes non nuls il propage le code, et avec exit 0 il continue. Il ajoute un `exit 0` explicite à la fin pour qu'une installation sans échecs réels réussisse.
+- **Tests** : deux nouveaux tests statiques dans `tests/guard.test.js` vérifient la séparation fail/warn et le code de sortie basé sur `$failCount`, ainsi que la vérification de `$LASTEXITCODE` et le `exit 0` final de `install_fortress.ps1`.

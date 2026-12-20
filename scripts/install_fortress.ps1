@@ -613,6 +613,14 @@ if ($SkipDiagnostics) {
     $diagScript = Join-Path $repoRoot "scripts\test_fortress.ps1"
     if (Test-Path $diagScript) {
         & $diagScript
+        if ($LASTEXITCODE -eq 1) {
+            Write-Host ("  -> ERROR: test_fortress.ps1 detecto fallos reales (exit " + $LASTEXITCODE + ").") -ForegroundColor Red
+            exit 1
+        } elseif ($LASTEXITCODE -ne 0) {
+            Write-Host ("  -> ERROR: test_fortress.ps1 fallo con exit " + $LASTEXITCODE + ".") -ForegroundColor Red
+            exit $LASTEXITCODE
+        }
+        Write-Host "  -> Comprobacion de salud completada sin fallos reales." -ForegroundColor Green
     }
 }
 
@@ -625,3 +633,4 @@ if ($SkipDiagnostics) {
 if ($fortressProfile) {
     Write-Host ("Perfil Windows aplicado: {0}" -f $fortressProfile.Summary) -ForegroundColor Cyan
 }
+exit 0
