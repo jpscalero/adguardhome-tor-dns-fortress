@@ -299,3 +299,9 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **test_fortress.ps1 مُصلح**: يفصل العدادين `$failCount` و`$warnings`؛ التحذيرات المعلوماتية لم تعد تُحسب فشلًا. ينتهي السكربت بالرمز 0 إن لم توجد إخفاقات حقيقية حتى مع وجود تحذيرات، وبالرمز 1 فقط إذا `$failCount -gt 0`. الاختبارات الفاشلة أو التي بها خطأ تزيد `$failCount`.
 - **install_fortress.ps1 مُصلح**: يتحقق من `$LASTEXITCODE` بعد `test_fortress.ps1` في الخطوة `[6/6]`؛ مع exit 1 يعرض الخطأ بالأحمر وينتهي بالرمز 1، ومع رموز أخرى غير صفرية يمرر الرمز، ومع exit 0 يكمل. يضيف `exit 0` صريحًا في النهاية لكي ينجح تثبيت بلا إخفاقات حقيقية.
 - **الاختبارات**: اختباران ساكنان جديدان في `tests/guard.test.js` يتحققان من فصل fail/warn ورمز الخروج المعتمد على `$failCount`، ومن فحص `$LASTEXITCODE` و`exit 0` النهائي في `install_fortress.ps1`.
+
+### ملحق المرحلة 4g — Assert-SnortScriptNotUserWritable يسمح بـ RX ويرفض write فقط
+
+- **C1 مُصلح**: في `fortress-health.ps1`، فحص الملف الطرفي في `Assert-SnortScriptNotUserWritable` يفرّق الآن بين القراءة والكتابة؛ يرفض معرفات SID غير المميزة فقط إذا كانت تحتوي على بتات كتابة (`Write`، `Delete`، `DeleteSubdirectoriesAndFiles`، `ChangePermissions`، `TakeOwnership`، وعبر التركيب `Modify`/`FullControl`). يسمح بـ `Read`/`ReadAndExecute` ويتوافق مع فحص المجلد الأب.
+- **السبب**: `C:\AdGuardHome\setup-snort.ps1` (الجذر) لديه `Users:RX` بتصميم `protect-fortress.ps1`؛ الفحص السابق كان يرفضه ويسبب فشل `setup-snort.ps1` في 6a-redeploy #3.
+- **الاختبارات**: fixture جديد `tests/fixtures/fase4g_a1.ps1` (A: RX مقبول، B: M مرفوض، C: بدون Users مقبول، مع `icacls` حقيقي على ملف مؤقت) واختباران جديدان في `tests/guard.test.js`. تم تحديث fixture `fase4b_a1.ps1` لأن تأكيد `Users:Read` على الملف الطرفي كان يعكس السلوك السابق (خطأ)؛ السلوك الجديد يتحقق من قبول RX ورفض M، مكمّلًا بـ `fase4g_a1.ps1`.

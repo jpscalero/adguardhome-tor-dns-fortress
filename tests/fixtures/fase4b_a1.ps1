@@ -37,8 +37,8 @@ try {
     $script:FakeAcls[$good] = $privOnly + @((New-AllowRule 'S-1-5-32-545' 'Read'))
     $throws = $false
     try { [void](Assert-SnortScriptNotUserWritable -Path $good) } catch { $throws = $true }
-    if (-not $throws) { throw 'ACE Allow de Users en el script aceptado' }
-    Write-Output 'OK a1_extra_sid_on_file_rejected'
+    if ($throws) { throw 'ACE Allow de Users con Read en el script deberia aceptarse' }
+    Write-Output 'OK a1_users_read_on_file_accepted'
     $script:FakeAcls[$good] = $privOnly
 
     foreach ($case in @(

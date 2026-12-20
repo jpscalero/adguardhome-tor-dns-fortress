@@ -377,6 +377,7 @@ function Exit-FortressAnalyzerLock {
 
 # A1: rechaza scripts de Snort escribibles por no administradores o con ACEs
 # ajenas a SYSTEM/Administradores, mirando tambien el directorio padre.
+# Rechaza SIDs no privilegiados con bits de escritura en archivo hoja o directorio padre.
 function Assert-SnortScriptNotUserWritable {
     param([string]$Path)
     if (-not $Path -or (-not (Test-Path -LiteralPath $Path -PathType Leaf))) {
@@ -397,7 +398,9 @@ function Assert-SnortScriptNotUserWritable {
         $sid = ''
         try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$rule.IdentityReference }
         if ($sid -notin $privileged) {
-            throw ('El script de Snort ' + $Path + ' tiene un ACE Allow para un SID no privilegiado (' + $sid + '); se rechaza.')
+            if (($rule.FileSystemRights -band $writeBits) -ne 0) {
+                throw ('El script de Snort ' + $Path + ' tiene write para SID no privilegiado ' + $sid + '; se rechaza.')
+            }
         }
     }
     $parent = Split-Path -Parent $Path

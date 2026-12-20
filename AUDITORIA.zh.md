@@ -301,3 +301,9 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **test_fortress.ps1 已修复**：分离 `$failCount` 和 `$warnings` 计数器；信息性警告不再计为失败。没有真实失败时即使有警告也以代码 0 退出，仅当 `$failCount -gt 0` 时以代码 1 退出。失败或出错的测试会递增 `$failCount`。
 - **install_fortress.ps1 已修复**：在步骤 `[6/6]` 中检查 `test_fortress.ps1` 之后的 `$LASTEXITCODE`；exit 1 时以红色显示错误并以代码 1 退出，其他非零代码则传播该代码，exit 0 时继续。在末尾添加显式 `exit 0`，确保没有真实失败的安装成功结束。
 - **测试**：`tests/guard.test.js` 中新增两个静态测试，验证 fail/warn 分离和基于 `$failCount` 的退出码，以及 `install_fortress.ps1` 的 `$LASTEXITCODE` 检查和末尾 `exit 0`。
+
+### 附录 阶段 4g — Assert-SnortScriptNotUserWritable 允许 RX 且只拒绝 write
+
+- **C1 已修复**：在 `fortress-health.ps1` 中，`Assert-SnortScriptNotUserWritable` 的叶子文件检查现在区分读取与写入；仅当非特权 SID 具有写入位时才拒绝（`Write`、`Delete`、`DeleteSubdirectoriesAndFiles`、`ChangePermissions`、`TakeOwnership`，以及组合的 `Modify`/`FullControl`）。允许 `Read`/`ReadAndExecute`，与父目录检查保持一致。
+- **原因**：`C:\AdGuardHome\setup-snort.ps1`（根目录）按 `protect-fortress.ps1` 的设计具有 `Users:RX`；旧检查拒绝它，导致 6a-redeploy #3 中 `setup-snort.ps1` 失败。
+- **测试**：新增 fixture `tests/fixtures/fase4g_a1.ps1`（A：接受 RX，B：拒绝 M，C：无 Users 接受，使用真实 `icacls` 操作临时文件）以及 `tests/guard.test.js` 中的两个新测试。已更新 fixture `fase4b_a1.ps1`，因为其对叶子文件 `Users:Read` 的断言反映了旧行为（缺陷）；新行为验证接受 RX 并拒绝 M，由 `fase4g_a1.ps1` 补充。

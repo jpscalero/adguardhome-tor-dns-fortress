@@ -1373,3 +1373,32 @@ test('regresion fase 4f (install_fortress): comprueba exit de test_fortress y fi
   const lines = installer.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
   assert.strictEqual(lines[lines.length - 1], 'exit 0', 'el script debe fijar exit 0 explicito al final');
 });
+
+// ---------------------------------------------------------------------------
+// Fase 4g: Assert-SnortScriptNotUserWritable permite RX y rechaza solo write
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4g (A1 estatico): el archivo hoja filtra write bits y permite solo lectura', () => {
+  const root = path.resolve(__dirname, '..');
+  const health = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
+  const start = health.indexOf('function Assert-SnortScriptNotUserWritable');
+  assert.ok(start > 0, 'debe existir Assert-SnortScriptNotUserWritable');
+  const end = health.indexOf('\n# A3:', start);
+  assert.ok(end > start, 'debe delimitarse la funcion');
+  const fn = health.slice(start, end);
+  assert.ok(fn.includes('$writeBits'), 'la funcion debe definir writeBits');
+  const leafStart = fn.indexOf('$fileAcl');
+  const parentStart = fn.indexOf('$parent = Split-Path');
+  assert.ok(leafStart > 0 && parentStart > leafStart, 'debe existir el bloque del archivo hoja');
+  const leaf = fn.slice(leafStart, parentStart);
+  assert.ok(leaf.includes('-band $writeBits'), 'el archivo hoja debe filtrar por writeBits');
+  assert.ok(leaf.includes('tiene write para SID no privilegiado'), 'debe rechazar solo SIDs no privilegiados con write');
+  assert.ok(!leaf.includes('tiene un ACE Allow para un SID no privilegiado'), 'sin rechazo incondicional de SIDs no privilegiados');
+});
+
+test('regresion fase 4g (A1 comportamiento): RX en hoja se acepta, M se rechaza y sin Users se acepta', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'fase4g_a1.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4G_A1_OK/);
+});
