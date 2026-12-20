@@ -10,8 +10,8 @@
     Este script:
       1. Guarda la ACL actual en config\.env-acl-backup (rollback con -Restore).
       2. Quita la herencia.
-      3. Concede solo FullControl a SYSTEM y Administradores, y Modify al usuario
-         propietario (que es quien ejecuta el centinela en primer plano).
+      3. Concede solo FullControl a SYSTEM y Administradores y retira el ACE
+         de Modify del propietario si existia.
       4. Verifica el resultado y avisa si queda algun acceso generico.
 
     No toca el contenido del fichero.
@@ -47,7 +47,12 @@ $backup = Join-Path $BackupDir '.env-acl-backup'
 function Show-Acl {
     param([string]$Path)
     Write-Output '  ACL actual:'
-    (& icacls $Path) | ForEach-Object { Write-Output ('    ' + $_) }
+    $aclOut = & icacls $Path 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error ('icacls fallo con codigo ' + $LASTEXITCODE + ': ' + ($aclOut | Out-String))
+        exit 1
+    }
+    $aclOut | ForEach-Object { Write-Output ('    ' + $_) }
 }
 
 if (-not (Test-Path $EnvFile)) {
@@ -63,6 +68,10 @@ if ($Restore) {
     Write-Output ("Restaurando ACL desde {0} ..." -f $backup)
     if ($DryRun) { Write-Output '  DRY-RUN: icacls /restore'; exit 0 }
     (& icacls (Split-Path -Parent $EnvFile) /restore $backup) 2>&1 | ForEach-Object { Write-Output ('  ' + $_) }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error ('icacls /restore fallo con codigo ' + $LASTEXITCODE)
+        exit 1
+    }
     Show-Acl $EnvFile
     exit 0
 }
@@ -73,6 +82,10 @@ Show-Acl $EnvFile
 Write-Output 'Guardando respaldo de la ACL...'
 if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
 (& icacls (Split-Path -Parent $EnvFile) /save $backup /t /c) 2>&1 | ForEach-Object { Write-Output ('  ' + $_) }
+if ($LASTEXITCODE -ne 0) {
+    Write-Error ('icacls /save fallo con codigo ' + $LASTEXITCODE)
+    exit 1
+}
 
 if ($DryRun) {
     Write-Output ''
@@ -80,19 +93,38 @@ if ($DryRun) {
     Write-Output '  icacls <env> /inheritance:r'
     Write-Output '  icacls <env> /grant *S-1-5-18:(F)          # SYSTEM'
     Write-Output '  icacls <env> /grant *S-1-5-32-544:(F)      # Administradores'
-    Write-Output '  icacls <env> /grant <usuario-propietario>:(M)'
+    Write-Output '  icacls <env> /remove:g <propietario>       # quita Modify del propietario'
     exit 0
 }
 
 Write-Output 'Quitando herencia (elimina Usuarios / Authenticated Users / AppContainer)...'
 (& icacls $EnvFile /inheritance:r) 2>&1 | ForEach-Object { Write-Output ('  ' + $_) }
+if ($LASTEXITCODE -ne 0) {
+    Write-Error ('icacls /inheritance:r fallo con codigo ' + $LASTEXITCODE)
+    exit 1
+}
 
 Write-Output 'Concediendo acceso minimo necesario...'
 (& icacls $EnvFile /grant '*S-1-5-18:(F)') 2>&1 | ForEach-Object { Write-Output ('  SYSTEM: ' + $_) }
+if ($LASTEXITCODE -ne 0) {
+    Write-Error ('icacls /grant SYSTEM fallo con codigo ' + $LASTEXITCODE)
+    exit 1
+}
 (& icacls $EnvFile /grant '*S-1-5-32-544:(F)') 2>&1 | ForEach-Object { Write-Output ('  Administradores: ' + $_) }
+if ($LASTEXITCODE -ne 0) {
+    Write-Error ('icacls /grant Administradores fallo con codigo ' + $LASTEXITCODE)
+    exit 1
+}
 
 $owner = (Get-Acl $EnvFile).Owner
-(& icacls $EnvFile /grant ($owner + ':(M)')) 2>&1 | ForEach-Object { Write-Output ('  ' + $owner + ': ' + $_) }
+if ($owner) {
+    Write-Output 'Retirando acceso del propietario si existia...'
+    (& icacls $EnvFile '/remove:g' $owner) 2>&1 | ForEach-Object { Write-Output ('  ' + $owner + ': ' + $_) }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error ('icacls /remove:g fallo con codigo ' + $LASTEXITCODE + ' para ' + $owner)
+        exit 1
+    }
+}
 
 Write-Output ''
 Show-Acl $EnvFile
@@ -115,5 +147,5 @@ if ($generic) {
 }
 
 Write-Output ''
-Write-Output 'OK: el .env solo es accesible por SYSTEM, Administradores y el propietario.'
+Write-Output 'OK: el .env solo es accesible por SYSTEM y Administradores.'
 exit 0

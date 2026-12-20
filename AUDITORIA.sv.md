@@ -287,3 +287,9 @@ Rättelser från den andra revisionen på grenen `auditoria/integral-20261219` (
 - **C1b rättad**: `setup-snort.ps1` kopierar `watchdog.ps1` med `Copy-SnortRevertIfNeeded` och den nya parametern `FileName`; om källa och mål är lika skriver den `Write-Verbose` och hoppar över kopian i stället för att misslyckas.
 - **C3 rättad**: `install_fortress.ps1` kontrollerar `$LASTEXITCODE` efter `protect-fortress.ps1`; vid fel visar den felet med koden och avslutas med den koden utan att skriva det gröna meddelandet.
 - **Tester**: ny fixture `tests/fixtures/fase4d_c1b.ps1` (källa lika med mål utan fel och kopiering när de skiljer sig) och två nya tester i `tests/guard.test.js`.
+
+### Bilaga fas 4e — harden-env-acl utan Modify för ägaren och vidarebefordran av dess slutkod
+
+- **C1 rättad**: `harden-env-acl.ps1` ger inte längre ägaren `Modify` på `.env`; den tar bort ägarens tidigare ACE med `/remove:g` om den finns och lämnar bara SYSTEM och Administrators med full kontroll. Kontrollerar `$LASTEXITCODE` efter varje `icacls` och avslutas med kod 1 vid fel.
+- **Vidarebefordran rättad**: `install_fortress.ps1` kontrollerar `$LASTEXITCODE` efter `harden-env-acl.ps1`; vid fel visar den felet med koden och avslutas med den koden utan att skriva det gröna meddelandet.
+- **Tester**: ny fixture `tests/fixtures/fase4e_c1.ps1` (temporär fil med den aktuella användarens ACE, kör det riktiga skriptet och kontrollerar att ACE försvinner) och två nya tester i `tests/guard.test.js`.

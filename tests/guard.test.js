@@ -1313,3 +1313,34 @@ test('regresion fase 4d (C3): install_fortress propaga el exit code de protect-f
   const okIdx = zone.indexOf('ACL, recuperacion de servicios, guardian y manifiesto aplicados');
   assert.ok(okIdx > errIdx, 'el mensaje verde solo debe aparecer despues de comprobar el exit code');
 });
+
+// ---------------------------------------------------------------------------
+// Fase 4e: harden-env-acl sin Modify al owner y propagacion de exit
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4e (C1): harden-env-acl no concede Modify al propietario, retira su ACE y verifica LASTEXITCODE', { skip: process.platform !== 'win32' }, () => {
+  const root = path.resolve(__dirname, '..');
+  const harden = fs.readFileSync(path.join(root, 'scripts', 'harden-env-acl.ps1'), 'utf8');
+  assert.ok(!/owner\s*\+\s*':\(M\)'/.test(harden), 'harden-env-acl no debe conceder Modify al owner');
+  assert.ok(!harden.includes(":(M)'"), 'sin concesion Modify en el script');
+  assert.ok(harden.includes("'/remove:g' $owner"), 'debe retirar el ACE del owner con /remove:g');
+  assert.ok(harden.includes('if ($LASTEXITCODE -ne 0)'), 'debe verificar LASTEXITCODE tras icacls');
+  const fixture = path.join(__dirname, 'fixtures', 'fase4e_c1.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 60000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4E_C1_OK/);
+});
+
+test('regresion fase 4e (C1 propaga exit): install_fortress comprueba el exit de harden-env-acl antes del mensaje verde', () => {
+  const root = path.resolve(__dirname, '..');
+  const installer = fs.readFileSync(path.join(root, 'scripts', 'install_fortress.ps1'), 'utf8');
+  const start = installer.indexOf('$aclScript = Join-Path $TargetDir "harden-env-acl.ps1"');
+  assert.ok(start > 0, 'debe existir la zona de harden-env-acl');
+  const zone = installer.slice(start, start + 800);
+  assert.ok(zone.includes('if ($LASTEXITCODE -ne 0)'), 'debe comprobar LASTEXITCODE tras harden-env-acl');
+  assert.ok(zone.includes('-> ERROR: harden-env-acl.ps1 fallo con exit '), 'debe informar del fallo de harden-env-acl');
+  assert.ok(zone.includes('exit $LASTEXITCODE'), 'debe propagar el exit code');
+  const errIdx = zone.indexOf('exit $LASTEXITCODE');
+  const okIdx = zone.indexOf('ACL del .env restringida');
+  assert.ok(okIdx > errIdx, 'el mensaje verde solo debe aparecer despues de comprobar el exit code');
+});

@@ -289,3 +289,9 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **C1b 已修复**：`setup-snort.ps1` 使用 `Copy-SnortRevertIfNeeded` 和新参数 `FileName` 复制 `watchdog.ps1`；如果源与目标相同，则写入 `Write-Verbose` 并跳过复制，而不是失败。
 - **C3 已修复**：`install_fortress.ps1` 在 `protect-fortress.ps1` 之后检查 `$LASTEXITCODE`；若失败，则显示带退出码的错误并以该码退出，不打印绿色消息。
 - **测试**：新增 fixture `tests/fixtures/fase4d_c1b.ps1`（源等于目标时不报错，不同时执行复制）以及 `tests/guard.test.js` 中的两个新测试。
+
+### 附录 阶段 4e — harden-env-acl 不再授予所有者 Modify 并传播其退出码
+
+- **C1 已修复**：`harden-env-acl.ps1` 不再在 `.env` 上授予所有者 `Modify`；如存在旧的 owner ACE，则用 `/remove:g` 移除，只保留 SYSTEM 和 Administrators 的完全控制。每次 `icacls` 后检查 `$LASTEXITCODE`，失败时以代码 1 退出。
+- **传播已修复**：`install_fortress.ps1` 在 `harden-env-acl.ps1` 后检查 `$LASTEXITCODE`；失败时显示带退出码的错误并以该码退出，不打印绿色消息。
+- **测试**：新增 fixture `tests/fixtures/fase4e_c1.ps1`（临时文件含当前用户的 ACE，运行真实脚本并验证 ACE 消失）以及 `tests/guard.test.js` 中的两个新测试。

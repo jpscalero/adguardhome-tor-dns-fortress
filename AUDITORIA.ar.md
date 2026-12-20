@@ -287,3 +287,9 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **C1b مُصلح**: ينسخ `setup-snort.ps1` الملف `watchdog.ps1` عبر `Copy-SnortRevertIfNeeded` مع المعامل الجديد `FileName`؛ وإذا تطابق المصدر والوجهة يسجّل `Write-Verbose` ويتجاوز النسخ بدل الفشل.
 - **C3 مُصلح**: يتحقق `install_fortress.ps1` من `$LASTEXITCODE` بعد `protect-fortress.ps1`؛ وعند الفشل يعرض الخطأ مع الرمز وينتهي بذلك الرمز دون طباعة الرسالة الخضراء.
 - **الاختبارات**: fixture جديد `tests/fixtures/fase4d_c1b.ps1` (المصدر = الوجهة دون خطأ والنسخ عند الاختلاف) واختباران جديدان في `tests/guard.test.js`.
+
+### ملحق المرحلة 4e — harden-env-acl دون Modify للمالك وتمرير رمز خروجه
+
+- **C1 مُصلح**: لم يعد `harden-env-acl.ps1` يمنح المالك `Modify` على `.env`؛ يزيل ACE السابق للمالك عبر `/remove:g` إن وُجد ويترك فقط SYSTEM وAdministrators بتحكم كامل. يتحقق من `$LASTEXITCODE` بعد كل `icacls` وينتهي بالرمز 1 عند الفشل.
+- **التمرير مُصلح**: يتحقق `install_fortress.ps1` من `$LASTEXITCODE` بعد `harden-env-acl.ps1`؛ وعند الفشل يعرض الخطأ مع الرمز وينتهي بذلك الرمز دون طباعة الرسالة الخضراء.
+- **الاختبارات**: fixture جديد `tests/fixtures/fase4e_c1.ps1` (ملف مؤقت مع ACE المستخدم الحالي، يشغّل السكربت الحقيقي ويتحقق من زوال ACE) واختباران جديدان في `tests/guard.test.js`.

@@ -293,3 +293,9 @@ Fixes from the second audit on branch `auditoria/integral-20261219` (base `8419c
 - **C1b fixed**: `setup-snort.ps1` copies `watchdog.ps1` with `Copy-SnortRevertIfNeeded` and the new `FileName` parameter; if source and destination are equal, it writes `Write-Verbose` and skips the copy instead of failing.
 - **C3 fixed**: `install_fortress.ps1` checks `$LASTEXITCODE` after `protect-fortress.ps1`; on failure it prints the error with the code and exits with that code without printing the green message.
 - **Tests**: new fixture `tests/fixtures/fase4d_c1b.ps1` (source equal to destination without error, and copy when they differ) and two new tests in `tests/guard.test.js`.
+
+### Annex Phase 4e — harden-env-acl without owner Modify and propagation of its exit code
+
+- **C1 fixed**: `harden-env-acl.ps1` no longer grants `Modify` to the owner on `.env`; it removes the previous owner ACE with `/remove:g` if present and leaves only SYSTEM and Administrators with full control. It checks `$LASTEXITCODE` after every `icacls` and exits with code 1 on failure.
+- **Propagation fixed**: `install_fortress.ps1` checks `$LASTEXITCODE` after `harden-env-acl.ps1`; on failure it prints the error with the code and exits with that code without printing the green message.
+- **Tests**: new fixture `tests/fixtures/fase4e_c1.ps1` (temporary file with the current user ACE, runs the real script and verifies the ACE is gone) and two new tests in `tests/guard.test.js`.

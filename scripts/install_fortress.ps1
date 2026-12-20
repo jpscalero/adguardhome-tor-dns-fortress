@@ -476,7 +476,11 @@ if ((-not $SkipEnvAcl) -and (Test-Path $envFilePath)) {
     $aclScript = Join-Path $TargetDir "harden-env-acl.ps1"
     if (Test-Path $aclScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $aclScript -EnvFile $envFilePath
-        Write-Host "  -> ACL del .env restringida (SYSTEM + Administradores + propietario)." -ForegroundColor Green
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ("  -> ERROR: harden-env-acl.ps1 fallo con exit " + $LASTEXITCODE) -ForegroundColor Red
+            exit $LASTEXITCODE
+        }
+        Write-Host "  -> ACL del .env restringida (SYSTEM + Administradores)." -ForegroundColor Green
     }
 } elseif (-not $SkipEnvAcl) {
     Write-Host "  -> AVISO: no existe config\.env todavia; crea tus credenciales y ejecuta scripts\harden-env-acl.ps1" -ForegroundColor Yellow
