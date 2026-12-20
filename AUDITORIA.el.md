@@ -311,3 +311,10 @@ Intune / GPO εταιρική.
 - **C1 διορθώθηκε**: το `harden-env-acl.ps1` αντικαθιστά το μπλοκ `/remove:g $owner` με έλεγχο των επιτρεπόμενων SID (`S-1-5-18`, `S-1-5-32-544`) και αφαίρεση μη προνομιούχων ACE με `/remove:g` ανά SID. Αιτία: σε υψωμένο κέλυφος το `$owner` είναι `BUILTIN\Διαχειριστές` και το `/remove:g` διέγραφε το ACE που μόλις χορηγήθηκε και άφηνε άθικτο το ACE του `jpsca`.
 - **setup-snort.ps1 διορθώθηκε**: μετά την ανάπτυξη του `snort-notify.ps1`, αν το `Snort_Notify_Watcher` εκτελείται, το σταματά και το επανεκκινεί. Αιτία: το `MultipleInstances=IgnoreNew` εμπόδιζε ένα redeploy να φορτώσει το ενημερωμένο σενάριο.
 - **Δοκιμές**: δύο νέες στατικές δοκιμές στο `tests/guard.test.js` ελέγχουν το μπλοκ ανά SID χωρίς `/remove:g $owner` και την επανεκκίνηση του `Snort_Notify_Watcher`. Η παρωχημένη δήλωση της δοκιμής της Φάσης 4e ενημερώθηκε για τη νέα συμπεριφορά.
+
+### Παράρτημα Φάσης 4i — snort-notify χωρίς icacls στο state ως LOCAL SERVICE
+
+- **C1 διορθώθηκε**: το `snort-notify.ps1` δεν εφαρμόζει πλέον `icacls` στο `Initialize-NotifyQueue` σε `C:\Snort\state` και `notify-queue.json`· το LOCAL SERVICE δεν έχει WRITE_DAC σε αυτές τις προϋπάρχουσες διαδρομές SYSTEM/Διαχειριστές και η διεργασία τερμάτιζε με κωδικό 1 στην εκκίνηση. Η συνάρτηση δημιουργεί μόνο ένα κενό `notify-queue.json` αν λείπει· το ACL του `state` το διατηρεί το `Set-FortressSnortAcl` στο `setup-snort.ps1`.
+- **Εκκίνηση με log**: η πρώτη γραμμή log (`Watcher snort-notify iniciado...`) γράφεται πριν το `Initialize-NotifyQueue` και η κλήση βρίσκεται σε `try/catch` που καταγράφει `Write-NotifyLog 'WARN'` σε αποτυχία, χωρίς τερματισμό της διεργασίας.
+- **A2 άθικτο**: διατηρείται `icacls` στο προσωρινό `.curlcfg` με `*S-1-5-19:M`.
+- **Δοκιμές**: δύο νέες στατικές δοκιμές στο `tests/guard.test.js` ελέγχουν ότι το `Initialize-NotifyQueue` δεν εφαρμόζει `icacls`, το `.curlcfg` με LOCAL SERVICE:M και το log πριν την αρχικοποίηση της ουράς.

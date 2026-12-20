@@ -311,3 +311,10 @@ Correcciones de la segunda auditoría sobre la rama `auditoria/integral-20261219
 - **C1 corregido**: `harden-env-acl.ps1` sustituye el bloque `/remove:g $owner` por una verificación de los SIDs permitidos (`S-1-5-18`, `S-1-5-32-544`) y la retirada de ACEs no privilegiados con `/remove:g` por SID. Motivo: en shell elevada `$owner` es `BUILTIN\Administradores` y `/remove:g` borraba el ACE recién concedido y dejaba intacto el ACE de `jpsca`.
 - **setup-snort.ps1 corregido**: tras desplegar `snort-notify.ps1`, si `Snort_Notify_Watcher` está en ejecución, lo detiene y lo vuelve a arrancar. Motivo: `MultipleInstances=IgnoreNew` impedía que un redeploy cargara el script actualizado.
 - **Tests**: dos tests nuevos en `tests/guard.test.js` (estático) verifican el bloque por SID sin `/remove:g $owner` y el reinicio de `Snort_Notify_Watcher`. La aserción obsoleta del test de Fase 4e se actualizó para reflejar el nuevo comportamiento.
+
+### Anexo Fase 4i — snort-notify sin icacls sobre state como LOCAL SERVICE
+
+- **C1 corregido**: `snort-notify.ps1` deja de aplicar `icacls` en `Initialize-NotifyQueue` sobre `C:\Snort\state` y `notify-queue.json`; LOCAL SERVICE no tiene WRITE_DAC sobre esas rutas preexistentes de SYSTEM/Administradores y el proceso salía con código 1 al arrancar. La función solo crea `notify-queue.json` vacío si falta; la ACL de `state` la mantiene `Set-FortressSnortAcl` en `setup-snort.ps1`.
+- **Arranque con log**: la primera línea de log (`Watcher snort-notify iniciado...`) se escribe antes de `Initialize-NotifyQueue`, y la llamada va en `try/catch` que registra `Write-NotifyLog 'WARN'` si falla, sin terminar el proceso.
+- **A2 intacto**: se mantiene `icacls` sobre el `.curlcfg` temporal con `*S-1-5-19:M`.
+- **Tests**: dos tests nuevos en `tests/guard.test.js` (estático) verifican que `Initialize-NotifyQueue` no aplica `icacls`, el `.curlcfg` con LOCAL SERVICE:M y el log antes de la inicialización de la cola.

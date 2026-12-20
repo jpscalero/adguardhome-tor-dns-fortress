@@ -311,3 +311,10 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **C1 مُصلح**: يستبدل `harden-env-acl.ps1` كتلة `/remove:g $owner` بفحص معرفات SID المسموحة (`S-1-5-18`، `S-1-5-32-544`) وإزالة ACE غير المميزة عبر `/remove:g` حسب SID. السبب: في shell مرفوعة يكون `$owner` هو `BUILTIN\المسؤولون` وكان `/remove:g` يحذف ACE الممنوحة حديثًا ويترك ACE الخاص بـ `jpsca` سليمًا.
 - **setup-snort.ps1 مُصلح**: بعد نشر `snort-notify.ps1`، إذا كان `Snort_Notify_Watcher` قيد التشغيل، يوقفه ثم يعيد تشغيله. السبب: `MultipleInstances=IgnoreNew` كان يمنع إعادة النشر من تحميل السكربت المحدث.
 - **الاختبارات**: اختباران ساكنان جديدان في `tests/guard.test.js` يتحققان من الكتلة القائمة على SID بدون `/remove:g $owner` ومن إعادة تشغيل `Snort_Notify_Watcher`. تم تحديث التأكيد القديم في اختبار المرحلة 4e ليعكس السلوك الجديد.
+
+### ملحق المرحلة 4i — snort-notify بدون icacls على state كـ LOCAL SERVICE
+
+- **C1 مُصلح**: يتوقف `snort-notify.ps1` عن تطبيق `icacls` في `Initialize-NotifyQueue` على `C:\Snort\state` و`notify-queue.json`؛ لا يملك LOCAL SERVICE صلاحية WRITE_DAC على تلك المسارات الموجودة لـ SYSTEM/المسؤولين وكانت العملية تنتهي بالرمز 1 عند البدء. تنشئ الدالة فقط `notify-queue.json` فارغًا إذا كان مفقودًا؛ ويحافظ `Set-FortressSnortAcl` في `setup-snort.ps1` على ACL الخاص بـ `state`.
+- **بدء مع سجل**: يُكتب أول سطر سجل (`Watcher snort-notify iniciado...`) قبل `Initialize-NotifyQueue`، والنداء داخل `try/catch` يسجل `Write-NotifyLog 'WARN'` عند الفشل دون إنهاء العملية.
+- **A2 سليم**: يبقى `icacls` على `.curlcfg` المؤقت مع `*S-1-5-19:M`.
+- **الاختبارات**: اختباران ساكنان جديدان في `tests/guard.test.js` يتحققان من أن `Initialize-NotifyQueue` لا يطبق `icacls`، و`.curlcfg` مع LOCAL SERVICE:M، والسجل قبل تهيئة الصف.

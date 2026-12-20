@@ -208,17 +208,11 @@ function Initialize-NotifyQueue {
     if (-not (Test-Path -LiteralPath $dir)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
-    & icacls $dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)F' 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw ('No se pudo aplicar la ACL restrictiva al directorio de cola {0} (icacls salio con codigo {1}).' -f $dir, $LASTEXITCODE)
-    }
+    # La ACL de C:\Snort\state y de la cola la aplica Set-FortressSnortAcl en
+    # setup-snort.ps1; LOCAL SERVICE solo necesita M (sin WRITE_DAC).
     if (-not (Test-Path -LiteralPath $Path)) {
         $utf8 = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($Path, '[]', $utf8)
-    }
-    & icacls $Path /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:F' 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw ('No se pudo aplicar la ACL restrictiva a la cola {0} (icacls salio con codigo {1}).' -f $Path, $LASTEXITCODE)
     }
 }
 
@@ -635,16 +629,20 @@ if (-not $acquired) {
     exit 0
 }
 
-Initialize-NotifyQueue -Path $QueueFile
-$queueAtStart = @(Read-NotifyQueue -Path $QueueFile).Count
-if ($queueAtStart -gt 0) {
-    Write-NotifyLog 'WARN' "Cola fail-closed con $queueAtStart evento(s) pendientes al iniciar; se drenaran en orden al recuperarse Tor."
-}
-
 $policyLabel = if ($cfg.ViaTor) {
     if ($cfg.AllowDirectFallback) { 'Tor con fallback directo autorizado (opt-in)' } else { 'fail-closed: solo Tor, sin fallback directo' }
 } else { 'autonomo: HTTPS directo' }
 Write-NotifyLog 'INFO' "Watcher snort-notify iniciado sobre $AlertFile (DefaultCooldown=${DefaultCooldownSeconds}s, DiscoveryCooldown=${DiscoveryCooldownSeconds}s, politica=$policyLabel)."
+
+try {
+    Initialize-NotifyQueue -Path $QueueFile
+} catch {
+    Write-NotifyLog 'WARN' ('Initialize-NotifyQueue fallo: ' + $_.Exception.Message)
+}
+$queueAtStart = @(Read-NotifyQueue -Path $QueueFile).Count
+if ($queueAtStart -gt 0) {
+    Write-NotifyLog 'WARN' "Cola fail-closed con $queueAtStart evento(s) pendientes al iniciar; se drenaran en orden al recuperarse Tor."
+}
 
 $offset = [long]0
 if ((Test-Path $AlertFile) -and (-not $FromStart)) {

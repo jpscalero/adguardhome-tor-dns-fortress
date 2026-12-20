@@ -441,9 +441,7 @@ test('snort-notify: cola persistente fail-closed, restauracion de contadores y t
   assert.match(notify, /function Add-NotifyQueueEvent/);
   assert.match(notify, /function Invoke-NotifyQueueDrain/);
   assert.match(notify, /Select-Object -Last \$script:QueueMaxEvents/);
-  assert.match(notify, /icacls \$dir \/inheritance:r \/grant:r '\*S-1-5-18:\(OI\)\(CI\)F' '\*S-1-5-32-544:\(OI\)\(CI\)F' '\*S-1-5-19:\(OI\)\(CI\)F'/);
   assert.match(notify, /icacls \$tmp \/inheritance:r \/grant:r '\*S-1-5-18:F' '\*S-1-5-32-544:F' '\*S-1-5-19:F'/);
-  assert.match(notify, /icacls \$Path \/inheritance:r \/grant:r '\*S-1-5-18:F' '\*S-1-5-32-544:F' '\*S-1-5-19:F'/);
   assert.match(notify, /\$LASTEXITCODE -ne 0/);
   assert.ok(!notify.includes('S-1-5-32-519'));
   assert.match(notify, /\$suppressedBySid\[\$sid\] = \[Math\]::Min\(\$script:SuppressedCap, \(\[int\]\$suppressedBySid\[\$sid\]\) \+ 1 \+ \$supCount\)/);
@@ -1422,4 +1420,37 @@ test('regresion fase 4h (setup-snort): reinicia Snort_Notify_Watcher tras desple
   const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
   assert.ok(setup.includes("Stop-ScheduledTask -TaskName 'Snort_Notify_Watcher'"), 'debe detener Snort_Notify_Watcher si esta Running');
   assert.ok(setup.includes("Start-ScheduledTask -TaskName 'Snort_Notify_Watcher'"), 'debe arrancar Snort_Notify_Watcher tras el reinicio');
+});
+
+// ---------------------------------------------------------------------------
+// Fase 4i: snort-notify sin icacls sobre state/cola como LOCAL SERVICE
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4i (snort-notify): sin icacls sobre state/cola y mantiene .curlcfg con LOCAL SERVICE M', () => {
+  const root = path.resolve(__dirname, '..');
+  const snort = fs.readFileSync(path.join(root, 'scripts', 'snort-notify.ps1'), 'utf8');
+  assert.ok(/icacls\s+\$cfgFile[^\r\n]*S-1-5-19:M/.test(snort), 'debe mantener icacls .curlcfg con LOCAL SERVICE:M (A2)');
+  assert.ok(!/icacls[^\r\n]*\bstate\b/i.test(snort), 'sin icacls sobre state');
+  assert.ok(!/icacls[^\r\n]*notify-queue/i.test(snort), 'sin icacls sobre notify-queue');
+  const start = snort.indexOf('function Initialize-NotifyQueue');
+  assert.ok(start > 0, 'debe existir Initialize-NotifyQueue');
+  const end = snort.indexOf('\nfunction Read-NotifyQueue', start);
+  assert.ok(end > start, 'debe delimitarse Initialize-NotifyQueue');
+  assert.ok(!/icacls/i.test(snort.slice(start, end)), 'Initialize-NotifyQueue no debe aplicar icacls');
+});
+
+test('regresion fase 4i (snort-notify): Initialize-NotifyQueue sin throw y log antes de la cola', () => {
+  const root = path.resolve(__dirname, '..');
+  const snort = fs.readFileSync(path.join(root, 'scripts', 'snort-notify.ps1'), 'utf8');
+  const start = snort.indexOf('function Initialize-NotifyQueue');
+  assert.ok(start > 0, 'debe existir Initialize-NotifyQueue');
+  const end = snort.indexOf('\nfunction Read-NotifyQueue', start);
+  assert.ok(end > start, 'debe delimitarse Initialize-NotifyQueue');
+  assert.ok(!/\bthrow\b/.test(snort.slice(start, end)), 'Initialize-NotifyQueue no debe lanzar throw');
+  const callMatch = snort.match(/try\s*\{\s*Initialize-NotifyQueue\s+-Path\s+\$QueueFile\s*\}\s*catch\s*\{([\s\S]*?)\n\}/);
+  assert.ok(callMatch, 'la llamada a Initialize-NotifyQueue debe estar en try/catch');
+  assert.ok(/Write-NotifyLog\s+'WARN'/.test(callMatch[1]) && callMatch[1].includes('Initialize-NotifyQueue fallo'), 'el catch debe registrar el fallo con Write-NotifyLog');
+  const logIdx = snort.indexOf('Watcher snort-notify iniciado sobre $AlertFile');
+  const initIdx = snort.indexOf('Initialize-NotifyQueue -Path $QueueFile');
+  assert.ok(logIdx > 0 && initIdx > logIdx, 'la primera linea de log debe escribirse antes de Initialize-NotifyQueue');
 });

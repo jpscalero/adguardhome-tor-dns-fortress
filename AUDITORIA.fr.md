@@ -311,3 +311,10 @@ Corrections du deuxième audit sur la branche `auditoria/integral-20261219` (bas
 - **C1 corrigé** : `harden-env-acl.ps1` remplace le bloc `/remove:g $owner` par une vérification des SID autorisés (`S-1-5-18`, `S-1-5-32-544`) et le retrait des ACE non privilégiés avec `/remove:g` par SID. Motif : dans un shell élevé, `$owner` est `BUILTIN\Administrateurs` et `/remove:g` supprimait l'ACE nouvellement accordé et laissait l'ACE de `jpsca` intact.
 - **setup-snort.ps1 corrigé** : après avoir déployé `snort-notify.ps1`, si `Snort_Notify_Watcher` est en cours d'exécution, il l'arrête puis le redémarre. Motif : `MultipleInstances=IgnoreNew` empêchait un redeploy de charger le script mis à jour.
 - **Tests** : deux nouveaux tests statiques dans `tests/guard.test.js` vérifient le bloc par SID sans `/remove:g $owner` et le redémarrage de `Snort_Notify_Watcher`. L'assertion obsolète du test de la Phase 4e a été mise à jour pour refléter le nouveau comportement.
+
+### Annexe Phase 4i — snort-notify sans icacls sur state en tant que LOCAL SERVICE
+
+- **C1 corrigé** : `snort-notify.ps1` n'applique plus `icacls` dans `Initialize-NotifyQueue` sur `C:\Snort\state` et `notify-queue.json` ; LOCAL SERVICE n'a pas WRITE_DAC sur ces chemins préexistants de SYSTEM/Administrateurs et le processus sortait avec le code 1 au démarrage. La fonction crée seulement un `notify-queue.json` vide s'il manque ; l'ACL de `state` est maintenue par `Set-FortressSnortAcl` dans `setup-snort.ps1`.
+- **Démarrage avec journal** : la première ligne de journal (`Watcher snort-notify iniciado...`) est écrite avant `Initialize-NotifyQueue`, et l'appel est dans `try/catch` qui journalise `Write-NotifyLog 'WARN'` en cas d'échec, sans terminer le processus.
+- **A2 intact** : `icacls` sur le `.curlcfg` temporaire est conservé avec `*S-1-5-19:M`.
+- **Tests** : deux nouveaux tests statiques dans `tests/guard.test.js` vérifient que `Initialize-NotifyQueue` n'applique pas `icacls`, le `.curlcfg` avec LOCAL SERVICE:M et le journal avant l'initialisation de la file.

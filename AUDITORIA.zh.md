@@ -313,3 +313,10 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **C1 已修复**：`harden-env-acl.ps1` 将 `/remove:g $owner` 块替换为对允许的 SID（`S-1-5-18`、`S-1-5-32-544`）的检查，并按 SID 使用 `/remove:g` 移除非特权 ACE。原因：在提升的 shell 中 `$owner` 是 `BUILTIN\Administrators`，`/remove:g` 会删除刚授予的 ACE，而使 `jpsca` 的 ACE 保持原样。
 - **setup-snort.ps1 已修复**：部署 `snort-notify.ps1` 后，如果 `Snort_Notify_Watcher` 正在运行，则停止并重新启动它。原因：`MultipleInstances=IgnoreNew` 使重新部署无法加载更新后的脚本。
 - **测试**：`tests/guard.test.js` 中新增两个静态测试，验证不含 `/remove:g $owner` 的按 SID 块以及 `Snort_Notify_Watcher` 的重启。阶段 4e 测试中的过时断言已更新以反映新行为。
+
+### 附录 阶段 4i — snort-notify 不再以 LOCAL SERVICE 对 state 执行 icacls
+
+- **C1 已修复**：`snort-notify.ps1` 在 `Initialize-NotifyQueue` 中不再对 `C:\Snort\state` 和 `notify-queue.json` 执行 `icacls`；LOCAL SERVICE 对这些由 SYSTEM/Administrators 拥有的既有路径没有 WRITE_DAC，进程启动时会以代码 1 退出。该函数仅在缺失时创建空的 `notify-queue.json`；`state` 的 ACL 由 `setup-snort.ps1` 中的 `Set-FortressSnortAcl` 维护。
+- **启动即写日志**：第一条日志行（`Watcher snort-notify iniciado...`）在 `Initialize-NotifyQueue` 之前写入，且调用位于 `try/catch` 中，失败时记录 `Write-NotifyLog 'WARN'` 而不终止进程。
+- **A2 保持不变**：保留对临时 `.curlcfg` 的 `icacls`，使用 `*S-1-5-19:M`。
+- **测试**：`tests/guard.test.js` 新增两个静态测试，验证 `Initialize-NotifyQueue` 不执行 `icacls`、`.curlcfg` 使用 LOCAL SERVICE:M，以及日志在队列初始化之前写入。
