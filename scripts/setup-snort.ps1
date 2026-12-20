@@ -121,13 +121,14 @@ function Get-SnortThresholdSourcePath {
     ))
 }
 function Get-SnortRevertPath {
+    param([string]$FileName = 'revert_snort.ps1')
     if ($TargetDir) {
-        $tp = Resolve-SnortResource -Candidates @((Join-Path $TargetDir 'revert_snort.ps1'))
+        $tp = Resolve-SnortResource -Candidates @((Join-Path $TargetDir $FileName))
         if ($tp) { return $tp }
     }
     return (Resolve-SnortResource -Candidates @(
-        (Join-Path $repoRoot 'revert_snort.ps1'),
-        (Join-Path $PSScriptRoot 'revert_snort.ps1')
+        (Join-Path $repoRoot $FileName),
+        (Join-Path $PSScriptRoot $FileName)
     ))
 }
 function Copy-SnortRevertIfNeeded {
@@ -148,7 +149,7 @@ function Copy-SnortRevertIfNeeded {
         $samePath = $false
     }
     if ($samePath) {
-        Write-Verbose ('Origen y destino de revert_snort.ps1 coinciden; se omite la copia: ' + $destPath)
+        Write-Verbose ('Origen y destino de {0} coinciden; se omite la copia: {1}' -f $FileName, $destPath)
         return
     }
     Copy-Item -Path $SourcePath -Destination $destPath -Force
@@ -615,6 +616,14 @@ if (Test-Path $TargetDir) {
 
     $revSrc = Get-SnortRevertPath
     if ($revSrc) { Copy-SnortRevertIfNeeded -SourcePath $revSrc -TargetDir $TargetDir }
+
+    $verifySrc = Get-SnortRevertPath -FileName 'verify_snort.ps1'
+    if ($verifySrc) {
+        Copy-SnortRevertIfNeeded -SourcePath $verifySrc -TargetDir $TargetDir -FileName 'verify_snort.ps1'
+        if ((Test-Path -LiteralPath $SnortDir) -and ([System.IO.Path]::GetFullPath($SnortDir) -ne [System.IO.Path]::GetFullPath($TargetDir))) {
+            Copy-SnortRevertIfNeeded -SourcePath $verifySrc -TargetDir $SnortDir -FileName 'verify_snort.ps1'
+        }
+    }
 
     $intScript = Join-Path $TargetDir 'integrity-check.ps1'
     if (Test-Path $intScript) {

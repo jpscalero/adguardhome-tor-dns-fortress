@@ -327,4 +327,11 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **已修复 P1（F-05、F-06、F-07、F-08、F-10、F-11）**：CI 执行 `npm test` 并移除过时的 Snort 排除项；PSScriptAnalyzer 为 0 条阻塞规则（在 `failsafe_simulation.ps1` 中重命名 `$Profile`，并对函数和 mock 中使用的参数合理抑制 `PSReviewUnusedParameter`）；`rotate-upstream.ps1` 使用 `Global\FortressStateLock` 串行化，锁失败时以代码 2 退出；`setup-snort.ps1` 在启动 `Snort_Notify_Watcher` 前应用 ACL，覆盖 Ready 和 Running 状态并在 5 秒和 30 秒后验证，添加 5 分钟周期触发器，原子写入 `snort.conf`、`local.rules` 和 `threshold.conf`，并在 `-RotateTopic` 和 `integrity-check -Create` 后检查 `$LASTEXITCODE`；`snort-health.ps1` 监控状态、`LastTaskResult` 和 `Snort_NetRefresh`；`watchdog.ps1` 按进程名过滤，限制重试次数并在达到上限后告警，从配置推导 Snort 路径；`test_fortress.ps1` 添加第 29 项 Snort 检查作为可选警告；`setup-unbound.ps1`、`protect-fortress.ps1`、`protect-env-secrets.ps1` 和 `install_fortress.ps1` 检查 `$LASTEXITCODE`。
 - **已修复 P2（F-12、F-13、F-14、F-15、F-17、F-18）**：12 个 `AUDITORIA` 文件记录 `-SkipEnvAcl` 仍然存在；`snort-notify.ps1` 在不泄露秘密的情况下添加 `InnerException` 类型，入队时平衡 `suppressedBySid`，并记录 `SNORT_NTFY_STRICT_TOR`；`decoy_dns.js` 不将 `ENOTFOUND`/`ENODATA` 计为连续失败；`uninstall_fortress.ps1` 移除四个 Snort 任务；`dns-probe.js` 和 `ai_dns_guard.js` 使用密码学 RNG。
 - **推迟到 4k**：F-10（watcher 重启的完整指数退避，保留 180 秒基线和 3 次尝试上限）、F-16（nftables 中的 IPv6 DoH）、F-19、F-20、F-23、F-24、F-25、F-26、F-27 和 F-28（merge、版本、push 和 release）。
-- **测试**：`tests/guard.test.js` 为 F-02..F-18 增加静态和行为测试；`npm test`（102 项测试）、`lint:ps`、无阻塞规则的 `PSScriptAnalyzer` 以及配置、链接、版本、i18n 和 Markdown 验证器均通过。
+- **测试**：`tests/guard.test.js` 为 F-02..F-18 增加静态和行为测试；`npm test`（109 项测试）、`lint:ps`、无阻塞规则的 `PSScriptAnalyzer` 以及配置、链接、版本、i18n 和 Markdown 验证器均通过。
+
+### 附录 阶段 4k — 发布前全面修正
+
+- **阻断项（F-29、F-30、F-31）**：`snort-health.ps1` 仅在 `Snort_Notify_Watcher` 为 `Running` 时忽略 `2147946720`（`0x800710E0`）；`verify_snort.ps1` 由 `install_fortress.ps1` 和 `setup-snort.ps1` 部署；`uninstall_fortress.ps1` 加入 `$scriptsToCopy` 并移出 CI 排除列表，`install_fortress.ps1` 仍保留并说明原因。
+- **重要项（F-16、F-32、F-34、F-10、F-19）**：nftables 在 443/TCP 和 UDP 上阻断 IPv6 DoH；PSSA 移除 `PSAvoidUsingInvokeExpression` 排除；`rotate-upstream.ps1` 写状态失败时发出警告；`watchdog.ps1` 应用 180/360/720 秒指数退避，最多 3 次重试；行为测试位于 `tests/fixtures/fase4k_behavior.ps1`。
+- **文档（F-35、F-33、F-20）**：109 项实际测试，README 改为 56 条规则与 29/29，并修正版本说明翻译。
+- **延期**：F-25、F-26、F-28 与残留 F-36（动态验证未执行）。

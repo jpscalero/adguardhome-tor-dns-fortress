@@ -21,7 +21,8 @@
 - **阶段 4g (`81e22e5`)**：`Assert-SnortScriptNotUserWritable` 允许 RX，仅拒绝非特权 SID 的写权限。
 - **阶段 4h (`73c30ac`)**：`harden-env-acl.ps1` 按特权 SID 移除 ACE，且与提权无关；`setup-snort.ps1` 在部署更新脚本后重启 `Snort_Notify_Watcher`。
 - **阶段 4i (`7a3744f`)**：`snort-notify.ps1` 不以 LOCAL SERVICE 对 `state` 或队列执行 `icacls`；在初始化队列前写入启动日志，并以 `WARN` 捕获失败。
-- **阶段 4j（本分支）**：P0/P1/P2 修复（F-02..F-15、F-17、F-18）：轮换后的 `alert.ids` ACL、`fortress-health.ps1` 以 RX 纳入 ACL、带 Modify 的原子队列、CI 使用 `npm test`、PSSA 无阻塞规则、`rotate-upstream.ps1` 加锁、ACL 后启动 watcher（Ready/Running 与 5 分钟触发器）、Snort 任务监控、ACL 与完整性中的 `$LASTEXITCODE`、不含秘密的 `InnerException`、平衡的 `suppressedBySid`、`decoy_dns.js` 不计 `ENOTFOUND`/`ENODATA`、卸载 Snort 任务和密码学 RNG；12 种语言文档与 102 项测试。推迟到 4k：F-16、F-19、F-20、F-23..F-28 以及完整指数退避。
+- **阶段 4j（本分支）**：P0/P1/P2 修复（F-02..F-15、F-17、F-18）：轮换后的 `alert.ids` ACL、`fortress-health.ps1` 以 RX 纳入 ACL、带 Modify 的原子队列、CI 使用 `npm test`、PSSA 无阻塞规则、`rotate-upstream.ps1` 加锁、ACL 后启动 watcher（Ready/Running 与 5 分钟触发器）、Snort 任务监控、ACL 与完整性中的 `$LASTEXITCODE`、不含秘密的 `InnerException`、平衡的 `suppressedBySid`、`decoy_dns.js` 不计 `ENOTFOUND`/`ENODATA`、卸载 Snort 任务和密码学 RNG；12 种语言文档与 109 项测试。推迟到 4k：F-16、F-19、F-20、F-23..F-28 以及完整指数退避。
+- **阶段 4k（本分支）**：F-29/F-30/F-31（部署 `verify_snort.ps1` 与 `uninstall_fortress.ps1`，仅在 watcher Running 时忽略 `2147946720`），F-16（nftables 中的 IPv6 DoH），F-32（PSSA 移除 `Invoke-Expression` 排除），F-34（写状态失败时警告），F-10（180/360/720 秒指数退避），F-19（行为测试），F-33/F-35/F-20（12 种语言文档、56 条规则、29/29、109 项测试）。延期：F-25、F-26、F-28 与 F-36。
 
 
 ### 第三阶段 — 取证修复与验证（2026-12-19）

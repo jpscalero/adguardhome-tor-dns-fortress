@@ -152,7 +152,8 @@ $extraDeployFiles = @(
     @{ Src = 'config\snort.conf.template'; Dst = 'config\snort.conf.template' },
     @{ Src = 'config\local.rules'; Dst = 'config\local.rules' },
     @{ Src = 'extras\snort\threshold.append'; Dst = 'extras\snort\threshold.append' },
-    @{ Src = 'revert_snort.ps1'; Dst = 'revert_snort.ps1' }
+    @{ Src = 'revert_snort.ps1'; Dst = 'revert_snort.ps1' },
+    @{ Src = 'verify_snort.ps1'; Dst = 'verify_snort.ps1' }
 )
 foreach ($extra in $extraDeployFiles) {
     $extraSrc = Join-Path $repoRoot $extra.Src
@@ -219,7 +220,8 @@ $scriptsToCopy = @(
     "setup-snort.ps1",
     "snort-notify.ps1",
     "snort-logrotate.ps1",
-    "snort-health.ps1"
+    "snort-health.ps1",
+    "uninstall_fortress.ps1"
 )
 foreach ($s in $scriptsToCopy) {
     $src = Join-Path $repoRoot "scripts\$s"

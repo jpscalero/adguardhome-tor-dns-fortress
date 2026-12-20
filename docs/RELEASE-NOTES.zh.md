@@ -13,16 +13,16 @@
 
 ## 2.2.10 - 结束审计: 面板密码、临时ACL和完整的翻译
 
-- **`asistente-adguard.ps1`**: Q: `PANEL-CREDENCIALES.txt`已经写出了实际的密码(`$panelSecret`),清除内存,只有在经过核实的`icacls`发生ACL故障后才能写出,清除文件并中止.
-- **`snort-notify.ps1`**: Q: `.curlcfg` ACL 具有实际的ASI(`S-1-5-32-544` 而不是不存在的`S-1-5-32-519`),在写出证书前创建了空的,装甲的,并与`$LASTEXITCODE`进行核查的`notify.env` 也.
-- **`lint:ps`**: Q: 不包括 `.git`, `node_modules` 和 `dist` CI 将 parseus, BOM 和 PSSA 与相同的过滤器对齐.
-- **`test_fortress.ps1`**: Q: 使用交互式处决和`-Pause`参数进行最后暂停。
+- **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt`已经写出了实际的密码(`$panelSecret`),清除内存,只有在经过核实的`icacls`发生ACL故障后才能写出,清除文件并中止.
+- **`snort-notify.ps1`**: `.curlcfg` ACL 具有实际的SID(`S-1-5-32-544` 而不是不存在的`S-1-5-32-519`),在写出凭据前创建了空的,装甲的,并与`$LASTEXITCODE`进行核查的`notify.env` 也.
+- **`lint:ps`**: 不包括 `.git`, `node_modules` 和 `dist` CI 将 parseus, BOM 和 PSSA 与相同的过滤器对齐.
+- **`test_fortress.ps1`**: 使用交互式处决和`-Pause`参数进行最后暂停。
 - **i18N 真实**: `check-i18n.py` 块式摘要,要求各节、长度和版本对等。 12户全译为12种语言,维基语全译为12种语言.
 - **行动**: Hashes SHA-256 与 `C:\Snort`(`.gitattributes`-set EOL CRLF)100%相同 拒绝并记录了 `C:\Snort` `VER_SNORT.exe` `AdGuardHome.exe` v1.0.2 与 pin v1.0.0 重生宣言的签名.
 
 ## 2.2.10 - 全面审计: 未关闭的隐私、 已核实的安装器和12种语言
 
-- **Snort 通知失败 - 关闭**数字: Tor 活动时没有静默的退缩到 `https-direct` 刚刚 `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`。 。 。 。 重试中 `--max-time 8`旋转袜子证书,60's冷却和 `[WARN]` 总是画画。
+- **Snort 通知失败 - 关闭**数字: Tor 活动时没有静默的退缩到 `https-direct` 刚刚 `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`。 。 。 。 重试中 `--max-time 8`轮换 SOCKS 凭据,60's冷却和 `[WARN]` 总是画画。
 - **控制**安装器: SHA-256设定为AdGuard Home v1.0.0,Tor 16.0.4和GoodbyeDPI 0.2.2 强制Authenticode 从`AdGuardHome.exe`的签字人Fatal失效,编码为1.
 - **外边的秘密** CLI: 高尔夫球员: 带有独家文件密码的电子文件密码, 已销毁 ACL `finally` 立即限制ACL `PANEL-CREDENCIALES.txt` 和 `.env`.
 - **不安全 宽容**: 实际的UDP DNS探测器,在打开反逃逸规则之前,有6.5s的超时,重试和服务检查 / SOCKS.
@@ -44,7 +44,7 @@
 
 ## 2.2.7 - 采用第3修订版规则进行鼻涕监测
 
-- **`verify_snort.ps1`**: Q: 在Loopback(`SID 1000040`)对`$LOCAL_IP:3389`进行RDP测试,将`Host: wpad`发送到`SID 1000071`,并检查`SID 1000072`(`/wpad.dat` at `http_uri`).
+- **`verify_snort.ps1`**: 在Loopback(`SID 1000040`)对`$LOCAL_IP:3389`进行RDP测试,将`Host: wpad`发送到`SID 1000071`,并检查`SID 1000072`(`/wpad.dat` at `http_uri`).
 - **统一规则(`config/local.rules`,`extras/snort/local.rules`)**: 32 Rev 3规则在ASCII与`$GATEWAY_IP`,而不是固定路由器IP.
 
 ## 2.2.6 - Tor故障时不削减DNS

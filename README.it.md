@@ -4,7 +4,7 @@
 
 > **inizia con:** se la prima volta, utilizzare [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd): scaricare AdGuard Home, Tor e GoodbyeDPI con controllo SHA-256, creare l'utente Panel senza visualizzare le password nella riga di comando e applicare la fortezza in un unico passaggio. Guida: [docs/INSTALACION-FACIL.md](docs/INSTALACION-FACIL.it.md).
 
-> **Versione attuale: 2.2.10**- chiusura di audit: Correzione `asistente-adguard.ps1` (La password del pannello è stata scritta vuota `PANEL-CREDENCIALES.txt` e ora è chiaro dalla memoria dopo un `icacls` verificato), valido l'ACL del file di tempo `.curlcfg` di `snort-notify.ps1` con ASI reali (`S-1-5-32-544` e `S-1-5-18` / `S-1-5-19`) ed esclude `node_modules` / `dist` in `lint:ps` e PSSA, aggiunge pausa interattiva a `test_fortress.ps1` Harden. `check-i18n.py` e tradurre completamente la documentazione e il Wiki a**12 lingue**. Mantiene 2.2.9 (Notifica fallita, installatore SHA-256 / Authenticode, tolleranza, 55 regole e mutex Snort).
+> **Versione attuale: 2.2.10**- chiusura di audit: Correzione `asistente-adguard.ps1` (La password del pannello è stata scritta vuota `PANEL-CREDENCIALES.txt` e ora è chiaro dalla memoria dopo un `icacls` verificato), valido l'ACL del file di tempo `.curlcfg` di `snort-notify.ps1` con ASI reali (`S-1-5-32-544` e `S-1-5-18` / `S-1-5-19`) ed esclude `node_modules` / `dist` in `lint:ps` e PSSA, aggiunge pausa interattiva a `test_fortress.ps1` Harden. `check-i18n.py` e tradurre completamente la documentazione e il Wiki a**12 lingue**. Mantiene 2.2.9 (Notifica fallita, installatore SHA-256 / Authenticode, tolleranza, 56 regole e mutex Snort).
 
 > [!IMPORTANT]
 > **Due versioni indipendenti.**Il DNS (AdGuard Home + Tor + Unbound + GoodbyeDPI) è pubblicato in questo repository.**Snort ids**ha un proprio repository e rilascio: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress). Snort gestisce**solo**(autonomo, senza AdGuard / Tor / GoodbyeDPI) o**con la fortezza** (congiunto con ntfy via Tor). La modalità viene rilevata automaticamente. Qui Snort rimane integrato con `INSTALAR-TODO.cmd` e con il rilascio di Fortaleza DNS.
@@ -103,7 +103,7 @@ flowchart TD
 | **🕵️ privacy del browser** | Firefox con un'impronta digitale uniforme (UTC fuso orario, en-US lingua) e cookie isolati Chrome / Edge senza cookie di terze parti o WebRTC diretto. |
 | protocolli **🔗 locali** | Disattiva LLMNR, NetBIOS su TCP / IP, WPAD e SMBv1 (server e client), l'avvelenamento dei nomi di chiusura e il relè NTLM alla LAN. Reversibile con `-Undo`. |
 | **🪟 Windows** Modifica dei profili | Rileva Home, Pro, Education o Enterprise e applica solo l'indurimento che questa edizione supporta senza rompere il nucleo DNS / Tor. |
-| **🔎 Snort 2.9.x Win64 IDS (opzionale)**| monitoraggio della rete passiva `C:\Snort` traccia Npcap coesistere con WinDivert (`scripts/setup-snort.ps1`),**55 regole locali** (`config/local.rules`), spinta `ntfy` tipped utilizzando Tor (`scripts/snort-notify.ps1`), console manager (`GESTOR_SNORT.cmd`), 1 clic (`COMPROBAR_SNORT.cmd`) e Reversione (`revert_snort.ps1`). Anche come progetto indipendente e rilascio: [Fortezza Snort](https://github.com/jpscalero/snort-fortress) (autonoma e articolazione). |
+| **🔎 Snort 2.9.x Win64 IDS (opzionale)**| monitoraggio della rete passiva `C:\Snort` traccia Npcap coesistere con WinDivert (`scripts/setup-snort.ps1`),**56 regole locali** (`config/local.rules`), spinta `ntfy` tipped utilizzando Tor (`scripts/snort-notify.ps1`), console manager (`GESTOR_SNORT.cmd`), 1 clic (`COMPROBAR_SNORT.cmd`) e Reversione (`revert_snort.ps1`). Anche come progetto indipendente e rilascio: [Fortezza Snort](https://github.com/jpscalero/snort-fortress) (autonoma e articolazione). |
 
 ---
 
@@ -263,7 +263,7 @@ Uscita prevista:
 [28] Endurecimiento v2.2 (ControlPort con auth, DoQ 853/UDP, IPs DoH)... OK
 
 ==========================================================
-   ✅ TODAS LAS PRUEBAS SUPERADAS (28/28): FORTALEZA 100% ACTIVA
+   ✅ TODAS LAS PRUEBAS SUPERADAS (29/29): FORTALEZA 100% ACTIVA
 ==========================================================
 ```
 
@@ -315,10 +315,10 @@ Dettagli e confini a [docs/ANALYZER.md](docs/ANALYZER.it.md).
 
 ## 🔎 Notizie da 2.2.7 - Stronger Snort e direttore completo
 
--  **55 regole locali (`config/local.rules`, `extras/snort/local.rules`)**: 23 nuove regole (`SID 1000090` – `1000112`) contro la forza lorda SSH / RDP, gli scanner ICMP e l'alluvione, a distanza dall'esterno della LAN, Telnet / FTP / SMB / RDP / VNC / SSDP a Internet, backdoor / porte C2 (`1337, 4444, 4445, 6667, 31337`), alta esfiltrazione ICMP, user-agents (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) e download `.exe` / `.ps1` / `.bat` da HTTP.
+-  **56 regole locali (`config/local.rules`, `extras/snort/local.rules`)**: 23 nuove regole (`SID 1000090` – `1000112`) contro la forza lorda SSH / RDP, gli scanner ICMP e l'alluvione, a distanza dall'esterno della LAN, Telnet / FTP / SMB / RDP / VNC / SSDP a Internet, backdoor / porte C2 (`1337, 4444, 4445, 6667, 31337`), alta esfiltrazione ICMP, user-agents (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) e download `.exe` / `.ps1` / `.bat` da HTTP.
 - **meno popolare**: `HOME_NET` include il multicast `224.0.0.0/4` locale Le fermate LAN SSDP / UPnP (`239.255.255.250:1900`) che marcano `1000100`. Tutti i nuovi DII hanno `event_filter` per origine (60 o 120 s).
 - **Snort Manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: consolle con 12 opzioni (status, avvisi, regole e ricerca da SID, configurazione, verifica, servizio, rotazione, notifiche ntfy, integrità, report completo, compiti e assistenza dettagliata) e modalità diretta `-Opcion N` per l'automazione.
-- **controllato a caldo**: `snort -T` con 55 regole, tiro effettivo di `1000090`, `1000101`, `1000105` e `1000110`, responsabile testato e `verify_snort.ps1` 28 / 28.
+- **controllato a caldo**: `snort -T` con 56 regole, tiro effettivo di `1000090`, `1000101`, `1000105` e `1000110`, responsabile testato e `verify_snort.ps1` 28 / 28.
 
 ## 🔎 Notizie da 2.2.3 - Snort 2.9.x Win64 IDS nativi
 
@@ -415,7 +415,7 @@ adguardhome-tor-dns-fortress/
 │   ├── torrc.template                # Configuración endurecida del servicio Tor
 │   ├── unbound.conf.template         # Resolutor recursivo: solo loopback + DNSSEC
 │   ├── snort.conf.template           # Plantilla pasiva Snort 2.9.x Win64 (checksum_mode: none)
-│   ├── local.rules                   # 55 reglas locales IDS (fuerza bruta, escaneos, fugas DNS, WPAD, descargas)
+│   ├── local.rules                   # 56 reglas locales IDS (fuerza bruta, escaneos, fugas DNS, WPAD, descargas)
 │   └── .env.example                 # Variables de entorno y credenciales de ejemplo
 ├── scripts/
 │   ├── install_fortress.ps1         # Instalador automatizado para Windows 11/10
@@ -482,7 +482,7 @@ Tutta la documentazione tecnica completa è disponibile presso **[Wiki GitHub](h
 * 🤖 **[Sentinel AI e Seat Traffic](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Centinela-AI-y-Trafico-Senuelo)**: algoritmo Entropy di Shannon per DGA, C2 beacon e jitter casuale (20-55s).
 * 🎯 **[Elenchi di realtà e Feds](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Listas-Negras-y-Feeds-de-Ciberinteligencia)**: Elenco delle liste attive, sintassi avanzata e feed dinamici (URLhaus / ThreatFox).
 * 🌐 **[Navigazione e](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Hardening-Navegadores-y-Sistemas)**: Encrypled Customer Hello (ECH), disattivazione di LLMNR, NetBIOS e WPAD su Windows.
-* 🔎 **[Snort 2.9.x IDS Nativo di Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: Integrazione passiva con Npcap e WinDivert, 55 regole locali, console manager, avvisi `ntfy` utilizzando Tor e reversion.
+* 🔎 **[Snort 2.9.x IDS Nativo di Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: Integrazione passiva con Npcap e WinDivert, 56 regole locali, console manager, avvisi `ntfy` utilizzando Tor e reversion.
 * 📡 **[Integrazione in Router e dispositivi mobili](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Integracion-en-Router-y-Dispositivos-Moviles)**: Protezione per l'intera LAN (TV intelligenti, mobile, console) e VPN mobile (WireGuard / Tailscale).
 * ⚡ **[Benchmarks e Performance Test](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: Affidati a 0 ms con cache ottimistica, impatto della memoria (± 180 MB) e script di test.
 * 🚨 **[Operativo e Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: Procedure di manutenzione, rotazione di Tor e playbook con incidente.

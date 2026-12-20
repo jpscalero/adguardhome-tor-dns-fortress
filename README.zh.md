@@ -4,7 +4,7 @@
 
 > **以:** 如果你的第一次,请使用 [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd)数字: 下载 AdGuard Home、 托尔和 GoodbyeDPI 使用 SHA-256 检查,创建您的面板用户而不在命令行中显示密码,并在单步中应用要塞. 指南: [docs/INSTALACION-FACIL.md](docs/INSTALACION-FACIL.zh.md).
 
-> **目前版本:2.2.10**- 审计终结:纠正 `asistente-adguard.ps1` (小组密码在 `PANEL-CREDENCIALES.txt` 现在从记忆中可以清楚看到 `icacls`),验证时间文件的ACL `.curlcfg` 与 `snort-notify.ps1` 实际特别服务指数 `S-1-5-32-544` 和 `S-1-5-18` / `S-1-5-19`)并排除 `node_modules` / `dist` 输入 `lint:ps` 和 SSA 中,添加交互式暂停 `test_fortress.ps1` 哈顿 `check-i18n.py` 并充分翻译文档和维基文库**12种语言** 维护 2.2.9(通知失败,安装器SHA-256 / Authenticode 容忍,55条规则 和哑巴Snort。
+> **目前版本:2.2.10**- 审计终结:纠正 `asistente-adguard.ps1` (小组密码在 `PANEL-CREDENCIALES.txt` 现在从记忆中可以清楚看到 `icacls`),验证时间文件的ACL `.curlcfg` 与 `snort-notify.ps1` 实际特别服务指数 `S-1-5-32-544` 和 `S-1-5-18` / `S-1-5-19`)并排除 `node_modules` / `dist` 输入 `lint:ps` 和 SSA 中,添加交互式暂停 `test_fortress.ps1` 哈顿 `check-i18n.py` 并充分翻译文档和维基文库**12种语言** 维护 2.2.9(通知失败,安装器SHA-256 / Authenticode 容忍,56条规则 和哑巴Snort。
 
 > [!IMPORTANT]
 > **二独立释.**DNS(AdGuard Home +托尔+ Unbound + GoodbyeDPI)在本寄存器中发表。**鼻音标识**拥有自己的存储和发布库: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)。 。 。 。 Snort 操作**仅限**(自主,无AdGuard / Tor). GoodbyeDPI)或(或)**与堡垒** (与 ntfy (通过Tor)。 模式被自动检测. 在这里,Snort仍然与 `INSTALAR-TODO.cmd` 并发行了Fortaleza DNS.
@@ -103,7 +103,7 @@ flowchart TD
 | **🕵️ 浏览器隐私** | Firefox带有统一的指纹(UTC时区,en-US语言)和隔热饼干Chrome / Edge没有第三方饼干或直接WebRTC. |
 | **🔗 本地**协议 | 解除LLMNR,NetBIOS关于TCP / IP,WPAD和SMBv1(服务器和客户端),关闭名称中毒和NTLM在局域网的中继. 与`-Undo`可逆转. |
 | **🪟 窗口** 编辑配置文件 | 它检测Home, Pro, Education 或 Entertainment, 并且只应用本版支持的硬化,而不突破DNS / Tor核心. |
-| **🔎 2.9.x 鼻涕虫 Win64 IDS(可选的)**| 被动网络监控 `C:\Snort` 轨迹 Npcap 与 WinDivert (`scripts/setup-snort.ps1`),**55 本地规则** (`config/local.rules`)并存, 利用 Tor (`scripts/snort-notify.ps1`), 控制台管理器 (`GESTOR_SNORT.cmd`), 1 点击 (`COMPROBAR_SNORT.cmd`) 和 reversion (`revert_snort.ps1`) 推进 `ntfy`的微博. 作为一个独立的项目和发布: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (自治和联合). |
+| **🔎 2.9.x 鼻涕虫 Win64 IDS(可选的)**| 被动网络监控 `C:\Snort` 轨迹 Npcap 与 WinDivert (`scripts/setup-snort.ps1`),**56 本地规则** (`config/local.rules`)并存, 利用 Tor (`scripts/snort-notify.ps1`), 控制台管理器 (`GESTOR_SNORT.cmd`), 1 点击 (`COMPROBAR_SNORT.cmd`) 和 reversion (`revert_snort.ps1`) 推进 `ntfy`的微博. 作为一个独立的项目和发布: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (自治和联合). |
 
 ---
 
@@ -263,7 +263,7 @@ powershell.exe -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 [28] Endurecimiento v2.2 (ControlPort con auth, DoQ 853/UDP, IPs DoH)... OK
 
 ==========================================================
-   ✅ TODAS LAS PRUEBAS SUPERADAS (28/28): FORTALEZA 100% ACTIVA
+   ✅ TODAS LAS PRUEBAS SUPERADAS (29/29): FORTALEZA 100% ACTIVA
 ==========================================================
 ```
 
@@ -315,10 +315,10 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 
 ## 🔎 2.2.7 的消息 - 更强的鼻音和完整的管理器
 
--  **55项地方规则(`config/local.rules`, `extras/snort/local.rules`)** 数字: 23条新规则(`SID 1000090` – `1000112` 针对SSH/RDP总力,ICMP扫描仪和洪水,远离局域网外,Telnet/FTP/SMB/RDP/VNC/SSDP到互联网,后门/C2端口(C2端口). `1337, 4444, 4445, 6667, 31337`),高 ICMP 过滤,用户代理(`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`)和下载 `.exe` / `.ps1` / `.bat` 由HTTP编辑.
+-  **56项地方规则(`config/local.rules`, `extras/snort/local.rules`)** 数字: 23条新规则(`SID 1000090` – `1000112` 针对SSH/RDP总力,ICMP扫描仪和洪水,远离局域网外,Telnet/FTP/SMB/RDP/VNC/SSDP到互联网,后门/C2端口(C2端口). `1337, 4444, 4445, 6667, 31337`),高 ICMP 过滤,用户代理(`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`)和下载 `.exe` / `.ps1` / `.bat` 由HTTP编辑.
 - **减 Faked 阳性**: `HOME_NET`包括当地多播的`224.0.0.0/4`. LAN SSDP/UPnP(`239.255.255.250:1900`)停止标记`1000100`. 所有新的DII按来源(60或120 s)有`event_filter`.
 - **鼻音管理器(`GESTOR_SNORT.cmd`,`snort-manager.ps1`)**: 控制台程序有12个选项(状态,警报,规则和SID的搜索,配置,校验,服务,旋转,ntfy通知,完整性,完整报告,任务和详细帮助)和`-Opcion N`直接自动化模式.
-- **热查**: `snort -T`有55条规则,实际射击`1000090`,`1000101`,`1000105`和`1000110`,测试经理和`verify_snort.ps1` 28/28.
+- **热查**: `snort -T`有56条规则,实际射击`1000090`,`1000101`,`1000105`和`1000110`,测试经理和`verify_snort.ps1` 28/28.
 
 ## 🔎 2.2.3 新闻-Snort 2.9.x Win64 本地身份证
 
@@ -417,7 +417,7 @@ adguardhome-tor-dns-fortress/
 │   ├── torrc.template                # Configuración endurecida del servicio Tor
 │   ├── unbound.conf.template         # Resolutor recursivo: solo loopback + DNSSEC
 │   ├── snort.conf.template           # Plantilla pasiva Snort 2.9.x Win64 (checksum_mode: none)
-│   ├── local.rules                   # 55 reglas locales IDS (fuerza bruta, escaneos, fugas DNS, WPAD, descargas)
+│   ├── local.rules                   # 56 reglas locales IDS (fuerza bruta, escaneos, fugas DNS, WPAD, descargas)
 │   └── .env.example                 # Variables de entorno y credenciales de ejemplo
 ├── scripts/
 │   ├── install_fortress.ps1         # Instalador automatizado para Windows 11/10
@@ -484,7 +484,7 @@ adguardhome-tor-dns-fortress/
 * 🤖 **[哨兵AI和座椅交通](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Centinela-AI-y-Trafico-Senuelo)**: 香农的Entropy算法用于DGA,C2信标和随机扰动(20-55s).
 * 🎯 **[地产列表和美联储](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Listas-Negras-y-Feeds-de-Ciberinteligencia)**: 活动列表,高级语法和动态种子目录(URLhaus / PreportFox).
 * 🌐 **[导航和](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Hardening-Navegadores-y-Sistemas)**: 在Windows上关闭了LLMNR、NetBIOS和WPAD。
-* 🔎 **[Snort 2.9.x IDS 原生于Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: 与Npcap和WinDivert的被动集成,55个局部规则,控制台管理器,`ntfy`使用Tor和还原的警报.
+* 🔎 **[Snort 2.9.x IDS 原生于Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: 与Npcap和WinDivert的被动集成,56个局部规则,控制台管理器,`ntfy`使用Tor和还原的警报.
 * 📡 **[集成到路由器和移动设备](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Integracion-en-Router-y-Dispositivos-Moviles)**: 保护整个局域网(Smart TV,移动,控制台)和移动VPN(WireGuard / Tailscale).
 * ⚡ **[基准和性能测试](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: 借入0 ms,带有乐观缓存,内存影响(< 180 MB)和测试脚本.
 * 🚨 **[业务和灾后恢复](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**编号: 维护程序,Tor的旋转和有事故的游戏本.

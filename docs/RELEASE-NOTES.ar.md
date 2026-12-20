@@ -14,7 +14,7 @@
 ## 2.2.10 إغلاق مراجعة الحسابات: كلمة سر للفريق، خط سير مؤقت وترجمة كاملة
 
 - **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` already writes the actual password (`$panelSecret`), clears the memory and only writes after a verified `icacls` if the ACL fails, clear the file and abort.
-- **`snort-notify.ps1`**: `.curlcfg` ACL with actual ASIs (`S-1-5-32-544` instead of nonexistent `S-1-5-32-519`), created empty, armoured and verified with `$LASTEXITCODE` before writing accreditation `notify.env` as well.
+- **`snort-notify.ps1`**: `.curlcfg` ACL with actual SIDs (`S-1-5-32-544` instead of nonexistent `S-1-5-32-519`), created empty, armoured and verified with `$LASTEXITCODE` before writing credentials `notify.env` as well.
 - **`lint:ps`**: ويستثنى من ذلك `.git`, `node_modules` and `dist` CI aligns parseus, BOM and PSSA with the same filter.
 - **`test_fortress.ps1`**: الوقف النهائي لعمليات الإعدام التفاعلية وبرامتر `-Pause`.
 - **i18N real**: وتُجمّع شركة `check-i18n.py` ملخصات وتتطلّب التكافؤ بين الأقسام والطول والصيغة.:: ترجمة 12 أسرة ترجمة كاملة إلى 12 لغة وإكمال ويكي إلى 12 لغة.
@@ -55,7 +55,7 @@
 ## 2.2.5 - التركيب في خطوة للمبتدئين
 
 - **A single double power (`INSTALAR-TODO.cmd`, `scripts/instalar-todo.ps1`)**: ويدير أحد الرماة مع شركة UAC 8 خطوات، ويحمّل شركة AdGuard Home و Tor Expert Bundy و GoodbyeDPI من صفحاتها الرسمية، ويطبق القلعة، ويثبت الخدمات ويتحقق من النتيجة. الشخير اختياري وهي تتسائل في النهاية إذا كان مفقوداً، أظهر الدليل ولا تخطئ
-- **Automatic components and accreditation (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: idempotent download and extraction of components (`-SoloLista`, `-Force`) and user creation and panel password by `/control/install/configure`, without browser.
+- **Automatic components and credentials (`scripts/descargar-componentes.ps1`, `scripts/asistente-adguard.ps1`)**: idempotent download and extraction of components (`-SoloLista`, `-Force`) and user creation and panel password by `/control/install/configure`, without browser.
 - **كلمة سر خارج** سجلات: `instalar-todo.log` لم يعد يحتوي على كلمة سر الفريق بل يبقى فقط `C:\AdGuardHome\PANEL-CREDENCIALES.txt` و `config\.env`.
 - **`LEEME-PRIMERO.txt`** with 4 installation steps and `scripts/instalar-snort-opcional.ps1` with `extras/snort/`.
 

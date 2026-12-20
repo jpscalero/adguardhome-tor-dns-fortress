@@ -109,6 +109,12 @@ if ($needRestart) {
     }
 }
 
+# F-30 (4k): Get-ScheduledTaskInfo no expone .State; Running + 0x800710E0 (ERROR_IGNORE_NEW) no es fallo.
+function Test-SnortTaskResultIgnored {
+    param([string]$TaskName, [string]$TaskState, [int64]$LastResult)
+    return (($TaskName -eq 'Snort_Notify_Watcher') -and ($TaskState -eq 'Running') -and ($LastResult -eq 2147946720))
+}
+
 foreach ($name in @('Snort_Notify_Watcher', 'Snort_LogRotate', 'Snort_NetRefresh')) {
     $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
     if (-not $task) {
@@ -124,10 +130,13 @@ foreach ($name in @('Snort_Notify_Watcher', 'Snort_LogRotate', 'Snort_NetRefresh
         Write-HealthLog 'WARN' "La tarea $name no esta Running (estado=$($task.State))."
     }
     # LastTaskResult distinto de 0 (excluyendo 267009 = tarea en ejecucion) indica fallo.
-    $taskInfo = Get-ScheduledTaskInfo -TaskName $name -ErrorAction SilentlyContinue
+    $taskInfo  = Get-ScheduledTaskInfo -TaskName $name -ErrorAction SilentlyContinue
+    $taskObj   = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+    $taskState = if ($taskObj) { [string]$taskObj.State } else { '' }
     if ($taskInfo -and ($null -ne $taskInfo.LastTaskResult)) {
         $lastResult = [int64]$taskInfo.LastTaskResult
-        if (($lastResult -ne 0) -and ($lastResult -ne 267009)) {
+        $isIgnoreNewRunning = Test-SnortTaskResultIgnored -TaskName $name -TaskState $taskState -LastResult $lastResult
+        if (($lastResult -ne 0) -and ($lastResult -ne 267009) -and (-not $isIgnoreNewRunning)) {
             Write-HealthLog 'WARN' "La tarea $name termino con LastTaskResult=$lastResult."
         }
     }

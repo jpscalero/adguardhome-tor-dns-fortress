@@ -471,7 +471,7 @@ if (-not $Rotate) {
                 candidates = @($results | ForEach-Object { [ordered]@{ address = $_.Address; healthy = $_.Healthy; dnssec = $_.AdBit; ms = $_.ElapsedMs } })
             }
             [System.IO.File]::WriteAllText($statePath, ($state | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
-        } catch { }
+        } catch { Write-Warning ('No se pudo escribir upstream-rotation.state.json: ' + $_.Exception.Message) }
     }
     exit 0
 }
@@ -625,7 +625,7 @@ try {
             backup = $backup
         }
         [System.IO.File]::WriteAllText($statePath, ($failedState | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
-    } catch { }
+    } catch { Write-Warning ('No se pudo escribir upstream-rotation.state.json: ' + $_.Exception.Message) }
     exit 3
 }
 } finally {

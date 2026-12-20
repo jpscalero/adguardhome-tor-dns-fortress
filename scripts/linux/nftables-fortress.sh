@@ -47,6 +47,7 @@ DNS_PORTS="53"
 DOT_PORTS="853"
 MDNS_PORTS="5353"
 DOH_IPS="1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4, 9.9.9.9, 149.112.112.112, 94.140.14.14, 94.140.14.15, 208.67.222.222, 208.67.220.220"
+DOH_IPS_V6="2606:4700:4700::1111, 2606:4700:4700::1001, 2001:4860:4860::8888, 2001:4860:4860::8844, 2620:fe::fe, 2620:fe::9, 2a10:50c0::ad1:ff, 2a10:50c0::ad2:ff, 2620:119:35::35, 2620:119:53::53"
 ACTION=""
 
 usage() {
@@ -134,6 +135,8 @@ table inet ${TABLE} {
         # Anti-fuga DoH directo: bloquea TCP/UDP 443 hacia resolutores publicos conocidos.
         ip daddr { ${DOH_IPS} } tcp dport 443 drop
         ip daddr { ${DOH_IPS} } udp dport 443 drop
+        ip6 daddr { ${DOH_IPS_V6} } tcp dport 443 drop
+        ip6 daddr { ${DOH_IPS_V6} } udp dport 443 drop
     }
 }
 EOF

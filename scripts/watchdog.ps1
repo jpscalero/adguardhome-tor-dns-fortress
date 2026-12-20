@@ -429,8 +429,9 @@ while ($true) {
                     if ($null -eq $script:snortNotifyRetries) { $script:snortNotifyRetries = 0 }
                     if ($null -eq $script:launchBackoff) { $script:launchBackoff = @{} }
                     $lastNotifyStart = $script:launchBackoff["snort_notify"]
-                    # Periodicidad base sin cambios (180 s); solo se anade tope de reintentos.
-                    $coolingNotify = ($lastNotifyStart -and ((Get-Date) - $lastNotifyStart).TotalSeconds -lt 180)
+                    # F-10 (4k): backoff exponencial 180/360/720 s segun reintentos acumulados.
+                    $backoffSec = [Math]::Min(720, [int](180 * [Math]::Pow(2, [Math]::Max(0, $script:snortNotifyRetries - 1))))
+                    $coolingNotify = ($lastNotifyStart -and ((Get-Date) - $lastNotifyStart).TotalSeconds -lt $backoffSec)
                     if ($script:snortNotifyRetries -ge $maxRetries) {
                         if (-not $script:snortNotifyAlerted) {
                             $script:snortNotifyAlerted = $true

@@ -1646,3 +1646,70 @@ test('regresion fase 4j (F-12/F-21/F-22): docs 12 idiomas con -SkipEnvAcl, 56 re
     assert.ok(/`1dba99e`/.test(text) && /`4075f12`/.test(text) && /`7a3744f`/.test(text), `${file} debe referenciar commits de fases 4, 4b y 4i`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Fase 4k
+// ---------------------------------------------------------------------------
+
+test('regresion fase 4k (F-30): snort-health ignora 2147946720 solo con watcher Running', () => {
+  const root = path.resolve(__dirname, '..');
+  const health = fs.readFileSync(path.join(root, 'scripts', 'snort-health.ps1'), 'utf8');
+  assert.ok(health.includes('function Test-SnortTaskResultIgnored'), 'debe existir el helper de evaluacion');
+  assert.ok(health.includes('Get-ScheduledTask -TaskName $name'), 'debe obtener el objeto tarea para leer State');
+  assert.ok(health.includes('2147946720'), 'debe reconocer 0x800710E0 (2147946720)');
+  assert.ok(/\$TaskState -eq 'Running'/.test(health), 'la excepcion exige State Running');
+  assert.ok(health.includes("Test-SnortTaskResultIgnored -TaskName \$name -TaskState \$taskState -LastResult \$lastResult"), 'el bucle debe usar el helper');
+});
+
+test('regresion fase 4k (F-29): verify_snort.ps1 se despliega desde install_fortress y setup-snort', () => {
+  const root = path.resolve(__dirname, '..');
+  const installer = fs.readFileSync(path.join(root, 'scripts', 'install_fortress.ps1'), 'utf8');
+  assert.ok(installer.includes("@{ Src = 'verify_snort.ps1'; Dst = 'verify_snort.ps1' }"), 'install_fortress debe incluir verify_snort.ps1 en extraDeployFiles');
+  const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
+  assert.ok(setup.includes("Get-SnortRevertPath -FileName 'verify_snort.ps1'"), 'setup-snort debe resolver verify_snort.ps1');
+  assert.ok(setup.includes("Copy-SnortRevertIfNeeded -SourcePath $verifySrc -TargetDir $TargetDir -FileName 'verify_snort.ps1'"), 'setup-snort debe copiar verify_snort.ps1 a TargetDir');
+  assert.ok(/Copy-SnortRevertIfNeeded -SourcePath \$verifySrc -TargetDir \$SnortDir -FileName 'verify_snort\.ps1'/.test(setup), 'setup-snort debe copiar verify_snort.ps1 a SnortDir');
+  assert.ok(/function Get-SnortRevertPath \{\s*param\(\[string\]\$FileName = 'revert_snort\.ps1'\)/.test(setup), 'Get-SnortRevertPath debe aceptar FileName con revert_snort.ps1 por defecto');
+});
+
+test('regresion fase 4k (F-31): uninstall_fortress en scriptsToCopy y fuera de exclusiones de CI', () => {
+  const root = path.resolve(__dirname, '..');
+  const installer = fs.readFileSync(path.join(root, 'scripts', 'install_fortress.ps1'), 'utf8');
+  const m = installer.match(/\$scriptsToCopy\s*=\s*@\(([\s\S]*?)\)/);
+  assert.ok(m, 'debe existir $scriptsToCopy');
+  assert.ok(m[1].includes('"uninstall_fortress.ps1"'), '$scriptsToCopy debe incluir uninstall_fortress.ps1');
+  const ci = fs.readFileSync(path.join(root, '.github', 'workflows', 'main.yml'), 'utf8');
+  const ex = ci.match(/\$exclusions\s*=\s*@\(([\s\S]*?)\)/);
+  assert.ok(ex, 'debe existir $exclusions');
+  assert.ok(!ex[1].includes('uninstall_fortress.ps1'), 'uninstall_fortress.ps1 no debe estar en $exclusions');
+  assert.ok(/# F-29\/F-31:[^\r\n]*\n\s*'install_fortress\.ps1', # F-29\/F-31:/.test(ci) || /'install_fortress\.ps1', # F-29\/F-31:[^\r\n]*(?:\r?\n|$)/.test(ci), 'install_fortress.ps1 debe seguir excluido con comentario justificativo');
+});
+
+test('regresion fase 4k (F-16): nftables bloquea DoH IPv6 en 443 TCP/UDP', () => {
+  const root = path.resolve(__dirname, '..');
+  const sh = fs.readFileSync(path.join(root, 'scripts', 'linux', 'nftables-fortress.sh'), 'utf8');
+  assert.ok(/DOH_IPS_V6="[^"]*2606:4700:4700::1111/.test(sh), 'debe declarar DOH_IPS_V6');
+  assert.ok(sh.includes('ip6 daddr { ${DOH_IPS_V6} } tcp dport 443 drop'), 'debe bloquear TCP 443 a DoH IPv6');
+  assert.ok(sh.includes('ip6 daddr { ${DOH_IPS_V6} } udp dport 443 drop'), 'debe bloquear UDP 443 a DoH IPv6');
+});
+
+test('regresion fase 4k (F-32/F-34/F-10): PSSA sin exclusion InvokeExpression, rotate-upstream avisa, watchdog backoff', () => {
+  const root = path.resolve(__dirname, '..');
+  const settings = fs.readFileSync(path.join(root, 'PSScriptAnalyzerSettings.psd1'), 'utf8');
+  assert.ok(!settings.includes('PSAvoidUsingInvokeExpression'), 'PSSA no debe excluir PSAvoidUsingInvokeExpression');
+  const rotate = fs.readFileSync(path.join(root, 'scripts', 'rotate-upstream.ps1'), 'utf8');
+  const warnCount = (rotate.match(/Write-Warning \('No se pudo escribir upstream-rotation\.state\.json: ' \+ \$_\.Exception\.Message\)/g) || []).length;
+  assert.strictEqual(warnCount, 2, 'ambos catch de estado deben avisar con Write-Warning');
+  assert.ok(!/^\s*\} catch \{ \}\s*$/m.test(rotate), 'no debe quedar catch { } vacio en el flujo de estado');
+  const wd = fs.readFileSync(path.join(root, 'scripts', 'watchdog.ps1'), 'utf8');
+  assert.ok(wd.includes('[Math]::Min(720, [int](180 * [Math]::Pow(2, [Math]::Max(0, $script:snortNotifyRetries - 1))))'), 'debe aplicar backoff exponencial 180/360/720');
+  assert.ok(wd.includes('-lt $backoffSec'), 'coolingNotify debe usar $backoffSec');
+  assert.ok(wd.includes('$maxRetries = 3') && wd.includes('SNORT_NOTIFY_FAILED'), 'debe conservar tope y alerta');
+});
+
+test('regresion fase 4k (F-19 comportamiento): F-30, F-29 y F-04 sin Admin', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'fase4k_behavior.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_PHASE4K_BEHAVIOR_OK/);
+});

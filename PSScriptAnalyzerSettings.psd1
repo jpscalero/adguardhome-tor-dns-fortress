@@ -5,7 +5,6 @@
 
     ExcludeRules = @(
         'PSAvoidUsingWriteHost',              # la suite es interactiva por diseno
-        'PSAvoidUsingInvokeExpression',       # usado en lanzadores VBS
         'PSUseShouldProcessForStateChangingFunctions',
         'PSUseSingularNouns',
         'PSAvoidUsingPositionalParameters',
