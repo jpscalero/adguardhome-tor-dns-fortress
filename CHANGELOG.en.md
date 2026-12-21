@@ -7,6 +7,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-21
+
+### Release 2.3.0 — integral audit 3–4k
+
+- **Executive summary**: consolidates integral audit phases 3, 4 and 4b–4k (more than 12 commits, from `1dba99e` to `87e2f21`) on top of the 2.2.10 baseline, with fail-closed privacy, scope-based Snort ACL, global locks without `Users`, IPv6 DoH in nftables and docs in 12 languages.
+- **Blocking findings fixed (F-01..F-31, by category)**: security and privacy (fail-closed by default, HTTP 2xx check, header sanitization, SOCKS isolation); concurrency and locks (`Global\FortressStateLock`, watchdog, analyzer and failsafe); permissions and deployment (verified strict ACL, `$LASTEXITCODE` checks, `verify_snort.ps1` and `uninstall_fortress.ps1` deployed); Snort (threshold, mutex, rules and false positives); and quality (CI, PSSA, anti-stub i18n and validators).
+- **Behavior changes**: failsafe is fail-closed by default and emergency requires `FAILSAFE_ALLOW_FAILOPEN=1`; `C:\Snort` ACL is applied by scope with RX on scripts; global mutexes remove `Users`; `nftables-fortress.sh` blocks IPv6 DoH on 443 TCP/UDP; `install_fortress.ps1` and `setup-snort.ps1` deploy `verify_snort.ps1` and `uninstall_fortress.ps1`; PSScriptAnalyzer has 0 blocking rules.
+- **New files**: `config/public_suffix_list.dat` (real PSL for the sentinel) and `verify_snort.ps1` deployed to `C:\AdGuardHome` and `C:\Snort`.
+- **Deferred after release**: F-25 (Docker digests), F-26 (inherent risks), F-36 (host cleanup) and 4k-mini-3 (4 minor observations).
+
 ## [2.2.10] - 2026-12-18
 
 ### Phases 4–4j — integral audit, deployable Snort watcher and docs (2026-12-20)

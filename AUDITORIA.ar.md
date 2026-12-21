@@ -1,6 +1,9 @@
 # 🔍 مراجعة الحسابات التقنية الكاملة
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
+
+> **ملاحظة الإصدار v2.3.0 (2026-12-21):** نتائج F-01..F-31 من المراحل 3–4k مُجمّعة في الإصدار 2.3.0 مع failsafe افتراضيًا fail-closed، وACL لـ Snort حسب النطاقات، وأقفال عامة بدون `Users`، وDoH على IPv6 في nftables، وPSSA بدون عوائق.
+
 > تاريخ: 30/09/2026 - آخر تنقيح: 18 / 12 / 2026 (v2.2.10 / v2.2.9) Buffy (Codebuff) · Retirement: فريق مكافحة الجاذبية **100% Corrected and check**
 
 ## الحكم العام

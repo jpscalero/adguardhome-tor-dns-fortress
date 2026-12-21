@@ -11,6 +11,13 @@
 
 > يشمل هذا الإصدار Tor 16.0.4 وSnort 2.9.x (مراجعة).
 
+## 2.3.0 — التدقيق الشامل 3–4k: إصدار مُجمّع
+
+- **الملخص**: يجمع الإصدار 2.3.0 المراحل 3 و4 و4b–4k من التدقيق الشامل (أكثر من 12 commit) وينشر الإصلاحات F-01..F-31: خصوصية fail-closed، أذونات حسب النطاقات، تزامن بأقفال عامة، Snort مُحصّن، DoH على IPv6 في nftables، نشر مُتحقق، ووثائق بـ 12 لغة.
+- **الأخطاء المُصلحة (مجمّعة)**: الأمن والخصوصية (بدون تراجع صامت، تحقق HTTP 2xx، تنقية وعزل SOCKS)؛ failsafe والأقفال (fail-closed، mutex عامة، watchdog ومحلل منفصلان)؛ ACL والنشر (ACL صارمة، `$LASTEXITCODE`، نسخ `verify_snort.ps1` و`uninstall_fortress.ps1` بواسطة `install_fortress.ps1` و`setup-snort.ps1`)؛ Snort (threshold، mutex، قواعد مضبوطة والإنذار الكاذب `2147946720` يُتجاهل فقط مع تشغيل watcher)؛ الجودة (CI، PSSA بدون عوائق، i18n ضد القوالب والمدققات).
+- **تغييرات السلوك المهمة**: failsafe افتراضيًا fail-closed (`FAILSAFE_ALLOW_FAILOPEN=1` للطوارئ)؛ ACL الخاصة بـ `C:\Snort` حسب النطاقات؛ أقفال `Global\` بدون `Users`؛ يحظر `nftables-fortress.sh` DoH على IPv6 في 443 TCP/UDP؛ النشر ينسخ `verify_snort.ps1` و`uninstall_fortress.ps1`؛ PSScriptAnalyzer بدون عوائق.
+- **ملاحظات الترقية**: يحتفظ المضيف بالإصدار 2.2.10 من `integrity-check.ps1` والسكربتات المنشورة؛ النشر التالي يزامن 2.3.0 ويعيد توليد البيان. ملفات جديدة: `config/public_suffix_list.dat` و`verify_snort.ps1` المنشور. لا تزال مؤجلة: F-25 (ملخصات Docker)، F-26 (المخاطر الكامنة)، F-36 (التنظيف) و4k-mini-3 (4 ملاحظات ثانوية).
+
 ## 2.2.10 إغلاق مراجعة الحسابات: كلمة سر للفريق، خط سير مؤقت وترجمة كاملة
 
 - **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` already writes the actual password (`$panelSecret`), clears the memory and only writes after a verified `icacls` if the ACL fails, clear the file and abort.

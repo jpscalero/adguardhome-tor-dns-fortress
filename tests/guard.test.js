@@ -575,21 +575,21 @@ test('snort reglas afinadas: ICMP dsize>512 y pcre acotado para .exe/.ps1/.bat',
   }
 });
 
-test('integridad, version 2.2.10 y ausencia de secretos en la linea de comandos', () => {
+test('integridad, version 2.3.0 y ausencia de secretos en la linea de comandos', () => {
   const root = path.resolve(__dirname, '..');
   const integrity = fs.readFileSync(path.join(root, 'scripts', 'integrity-check.ps1'), 'utf8');
-  assert.match(integrity, /version\s*=\s*'2\.2\.10'/);
+  assert.match(integrity, /version\s*=\s*'2\.3\.0'/);
   assert.match(integrity, /Get-FileHash|SHA256/i);
   assert.match(integrity, /fortress\.manifest\.json/);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.2.10');
+  assert.strictEqual(pkg.version, '2.3.0');
   assert.strictEqual(pkg.scripts.test, 'node --test tests/guard.test.js');
   assert.strictEqual(pkg.scripts['test:admin'], 'node --test tests/admin.test.js');
   const compose = fs.readFileSync(path.join(root, 'docker', 'docker-compose.yml'), 'utf8');
-  assert.match(compose, /image:\s*fortress-tor:2\.2\.10\b/);
+  assert.match(compose, /image:\s*fortress-tor:2\.3\.0\b/);
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  assert.match(changelog, /^## \[2\.2\.10\]/m);
+  assert.match(changelog, /^## \[2\.3\.0\]/m);
 
   const instalarTodo = fs.readFileSync(path.join(root, 'scripts', 'instalar-todo.ps1'), 'utf8');
   assert.match(instalarTodo, /New-EphemeralSecretFile/);

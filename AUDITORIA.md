@@ -1,6 +1,9 @@
 # 🔍 Auditoría Técnica Completa — adguardhome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
+
+> **Nota de release v2.3.0 (2026-12-21):** los hallazgos F-01..F-31 de las fases 3–4k se empaquetan en la release 2.3.0 con failsafe fail-closed por defecto, ACL de Snort por ámbitos, mutex globales sin `Users`, DoH IPv6 en nftables y PSSA con 0 bloqueantes.
+
 > Fecha: 30/09/2026 · Última revisión: 19/12/2026 (v2.2.10, rama de trabajo) · Revisor: Buffy (Codebuff) · Remediación: Antigravity DevOps Team · Estado: **100% Corregido y Verificado**
 
 ## Veredicto global

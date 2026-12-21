@@ -4,7 +4,7 @@
 
 > **يبدأ مع:** إذا كانت أول مرة لك، استخدام [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd): تحميل AdGuard Home"تور" GoodbyeDPI مع فحص SHA-256، إنشاء مستعمل فريقك دون عرض كلمات السر في خط القيادة وتطبيق الحصن في خطوة واحدة. [docs/INSTALACION-FACIL.md](docs/INSTALACION-FACIL.ar.md).
 
-> **الصيغة الحالية: 2.2.10**- إغلاق مراجعة الحسابات: إصلاح `asistente-adguard.ps1` (كلمة مرور بانيل مكتوبة فارغة) `PANEL-CREDENCIALES.txt` والآن هو واضح من الذاكرة بعد `icacls` تم التحقق من صحتها في الملف الزمني `.curlcfg` of of `snort-notify.ps1` مـع معاينات التفتيش الموقعي الفعلية `S-1-5-32-544` و `S-1-5-18` / `S-1-5-19`) واستبعادات(`node_modules` / `dist` في `lint:ps` و PSSA, adds interactive pause to `test_fortress.ps1` هاردن. `check-i18n.py` والترجمة الكاملة للوثائق والوايكي إلى**12 لغة** 2.2.9)إخطار المفقودين المفلسين SHA-256(Authenticode والتسامح، 56 قاعدة، وشخير المتحولين.
+> **الإصدار الحالي: 2.3.0** — إصدار التدقيق الشامل 3–4k: إصلاحات F-01..F-31 (fail-closed افتراضيًا في failsafe، ACL لـ Snort حسب النطاقات، أقفال عامة بدون Users، DoH على IPv6 في nftables، اختبارات ووثائق بـ 12 لغة)، PSSA بدون عوائق، نشر `verify_snort.ps1` و`uninstall_fortress.ps1` و109 اختبارات Node. يحافظ على 2.2.10 (كلمة مرور اللوحة، ACL مؤقتة وترجمات كاملة).
 
 > [!IMPORTANT]
 > **إطلاقان مستقلان**DNS (DNS)AdGuard Home + Tor + Unbound + GoodbyeDPIيُنشر في هذا المستودع**Snort ids**وله مستودع خاص به وإطلاق سراحه: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)Snort operates**فقط**(ممتاز، بدون ادغارد)/تور) GoodbyeDPIأو**مع الحصن** (المشاركة مع ntfy "عن طريق (تور)" "الطريقة تُكتشف تلقائياً" `INSTALAR-TODO.cmd` وبإطلاق سراح (فورتاليزا دي إن)

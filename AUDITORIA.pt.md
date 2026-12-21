@@ -1,6 +1,9 @@
 # 🔍 Auditoria técnica completa - adguardome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
+
+> **Nota de release v2.3.0 (2026-12-21):** os achados F-01..F-31 das fases 3–4k estão empacotados na release 2.3.0 com failsafe fail-closed por padrão, ACL do Snort por escopos, mutex globais sem `Users`, DoH IPv6 no nftables e PSSA com 0 bloqueios.
+
 > Data: 30 / 09 / 2026 · Última revisão: 18 / 12 / 2026 (v2.2.10 / v2.2.9 / 2.2.8) · Revisador: Buffy (Codebuff) · Aposentadoria: Equipe de DevOps Antigravidade · Status: **100% corrigido e verificar**
 
 ## Veredito geral

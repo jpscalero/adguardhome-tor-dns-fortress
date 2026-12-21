@@ -1,6 +1,9 @@
 # 🔍 Kompletny audyt techniczny - adguardome- tor- dns- forteca
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
+
+> **Nota wydania v2.3.0 (2026-12-21):** ustalenia F-01..F-31 z faz 3–4k są ujęte w wydaniu 2.3.0 z failsafe fail-closed domyślnie, ACL Snorta według zakresów, globalnymi mutexami bez `Users`, DoH IPv6 w nftables i PSSA z 0 blokerami.
+
 > Data: 30 / 09 / 2026 · Ostatnia zmiana: 18 / 12 / 2026 (v2.2.10) · Reviser: Buffy (Codebuff) · Emerytura: Zespół Antygrawitacyjny Devops · Status: **100% Poprawiono i sprawdzono**
 
 ## Wyrok ogólny

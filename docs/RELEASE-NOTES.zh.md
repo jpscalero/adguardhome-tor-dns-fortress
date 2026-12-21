@@ -11,6 +11,13 @@
 
 基础 `2.2.2` 加补丁 **`2.2.3`**(鼻音标识),**`2.2.4`**(1级安装),**`2.2.5`**(如果输出失败,则使用实际的 DNS 探测器和 Tor 重置失败),**`2.2.6`**(统一的鼻音检查和规则),**`2.2.7`**(Snort扩展为55条规则和Snort的经理)和**`2.2.8`**(自动操作 `test_fortress.ps1` 和结束没有署长的虚假判决)和**`2.2.9`** (完成审计:未关闭的隐私、经核实的安装器、宽容的无保障语和12种语言): `INSTALAR-TODO.cmd` 下载 AdGuard Home 和 GoodbyeDPI,填写助理 AdGuard Home 由 API 检查结果。 Snort 仍然是可选的 。
 
+## 2.3.0 — 综合审计 3–4k：整合发布
+
+- **摘要**：2.3.0 版本整合综合审计阶段 3、4 和 4b–4k（超过 12 个提交），发布修复 F-01..F-31：fail-closed 隐私保护、按作用域的权限、带全局锁的并发控制、加固的 Snort、nftables 中的 IPv6 DoH、经过验证的部署以及 12 种语言的文档。
+- **修复的缺陷（分组）**：安全与隐私（无静默回退、HTTP 2xx 校验、清理与 SOCKS 隔离）；failsafe 与锁（fail-closed、全局互斥锁、独立的 watchdog 和分析器）；ACL 与部署（严格 ACL、`$LASTEXITCODE`、由 `install_fortress.ps1` 和 `setup-snort.ps1` 复制 `verify_snort.ps1` 与 `uninstall_fortress.ps1`）；Snort（threshold、mutex、优化规则以及仅在 watcher 运行时忽略的伪 `2147946720`）；质量（CI、PSSA 0 个阻塞项、防存根 i18n 与校验器）。
+- **重要行为变更**：failsafe 默认 fail-closed（紧急模式使用 `FAILSAFE_ALLOW_FAILOPEN=1`）；`C:\Snort` 的 ACL 按作用域应用；`Global\` 锁移除 `Users`；`nftables-fortress.sh` 阻止 443 TCP/UDP 的 IPv6 DoH；部署会复制 `verify_snort.ps1` 和 `uninstall_fortress.ps1`；PSScriptAnalyzer 无阻塞项。
+- **升级说明**：主机上的 `integrity-check.ps1` 和已部署脚本仍为 2.2.10 版本；下次部署会同步 2.3.0 并重新生成清单。新文件：`config/public_suffix_list.dat` 和已部署的 `verify_snort.ps1`。仍延期：F-25（Docker 摘要）、F-26（固有风险）、F-36（清理）和 4k-mini-3（4 项次要观察）。
+
 ## 2.2.10 - 结束审计: 面板密码、临时ACL和完整的翻译
 
 - **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt`已经写出了实际的密码(`$panelSecret`),清除内存,只有在经过核实的`icacls`发生ACL故障后才能写出,清除文件并中止.

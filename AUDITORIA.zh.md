@@ -2,6 +2,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **v2.3.0 发布说明（2026-12-21）：** 阶段 3–4k 的发现 F-01..F-31 已打包进 2.3.0 版本：默认 fail-closed 故障保护、按作用域设置的 Snort ACL、无 `Users` 的全局互斥锁、nftables 中的 IPv6 DoH，以及 PSSA 0 个阻塞项。
+
 > 历史版本：0.2.2, 2.2.6, 2.2.7, 2.2.8, 2.9.20, v2.2.9 与 v2.2.10。
 > 日期:30/09/2026 最新修订:18/12/2026(v2.2.10) 校对:Buffy (Codebuff) 退休:抗重力DevOps Team 情况: **100%校正和检查**
 

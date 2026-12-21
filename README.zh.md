@@ -4,7 +4,7 @@
 
 > **以:** 如果你的第一次,请使用 [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd)数字: 下载 AdGuard Home、 托尔和 GoodbyeDPI 使用 SHA-256 检查,创建您的面板用户而不在命令行中显示密码,并在单步中应用要塞. 指南: [docs/INSTALACION-FACIL.md](docs/INSTALACION-FACIL.zh.md).
 
-> **目前版本:2.2.10**- 审计终结:纠正 `asistente-adguard.ps1` (小组密码在 `PANEL-CREDENCIALES.txt` 现在从记忆中可以清楚看到 `icacls`),验证时间文件的ACL `.curlcfg` 与 `snort-notify.ps1` 实际特别服务指数 `S-1-5-32-544` 和 `S-1-5-18` / `S-1-5-19`)并排除 `node_modules` / `dist` 输入 `lint:ps` 和 SSA 中,添加交互式暂停 `test_fortress.ps1` 哈顿 `check-i18n.py` 并充分翻译文档和维基文库**12种语言** 维护 2.2.9(通知失败,安装器SHA-256 / Authenticode 容忍,56条规则 和哑巴Snort。
+> **当前版本: 2.3.0** — 综合审计 3–4k 版本：修复 F-01..F-31（默认 fail-closed 故障保护、按作用域设置 Snort ACL、无 Users 的全局互斥锁、nftables 中的 IPv6 DoH、12 种语言的测试与文档）、PSSA 0 个阻塞项、部署 `verify_snort.ps1` 与 `uninstall_fortress.ps1`，以及 109 项 Node 测试。保留 2.2.10（面板密码、临时 ACL 与完整翻译）。
 
 > [!IMPORTANT]
 > **二独立释.**DNS(AdGuard Home +托尔+ Unbound + GoodbyeDPI)在本寄存器中发表。**鼻音标识**拥有自己的存储和发布库: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)。 。 。 。 Snort 操作**仅限**(自主,无AdGuard / Tor). GoodbyeDPI)或(或)**与堡垒** (与 ntfy (通过Tor)。 模式被自动检测. 在这里,Snort仍然与 `INSTALAR-TODO.cmd` 并发行了Fortaleza DNS.

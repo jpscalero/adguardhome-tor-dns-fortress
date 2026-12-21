@@ -1,6 +1,9 @@
 # 🔍 Ολοκληρωμένος τεχνικός έλεγχος - adguardome-tor-dns-fortress
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
+
+> **Σημείωση έκδοσης v2.3.0 (2026-12-21):** τα ευρήματα F-01..F-31 των φάσεων 3–4k συμπεριλαμβάνονται στην έκδοση 2.3.0 με failsafe fail-closed εξ ορισμού, ACL του Snort ανά πεδία, καθολικά mutex χωρίς `Users`, DoH IPv6 στο nftables και PSSA με 0 μπλοκαρίσματα.
+
 > Ημερομηνία: 30 / 09 / 2026 · Τελευταία αναθεώρηση: 18 / 12 / 2026 (v2.10) · Αναθεωρητής: Μπάφυ (Codebuff) · Συνταξιοδότηση: Ομάδα DevOps κατά της βαρύτητας · Κατάσταση: **100% διορθώθηκε και ελέγξτε**
 
 ## Γενική ετυμηγορία

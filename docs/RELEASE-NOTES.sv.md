@@ -9,6 +9,13 @@
 
 Base `2.2.2` plus patches **`2.2.3`**(Snort ids),**`2.2.4`**(1 steg installation),**`2.2.5`**(Failsecure med faktisk DNS-sond och Tor återställs om dess utgång misslyckas),**`2.2.6`**(Unified Snort checkar och regler)**`2.2.7`**(Snort expanderade till 55 regler och chef för Snort) och**`2.2.8`**(autoelevation av `test_fortress.ps1` slut på falska domar utan administratör) och**`2.2.9`** (fullständig revision: Misslyckad integritet, verifierad installatör, tolerant Failsecure och 12 språk): `INSTALAR-TODO.cmd` nedladdning AdGuard Home och GoodbyeDPI Slutför assistenten AdGuard Home av API och kontrollera resultatet. Snort är fortfarande valfritt.
 
+## 2.3.0 — integrerad revision 3–4k: konsoliderad utgåva
+
+- **Sammanfattning**: utgåva 2.3.0 samlar faserna 3, 4 och 4b–4k i den integrerade revisionen (fler än 12 commits) och publicerar rättningarna F-01..F-31: fail-closed integritetsskydd, behörigheter per omfång, samtidighet med globala lås, härdad Snort, IPv6-DoH i nftables, verifierad distribution och dokumentation på 12 språk.
+- **Rättade fel (grupperade)**: säkerhet och integritet (inget tyst fallback, HTTP 2xx-validering, sanering och SOCKS-isolering); failsafe och lås (fail-closed, globala mutex, separata watchdog och analysator); ACL och distribution (strikt ACL, `$LASTEXITCODE`, `verify_snort.ps1` och `uninstall_fortress.ps1` kopieras av `install_fortress.ps1` och `setup-snort.ps1`); Snort (threshold, mutex, justerade regler och falsk `2147946720` ignoreras endast med watcher igång); kvalitet (CI, PSSA med 0 blockerande regler, anti-stub i18n och validatorer).
+- **Viktiga beteendeändringar**: failsafe fail-closed som standard (`FAILSAFE_ALLOW_FAILOPEN=1` för nödläge); ACL för `C:\Snort` per omfång; `Global\`-lås utan `Users`; `nftables-fortress.sh` blockerar IPv6-DoH på 443 TCP/UDP; distributionen kopierar `verify_snort.ps1` och `uninstall_fortress.ps1`; PSScriptAnalyzer utan blockerande regler.
+- **Uppgraderingsanteckningar**: hosten behåller version 2.2.10 av `integrity-check.ps1` och de distribuerade skripten; nästa distribution synkar 2.3.0 och återskapar manifestet. Nya filer: `config/public_suffix_list.dat` och distribuerad `verify_snort.ps1`. Fortfarande uppskjutna: F-25 (Docker-digest), F-26 (inneboende risker), F-36 (städning) och 4k-mini-3 (4 mindre observationer).
+
 ## 2.2.10 Stängning av en revision: Panellösenord, tillfällig ACL och kompletta översättningar
 
 - **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` skriver redan det faktiska lösenordet (`$panelSecret`), rensar minnet och skriver bara efter en verifierad `icacls` Om ACL misslyckas, rensar filen och abort.

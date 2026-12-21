@@ -9,6 +9,13 @@
 
 Podstawa `2.2.2` plus plastry **`2.2.3`**(Snort ids),**`2.2.4`**(1-stopniowa instalacja),**`2.2.5`**(Niepewne z rzeczywistym sondą DNS i Tor zresetować, jeśli jego wyjście się nie powiedzie),**`2.2.6`**(ujednolicone kontrole i zasady Snort),**`2.2.7`**(Snort rozszerzył się do 55 zasad i menedżer Snort) oraz**`2.2.8`**(autoelewacja `test_fortress.ps1` i koniec fałszywych orzeczeń bez administratora) oraz**`2.2.9`** (pełna kontrola: Zamknięta prywatność, sprawdzona instalatorka, tolerancja i 12 języków): `INSTALAR-TODO.cmd` pobierz AdGuard Home oraz GoodbyeDPI, dopełnić asystenta AdGuard Home przez API i sprawdzić wynik. Snort pozostaje opcjonalny.
 
+## 2.3.0 — audyt integralny 3–4k: wydanie skonsolidowane
+
+- **Streszczenie**: wydanie 2.3.0 łączy fazy 3, 4 i 4b–4k audytu integralnego (ponad 12 commitów) i publikuje poprawki F-01..F-31: prywatność fail-closed, uprawnienia według zakresów, współbieżność z globalnymi blokadami, wzmocniony Snort, DoH IPv6 w nftables, zweryfikowane wdrożenie i dokumentacja w 12 językach.
+- **Naprawione błędy (pogrupowane)**: bezpieczeństwo i prywatność (bez cichego fallbacku, walidacja HTTP 2xx, czyszczenie i izolacja SOCKS); failsafe i blokady (fail-closed, globalne mutexy, oddzielny watchdog i analizator); ACL i wdrożenie (ścisła ACL, `$LASTEXITCODE`, `verify_snort.ps1` i `uninstall_fortress.ps1` kopiowane przez `install_fortress.ps1` i `setup-snort.ps1`); Snort (threshold, mutex, dopracowane reguły i fałszywy `2147946720` ignorowany tylko przy działającym watcherze); jakość (CI, PSSA z 0 blokerami, i18n anti-stub i walidatory).
+- **Istotne zmiany zachowania**: failsafe fail-closed domyślnie (`FAILSAFE_ALLOW_FAILOPEN=1` dla trybu awaryjnego); ACL `C:\Snort` według zakresów; blokady `Global\` bez `Users`; `nftables-fortress.sh` blokuje DoH IPv6 na 443 TCP/UDP; wdrożenie kopiuje `verify_snort.ps1` i `uninstall_fortress.ps1`; PSScriptAnalyzer bez blokerów.
+- **Uwagi aktualizacyjne**: host zachowuje wersję 2.2.10 pliku `integrity-check.ps1` i wdrożonych skryptów; następne wdrożenie zsynchronizuje 2.3.0 i wygeneruje manifest na nowo. Nowe pliki: `config/public_suffix_list.dat` i wdrożony `verify_snort.ps1`. Nadal odłożone: F-25 (digesty Docker), F-26 (ryzyka nieodłączne), F-36 (czyszczenie) i 4k-mini-3 (4 drobne obserwacje).
+
 ## 2.2.10 - zamknięcie kontroli: Hasło panelu, tymczasowe ACL i pełne tłumaczenia
 
 - **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` już pisze rzeczywiste hasło (`$panelSecret`), oczyszcza pamięć i pisze tylko po zweryfikowaniu `icacls` Jeśli ACL zawiedzie, wyczyść plik i przerwać.

@@ -6,6 +6,16 @@
 
 Формат основан на [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0/), и этот проект придерживается [Semantic Version](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-21
+
+### Версия 2.3.0 — комплексный аудит 3–4k
+
+- **Краткое резюме**: объединяет фазы комплексного аудита 3, 4 и 4b–4k (более 12 коммитов, от `1dba99e` до `87e2f21`) на базе 2.2.10: приватность fail-closed, ACL Snort по областям, глобальные блокировки без `Users`, DoH IPv6 в nftables и документация на 12 языках.
+- **Устранённые блокеры (F-01..F-31, по категориям)**: безопасность и приватность (fail-closed по умолчанию, проверка HTTP 2xx, очистка заголовков, изоляция SOCKS); конкурентность и блокировки (`Global\FortressStateLock`, watchdog, анализатор и failsafe); права и развёртывание (проверенная строгая ACL, контроль `$LASTEXITCODE`, развёрнутые `verify_snort.ps1` и `uninstall_fortress.ps1`); Snort (threshold, mutex, правила и ложные срабатывания); и качество (CI, PSSA, i18n против заглушек и валидаторы).
+- **Изменения поведения**: failsafe по умолчанию fail-closed, а аварийный режим требует `FAILSAFE_ALLOW_FAILOPEN=1`; ACL `C:\Snort` применяется по областям с RX на скриптах; глобальные mutex убирают `Users`; `nftables-fortress.sh` блокирует DoH IPv6 на 443 TCP/UDP; `install_fortress.ps1` и `setup-snort.ps1` развёртывают `verify_snort.ps1` и `uninstall_fortress.ps1`; PSScriptAnalyzer с 0 блокирующими правилами.
+- **Новые файлы**: `config/public_suffix_list.dat` (реальный PSL для дозорного) и `verify_snort.ps1`, развёрнутый в `C:\AdGuardHome` и `C:\Snort`.
+- **Отложено после релиза**: F-25 (дайджесты Docker), F-26 (неотъемлемые риски), F-36 (очистка хоста) и 4k-mini-3 (4 мелких наблюдения).
+
 ## [2.2.10] - 2026-12-18
 
 ### Фазы 4–4j — комплексный аудит, развёртываемый watcher Snort и документация (2026-12-20)

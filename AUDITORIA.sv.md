@@ -1,6 +1,9 @@
 # 🔍 Komplett teknisk revision - adguardome-tor-dns-fästning
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
+
+> **Releaseanteckning v2.3.0 (2026-12-21):** fynden F-01..F-31 från faserna 3–4k ingår i utgåva 2.3.0 med fail-closed failsafe som standard, Snort-ACL per omfång, globala mutex utan `Users`, IPv6-DoH i nftables och PSSA med 0 blockerande regler.
+
 > Datum: 30/09/2026 · Senast reviderad: 18/12/2026 (v2.2.10) · Revisor: Buffy (Codebuff) · Pension: Antigravity DevOps Team · Status: **100% korrigerad och kontrollera**
 
 ## Övergripande dom

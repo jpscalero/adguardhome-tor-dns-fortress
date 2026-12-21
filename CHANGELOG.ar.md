@@ -6,6 +6,16 @@
 
 ويستند الشكل إلى [استمر في التغيير](https://keepachangelog.com/es-ES/1.0.0/)وهذا المشروع يلتزم [Smantic Version](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-21
+
+### الإصدار 2.3.0 — التدقيق الشامل 3–4k
+
+- **الملخص التنفيذي**: يدمج مراحل التدقيق الشامل 3 و4 و4b–4k (أكثر من 12 commit من `1dba99e` إلى `87e2f21`) على الأساس 2.2.10، مع خصوصية fail-closed، وACL لـ Snort حسب النطاقات، وأقفال عامة بدون `Users`، وDoH على IPv6 في nftables، ووثائق بـ 12 لغة.
+- **العوائق المحلولة (F-01..F-31، حسب الفئة)**: الأمن والخصوصية (fail-closed افتراضيًا، تحقق HTTP 2xx، تنقية الترويسات، عزل SOCKS)؛ التزامن والأقفال (`Global\FortressStateLock`، watchdog، المحلل وfailsafe)؛ الأذونات والنشر (ACL صارمة مُتحققة، فحص `$LASTEXITCODE`، نشر `verify_snort.ps1` و`uninstall_fortress.ps1`)؛ Snort (threshold، mutex، القواعد والإنذارات الكاذبة)؛ والجودة (CI، PSSA، i18n ضد القوالب والمدققات).
+- **تغييرات السلوك**: أصبح failsafe افتراضيًا fail-closed والوضع الطارئ يتطلب `FAILSAFE_ALLOW_FAILOPEN=1`؛ تُطبق ACL الخاصة بـ `C:\Snort` حسب النطاقات مع RX على السكربتات؛ تزيل الأقفال العامة `Users`؛ يحظر `nftables-fortress.sh` DoH على IPv6 في 443 TCP/UDP؛ ينشر `install_fortress.ps1` و`setup-snort.ps1` الملفين `verify_snort.ps1` و`uninstall_fortress.ps1`؛ يبقى PSScriptAnalyzer بدون عوائق.
+- **ملفات جديدة**: `config/public_suffix_list.dat` (PSL حقيقية للحارس) و`verify_snort.ps1` منشور في `C:\AdGuardHome` و`C:\Snort`.
+- **مؤجلة بعد الإصدار**: F-25 (ملخصات Docker)، F-26 (المخاطر الكامنة)، F-36 (تنظيف المضيف) و4k-mini-3 (4 ملاحظات ثانوية).
+
 ## [2.2.10] - 2026-12-18
 
 ### المراحل 4–4j — التدقيق الشامل ومراقب Snort القابل للنشر والوثائق (2026-12-20)

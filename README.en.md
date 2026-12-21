@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.10**— audit close-out: fixes `asistente-adguard.ps1` (the panel password was written empty into `PANEL-CREDENCIALES.txt` and is now cleared from memory after a verified `icacls`), validates the `.curlcfg` temporary file ACL in `snort-notify.ps1` with real SIDs (`S-1-5-32-544` and `S-1-5-18`/`S-1-5-19`), excludes `node_modules`/`dist` from `lint:ps` and PSSA, adds an interactive pause to `test_fortress.ps1`, hardens `check-i18n.py` against stubs and fully translates the documentation and Wiki into**12 languages**. Keeps 2.2.9 (fail-closed notify, SHA-256/Authenticode installer, tolerant failsafe, 56 rules and Snort mutex).
+> **Current version: 2.3.0** — integral audit 3–4k release: fixes F-01..F-31 (fail-closed failsafe by default, scope-based Snort ACL, global mutexes without Users, IPv6 DoH in nftables, tests and docs in 12 languages), PSSA with 0 blocking rules, deployment of `verify_snort.ps1` and `uninstall_fortress.ps1` and 109 Node tests. Keeps 2.2.10 (panel password, temporary ACL and full translations).
 
 [English](README.en.md) · [Español](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md) · [Ελληνικά](README.el.md) · [Svenska](README.sv.md)
 

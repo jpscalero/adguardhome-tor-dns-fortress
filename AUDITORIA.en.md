@@ -3,6 +3,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **Release note v2.3.0 (2026-12-21):** findings F-01..F-31 from phases 3–4k are packaged in release 2.3.0 with fail-closed failsafe by default, scope-based Snort ACL, global mutexes without `Users`, IPv6 DoH in nftables and PSSA with 0 blocking rules.
+
 ## Overall verdict
 All critical findings (C1 to C7) and improvement findings (M1 to M20) have been
 fully resolved. The PowerShell scripts are UTF-8 with BOM encoded and pass syntax

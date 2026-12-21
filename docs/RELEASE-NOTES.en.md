@@ -9,6 +9,13 @@
 
 Base `2.2.2` plus patches **`2.2.3`**(Snort IDS),**`2.2.4`**(one-step install),**`2.2.5`**(failsafe with real DNS probe and Tor restart on failed exit),**`2.2.6`**(unified Snort verification and rules),**`2.2.7`**(Snort expanded to 55 rules and Snort manager) and**`2.2.8`** (`test_fortress.ps1` self-elevation and no more false failures without Administrator): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
 
+## 2.3.0 — integral audit 3–4k: consolidated release
+
+- **Summary**: release 2.3.0 gathers integral audit phases 3, 4 and 4b–4k (more than 12 commits) and ships fixes F-01..F-31: fail-closed privacy, scope-based permissions, concurrency with global locks, hardened Snort, IPv6 DoH in nftables, verified deployment and documentation in 12 languages.
+- **Fixed bugs (grouped)**: security and privacy (no silent fallback, HTTP 2xx validation, sanitization and SOCKS isolation); failsafe and locks (fail-closed, global mutexes, separate watchdog and analyzer); ACL and deployment (strict ACL, `$LASTEXITCODE`, `verify_snort.ps1` and `uninstall_fortress.ps1` copied by `install_fortress.ps1` and `setup-snort.ps1`); Snort (threshold, mutex, tuned rules and `2147946720` false positive ignored only while the watcher runs); quality (CI, PSSA with 0 blocking rules, anti-stub i18n and validators).
+- **Relevant behavior changes**: fail-closed failsafe by default (`FAILSAFE_ALLOW_FAILOPEN=1` for emergency); `C:\Snort` ACL by scope; `Global\` locks without `Users`; `nftables-fortress.sh` blocks IPv6 DoH on 443 TCP/UDP; deployment seeds `verify_snort.ps1` and `uninstall_fortress.ps1`; PSScriptAnalyzer without blocking rules.
+- **Upgrade notes**: the host keeps version 2.2.10 of `integrity-check.ps1` and of the deployed scripts; the next deploy syncs 2.3.0 and regenerates the manifest. New files: `config/public_suffix_list.dat` and deployed `verify_snort.ps1`. Still deferred: F-25 (Docker digests), F-26 (inherent risks), F-36 (cleanup) and 4k-mini-3 (4 minor observations).
+
 ## 2.2.10 — audit close-out: panel password, temporary ACL and full translations
 
 - **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` now writes the real password (`$panelSecret`), clears the secret from memory and writes only after a verified `icacls`; if the ACL fails, it removes the file and aborts.

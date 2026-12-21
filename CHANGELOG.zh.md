@@ -8,6 +8,16 @@
 
 该格式基于[Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0/),本项目坚持[语义版](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-21
+
+### 2.3.0 版本 — 综合审计 3–4k
+
+- **执行摘要**：在 2.2.10 基线上整合综合审计阶段 3、4 及 4b–4k（超过 12 个提交，从 `1dba99e` 到 `87e2f21`），包含 fail-closed 隐私保护、按作用域设置的 Snort ACL、无 `Users` 的全局锁、nftables 中的 IPv6 DoH，以及 12 种语言的文档。
+- **已解决的阻塞项（F-01..F-31，按类别）**：安全与隐私（默认 fail-closed、HTTP 2xx 校验、头部清理、SOCKS 隔离）；并发与锁（`Global\FortressStateLock`、watchdog、分析器和 failsafe）；权限与部署（已验证的严格 ACL、检查 `$LASTEXITCODE`、部署 `verify_snort.ps1` 和 `uninstall_fortress.ps1`）；Snort（threshold、mutex、规则和误报）；以及质量（CI、PSSA、防存根 i18n 与校验器）。
+- **行为变更**：failsafe 默认 fail-closed，紧急模式需要 `FAILSAFE_ALLOW_FAILOPEN=1`；`C:\Snort` 的 ACL 按作用域应用，脚本仅授予 RX；全局互斥锁移除 `Users`；`nftables-fortress.sh` 阻止 443 TCP/UDP 的 IPv6 DoH；`install_fortress.ps1` 和 `setup-snort.ps1` 会部署 `verify_snort.ps1` 与 `uninstall_fortress.ps1`；PSScriptAnalyzer 保持 0 个阻塞项。
+- **新文件**：`config/public_suffix_list.dat`（供哨兵使用的真实 PSL）以及部署到 `C:\AdGuardHome` 和 `C:\Snort` 的 `verify_snort.ps1`。
+- **发布后延期项**：F-25（Docker 摘要）、F-26（固有风险）、F-36（主机清理）和 4k-mini-3（4 项次要观察）。
+
 ## [2.2.10] - 2026-12-18
 
 ### 阶段 4–4j — 综合审计、可部署的 Snort watcher 与文档 (2026-12-20)
