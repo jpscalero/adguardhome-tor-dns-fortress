@@ -8,6 +8,27 @@ Das Format basiert auf [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.
 
 ## [2.2.10] - 2026-12-18
 
+### Phasen 4–4j — Vollaudit, einsatzbereiter Snort-Watcher und Dokumentation (2026-12-20)
+
+- **Phase 4 (`1dba99e`)**: forensische Korrektur der Mängel aus Audit `e8a597b`: Failsafe pro Profil, strenge ACL in `repair-system.ps1` und `protect-fortress.ps1`, IPv6 im Failsafe, Snort-`event_filter` und Dokumentation der 7 Basisregeln in 12 Sprachen.
+- **Phase 4b (`4075f12`)**: gezielte Korrektur: eigenes Schloss `Global\FortressAnalyzer` getrennt vom Watchdog, `fortress-health.ps1` und Pflichtschlösser in `setup-snort.ps1`, sowie bereichsbasierter Snort-ACL-Plan.
+- **Phase 4c (`2cb25ea`)**: `protect-fortress.ps1` baut `icacls`-Argumente mit getrennten Berechtigungen und gibt den Exit-Code weiter; `setup-snort.ps1` vermeidet die Selbstkopie von `revert_snort.ps1`.
+- **Phase 4d (`bfaf825`)**: Selbstkopie von `watchdog.ps1` über `Copy-SnortRevertIfNeeded -FileName`; `install_fortress.ps1` gibt den Exit-Code von `protect-fortress.ps1` weiter.
+- **Phase 4e (`4302a87`)**: `harden-env-acl.ps1` vergibt kein Modify an den Eigentümer, entfernt dessen ACE und prüft `$LASTEXITCODE`; `install_fortress.ps1` gibt den Exit-Code weiter.
+- **Phase 4f (`e445c48`)**: `test_fortress.ps1` trennt Fehler und Warnungen, und sein Exit hängt nur von `$failCount` ab; `install_fortress.ps1` prüft den Exit und endet mit explizitem `exit 0`.
+- **Phase 4g (`81e22e5`)**: `Assert-SnortScriptNotUserWritable` erlaubt RX und lehnt nur Schreibrechte nicht privilegierter SIDs ab.
+- **Phase 4h (`73c30ac`)**: `harden-env-acl.ps1` entfernt ACEs nach privilegiertem SID und ist elevationsunabhängig; `setup-snort.ps1` startet `Snort_Notify_Watcher` nach dem Bereitstellen des aktualisierten Skripts neu.
+- **Phase 4i (`7a3744f`)**: `snort-notify.ps1` wendet `icacls` nicht auf `state` oder die Warteschlange als LOCAL SERVICE an; schreibt die Startzeile vor der Queue-Initialisierung und fängt den Fehler mit `WARN` ab.
+- **Phase 4j (dieser Zweig)**: P0/P1/P2-Korrekturen (F-02..F-15, F-17, F-18): `alert.ids`-ACL nach der Rotation, `fortress-health.ps1` in der ACL mit RX, atomare Queue mit Modify, CI mit `npm test`, PSSA ohne blockierende Regeln, Schloss in `rotate-upstream.ps1`, Watcher nach der ACL mit Ready/Running und 5-Minuten-Trigger, Überwachung der Snort-Aufgaben, `$LASTEXITCODE` in ACL und Integrität, `InnerException` ohne Geheimnisse, ausgeglichenes `suppressedBySid`, `decoy_dns.js` ohne `ENOTFOUND`/`ENODATA`, Deinstallation der Snort-Aufgaben und kryptografischer RNG; Dokumentation in 12 Sprachen und 109 Tests. Auf 4k verschoben: F-16, F-19, F-20, F-23..F-28 und vollständiges exponentielles Backoff.
+- **Phase 4k (dieser Zweig)**: F-29/F-30/F-31 (Bereitstellung von `verify_snort.ps1` und `uninstall_fortress.ps1`, Fehlalarm `2147946720` nur bei Watcher Running), F-16 (IPv6-DoH in nftables), F-32 (PSSA ohne `Invoke-Expression`-Ausschluss), F-34 (Warnungen beim Schreiben des Zustands), F-10 (exponentielles Backoff 180/360/720 s), F-19 (Verhaltenstests), F-33/F-35/F-20 (Doku 12 Sprachen, 56 Regeln, 29/29, 109 Tests). Verschoben: F-25, F-26, F-28 und F-36.
+
+
+### Phase 3 — forensische Korrektur und Validierung (2026-12-19)
+
+- **Failsafe und ACL**: Regeln je Profil und Konfiguration geprüft, IPv4/IPv6-DNS mit Erfolgs-, Teil- und Fehlerstatus, Warnungen außerhalb der Sperre, echte Auflösung nach AdGuard-Start, CRLF-Parsing von `.env` und strenge geprüfte ACLs in `repair-system.ps1` für `config`, `data` und `logs`.
+- **AI DNS Guard, Snort und Nebenläufigkeit**: Quarantäne nach `set_rules` mit Rollback und atomarem Schreiben, RFC-Validierung und echte PSL, geschwärzte Logs, Snort-Installation in beiden Layouts mit explizitem Fehler ohne Dienst, Pflicht-SHA-256-Sidecar, `Snort_NetRefresh` alle 15 Minuten, Mutex mit expliziter DACL und GoodbyeDPI-Cooldown.
+- **Technische Schulden und Tests**: Curl-Quoting korrigiert, leisere Decoy-DNS (90–240 s Standard), dynamische Snort-Netzvariablen und 59 Node-Tests mit Simulationen für AI Guard, Failsafe, Mutex, ACL und Snort-Layouts in `tests/fixtures`.
+
 ### Korrigiert (abgeschlossenes Audit)
 
 - **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` Ich schrieb `Password:` leer, weil Zeile 164 immer noch `$Password` verwendete (ausgenommen von der Migration zu `-InputFile`). Verwenden Sie nun `$panelSecret`, löschen Sie die Variable direkt nach dem Schreiben der Datei in den Speicher und überprüfen Sie `$LASTEXITCODE` nach `icacls` (falls die ACL fehlschlägt, löschen Sie die Datei und brechen Sie ab, bevor Sie das Passwort schreiben).

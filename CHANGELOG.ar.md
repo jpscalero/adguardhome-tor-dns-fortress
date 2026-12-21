@@ -8,6 +8,27 @@
 
 ## [2.2.10] - 2026-12-18
 
+### المراحل 4–4j — التدقيق الشامل ومراقب Snort القابل للنشر والوثائق (2026-12-20)
+
+- **المرحلة 4 (`1dba99e`)**: تصحيح جنائي لعيوب التدقيق `e8a597b`: failsafe حسب الملف الشخصي، ACL صارم في `repair-system.ps1` و`protect-fortress.ps1`، IPv6 في failsafe، `event_filter` لـ Snort وتوثيق القواعد السبع الأساسية بـ 12 لغة.
+- **المرحلة 4b (`4075f12`)**: تصحيح موجّه: قفل مستقل `Global\FortressAnalyzer` منفصل عن watchdog، و`fortress-health.ps1` والأقفال الإلزامية في `setup-snort.ps1`، وخطة ACL لـ Snort حسب النطاقات.
+- **المرحلة 4c (`2cb25ea`)**: يبني `protect-fortress.ps1` وسائط `icacls` بمنح منفصلة وينقل رمز الخروج؛ ويتجنب `setup-snort.ps1` النسخ الذاتي لـ `revert_snort.ps1`.
+- **المرحلة 4d (`bfaf825`)**: نسخ `watchdog.ps1` الذاتي عبر `Copy-SnortRevertIfNeeded -FileName`؛ وينقل `install_fortress.ps1` رمز خروج `protect-fortress.ps1`.
+- **المرحلة 4e (`4302a87`)**: لا يمنح `harden-env-acl.ps1` صلاحية Modify للمالك، ويزيل ACE الخاص به ويتحقق من `$LASTEXITCODE`؛ وينقل `install_fortress.ps1` رمز الخروج.
+- **المرحلة 4f (`e445c48`)**: يفصل `test_fortress.ps1` بين الإخفاقات والتحذيرات، ويعتمد خروجه فقط على `$failCount`؛ ويتحقق `install_fortress.ps1` من خرجه وينتهي بـ `exit 0` صريح.
+- **المرحلة 4g (`81e22e5`)**: يسمح `Assert-SnortScriptNotUserWritable` بـ RX ويرفض فقط صلاحيات الكتابة لمعرّفات SID غير المميزة.
+- **المرحلة 4h (`73c30ac`)**: يزيل `harden-env-acl.ps1` صلاحيات ACE حسب SID المميز ويكون محايدًا تجاه الرفع؛ ويعيد `setup-snort.ps1` تشغيل `Snort_Notify_Watcher` بعد نشر السكربت المحدّث.
+- **المرحلة 4i (`7a3744f`)**: لا يطبّق `snort-notify.ps1` الأمر `icacls` على `state` أو القائمة بصفة LOCAL SERVICE؛ ويكتب سجل البدء قبل تهيئة القائمة ويلتقط الفشل بـ `WARN`.
+- **المرحلة 4j (هذا الفرع)**: إصلاحات P0/P1/P2 (F-02..F-15، F-17، F-18): ACL لـ `alert.ids` بعد التدوير، و`fortress-health.ps1` في ACL بصلاحية RX، وقائمة ذرية بـ Modify، وCI بـ `npm test`، وPSSA بلا قواعد حاجبة، وقفل في `rotate-upstream.ps1`، وتشغيل watcher بعد ACL مع Ready/Running ومشغّل 5 دقائق، ومراقبة مهام Snort، و`$LASTEXITCODE` في ACL والسلامة، و`InnerException` بلا أسرار، وموازنة `suppressedBySid`، وتجاهل `decoy_dns.js` لـ `ENOTFOUND`/`ENODATA`، وإزالة مهام Snort وRNG تشفيري؛ ووثائق بـ 12 لغة و109 اختبار. مؤجّل إلى 4k: F-16، F-19، F-20، F-23..F-28 والتراجع الأسي الكامل.
+- **المرحلة 4k (هذا الفرع)**: F-29/F-30/F-31 (نشر `verify_snort.ps1` و `uninstall_fortress.ps1`، الفحص الخاطئ `2147946720` فقط عندما يكون watcher Running)، F-16 (DoH عبر IPv6 في nftables)، F-32 (PSSA بدون استبعاد `Invoke-Expression`)، F-34 (تحذير عند تعذر كتابة الحالة)، F-10 (تراجع أسي 180/360/720 ثانية)، F-19 (اختبارات السلوك)، F-33/F-35/F-20 (وثائق 12 لغة، 56 قاعدة، 29/29، 109 اختبارات). مؤجل: F-25 و F-26 و F-28 و F-36.
+
+
+### المرحلة 3 — الإصلاح الجنائي والتحقق (2026-12-19)
+
+- **Failsafe وACL**: التحقق من القواعد حسب الملف التعريفي والإعداد، DNS لنظامي IPv4/IPv6 بحالات نجاح وجزئي وفشل، تنبيهات خارج القفل، تحليل حقيقي بعد تشغيل AdGuard، قراءة CRLF لـ `.env`، وACL صارمة مُتحقَّق منها في `repair-system.ps1` لـ `config` و`data` و`logs`.
+- **AI DNS Guard وSnort والتزامن**: حفظ الحجر بعد `set_rules` مع الاسترجاع والكتابة الذرية، تحقق RFC وPSL حقيقية، إخفاء السجلات، تثبيت Snort في التخطيطين مع فشل صريح عند غياب الخدمة، sidecar SHA-256 إلزامي، `Snort_NetRefresh` كل 15 دقيقة، mutex مع DACL صريحة وتهدئة GoodbyeDPI.
+- **الدين التقني والاختبارات**: إصلاح اقتباس curl، تقليل ضجيج Decoy DNS (افتراضي 90–240 ثانية)، متغيرات شبكة Snort الديناميكية، و59 اختبار Node مع محاكاة AI Guard وfailsafe وmutex وACL وتخطيطات Snort في `tests/fixtures`.
+
 ### تصحيحها (مراجعة حسابات مغلقة)
 
 - **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` I wrote `Password:` empty because line 164 was still using `$Password` (eliminated from migration to `-InputFile`). الآن إستعملْ `$panelSecret`، يُوضّحُ المتغيرَ إلى الذاكرةِ مباشرةً بعد كتابة الملفِ ويُدقّقُ `$LASTEXITCODE` بعد `icacls` (إذا فشلت ACL، يُحذفُ الملفَ ويُجهضُ قبل كتابة كلمة السرّ).

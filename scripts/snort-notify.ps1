@@ -153,6 +153,9 @@ function Get-NotifyConfig {
         $v = $mTor.Groups[1].Value.Trim()
         $cfg.ViaTor = ($v -eq '1' -or $v -ieq 'true')
     }
+    # F-14 (4j): SNORT_NTFY_STRICT_TOR se conserva por compatibilidad de formato.
+    # El fail-closed efectivo lo gobierna SNORT_NTFY_ALLOW_DIRECT_FALLBACK=0:
+    # sin opt-in explicito nunca se usa HTTPS directo con ViaTor activo.
     $mStrict = [regex]::Match($raw, '(?m)^[ \t]*SNORT_NTFY_STRICT_TOR[ \t]*=[ \t]*([^\r\n]+)')
     if ($mStrict.Success) {
         $vs = $mStrict.Groups[1].Value.Trim()
@@ -208,17 +211,11 @@ function Initialize-NotifyQueue {
     if (-not (Test-Path -LiteralPath $dir)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
-    & icacls $dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)F' 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw ('No se pudo aplicar la ACL restrictiva al directorio de cola {0} (icacls salio con codigo {1}).' -f $dir, $LASTEXITCODE)
-    }
+    # La ACL de C:\Snort\state y de la cola la aplica Set-FortressSnortAcl en
+    # setup-snort.ps1; LOCAL SERVICE solo necesita M (sin WRITE_DAC).
     if (-not (Test-Path -LiteralPath $Path)) {
         $utf8 = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($Path, '[]', $utf8)
-    }
-    & icacls $Path /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:F' 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw ('No se pudo aplicar la ACL restrictiva a la cola {0} (icacls salio con codigo {1}).' -f $Path, $LASTEXITCODE)
     }
 }
 
@@ -254,15 +251,23 @@ function Save-NotifyQueue {
     }
     $json = if ($list.Count -eq 0) { '[]' } else { '[ ' + (($list | ForEach-Object { $_ | ConvertTo-Json -Depth 4 -Compress }) -join ', ') + ' ]' }
     $utf8 = New-Object System.Text.UTF8Encoding($false)
-    $tmp = $Path + '.tmp'
-    [System.IO.File]::WriteAllText($tmp, '[]', $utf8)
-    & icacls $tmp /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:F' 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        try { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
-        throw ('No se pudo aplicar la ACL restrictiva a la cola temporal {0} (icacls codigo {1}).' -f $tmp, $LASTEXITCODE)
+    # F-04 (4j): temporal unico, ACL con Modify (no FullControl) y reemplazo atomico.
+    $tmp = $Path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        [System.IO.File]::WriteAllText($tmp, '[]', $utf8)
+        & icacls $tmp /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:M' 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw ('No se pudo aplicar la ACL restrictiva a la cola temporal {0} (icacls codigo {1}).' -f $tmp, $LASTEXITCODE)
+        }
+        [System.IO.File]::WriteAllText($tmp, $json, $utf8)
+        Move-Item -LiteralPath $tmp -Destination $Path -Force -ErrorAction Stop
+    } catch {
+        Write-NotifyLog 'WARN' ('Save-NotifyQueue fallo: ' + $_.Exception.Message)
+        if (Test-Path -LiteralPath $tmp) {
+            try { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+        }
+        throw
     }
-    [System.IO.File]::WriteAllText($tmp, $json, $utf8)
-    Move-Item -LiteralPath $tmp -Destination $Path -Force
 }
 
 function Add-NotifyQueueEvent {
@@ -417,7 +422,10 @@ function Test-TorSocksUp {
 function ConvertTo-CurlQuoted {
     param([string]$Value)
     if ($null -eq $Value) { return '""' }
-    return ('"' + ($Value -replace '\\', '\\\\' -replace '"', '\"') + '"')
+    $clean = ($Value -replace '[\x00-\x1F\x7F]', ' ')
+    # curl desescapa \\ y \" dentro de comillas dobles: 1 barra -> 2 barras.
+    $escaped = $clean.Replace('\', '\\').Replace('"', '\"')
+    return ('"' + $escaped + '"')
 }
 
 function Invoke-NtfyTorPush {
@@ -449,7 +457,9 @@ function Invoke-NtfyTorPush {
         # Crear el fichero vacio, blindar la ACL y solo entonces escribir credenciales.
         $utf8NoBomCfg = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($cfgFile, '', $utf8NoBomCfg)
-        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:R' 2>&1 | Out-Null
+        # A2: el watcher corre como LOCAL SERVICE y escribe el .curlcfg; necesita
+        # Modify (no solo Read) o se autobloquea. Nunca Users ni Everyone.
+        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:M' 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) {
             try { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
             return [pscustomobject]@{ Sent = $false; Error = ('acl-failed-' + $LASTEXITCODE) }
@@ -464,7 +474,8 @@ function Invoke-NtfyTorPush {
             '--max-time', [string]$MaxTimeSeconds,
             '--connect-timeout', [string]$ConnectTimeoutSeconds,
             '-K', $cfgFile,
-            '--data-binary', '@-'
+            '--data-binary', '@-',
+            '-w', "`n%{http_code}"
         )
         if ($IsolationUser) {
             $argList += @('--proxy-user', ($IsolationUser + ':isolate'))
@@ -485,23 +496,38 @@ function Invoke-NtfyTorPush {
         $bytes = $utf8NoBom.GetBytes($Body)
         $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $proc.StandardInput.Close()
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
         $exited = $proc.WaitForExit(($MaxTimeSeconds + 3) * 1000)
         if (-not $exited) {
             try { $proc.Kill() } catch { $null = $_ }
+            try { [void]$proc.WaitForExit(2000) } catch { $null = $_ }
             return [pscustomobject]@{ Sent = $false; Error = 'curl-timeout-local' }
         }
         $out = ''
         $err = ''
-        try { $out = $proc.StandardOutput.ReadToEnd() } catch { $null = $_ }
-        try { $err = $proc.StandardError.ReadToEnd() } catch { $null = $_ }
-        if ($proc.ExitCode -eq 0 -and $out -match '"id"\s*:') {
+        try { $out = $outTask.Result } catch { $null = $_ }
+        try { $err = $errTask.Result } catch { $null = $_ }
+        $httpCode = 0
+        $bodyOut = $out
+        $lastNl = $out.LastIndexOf("`n")
+        if ($lastNl -ge 0) {
+            $codeText = $out.Substring($lastNl + 1).Trim()
+            [void][int]::TryParse($codeText, [ref]$httpCode)
+            $bodyOut = $out.Substring(0, $lastNl)
+        }
+        if ($proc.ExitCode -eq 0 -and $httpCode -ge 200 -and $httpCode -lt 300 -and $bodyOut -match '"id"\s*:') {
             return [pscustomobject]@{ Sent = $true; Error = $null }
         }
         $errShort = ($err -replace '[\r\n]+', ' ').Trim()
         if ($errShort.Length -gt 160) { $errShort = $errShort.Substring(0, 160) }
+        if ($proc.ExitCode -eq 0 -and $httpCode -gt 0) {
+            return [pscustomobject]@{ Sent = $false; Error = ('http-' + $httpCode) }
+        }
         return [pscustomobject]@{ Sent = $false; Error = ("curl-exit-$($proc.ExitCode)" + $(if ($errShort) { ': ' + $errShort } else { '' })) }
     } catch {
-        return [pscustomobject]@{ Sent = $false; Error = ('curl-exception-' + $_.Exception.GetType().Name) }
+        # F-13 (4j): incluir solo el tipo de InnerException (nunca URL ni token).
+        return [pscustomobject]@{ Sent = $false; Error = ('curl-exception-' + $_.Exception.GetType().Name + '-inner-' + $(if ($_.Exception.InnerException) { $_.Exception.InnerException.GetType().Name } else { 'none' })) }
     } finally {
         if ($proc) { try { $proc.Dispose() } catch { $null = $_ } }
         if (Test-Path -LiteralPath $cfgFile) {
@@ -593,8 +619,15 @@ if ($Test) {
     }
 }
 
-# Mutex unico para evitar duplicacion de watcher
-$mutex = New-Object System.Threading.Mutex($false, 'Local\FortressSnortNotify')
+# Mutex global con DACL explicita (SYSTEM/Administradores/LOCAL SERVICE);
+# sin Users (A4). Evita duplicacion del watcher entre sesiones y cuentas distintas.
+$fortressHealth = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path -LiteralPath $fortressHealth) { . $fortressHealth }
+$mutex = if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+    New-FortressSharedMutex -Name 'Global\FortressSnortNotify'
+} else {
+    New-Object System.Threading.Mutex($false, 'Global\FortressSnortNotify')
+}
 $acquired = $false
 try {
     $acquired = $mutex.WaitOne(0)
@@ -608,16 +641,20 @@ if (-not $acquired) {
     exit 0
 }
 
-Initialize-NotifyQueue -Path $QueueFile
-$queueAtStart = @(Read-NotifyQueue -Path $QueueFile).Count
-if ($queueAtStart -gt 0) {
-    Write-NotifyLog 'WARN' "Cola fail-closed con $queueAtStart evento(s) pendientes al iniciar; se drenaran en orden al recuperarse Tor."
-}
-
 $policyLabel = if ($cfg.ViaTor) {
     if ($cfg.AllowDirectFallback) { 'Tor con fallback directo autorizado (opt-in)' } else { 'fail-closed: solo Tor, sin fallback directo' }
 } else { 'autonomo: HTTPS directo' }
 Write-NotifyLog 'INFO' "Watcher snort-notify iniciado sobre $AlertFile (DefaultCooldown=${DefaultCooldownSeconds}s, DiscoveryCooldown=${DiscoveryCooldownSeconds}s, politica=$policyLabel)."
+
+try {
+    Initialize-NotifyQueue -Path $QueueFile
+} catch {
+    Write-NotifyLog 'WARN' ('Initialize-NotifyQueue fallo: ' + $_.Exception.Message)
+}
+$queueAtStart = @(Read-NotifyQueue -Path $QueueFile).Count
+if ($queueAtStart -gt 0) {
+    Write-NotifyLog 'WARN' "Cola fail-closed con $queueAtStart evento(s) pendientes al iniciar; se drenaran en orden al recuperarse Tor."
+}
 
 $offset = [long]0
 if ((Test-Path $AlertFile) -and (-not $FromStart)) {
@@ -691,6 +728,8 @@ while ($true) {
                             $pendingDuringBackoff++
                             $queuedPayload = New-SnortNtfyPayload -Msg $msg -Prio $prio -Proto $proto -SrcSafe $srcSafe -DstSafe $dstSafe -Sid $sid -SupCount ([int]$suppressedBySid[$sid])
                             Add-NotifyQueueEvent -Path $QueueFile -Title $queuedPayload.Title -Body $queuedPayload.Body -Priority $queuedPayload.Priority -Tags $queuedPayload.Tags -Sid $sid -Prio $prio -Source 'tor-backoff'
+                            # F-14 (4j): el contador ya viaja en el cuerpo encolado; se equilibra a 0.
+                            $suppressedBySid[$sid] = 0
                             if (($pendingDuringBackoff % 5) -eq 1) {
                                 Write-NotifyLog 'WARN' ("Tor en backoff hasta {0:HH:mm:ss}Z; eventos pendientes={1}; encolados fail-closed sin fallback directo." -f $torBackoffUntil.ToUniversalTime(), $pendingDuringBackoff)
                             }
@@ -735,6 +774,8 @@ while ($true) {
                             } else {
                                 Write-NotifyLog 'WARN' "Error enviando push SID=$sid ($($push.Transport)): $($push.Error); evento encolado fail-closed, suppressedBySid[$sid]=$($suppressedBySid[$sid]), backoff ${script:TorBackoffSeconds}s."
                             }
+                            # F-14 (4j): el evento ya esta encolado con su SupCount; equilibrar contador.
+                            $suppressedBySid[$sid] = 0
                         }
                     }
                 }

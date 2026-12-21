@@ -8,6 +8,27 @@ Format oparty jest na [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0
 
 ## [2.2.10] - 2026- 12- 18
 
+### Fazy 4–4j — audyt integralny, wdrażalny watcher Snorta i dokumentacja (2026-12-20)
+
+- **Faza 4 (`1dba99e`)**: korekta forensyczna usterek audytu `e8a597b`: failsafe według profilu, ścisły ACL w `repair-system.ps1` i `protect-fortress.ps1`, IPv6 w failsafe, `event_filter` Snorta i dokumentacja 7 reguł bazowych w 12 językach.
+- **Faza 4b (`4075f12`)**: korekta punktowa: osobna blokada `Global\FortressAnalyzer` oddzielona od watchdoga, `fortress-health.ps1` i obowiązkowe blokady w `setup-snort.ps1` oraz plan ACL Snorta według zakresów.
+- **Faza 4c (`2cb25ea`)**: `protect-fortress.ps1` buduje argumenty `icacls` z osobnymi uprawnieniami i propaguje kod wyjścia; `setup-snort.ps1` unika samokopii `revert_snort.ps1`.
+- **Faza 4d (`bfaf825`)**: samokopia `watchdog.ps1` przez `Copy-SnortRevertIfNeeded -FileName`; `install_fortress.ps1` propaguje kod wyjścia `protect-fortress.ps1`.
+- **Faza 4e (`4302a87`)**: `harden-env-acl.ps1` nie przyznaje Modify właścicielowi, usuwa jego ACE i sprawdza `$LASTEXITCODE`; `install_fortress.ps1` propaguje kod wyjścia.
+- **Faza 4f (`e445c48`)**: `test_fortress.ps1` rozdziela błędy i ostrzeżenia, a jego wyjście zależy tylko od `$failCount`; `install_fortress.ps1` sprawdza wyjście i kończy jawnym `exit 0`.
+- **Faza 4g (`81e22e5`)**: `Assert-SnortScriptNotUserWritable` zezwala na RX i odrzuca tylko uprawnienia zapisu nieuprzywilejowanych SID.
+- **Faza 4h (`73c30ac`)**: `harden-env-acl.ps1` usuwa ACE według uprzywilejowanego SID i jest niezależny od podniesienia uprawnień; `setup-snort.ps1` restartuje `Snort_Notify_Watcher` po wdrożeniu zaktualizowanego skryptu.
+- **Faza 4i (`7a3744f`)**: `snort-notify.ps1` nie stosuje `icacls` na `state` ani kolejce jako LOCAL SERVICE; zapisuje log startowy przed inicjalizacją kolejki i przechwytuje błąd z `WARN`.
+- **Faza 4j (ta gałąź)**: poprawki P0/P1/P2 (F-02..F-15, F-17, F-18): ACL `alert.ids` po rotacji, `fortress-health.ps1` w ACL z RX, atomowa kolejka z Modify, CI z `npm test`, PSSA bez reguł blokujących, blokada w `rotate-upstream.ps1`, watcher uruchamiany po ACL z Ready/Running i triggerem 5 min, nadzór zadań Snorta, `$LASTEXITCODE` w ACL i integralności, `InnerException` bez sekretów, wyważony licznik `suppressedBySid`, `decoy_dns.js` bez liczenia `ENOTFOUND`/`ENODATA`, deinstalacja zadań Snorta i kryptograficzny RNG; dokumentacja w 12 językach i 109 testy. Odroczone do 4k: F-16, F-19, F-20, F-23..F-28 i pełny wykładniczy backoff.
+- **Faza 4k (ta gałąź)**: F-29/F-30/F-31 (wdrożenie `verify_snort.ps1` i `uninstall_fortress.ps1`, fałszywy alarm `2147946720` tylko gdy watcher Running), F-16 (DoH IPv6 w nftables), F-32 (PSSA bez wyjątku `Invoke-Expression`), F-34 (ostrzeżenia przy zapisie stanu), F-10 (wykładniczy backoff 180/360/720 s), F-19 (testy zachowania), F-33/F-35/F-20 (dokumentacja 12 języków, 56 reguł, 29/29, 109 testów). Odłożone: F-25, F-26, F-28 i F-36.
+
+
+### Faza 3 — korekta kryminalistyczna i walidacja (2026-12-19)
+
+- **Failsafe i ACL**: reguły sprawdzane według profilu i konfiguracji, DNS IPv4/IPv6 ze stanami sukcesu, częściowym i błędu, alerty poza blokadą, rzeczywiste rozwiązanie po starcie AdGuarda, parsowanie CRLF `.env` i ścisłe sprawdzone ACL w `repair-system.ps1` dla `config`, `data` i `logs`.
+- **AI DNS Guard, Snort i współbieżność**: kwarantanna po `set_rules` z rollbackiem i zapisem atomowym, walidacja RFC i prawdziwa PSL, ukryte logi, instalacja Snorta w obu układach z jawnym błędem bez usługi, obowiązkowy sidecar SHA-256, `Snort_NetRefresh` co 15 minut, mutex z jawną DACL i cooldown GoodbyeDPI.
+- **Dług techniczny i testy**: poprawione cytowanie curl, cichszy Decoy DNS (domyślnie 90–240 s), dynamiczne zmienne sieciowe Snorta i 59 testów Node z symulacjami AI Guard, failsafe, mutexu, ACL i układów Snorta w `tests/fixtures`.
+
 ### Sprostowanie (zamknięty audyt)
 
 -  **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` Napisałem `Password:` puste, ponieważ linia 164 nadal używała `$Password` (wyeliminowana z migracji do `-InputFile`). Teraz użyj `$panelSecret`, wyczyścić zmienną do pamięci tuż po zapisaniu pliku i sprawdzić `$LASTEXITCODE` po `icacls` (jeśli ACL zawiedzie, usuń plik i przerwij pisanie hasła).

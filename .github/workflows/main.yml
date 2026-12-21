@@ -66,14 +66,9 @@ jobs:
             'bootstrap-adguard-home.ps1',
             'bootstrap-node-portable.ps1',
             'instalar-servicios.ps1',
-            'install_fortress.ps1',
+            'install_fortress.ps1', # F-29/F-31: excluido de auto-copia por diseno (evitar auto-sobrescritura en ejecucion); se sincroniza en deploy manual
             'preparar-config-inicial.ps1',
-            'setup-snort.ps1',
-            'snort-health.ps1',
-            'snort-logrotate.ps1',
-            'snort-notify.ps1',
-            'test-dhcp-mode.ps1',
-            'uninstall_fortress.ps1'
+            'test-dhcp-mode.ps1'
           )
           $missing = @()
           Get-ChildItem -Path scripts -Filter *.ps1 -File | ForEach-Object {
@@ -121,7 +116,7 @@ jobs:
           done
 
       - name: Tests unitarios (sin red, sin admin)
-        run: node --test tests/
+        run: npm test
 
       - name: Validar diagramas Mermaid
         run: node tools/check-mermaid.js

@@ -54,14 +54,33 @@ param(
     [string]$InterfaceAlias = '',
     [string]$NtfyBaseUrl = 'https://ntfy.sh',
     [switch]$DryRun,
-    [switch]$Undo
+    [switch]$Undo,
+    [switch]$RefreshNetwork
 )
 
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
+$healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
+# B7: setup-snort no puede ejecutarse sin el cerrojo global; fortress-health.ps1
+# es obligatorio y su ausencia o fallo de carga aborta la ejecucion.
+if (-not (Test-Path -LiteralPath $healthHelper -PathType Leaf)) {
+    Write-Error ('Falta fortress-health.ps1 obligatorio para los cerrojos: ' + $healthHelper)
+    exit 1
+}
+try {
+    . $healthHelper
+} catch {
+    Write-Error ('No se pudo cargar fortress-health.ps1: ' + $_.Exception.Message)
+    exit 1
+}
+if ((-not (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue)) -or (-not (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue))) {
+    Write-Error 'fortress-health.ps1 no expone los cerrojos requeridos (New-FortressSharedMutex/Enter-FortressStateLock); se aborta.'
+    exit 1
+}
 
 $ErrorActionPreference = 'Stop'
-$repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..')
+$parentDir = Split-Path -Parent $PSScriptRoot
+$repoRoot = if ($parentDir) { $parentDir } else { $PSScriptRoot }
 
 if (-not $TargetDir) {
     $TargetDir = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
@@ -70,6 +89,86 @@ if (-not $TargetDir) {
 function Write-Step {
     param([string]$Message)
     Write-Host ('[*] ' + $Message) -ForegroundColor Yellow
+}
+
+function Resolve-SnortResource {
+    param([string[]]$Candidates)
+    foreach ($candidate in $Candidates) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+    }
+    return ''
+}
+
+function Get-SnortTemplatePath {
+    return (Resolve-SnortResource -Candidates @(
+        (Join-Path $repoRoot 'config\snort.conf.template'),
+        (Join-Path $PSScriptRoot 'config\snort.conf.template'),
+        (Join-Path $PSScriptRoot 'snort.conf.template')
+    ))
+}
+function Get-SnortRulesSourcePath {
+    return (Resolve-SnortResource -Candidates @(
+        (Join-Path $repoRoot 'config\local.rules'),
+        (Join-Path $PSScriptRoot 'config\local.rules'),
+        (Join-Path $PSScriptRoot 'local.rules')
+    ))
+}
+function Get-SnortThresholdSourcePath {
+    return (Resolve-SnortResource -Candidates @(
+        (Join-Path $repoRoot 'extras\snort\threshold.append'),
+        (Join-Path $PSScriptRoot 'extras\snort\threshold.append'),
+        (Join-Path $PSScriptRoot 'threshold.append')
+    ))
+}
+function Get-SnortRevertPath {
+    param([string]$FileName = 'revert_snort.ps1')
+    if ($TargetDir) {
+        $tp = Resolve-SnortResource -Candidates @((Join-Path $TargetDir $FileName))
+        if ($tp) { return $tp }
+    }
+    return (Resolve-SnortResource -Candidates @(
+        (Join-Path $repoRoot $FileName),
+        (Join-Path $PSScriptRoot $FileName)
+    ))
+}
+function Copy-SnortRevertIfNeeded {
+    param(
+        [string]$SourcePath,
+        [string]$TargetDir,
+        [string]$FileName = 'revert_snort.ps1'
+    )
+    if (-not $SourcePath) { return }
+    $destPath = Join-Path $TargetDir $FileName
+    $samePath = $false
+    try {
+        $samePath = [string]::Equals(
+            [System.IO.Path]::GetFullPath($SourcePath),
+            [System.IO.Path]::GetFullPath($destPath),
+            [System.StringComparison]::OrdinalIgnoreCase)
+    } catch {
+        $samePath = $false
+    }
+    if ($samePath) {
+        Write-Verbose ('Origen y destino de {0} coinciden; se omite la copia: {1}' -f $FileName, $destPath)
+        return
+    }
+    Copy-Item -Path $SourcePath -Destination $destPath -Force
+}
+
+function Write-SnortTextAtomic {
+    param(
+        [string]$Path,
+        [string]$Content
+    )
+    $dir = Split-Path -Parent $Path
+    if ($dir -and (-not (Test-Path -LiteralPath $dir))) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $tmp = $Path + '.tmp-' + [guid]::NewGuid().ToString('N')
+    try {
+        [System.IO.File]::WriteAllText($tmp, $Content, (New-Object System.Text.UTF8Encoding($false)))
+        Move-Item -LiteralPath $tmp -Destination $Path -Force -ErrorAction Stop
+    } finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
 }
 
 function Get-LanNetworkContext {
@@ -129,9 +228,8 @@ function Get-LanNetworkContext {
 }
 
 if ($Undo) {
-    $revertPath = Join-Path $TargetDir 'revert_snort.ps1'
-    if (-not (Test-Path $revertPath)) { $revertPath = Join-Path $repoRoot 'revert_snort.ps1' }
-    if (-not (Test-Path $revertPath)) {
+    $revertPath = Get-SnortRevertPath
+    if (-not $revertPath) {
         throw 'No se encontro revert_snort.ps1 para revertir Snort.'
     }
     if ($DryRun) {
@@ -150,6 +248,66 @@ if (-not $isAdmin) {
 
 Write-Step 'Detectando entorno LAN, Npcap y WinDivert...'
 $lan = Get-LanNetworkContext -PreferredAlias $InterfaceAlias
+
+if ($RefreshNetwork) {
+    # A1: nunca ejecutar un refresco desde un clon de usuario escribible.
+    [void](Assert-SnortScriptNotUserWritable -Path $PSCommandPath)
+}
+
+# El refresco periodico y la integracion modifican snort.conf, el servicio y
+# tareas: se serializan con el mismo mutex Snort + cerrojo global que usan
+# watchdog, snort-health y snort-logrotate.
+$snortLockMutex = $null
+$snortStateLockHeld = $false
+if ((-not (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue)) -or (-not (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue))) {
+    throw 'Faltan las funciones de cerrojo de fortress-health.ps1; se aborta la integracion de Snort.'
+}
+$snortLockMutex = New-FortressSharedMutex -Name 'Global\FortressSnortService'
+$snortMutexGot = $false
+try { $snortMutexGot = $snortLockMutex.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $snortMutexGot = $true } catch { $snortMutexGot = $false }
+if (-not $snortMutexGot) {
+    $snortLockMutex.Dispose()
+    throw 'Otro proceso mantiene el mutex Global\FortressSnortService; reintenta la integracion de Snort.'
+}
+$snortStateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
+if (-not $snortStateLockHeld) {
+    if ($snortLockMutex) { try { $snortLockMutex.ReleaseMutex() } catch { $null = $_ }; try { $snortLockMutex.Dispose() } catch { $null = $_ } }
+    throw 'Otro proceso mantiene Global\FortressStateLock; reintenta la integracion de Snort.'
+}
+
+try {
+# B6: leer y comparar SOLO despues de adquirir los cerrojos.
+if ($RefreshNetwork) {
+    $refreshTpl = Get-SnortTemplatePath
+    $refreshRules = Get-SnortRulesSourcePath
+    $refreshThreshold = Get-SnortThresholdSourcePath
+    if (-not $refreshTpl) { throw 'No se encontro config\snort.conf.template para refrescar la red de Snort.' }
+    if (-not $refreshRules) { throw 'No se encontro config\local.rules para refrescar la red de Snort.' }
+    if (-not $refreshThreshold) { throw 'No se encontro extras\snort\threshold.append para refrescar la red de Snort.' }
+    $expectedConf = [System.IO.File]::ReadAllText($refreshTpl, [System.Text.Encoding]::UTF8)
+    $expectedConf = $expectedConf.Replace('__HOME_NET__', $lan.SubnetCidr).Replace('__LOCAL_IP__', $lan.LocalIp).Replace('__GATEWAY_IP__', $lan.GatewayIp).Replace('__SNORT_DIR__', $SnortDir.TrimEnd('\\'))
+    $expectedRules = [System.IO.File]::ReadAllText($refreshRules, [System.Text.Encoding]::UTF8)
+    $expectedThreshold = [System.IO.File]::ReadAllText($refreshThreshold, [System.Text.Encoding]::UTF8)
+    $confDestCheck = Join-Path $SnortDir 'etc\snort.conf'
+    $rulesDestCheck = Join-Path $SnortDir 'rules\local.rules'
+    $thresholdDestCheck = Join-Path $SnortDir 'etc\threshold.conf'
+    $confSame = (Test-Path -LiteralPath $confDestCheck) -and ([System.IO.File]::ReadAllText($confDestCheck, [System.Text.Encoding]::UTF8) -eq $expectedConf)
+    $rulesSame = (Test-Path -LiteralPath $rulesDestCheck) -and ([System.IO.File]::ReadAllText($rulesDestCheck, [System.Text.Encoding]::UTF8) -eq $expectedRules)
+    $thresholdSame = (Test-Path -LiteralPath $thresholdDestCheck) -and ([System.IO.File]::ReadAllText($thresholdDestCheck, [System.Text.Encoding]::UTF8) -eq $expectedThreshold)
+    $guidFile = Join-Path $SnortDir 'etc\.npf-guid'
+    $guidChanged = $false
+    if (Test-Path -LiteralPath $guidFile) {
+        try {
+            $previousGuid = ([System.IO.File]::ReadAllText($guidFile, [System.Text.Encoding]::UTF8)).Trim()
+            if ($previousGuid -and ($previousGuid -ne [string]$lan.Guid)) { $guidChanged = $true }
+        } catch { $guidChanged = $true }
+    }
+    if ($confSame -and $rulesSame -and $thresholdSame -and (-not $guidChanged)) {
+        Write-Host ('  -> Red de Snort sin cambios ({0}, {1}); no se reinicia.' -f $lan.LocalIp, $lan.SubnetCidr) -ForegroundColor Green
+        exit 0
+    }
+    Write-Host ('  -> Cambio de red detectado: regenerando Snort para {0} ({1}, GW {2}, GUID {3}).' -f $lan.LocalIp, $lan.SubnetCidr, $lan.GatewayIp, $lan.Guid) -ForegroundColor Yellow
+}
 $npcapSvc = Get-Service -Name 'npcap' -ErrorAction SilentlyContinue
 $winDivertDrv = Get-CimInstance Win32_SystemDriver -Filter "Name='WinDivert'" -ErrorAction SilentlyContinue
 $snortExe = Join-Path $SnortDir 'bin\snort.exe'
@@ -202,7 +360,7 @@ if (-not (Test-Path $snortExe)) {
 }
 
 # 3. Asegurar estructura de directorios y evitar conflicto con WinPcap x86 incluido en Snort
-foreach ($sub in @('etc', 'rules', 'log', 'log\archive', 'log\notify', 'preproc_rules', 'tools')) {
+foreach ($sub in @('etc', 'rules', 'log', 'log\archive', 'log\notify', 'state', 'preproc_rules', 'tools')) {
     $d = Join-Path $SnortDir $sub
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 }
@@ -262,10 +420,10 @@ if ((Test-Path $TargetDir) -and (-not (Test-Path $backupPreDir))) {
 
 # 5. Renderizar snort.conf y copiar local.rules
 Write-Step 'Generando snort.conf y local.rules adaptados a la red real...'
-$confTplPath = Join-Path $repoRoot 'config\snort.conf.template'
-$rulesSrcPath = Join-Path $repoRoot 'config\local.rules'
-if (-not (Test-Path $confTplPath)) { throw "Falta plantilla $confTplPath" }
-if (-not (Test-Path $rulesSrcPath)) { throw "Falta fichero de reglas $rulesSrcPath" }
+$confTplPath = Get-SnortTemplatePath
+$rulesSrcPath = Get-SnortRulesSourcePath
+if (-not $confTplPath) { throw 'Falta plantilla config\snort.conf.template (repo o despliegue).' }
+if (-not $rulesSrcPath) { throw 'Falta fichero de reglas config\local.rules (repo o despliegue).' }
 
 $confDest = Join-Path $SnortDir 'etc\snort.conf'
 $confOrig = Join-Path $SnortDir 'etc\snort.conf.orig'
@@ -275,8 +433,22 @@ if ((Test-Path $confDest) -and (-not (Test-Path $confOrig))) {
 
 $confText = [System.IO.File]::ReadAllText($confTplPath, [System.Text.Encoding]::UTF8)
 $confText = $confText.Replace('__HOME_NET__', $lan.SubnetCidr).Replace('__LOCAL_IP__', $lan.LocalIp).Replace('__GATEWAY_IP__', $lan.GatewayIp).Replace('__SNORT_DIR__', $SnortDir.TrimEnd('\'))
-[System.IO.File]::WriteAllText($confDest, $confText, (New-Object System.Text.UTF8Encoding($false)))
-Copy-Item -Path $rulesSrcPath -Destination (Join-Path $SnortDir 'rules\local.rules') -Force
+# F-08 (4j): escritura atomica de snort.conf, local.rules y threshold.conf.
+Write-SnortTextAtomic -Path $confDest -Content $confText
+$rulesText = [System.IO.File]::ReadAllText($rulesSrcPath, [System.Text.Encoding]::UTF8)
+Write-SnortTextAtomic -Path (Join-Path $SnortDir 'rules\local.rules') -Content $rulesText
+
+# 5b. Copiar filtros anti-ruido (threshold.conf): snort.conf lo incluye y sin el
+# la validacion snort -T falla en una instalacion limpia.
+$thresholdSrc = Get-SnortThresholdSourcePath
+if (-not $thresholdSrc) { throw 'Falta extras\snort\threshold.append (repo o despliegue).' }
+$thresholdDest = Join-Path $SnortDir 'etc\threshold.conf'
+if ((Test-Path $thresholdDest) -and (-not (Test-Path ($thresholdDest + '.orig')))) {
+    Copy-Item -Path $thresholdDest -Destination ($thresholdDest + '.orig') -Force
+}
+$thresholdText = [System.IO.File]::ReadAllText($thresholdSrc, [System.Text.Encoding]::UTF8)
+Write-SnortTextAtomic -Path $thresholdDest -Content $thresholdText
+Write-Host '  -> threshold.conf (filtros anti-ruido) desplegado.' -ForegroundColor Green
 
 # 6. Validar configuracion con snort -T
 Write-Step 'Validando configuracion con snort -T...'
@@ -292,9 +464,17 @@ try {
     Pop-Location
 }
 
+# 6b. Huella SHA-256 del binario Snort para deteccion de deriva
+try {
+    $snortHash = (Get-FileHash -LiteralPath $snortExe -Algorithm SHA256 -ErrorAction Stop).Hash
+    [System.IO.File]::WriteAllText((Join-Path $snortBinDir 'snort.exe.sha256'), ($snortHash + '  snort.exe' + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+} catch {
+    throw ("No se pudo registrar SHA-256 de snort.exe (verify_snort.ps1 lo exige): " + $_.Exception.Message)
+}
+
 # 7. Copiar snort-notify.ps1 y snort-logrotate.ps1 e inicializar canal DPAPI ntfy si falta
 Write-Step 'Desplegando watcher de alertas y rotacion de logs...'
-foreach ($snScript in @('snort-notify.ps1', 'snort-logrotate.ps1', 'snort-health.ps1')) {
+foreach ($snScript in @('snort-notify.ps1', 'snort-logrotate.ps1', 'snort-health.ps1', 'fortress-health.ps1')) {
     $srcSn = Join-Path $PSScriptRoot $snScript
     if (Test-Path $srcSn) {
         Copy-Item -Path $srcSn -Destination (Join-Path $SnortDir $snScript) -Force
@@ -305,7 +485,22 @@ $notifyScript = Join-Path $SnortDir 'snort-notify.ps1'
 $notifyEnv = Join-Path $SnortDir 'etc\notify.env'
 if ((Test-Path $notifyScript) -and (-not (Test-Path $notifyEnv))) {
     & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $notifyScript -EnvFile $notifyEnv -NtfyBaseUrl $NtfyBaseUrl -RotateTopic | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error ('snort-notify.ps1 -RotateTopic fallo con codigo ' + $LASTEXITCODE + '; no se continua sin canal ntfy.')
+        exit 1
+    }
     Write-Host "  -> Canal ntfy aleatorio cifrado con DPAPI generado en $notifyEnv." -ForegroundColor Green
+}
+
+# F-08 (4j): si el watcher estaba Running se detiene ahora para que el
+# re-registro de la tarea y la ACL se apliquen antes de arrancarlo de nuevo.
+# El arranque y la verificacion Running (Ready/Running) quedan al final,
+# despues de Set-FortressSnortAcl.
+$notifyTask = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+if ($notifyTask -and $notifyTask.State -eq 'Running') {
+    Write-Host '  -> Deteniendo Snort_Notify_Watcher para recargar el script actualizado...'
+    Stop-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 3
 }
 
 # 8. Registrar servicio NSSM SnortIDS y tareas programadas
@@ -344,14 +539,29 @@ if ($nssmExe) {
     Write-Warning 'No se encontro nssm.exe; el servicio SnortIDS no fue registrado automaticamente.'
 }
 
+$registeredSnortSvc = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
+if (-not $registeredSnortSvc) {
+    throw 'SnortIDS no existe tras la integracion (NSSM ausente o registro fallido); no se declara instalacion satisfactoria.'
+}
+if ($registeredSnortSvc.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running) {
+    try {
+        Start-Service -Name 'SnortIDS' -ErrorAction Stop
+        $registeredSnortSvc.WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+    } catch {
+        throw ("SnortIDS existe pero no esta en ejecucion: " + $_.Exception.Message)
+    }
+}
+
 if (Test-Path $notifyScript) {
     $nAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "{0}"' -f $notifyScript)
-    $nTrigger = New-ScheduledTaskTrigger -AtStartup
+    $nTrigger = @(
+        (New-ScheduledTaskTrigger -AtStartup),
+        (New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(5)) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650))
+    )
     $nSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Days 3650)
     $localSvcAccount = ([System.Security.Principal.SecurityIdentifier]'S-1-5-19').Translate([System.Security.Principal.NTAccount]).Value
     $nPrincipal = New-ScheduledTaskPrincipal -UserId $localSvcAccount -LogonType ServiceAccount
     Register-ScheduledTask -TaskName 'Snort_Notify_Watcher' -Action $nAction -Trigger $nTrigger -Settings $nSettings -Principal $nPrincipal -Force | Out-Null
-    Start-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
 }
 
 $logRotateScript = Join-Path $SnortDir 'snort-logrotate.ps1'
@@ -375,6 +585,20 @@ if (Test-Path $healthScript) {
     Start-ScheduledTask -TaskName 'Snort_Health' -ErrorAction SilentlyContinue
 }
 
+# 8b. Tarea de refresco dinamico de red (IP/subred/puerta de enlace por DHCP).
+# A1: solo el script desplegado y protegido en TargetDir; nunca un clon de usuario.
+$refreshScript = Assert-SnortScriptNotUserWritable -Path (Join-Path $TargetDir 'setup-snort.ps1')
+$netAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "{0}" -RefreshNetwork -TargetDir "{1}" -SnortDir "{2}"' -f $refreshScript, $TargetDir, $SnortDir)
+$netTriggers = @(
+    (New-ScheduledTaskTrigger -AtStartup),
+    (New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(12)) -RepetitionInterval (New-TimeSpan -Minutes 15) -RepetitionDuration (New-TimeSpan -Days 3650))
+)
+$netSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
+$netPrincipal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -TaskName 'Snort_NetRefresh' -Action $netAction -Trigger $netTriggers -Settings $netSettings -Principal $netPrincipal -Force | Out-Null
+# Guardar el GUID del adaptador para detectar cambios de NIC en el proximo refresco.
+try { [System.IO.File]::WriteAllText((Join-Path $SnortDir 'etc\.npf-guid'), [string]$lan.Guid, (New-Object System.Text.UTF8Encoding($false))) } catch { }
+
 # Npcap en modo AdminOnly (solo administradores pueden abrir capturas)
 try {
     if (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\Npcap') {
@@ -388,17 +612,78 @@ try {
 # 9. Sincronizar watchdog.ps1 y manifiesto en TargetDir si existe
 if (Test-Path $TargetDir) {
     $wdSrc = Join-Path $PSScriptRoot 'watchdog.ps1'
-    $wdDst = Join-Path $TargetDir 'watchdog.ps1'
-    if (Test-Path $wdSrc) { Copy-Item -Path $wdSrc -Destination $wdDst -Force }
+    if (Test-Path $wdSrc) { Copy-SnortRevertIfNeeded -SourcePath $wdSrc -TargetDir $TargetDir -FileName 'watchdog.ps1' }
 
-    $revSrc = Join-Path $repoRoot 'revert_snort.ps1'
-    if (Test-Path $revSrc) { Copy-Item -Path $revSrc -Destination (Join-Path $TargetDir 'revert_snort.ps1') -Force }
+    $revSrc = Get-SnortRevertPath
+    if ($revSrc) { Copy-SnortRevertIfNeeded -SourcePath $revSrc -TargetDir $TargetDir }
+
+    $verifySrc = Get-SnortRevertPath -FileName 'verify_snort.ps1'
+    if ($verifySrc) {
+        Copy-SnortRevertIfNeeded -SourcePath $verifySrc -TargetDir $TargetDir -FileName 'verify_snort.ps1'
+        if ((Test-Path -LiteralPath $SnortDir) -and ([System.IO.Path]::GetFullPath($SnortDir) -ne [System.IO.Path]::GetFullPath($TargetDir))) {
+            Copy-SnortRevertIfNeeded -SourcePath $verifySrc -TargetDir $SnortDir -FileName 'verify_snort.ps1'
+        }
+    }
 
     $intScript = Join-Path $TargetDir 'integrity-check.ps1'
     if (Test-Path $intScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $intScript -Create -TargetDir $TargetDir | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error ('integrity-check.ps1 -Create fallo con codigo ' + $LASTEXITCODE + '.')
+            exit 1
+        }
     }
 }
 
+# A3: ACL restringida y por ambitos para C:\Snort. SYSTEM/Admins Full en todo
+# el arbol; LOCAL SERVICE (Snort_Notify_Watcher) solo RX en bin, etc y su
+# script, R en notify.env/alert.ids, y Modify solo en log\notify y state.
+# Nunca Modify sobre bin\snort.exe ni sobre .ps1 ejecutados por SYSTEM.
+Write-Step 'Aplicando ACL restringida a la carpeta de Snort...'
+try {
+    [void](Set-FortressSnortAcl -SnortDir $SnortDir)
+    Write-Host '  -> ACL Snort verificada por ambitos (raiz, bin, etc, log, log\notify, state).' -ForegroundColor Green
+} catch {
+    throw ('No se pudo endurecer la ACL de ' + $SnortDir + ': ' + $_.Exception.Message)
+}
+
+# F-08 (4j): el watcher se arranca SOLO despues de aplicar la ACL completa.
+# Cubre State Ready y State Running; exige Running a los 5s y a los 30s.
+$notifyTaskFinal = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+if (-not $notifyTaskFinal) {
+    Write-Error 'No existe la tarea Snort_Notify_Watcher tras la integracion.'
+    exit 1
+}
+if ($notifyTaskFinal.State -eq 'Ready') {
+    Start-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+} elseif ($notifyTaskFinal.State -eq 'Running') {
+    Stop-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Start-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+} else {
+    Write-Error ('Snort_Notify_Watcher en estado inesperado: ' + $notifyTaskFinal.State)
+    exit 1
+}
+Start-Sleep -Seconds 5
+$notifyTaskAfter5 = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+if (-not $notifyTaskAfter5 -or $notifyTaskAfter5.State -ne 'Running') {
+    Write-Error 'Snort_Notify_Watcher no quedo Running 5s despues del arranque.'
+    exit 1
+}
+Start-Sleep -Seconds 30
+$notifyTaskAfter30 = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+if (-not $notifyTaskAfter30 -or $notifyTaskAfter30.State -ne 'Running') {
+    Write-Error 'Snort_Notify_Watcher no sigue Running 30s despues del arranque.'
+    exit 1
+}
+Write-Host '  -> Snort_Notify_Watcher Running y estable (5s y 30s).' -ForegroundColor Green
+
 Write-Host '[OK] Integracion de Snort IDS completada.' -ForegroundColor Green
+} finally {
+    if ($snortStateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+    if ($snortLockMutex) {
+        try { $snortLockMutex.ReleaseMutex() } catch { $null = $_ }
+        try { $snortLockMutex.Dispose() } catch { $null = $_ }
+    }
+}
 exit 0

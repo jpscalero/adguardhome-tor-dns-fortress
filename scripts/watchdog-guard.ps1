@@ -44,6 +44,7 @@ $guardTask = 'AdGuardHome_Fortress_Guard'
 $watchdog = Join-Path $TargetDir 'watchdog.ps1'
 $integrity = Join-Path $TargetDir 'integrity-check.ps1'
 $actions = @()
+$servicesRestarted = @()
 
 function Write-GuardLog {
     param([string]$Level, [string]$Message)
@@ -85,11 +86,22 @@ function Ensure-Service {
     if (-not $svc) { return }
     if ($svc.Status -ne 'Running') {
         Start-Service -Name $Name -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 2
+        # B4: sin Start-Sleep dentro del cerrojo; la espera se hace fuera.
+        $script:servicesRestarted += $Name
         $script:actions += ('service_' + $Name + '_restarted')
     }
 }
 
+# Cerrojo compartido con failsafe/watchdog para no contradecir cambios de estado.
+$stateLockHeld = $false
+if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+    $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000
+    if (-not $stateLockHeld) {
+        Write-GuardLog 'WARN' 'Bloqueo de estado ocupado por otro componente; se omite esta vuelta.'
+        exit 0
+    }
+}
+try {
 # 1. Heartbeat y tarea del watchdog.
 $task = Get-ScheduledTask -TaskName $watchdogTask -ErrorAction SilentlyContinue
 if (-not $task) {
@@ -165,19 +177,106 @@ if ($aghSvcState -and $aghSvcState.Status -eq 'Running') {
             $script:actions += ('rule_' + $name + '_restored')
         }
     }
+    # B4: comprobar resolucion DNS real, no solo que el servicio este Running.
+    if (Get-Command Test-FortressDnsQuery -ErrorAction SilentlyContinue) {
+        $dnsProbe = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 8000
+        if (-not $dnsProbe.Success) {
+            Write-GuardLog 'WARN' ('AdGuardHome Running pero la resolucion DNS real falla: ' + [string]$dnsProbe.Error)
+            $script:actions += 'adguard_dns_probe_failed'
+        }
+    }
+    if ($activeProfileGuard -eq 'privacy') {
+        $unboundExeGuard = ''
+        if (Get-Command Resolve-FortressUnboundExe -ErrorAction SilentlyContinue) {
+            $unboundExeGuard = Resolve-FortressUnboundExe -TargetDir $TargetDir
+        }
+        if (-not $unboundExeGuard) {
+            foreach ($ubCandidate in @((Join-Path $TargetDir 'unbound\unbound.exe'), $(if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'Unbound\unbound.exe' } else { '' }))) {
+                if ($ubCandidate -and (Test-Path -LiteralPath $ubCandidate)) { $unboundExeGuard = $ubCandidate; break }
+            }
+        }
+        $aghExeGuard = Join-Path $TargetDir 'AdGuardHome.exe'
+        $privacySpecs = @(
+            @{ Name = 'AdGuard_Allow_Unbound_DNS_UDP'; Display = 'AdGuard - Allow Unbound Recursive DNS UDP 53'; Action = 'Allow'; Protocol = 'UDP'; Program = $unboundExeGuard },
+            @{ Name = 'AdGuard_Allow_Unbound_DNS_TCP'; Display = 'AdGuard - Allow Unbound Recursive DNS TCP 53'; Action = 'Allow'; Protocol = 'TCP'; Program = $unboundExeGuard },
+            @{ Name = 'AdGuard_Block_AdGuard_Direct_DNS_UDP'; Display = 'AdGuard - Block AdGuardHome Direct DNS UDP 53'; Action = 'Block'; Protocol = 'UDP'; Program = $aghExeGuard },
+            @{ Name = 'AdGuard_Block_AdGuard_Direct_DNS_TCP'; Display = 'AdGuard - Block AdGuardHome Direct DNS TCP 53'; Action = 'Block'; Protocol = 'TCP'; Program = $aghExeGuard }
+        )
+        foreach ($spec in $privacySpecs) {
+            $rule = Get-NetFirewallRule -Name $spec.Name -ErrorAction SilentlyContinue
+            if ($rule -and $rule.Enabled -ne 'True') {
+                Enable-NetFirewallRule -Name $spec.Name -ErrorAction SilentlyContinue
+                $script:actions += ('rule_' + $spec.Name + '_restored')
+            } elseif (-not $rule -and $spec.Program -and (Test-Path -LiteralPath $spec.Program)) {
+                New-NetFirewallRule -Name $spec.Name -DisplayName $spec.Display -Direction Outbound -Action $spec.Action -Protocol $spec.Protocol -RemotePort 53 -Program $spec.Program -Enabled True | Out-Null
+                $script:actions += ('rule_' + $spec.Name + '_restored')
+            }
+        }
+        foreach ($globalName in @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')) {
+            $globalRule = Get-NetFirewallRule -Name $globalName -ErrorAction SilentlyContinue
+            if ($globalRule -and $globalRule.Enabled -eq 'True') {
+                Disable-NetFirewallRule -Name $globalName -ErrorAction SilentlyContinue
+                $script:actions += ('rule_' + $globalName + '_disabled_for_privacy')
+            }
+        }
+    }
 }
 
-# 4. Integridad del codigo.
+} finally {
+    if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+}
+
+# B4: las esperas por servicios reiniciados se hacen fuera del cerrojo.
+if ($servicesRestarted.Count -gt 0) {
+    Start-Sleep -Seconds 2
+}
+
+# 4. Integridad del codigo: fuera del cerrojo de estado (proceso propio).
 if (Test-Path $integrity) {
     $verifyOut = (& powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Verify -TargetDir $TargetDir 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
         Write-GuardLog 'CRITICAL' 'Integridad de scripts alterada; restaurando copia base.'
-        & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Restore -TargetDir $TargetDir | Out-Null
-        if ($verifyOut -match 'AdGuardHome\.exe') {
-            Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
-            $script:actions += 'adguard_restarted_after_exe_restore'
+        # B4 (Fase 4b): -Verify es solo lectura y puede ir sin cerrojo, pero
+        # -Restore y los reinicios deben re-adquirir Global\FortressStateLock
+        # y liberarlo siempre en finally.
+        $restoreLockHeld = $false
+        if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+            $restoreLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
         }
-        $script:actions += 'integrity_restored'
+        if (-not $restoreLockHeld) {
+            Write-GuardLog 'WARN' 'Cerrojo de estado ocupado o ausente; se omite -Restore en esta vuelta.'
+            $script:actions += 'integrity_restore_skipped_lock_busy'
+        } else {
+            try {
+                & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrity -Restore -TargetDir $TargetDir | Out-Null
+                if ($verifyOut -match 'AdGuardHome\.exe') {
+                    Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
+                    $script:actions += 'adguard_restarted_after_exe_restore'
+                }
+                $script:actions += 'integrity_restored'
+                # Reciclar procesos que ejecutan codigo restaurado (puente, centinela y senuelo).
+                Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                    Where-Object {
+                        $_.Name -eq 'node.exe' -and $_.CommandLine -and (
+                            $_.CommandLine -like '*ai_dns_guard.js*' -or
+                            $_.CommandLine -like '*decoy_dns.js*'
+                        )
+                    } |
+                    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $script:actions += 'node_recycled_after_restore' }
+                $bridgeTask = Get-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                if ($bridgeTask) {
+                    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*doh-tor-bridge.js*' } |
+                        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+                    Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                    Start-Sleep -Milliseconds 500
+                    Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                    $script:actions += 'doh_bridge_restarted_after_restore'
+                }
+            } finally {
+                if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
+            }
+        }
     }
 }
 
@@ -192,5 +291,4 @@ if ($actions.Count -gt 0) {
 } elseif (Test-Path $logFile) {
     Write-GuardLog 'INFO' 'Sin intervenciones.'
 }
-
 exit 0

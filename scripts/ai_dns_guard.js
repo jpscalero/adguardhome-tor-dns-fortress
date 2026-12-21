@@ -16,6 +16,8 @@ const https = require('https');
 const net = require('net');
 const path = require('path');
 const tls = require('tls');
+// B13 (Fase 4b): el filtro Decoy comparte la fuente real del pool con decoy_dns.js.
+const { isKnownDecoyBase } = require('./decoy_dns.js');
 
 // Portable paths — detect flat deployment (C:\AdGuardHome) vs repository (scripts/)
 const IS_DEPLOYED = fs.existsSync(path.join(__dirname, 'AdGuardHome.exe')) ||
@@ -72,6 +74,61 @@ function ensureDir(filePath) {
   }
 }
 
+// Escritura atomica con temp unico + fsync + rename. En Windows, si rename
+// falla (antivirus, handle abierto), usa respaldo + copia verificada + rollback.
+// Los errores siempre se propagan: quien llama decide y no se ocultan fallos.
+function writeFileAtomic(filePath, data) {
+  ensureDir(filePath);
+  const dir = path.dirname(filePath);
+  const base = path.basename(filePath);
+  let tmp = path.join(dir, base + '.' + process.pid + '.' + crypto.randomBytes(6).toString('hex') + '.tmp');
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'wx', 0o600);
+    fs.writeFileSync(fd, data, 'utf8');
+    try { fs.fsyncSync(fd); } catch (fsyncErr) { /* algunos FS no soportan fsync */ }
+    fs.closeSync(fd);
+    fd = null;
+    try {
+      fs.renameSync(tmp, filePath);
+      tmp = null;
+      return;
+    } catch (renameErr) {
+      if (process.platform !== 'win32') throw renameErr;
+      const backup = path.join(dir, base + '.bak.' + process.pid + '.' + Date.now());
+      let hadExisting = false;
+      if (fs.existsSync(filePath)) {
+        fs.copyFileSync(filePath, backup);
+        hadExisting = true;
+      }
+      try {
+        fs.copyFileSync(tmp, filePath);
+        const verify = fs.readFileSync(filePath, 'utf8');
+        if (verify !== data) throw new Error('verificacion de escritura atomica fallida');
+        try {
+          const checkFd = fs.openSync(filePath, 'r+');
+          try { fs.fsyncSync(checkFd); } catch (fsyncErr) { /* opcional */ }
+          fs.closeSync(checkFd);
+        } catch (syncErr) { /* la verificacion de contenido ya paso */ }
+        try { fs.unlinkSync(tmp); } catch (unlinkErr) { /* se limpia en finally */ }
+        tmp = null;
+        if (hadExisting) { try { fs.unlinkSync(backup); } catch (unlinkErr) { /* temporal */ } }
+        return;
+      } catch (fallbackErr) {
+        try {
+          if (hadExisting) fs.copyFileSync(backup, filePath);
+          else if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        } catch (rollbackErr) { /* se informa el error original */ }
+        try { fs.unlinkSync(backup); } catch (unlinkErr) { /* temporal */ }
+        throw fallbackErr;
+      }
+    }
+  } finally {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (closeErr) { /* ignorar */ } }
+    if (tmp && fs.existsSync(tmp)) { try { fs.unlinkSync(tmp); } catch (unlinkErr) { /* ignorar */ } }
+  }
+}
+
 function log(msg) {
   const line = `[${new Date().toISOString()}] ${msg}\n`;
   process.stdout.write(line);
@@ -124,10 +181,13 @@ const AGH_USER = env.ADGUARD_USERNAME || process.env.ADGUARD_USERNAME || 'admin'
 const AGH_PASS = resolveEnvSecret(env.ADGUARD_PASSWORD || process.env.ADGUARD_PASSWORD || '');
 const RAW_GEMINI_KEY = resolveEnvSecret(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || '');
 const GEMINI_KEY = isPlaceholderSecret(RAW_GEMINI_KEY) ? '' : RAW_GEMINI_KEY;
-const GEMINI_MODEL = env.GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const FALLBACK_GEMINI_MODEL = GEMINI_MODEL === 'gemini-3.5-flash-lite'
-  ? 'gemini-2.5-flash-lite'
-  : 'gemini-3.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODEL = env.GEMINI_MODEL || process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+// gemini-3.5-flash-lite es estable y esta verificado en la API. El antiguo
+// gemini-2.5-flash-lite esta en retirada (2026-10-20); el respaldo es 3.8 Flash.
+const FALLBACK_GEMINI_MODEL = GEMINI_MODEL === DEFAULT_GEMINI_MODEL
+  ? 'gemini-3.8-flash'
+  : DEFAULT_GEMINI_MODEL;
 let activeGeminiModel = GEMINI_MODEL;
 let lastGeminiErrorAt = 0;
 
@@ -161,7 +221,8 @@ function ensureHashSalt() {
     fs.writeFileSync(AI_SALT_PATH, generated, { encoding: 'utf8', mode: 0o600 });
     return generated;
   } catch (e) {
-    return 'fortress-fallback-salt';
+    // F-18 (4j): sal efimera CSPRNG si falla el fichero; nunca una sal fija.
+    return crypto.randomBytes(16).toString('hex');
   }
 }
 
@@ -172,10 +233,16 @@ function redactDomain(domain) {
   const apex = extractApexLabel(domain);
   const entropy = calculateEntropy(apex);
   const digits = (apex.match(/\d/g) || []).length;
-  const parts = domain.split('.');
-  const tld = parts.length > 1 ? parts[parts.length - 1] : '';
   const digest = crypto.createHash('sha256').update(HASH_SALT + domain).digest('hex').slice(0, 20);
-  return `sha256:${digest} (tld=${tld}, apex_len=${apex.length}, entropy=${entropy.toFixed(2)}, digits=${digits})`;
+  // Sin TLD ni etiquetas en claro: solo metadatos agregados no reversibles.
+  return `sha256:${digest} (apex_len=${apex.length}, entropy=${entropy.toFixed(2)}, digits=${digits})`;
+}
+
+// Los logs nunca exponen el dominio en claro salvo en AI_MODE=full, donde el
+// usuario ha aceptado explicitamente que el dominio complete salga del equipo.
+// En aggregate/local/off se usa el mismo hash con sal (sin TLD).
+function formatDomainForLog(domain) {
+  return AI_MODE === 'full' ? String(domain) : redactDomain(domain);
 }
 
 // Heuristica local: la misma que se usa en modo off o cuando no hay API.
@@ -318,7 +385,6 @@ function loadCache() {
 
 function saveCache() {
   try {
-    ensureDir(CACHE_PATH);
     const now = Date.now();
     const fresh = [];
     for (const [k, ts] of checkedDomains.entries()) {
@@ -334,8 +400,8 @@ function saveCache() {
       updatedAt: new Date(now).toISOString(),
       entries: Object.fromEntries(trimmed)
     };
-    fs.writeFileSync(CACHE_PATH, JSON.stringify(payload), 'utf8');
-  } catch (e) { /* silent */ }
+    writeFileAtomic(CACHE_PATH, JSON.stringify(payload));
+  } catch (e) { /* la cache es auxiliar; no debe tumbar el centinela */ }
 }
 
 loadCache();
@@ -348,7 +414,11 @@ function pruneDomainQueryTimes() {
   const maxAge = 30 * 60 * 1000; // 30 minutes
   const now = Date.now();
   for (const [domain, times] of domainQueryTimes.entries()) {
-    const newest = times[times.length - 1];
+    if (!Array.isArray(times) || times.length === 0) {
+      domainQueryTimes.delete(domain);
+      continue;
+    }
+    const newest = Math.max(...times);
     if (now - newest > maxAge) {
       domainQueryTimes.delete(domain);
     }
@@ -383,17 +453,146 @@ function calculateEntropy(str) {
 }
 
 // ─── Apex / Registrable Domain Extraction ────────────────────────────────────
-// Extracts the actual registered label (SLD) rather than subdomains or container IDs
-function extractApexLabel(domain) {
-  const parts = domain.split('.');
-  if (parts.length <= 1) return parts[0];
-  // Common 2-part ccTLDs
-  const twoPartTlds = ['co.uk', 'com.es', 'org.es', 'nom.es', 'com.br', 'co.jp', 'com.au', 'co.nz'];
-  const lastTwo = parts.slice(-2).join('.');
-  if (twoPartTlds.includes(lastTwo) && parts.length >= 3) {
-    return parts[parts.length - 3];
+// Usa la Public Suffix List real incluida en config/public_suffix_list.dat
+// (algoritmo oficial: reglas exactas, comodin *. y excepciones !). Si el
+// fichero no esta disponible, mantiene la lista manual como respaldo local.
+const PSL_PATH_CANDIDATES = [
+  path.join(BASE_DIR, 'config', 'public_suffix_list.dat'),
+  path.join(__dirname, 'config', 'public_suffix_list.dat'),
+  path.join(__dirname, '..', 'config', 'public_suffix_list.dat')
+];
+let pslCache = null;
+function loadPublicSuffixRules() {
+  if (pslCache) return pslCache;
+  const empty = { loaded: false, exact: new Set(), wildcard: new Set(), exception: new Set() };
+  for (const candidate of PSL_PATH_CANDIDATES) {
+    try {
+      if (!candidate || !fs.existsSync(candidate)) continue;
+      const exact = new Set();
+      const wildcard = new Set();
+      const exception = new Set();
+      const raw = fs.readFileSync(candidate, 'utf8');
+      for (const rawLine of raw.split(/\r?\n/)) {
+        const line = rawLine.replace(/^\uFEFF/, '').trim().toLowerCase();
+        if (!line || line.startsWith('//')) continue;
+        const rule = line.split(/\s+/)[0];
+        if (!rule) continue;
+        if (rule.startsWith('!')) exception.add(rule.slice(1));
+        else if (rule.startsWith('*.')) wildcard.add(rule.slice(2));
+        else if (!rule.includes('*')) exact.add(rule);
+      }
+      if (exact.size > 0) {
+        pslCache = { loaded: true, exact, wildcard, exception };
+        return pslCache;
+      }
+    } catch (e) { /* probar siguiente candidato */ }
   }
-  return parts[parts.length - 2];
+  pslCache = empty;
+  return pslCache;
+}
+
+function getPublicSuffixLength(labels) {
+  const psl = loadPublicSuffixRules();
+  if (!psl.loaded) return 0;
+  const domain = labels.join('.');
+  let best = 0;
+  for (const rule of psl.exception) {
+    const rl = rule.split('.');
+    if (labels.length >= rl.length && labels.slice(-rl.length).join('.') === rule) {
+      return Math.max(1, rl.length - 1);
+    }
+  }
+  for (const rule of psl.exact) {
+    const rl = rule.split('.');
+    if (rl.length <= labels.length && rl.length > best && labels.slice(-rl.length).join('.') === rule) {
+      best = rl.length;
+    }
+  }
+  for (const base of psl.wildcard) {
+    const bl = base.split('.');
+    if (labels.length > bl.length && labels.slice(-bl.length).join('.') === base) {
+      const suffixLen = bl.length + 1;
+      if (suffixLen > best) best = suffixLen;
+    }
+  }
+  return best > 0 ? best : 1;
+}
+
+const MULTI_PART_SUFFIXES = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'ltd.uk', 'plc.uk', 'net.uk', 'sch.uk',
+  'com.es', 'org.es', 'nom.es', 'gob.es', 'edu.es',
+  'com.br', 'org.br', 'net.br', 'gov.br', 'edu.br',
+  'com.ar', 'org.ar', 'net.ar', 'gob.ar', 'edu.ar',
+  'com.mx', 'org.mx', 'gob.mx', 'edu.mx',
+  'com.co', 'org.co', 'gov.co', 'edu.co',
+  'com.pe', 'org.pe', 'gob.pe', 'edu.pe',
+  'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au', 'asn.au',
+  'co.nz', 'net.nz', 'org.nz', 'govt.nz', 'ac.nz',
+  'co.jp', 'ne.jp', 'or.jp', 'ac.jp', 'go.jp', 'ed.jp',
+  'co.kr', 'or.kr', 'ne.kr', 'go.kr', 'ac.kr',
+  'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn',
+  'com.tw', 'org.tw', 'net.tw', 'edu.tw', 'gov.tw',
+  'com.hk', 'org.hk', 'net.hk', 'edu.hk', 'gov.hk',
+  'com.sg', 'org.sg', 'net.sg', 'edu.sg', 'gov.sg',
+  'com.my', 'org.my', 'net.my', 'edu.my', 'gov.my',
+  'co.id', 'or.id', 'ac.id', 'go.id', 'web.id',
+  'co.th', 'or.th', 'ac.th', 'go.th', 'in.th',
+  'com.ph', 'org.ph', 'net.ph', 'edu.ph', 'gov.ph',
+  'com.vn', 'org.vn', 'net.vn', 'edu.vn', 'gov.vn',
+  'co.in', 'net.in', 'org.in', 'gen.in', 'firm.in', 'ind.in', 'ac.in', 'edu.in', 'gov.in',
+  'co.za', 'org.za', 'net.za', 'gov.za', 'ac.za',
+  'com.tr', 'org.tr', 'net.tr', 'gov.tr', 'edu.tr',
+  'com.ua', 'org.ua', 'net.ua', 'gov.ua', 'edu.ua',
+  'com.pl', 'net.pl', 'org.pl', 'gov.pl', 'edu.pl',
+  'com.ru', 'net.ru', 'org.ru', 'pp.ru',
+  'co.il', 'org.il', 'net.il', 'ac.il', 'gov.il',
+  'com.eg', 'org.eg', 'net.eg', 'gov.eg', 'edu.eg',
+  'com.ng', 'org.ng', 'net.ng', 'gov.ng', 'edu.ng',
+  'com.pk', 'org.pk', 'net.pk', 'gov.pk', 'edu.pk',
+  'com.sa', 'org.sa', 'net.sa', 'gov.sa', 'edu.sa'
+]);
+function extractApexLabel(domain) {
+  const clean = String(domain || '').toLowerCase().replace(/\.$/, '');
+  const parts = clean.split('.');
+  if (parts.length <= 1) return parts[0] || '';
+  let suffixLen = getPublicSuffixLength(parts);
+  if (suffixLen <= 0) {
+    const lastTwo = parts.slice(-2).join('.');
+    suffixLen = (MULTI_PART_SUFFIXES.has(lastTwo) && parts.length >= 3) ? 2 : 1;
+  }
+  if (parts.length <= suffixLen) return parts[0] || '';
+  return parts[parts.length - suffixLen - 1];
+}
+function isPunycodeLabel(label) {
+  return /^xn--/i.test(String(label || ''));
+}
+function isIPv4Literal(value) {
+  const parts = String(value || '').split('.');
+  if (parts.length !== 4) return false;
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return false;
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return false;
+  }
+  return true;
+}
+function isSafeDomainName(domain) {
+  if (typeof domain !== 'string') return false;
+  if (domain.length < 3 || domain.length > 253) return false;
+  if (/[\s\x00-\x1F\x7F]/.test(domain)) return false;
+  const d = domain.toLowerCase();
+  if (d.startsWith('.') || d.endsWith('.') || d.includes('..')) return false;
+  if (!d.includes('.')) return false;
+  if (isIPv4Literal(d)) return false;
+  const labels = d.split('.');
+  for (const label of labels) {
+    if (label.length < 1 || label.length > 63) return false;
+    if (!/^[a-z0-9-]+$/.test(label)) return false;
+    if (label.startsWith('-') || label.endsWith('-')) return false;
+  }
+  const tld = labels[labels.length - 1];
+  if (/^\d+$/.test(tld)) return false;
+  return true;
 }
 
 // ─── Benign Domains & Developer Allowlist ────────────────────────────────────
@@ -412,8 +611,9 @@ const BENIGN_ROOTS = [
 ];
 
 function isKnownBenign(domain) {
+  const d = String(domain || '').toLowerCase();
   for (const root of BENIGN_ROOTS) {
-    if (domain === root || domain.endsWith('.' + root)) return true;
+    if (d === root || d.endsWith('.' + root)) return true;
   }
   return false;
 }
@@ -662,10 +862,14 @@ function askGemini(domain, details) {
       return;
     }
 
-    // En aggregate el modelo nunca ve el dominio: solo su hash con sal.
+    // En aggregate el modelo nunca ve el dominio: solo su hash con sal y
+    // metadatos sin etiquetas en claro (details puede traer el apex label).
     const subject = AI_MODE === 'aggregate' ? redactDomain(domain) : domain;
+    const safeDetails = AI_MODE === 'aggregate'
+      ? String(details || '').replace(/Apex Label:\s*"[^"]*"/i, 'Apex Label: [redacted]')
+      : details;
     const prompt = `You are an elite cybersecurity threat analyst. Analyze this domain metadata queried by a computer: "${subject}".
-Details: ${details}
+Details: ${safeDetails}
 Analyze for Domain Generation Algorithms (DGA), botnet C2 beacons, infostealer beacons, phishing, or typosquatting.
 IMPORTANT: Legitimate cloud hosting, developer platforms, CDN hostnames, and hash-based deployment IDs (such as on Google Cloud, AWS, Azure, Cloudflare, GitHub) are SAFE unless there is strong evidence of malicious C2 activity or malware payload hosting.
 Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
@@ -712,9 +916,11 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
         res.on('data', chunk => data += chunk);
         res.on('aborted', () => {
           req.destroy();
+          if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
           safeResolve(heuristicVerdict(apexLabel, apexEntropy));
         });
         res.on('end', () => {
+          if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
           if (res.statusCode === 404 && allowModelFallback && FALLBACK_GEMINI_MODEL !== modelName) {
             log(`Aviso: modelo Gemini "${modelName}" devolvio HTTP 404; cambiando automaticamente a "${FALLBACK_GEMINI_MODEL}".`);
             activeGeminiModel = FALLBACK_GEMINI_MODEL;
@@ -724,7 +930,7 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
           if (res.statusCode !== 200) {
             const now = Date.now();
             if (now - lastGeminiErrorAt > 300000) {
-              log(`Gemini HTTP ${res.statusCode} (modelo ${modelName}): ${String(data).slice(0, 300)}`);
+              log(`Gemini HTTP ${res.statusCode} (modelo ${modelName}); aplicando heuristica local.`);
               lastGeminiErrorAt = now;
             }
             safeResolve(heuristicVerdict(apexLabel, apexEntropy));
@@ -747,6 +953,7 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
         });
         res.on('error', (err) => {
           req.destroy();
+          if (tlsSocket && !tlsSocket.destroyed) tlsSocket.destroy();
           const now = Date.now();
           if (now - lastGeminiErrorAt > 300000) {
             log(`Aviso de lectura Gemini (${err.code || err.message}); aplicando heuristica local.`);
@@ -786,27 +993,73 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
 }
 
 // ─── Block Domain & Quarantine TTL in AdGuard Home ──────────────────────────
+const QUARANTINE_BACKUP_PATH = QUARANTINE_PATH + '.bak';
+
+function parseQuarantinePayload(raw) {
+  const parsed = JSON.parse(raw);
+  if (parsed && typeof parsed.blocked === 'object' && parsed.blocked !== null) {
+    return { ...parsed.blocked };
+  }
+  throw new Error('estructura de cuarentena invalida');
+}
+
+// B14: un JSON corrupto no puede devolver {} en silencio (un guardado posterior
+// vaciaria la cuarentena). Se intenta el respaldo .bak y, si tambien falla, se
+// propaga el error; nunca se sobrescribe el fichero corrupto.
 function loadQuarantine() {
+  if (!fs.existsSync(QUARANTINE_PATH)) return {};
   try {
-    if (!fs.existsSync(QUARANTINE_PATH)) return {};
-    const parsed = JSON.parse(fs.readFileSync(QUARANTINE_PATH, 'utf8'));
-    if (parsed && typeof parsed.blocked === 'object' && parsed.blocked !== null) {
-      return { ...parsed.blocked };
+    return parseQuarantinePayload(fs.readFileSync(QUARANTINE_PATH, 'utf8'));
+  } catch (primaryErr) {
+    log(`⚠️ AVISO: cuarentena corrupta en ${QUARANTINE_PATH}: ${primaryErr.message}. Intentando respaldo.`);
+  }
+  if (fs.existsSync(QUARANTINE_BACKUP_PATH)) {
+    try {
+      const recovered = parseQuarantinePayload(fs.readFileSync(QUARANTINE_BACKUP_PATH, 'utf8'));
+      log('⚠️ Cuarentena recuperada desde el respaldo .bak.');
+      return recovered;
+    } catch (backupErr) {
+      log(`❌ ERROR: respaldo de cuarentena tambien corrupto: ${backupErr.message}.`);
     }
-  } catch (e) { /* silent */ }
-  return {};
+  }
+  throw new Error('cuarentena corrupta y sin respaldo valido; no se modifica');
 }
 
 function saveQuarantine(blockedObj) {
+  const payload = {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    blocked: blockedObj || {}
+  };
+  const json = JSON.stringify(payload, null, 2);
+  // No se captura el error: la cuarentena es estado critico y debe informarse.
+  writeFileAtomic(QUARANTINE_PATH, json);
   try {
-    ensureDir(QUARANTINE_PATH);
-    const payload = {
-      version: 1,
-      updatedAt: new Date().toISOString(),
-      blocked: blockedObj || {}
-    };
-    fs.writeFileSync(QUARANTINE_PATH, JSON.stringify(payload, null, 2), 'utf8');
-  } catch (e) { /* silent */ }
+    writeFileAtomic(QUARANTINE_BACKUP_PATH, json);
+  } catch (backupErr) {
+    log(`⚠️ AVISO: no se pudo actualizar el respaldo de cuarentena: ${backupErr.message}`);
+  }
+  return payload;
+}
+
+// B13 (Fase 4b): el ruido Decoy DNS usa d<10 hex>.<dominio base del pool>.
+// No basta el prefijo: el dominio padre debe pertenecer al pool real de
+// decoy_dns.js; si no, un atacante podria evadir DGA/Gemini con ese prefijo.
+function isDecoyDomain(name) {
+  const lower = String(name || '').trim().toLowerCase();
+  const m = /^d[a-f0-9]{10}\.([a-z0-9.-]+)$/.exec(lower);
+  return Boolean(m && isKnownDecoyBase(m[1]));
+}
+
+function reconcileQuarantineWithRules(quarantineObj, currentRules = []) {
+  const ruleSet = new Set((currentRules || []).map((r) => String(r)));
+  const next = {};
+  const removed = [];
+  for (const [domain, meta] of Object.entries(quarantineObj || {})) {
+    if (ruleSet.has(`||${domain}^`)) next[domain] = meta;
+    else removed.push(domain);
+  }
+  return { quarantine: next, changedQuarantine: removed.length > 0, removedDomains: removed };
 }
 
 function pruneExpiredQuarantine(quarantineObj, currentRules = [], nowMs = Date.now(), maxRules = MAX_BLOCK_RULES) {
@@ -855,70 +1108,156 @@ function pruneExpiredQuarantine(quarantineObj, currentRules = [], nowMs = Date.n
   };
 }
 
+async function rollbackFilteringRules(originalRules, context) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules: originalRules }));
+      log(`Rollback de reglas (${context}) OK (intento ${attempt}).`);
+      return true;
+    } catch (rollbackErr) {
+      if (attempt === 2) log(`ERROR rollback de reglas (${context}): ${rollbackErr.message}`);
+    }
+  }
+  return false;
+}
+
 async function syncQuarantineExpiry() {
   const quarantine = loadQuarantine();
   if (Object.keys(quarantine).length === 0) return;
   const now = Date.now();
-  const hasAnyExpiredOrExcess =
-    Object.keys(quarantine).length > MAX_BLOCK_RULES ||
-    Object.values(quarantine).some((m) => m && typeof m.expiresAt === 'number' && now >= m.expiresAt);
-  if (!hasAnyExpiredOrExcess) return;
-
   const status = await aghRequest('/control/filtering/status');
-  const res = pruneExpiredQuarantine(quarantine, status.user_rules || [], now, MAX_BLOCK_RULES);
-  if (res.changedQuarantine) saveQuarantine(res.quarantine);
-  if (res.changedRules) {
-    await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules: res.rules }));
-    log(`🧹 Cuarentena expirada/acotada liberada para ${res.prunedDomains.length} dominio(s): ${res.prunedDomains.join(', ')}`);
+  const originalRules = Array.isArray(status.user_rules) ? [...status.user_rules] : [];
+
+  // Reconciliacion: una entrada de cuarentena sin su regla en AdGuard es
+  // inconsistente y se retira. Ningun cambio de cuarentena se guarda antes de
+  // confirmar las reglas cuando hace falta set_rules.
+  const reconciled = reconcileQuarantineWithRules(quarantine, originalRules);
+  const workingQuarantine = reconciled.quarantine;
+  const hasAnyExpiredOrExcess =
+    Object.keys(workingQuarantine).length > MAX_BLOCK_RULES ||
+    Object.values(workingQuarantine).some((m) => m && typeof m.expiresAt === 'number' && now >= m.expiresAt);
+  if (hasAnyExpiredOrExcess) {
+    const res = pruneExpiredQuarantine(workingQuarantine, originalRules, now, MAX_BLOCK_RULES);
+    const quarantineChanged = res.changedQuarantine || reconciled.changedQuarantine;
+    if (res.changedRules) {
+      // Primero AdGuard confirma set_rules; solo despues se persiste la cuarentena.
+      await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules: res.rules }));
+      if (quarantineChanged) {
+        try {
+          saveQuarantine(res.quarantine);
+        } catch (saveErr) {
+          await rollbackFilteringRules(originalRules, 'tras fallo guardando cuarentena');
+          throw saveErr;
+        }
+      }
+      log(`🧹 Cuarentena expirada/acotada liberada para ${res.prunedDomains.length} dominio(s): ${res.prunedDomains.map(formatDomainForLog).join(', ')}`);
+    } else if (quarantineChanged) {
+      saveQuarantine(res.quarantine);
+      log(`🧹 Cuarentena expirada/acotada sin reglas afectadas para ${res.prunedDomains.length} dominio(s): ${res.prunedDomains.map(formatDomainForLog).join(', ')}`);
+    }
+    return;
+  }
+
+  if (reconciled.changedQuarantine) {
+    // Sin cambios de reglas (la lectura de status ya confirma el estado actual):
+    // solo se retiran entradas de cuarentena huerfanas.
+    saveQuarantine(workingQuarantine);
+    log(`🧹 Cuarentena reconciliada: ${reconciled.removedDomains.length} entrada(s) sin regla eliminada(s): ${reconciled.removedDomains.map(formatDomainForLog).join(', ')}`);
   }
 }
 
 async function blockDomain(domain, reason = 'AI verdict') {
+  const clean = String(domain || '').toLowerCase().trim();
+  if (!isSafeDomainName(clean)) {
+    log('Bloqueo rechazado: nombre de dominio invalido para regla AdGuard.');
+    return false;
+  }
   try {
     const status = await aghRequest('/control/filtering/status');
+    const originalRules = Array.isArray(status.user_rules) ? [...status.user_rules] : [];
     const now = Date.now();
-    const res = pruneExpiredQuarantine(loadQuarantine(), status.user_rules || [], now, Math.max(1, MAX_BLOCK_RULES - 1));
-    const rules = res.rules;
-    const quarantine = res.quarantine;
-    const blockRule = `||${domain}^`;
+    const res = pruneExpiredQuarantine(loadQuarantine(), originalRules, now, Math.max(1, MAX_BLOCK_RULES - 1));
+    const rules = [...res.rules];
+    const quarantine = { ...res.quarantine };
+    const blockRule = `||${clean}^`;
     let rulesDirty = res.changedRules;
+    let rulesApplied = false;
 
     if (!rules.includes(blockRule)) {
       rules.push(blockRule);
       rulesDirty = true;
-      log(`🚨 DOMINIO MALICIOSO DETECTADO Y BLOQUEADO (${BLOCK_TTL_HOURS > 0 ? BLOCK_TTL_HOURS + 'h' : 'permanente'}): ${domain}`);
+      log(`🚨 DOMINIO MALICIOSO DETECTADO Y BLOQUEADO (${BLOCK_TTL_HOURS > 0 ? BLOCK_TTL_HOURS + 'h' : 'permanente'}): ${formatDomainForLog(clean)}`);
     }
-    quarantine[domain] = {
+    quarantine[clean] = {
       addedAt: new Date(now).toISOString(),
       expiresAt: BLOCK_TTL_MS > 0 ? (now + BLOCK_TTL_MS) : null,
       reason: String(reason || 'AI verdict').slice(0, 120)
     };
-    saveQuarantine(quarantine);
     if (rulesDirty) {
       await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules }));
+      rulesApplied = true;
     }
+    try {
+      saveQuarantine(quarantine);
+    } catch (saveErr) {
+      if (rulesApplied) {
+        await rollbackFilteringRules(originalRules, 'tras fallo guardando cuarentena (bloqueo)');
+      }
+      throw saveErr;
+    }
+    return true;
   } catch (e) {
-    log(`Error al aplicar bloqueo de ${domain}: ${e.message}`);
+    log(`Error al aplicar bloqueo de ${formatDomainForLog(clean)}: ${e.message}`);
+    return false;
   }
 }
 
 async function unblockDomainCli(domain) {
   const target = String(domain || '').toLowerCase().trim();
-  if (!target) {
-    console.error('Uso: node ai_dns_guard.js --unblock <dominio>');
+  if (!target || !isSafeDomainName(target)) {
+    console.error('Uso: node ai_dns_guard.js --unblock <dominio-valido>');
     return 2;
   }
-  const quarantine = loadQuarantine();
-  const existed = Boolean(quarantine[target]);
-  delete quarantine[target];
-  saveQuarantine(quarantine);
-  if (!isPlaceholderSecret(AGH_PASS)) {
-    try {
-      const status = await aghRequest('/control/filtering/status');
-      const rules = (status.user_rules || []).filter((r) => r !== `||${target}^`);
+  if (isPlaceholderSecret(AGH_PASS)) {
+    console.error('ERROR: ADGUARD_PASSWORD no valido; no se puede confirmar el desbloqueo en AdGuard Home.');
+    return 1;
+  }
+  let originalRules = null;
+  let rulesChanged = false;
+  try {
+    const status = await aghRequest('/control/filtering/status');
+    originalRules = Array.isArray(status.user_rules) ? [...status.user_rules] : [];
+    const blockRule = `||${target}^`;
+    const rules = originalRules.filter((r) => r !== blockRule);
+    rulesChanged = rules.length !== originalRules.length;
+    if (rulesChanged) {
       await aghRequest('/control/filtering/set_rules', 'POST', JSON.stringify({ rules }));
-    } catch (e) {
-      console.error('Aviso actualizando AdGuard Home: ' + e.message);
+    }
+  } catch (e) {
+    console.error('Error actualizando AdGuard Home: ' + e.message);
+    return 1;
+  }
+  let quarantine;
+  try {
+    quarantine = loadQuarantine();
+  } catch (qErr) {
+    if (rulesChanged && originalRules) {
+      await rollbackFilteringRules(originalRules, 'tras fallo leyendo cuarentena (desbloqueo)');
+    }
+    console.error('ERROR leyendo cuarentena tras desbloqueo: ' + qErr.message);
+    return 1;
+  }
+  const existed = Boolean(quarantine[target]);
+  if (existed) {
+    const nextQuarantine = { ...quarantine };
+    delete nextQuarantine[target];
+    try {
+      saveQuarantine(nextQuarantine);
+    } catch (saveErr) {
+      if (rulesChanged && originalRules) {
+        await rollbackFilteringRules(originalRules, 'tras fallo guardando cuarentena (desbloqueo)');
+      }
+      console.error('ERROR guardando cuarentena tras desbloqueo: ' + saveErr.message);
       return 1;
     }
   }
@@ -950,13 +1289,18 @@ function detectBeaconing(times) {
 }
 
 function recordDomainTimestamp(map, qname, itemTime, maxEntries = 10) {
+  if (!Number.isFinite(itemTime)) return [];
   if (!map.has(qname)) {
     map.set(qname, []);
   }
   const times = map.get(qname);
   if (!times.includes(itemTime)) {
     times.push(itemTime);
-    if (times.length > maxEntries) times.shift();
+    // El querylog de AdGuard puede venir del mas nuevo al mas viejo. Mantener
+    // el array ordenado ascendente evita que shift() descarte el mas reciente.
+    times.sort((a, b) => a - b);
+    const limit = Math.max(1, Number(maxEntries) || 10);
+    while (times.length > limit) times.shift();
   }
   return times;
 }
@@ -980,6 +1324,9 @@ async function scanRecentQueries() {
     for (const item of logs) {
       const qname = item.question?.name?.toLowerCase()?.trim();
       if (!qname) continue;
+
+      // B13: excluir el ruido Decoy DNS antes de registrar timestamps o analizar.
+      if (isDecoyDomain(qname)) continue;
 
       // Skip local, arpa, root, Tor hidden services, and known benign domains
       if (
@@ -1014,13 +1361,17 @@ async function scanRecentQueries() {
       // Extract the registrable apex label instead of random container subdomains
       const apexLabel = extractApexLabel(domain);
       const entropy = calculateEntropy(apexLabel);
+      const punycodeApex = isPunycodeLabel(apexLabel);
 
-      const isSuspicious = entropy > 3.85 || (apexLabel.length > 20 && /\d/.test(apexLabel));
+      // Punycode (IDN): no usar la regla longitud+digitos para evitar falsos
+      // positivos; solo entropia claramente anomala.
+      const isSuspicious = entropy > 3.85 || ((!punycodeApex) && apexLabel.length > 20 && /\d/.test(apexLabel));
 
       if (isSuspicious) {
-        log(`🔍 Inspeccionando dominio sospechoso por entropía apex (${entropy.toFixed(2)}): ${domain} [label: ${apexLabel}]`);
-        const verdict = await askGemini(domain, `Apex Label: "${apexLabel}", Entropy: ${entropy.toFixed(2)}`);
-        log(`   🤖 Veredicto IA: ${verdict} para ${domain}`);
+        const apexDetail = AI_MODE === 'aggregate' ? 'Apex Label: [redacted]' : `Apex Label: "${apexLabel}"`;
+        log(`🔍 Inspeccionando dominio sospechoso por entropía apex (${entropy.toFixed(2)}): ${formatDomainForLog(domain)} [label: ${AI_MODE === 'aggregate' ? '[redacted]' : apexLabel}]`);
+        const verdict = await askGemini(domain, `${apexDetail}, Entropy: ${entropy.toFixed(2)}`);
+        log(`   🤖 Veredicto IA: ${verdict} para ${formatDomainForLog(domain)}`);
         if (verdict === 'MALICIOUS') {
           await blockDomain(domain, `DGA entropy=${entropy.toFixed(2)}`);
         }
@@ -1034,9 +1385,9 @@ async function scanRecentQueries() {
       const beacon = detectBeaconing(times);
       if (beacon) {
         markChecked(`beacon:${domain}`, checkedDomains, now);
-        log(`⚠️ ALERTA DE BEACONING PERIÓDICO DETECTADO (~${beacon.avg.toFixed(1)}s, stddev: ${beacon.stddev.toFixed(2)}s): ${domain}`);
+        log(`⚠️ ALERTA DE BEACONING PERIÓDICO DETECTADO (~${beacon.avg.toFixed(1)}s, stddev: ${beacon.stddev.toFixed(2)}s): ${formatDomainForLog(domain)}`);
         const verdict = await askGemini(domain, `Periodic query interval: ~${beacon.avg.toFixed(1)}s, jitter stddev: ${beacon.stddev.toFixed(2)}s`);
-        log(`   🤖 Veredicto IA para Beaconing: ${verdict} en ${domain}`);
+        log(`   🤖 Veredicto IA para Beaconing: ${verdict} en ${formatDomainForLog(domain)}`);
         if (verdict === 'MALICIOUS') {
           await blockDomain(domain, `C2 beacon avg=${beacon.avg.toFixed(1)}s`);
         }
@@ -1067,7 +1418,13 @@ async function scanRecentQueries() {
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--list-blocked')) {
-    const q = loadQuarantine();
+    let q;
+    try {
+      q = loadQuarantine();
+    } catch (e) {
+      console.error('ERROR leyendo cuarentena: ' + e.message);
+      process.exit(1);
+    }
     const keys = Object.keys(q);
     if (keys.length === 0) {
       console.log('Cuarentena IA vacia.');
@@ -1139,10 +1496,23 @@ module.exports = {
   pruneExpiredQuarantine,
   calculateEntropy,
   extractApexLabel,
+  isPunycodeLabel,
+  isSafeDomainName,
+  formatDomainForLog,
+  isDecoyDomain,
   detectBeaconing,
   recordDomainTimestamp,
   isKnownBenign,
   isPlaceholderSecret,
   redactDomain,
   heuristicVerdict,
+  writeFileAtomic,
+  loadQuarantine,
+  saveQuarantine,
+  reconcileQuarantineWithRules,
+  syncQuarantineExpiry,
+  blockDomain,
+  unblockDomainCli,
+  loadPublicSuffixRules,
+  getPublicSuffixLength,
 };

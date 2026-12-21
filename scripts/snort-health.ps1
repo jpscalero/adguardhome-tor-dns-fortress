@@ -12,6 +12,8 @@
 #>
 
 $ErrorActionPreference = 'Continue'
+$fortressHealth = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path -LiteralPath $fortressHealth) { . $fortressHealth }
 $logFile = 'C:\Snort\log\snort-health.log'
 $stateFile = 'C:\Snort\log\snort-health-state.json'
 $alertFile = 'C:\Snort\log\alert.ids'
@@ -60,13 +62,27 @@ if ($needRestart) {
         Write-HealthLog 'ERROR' 'Tres reinicios en una hora; no se reinicia otra vez. Revisa SnortIDS y alert.ids.'
         exit 1
     }
-    $svcMutex = New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+    $svcMutex = if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+        New-FortressSharedMutex -Name 'Global\FortressSnortService'
+    } else {
+        New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+    }
     $svcMutexGot = $false
     try { $svcMutexGot = $svcMutex.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $svcMutexGot = $true } catch { $svcMutexGot = $false }
     if (-not $svcMutexGot) {
         Write-HealthLog 'SKIP' 'El watchdog u otro proceso esta operando SnortIDS; se omite el reinicio.'
         $svcMutex.Dispose()
         exit 0
+    }
+    $stateLockHeld = $false
+    if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+        $stateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 10000)
+        if (-not $stateLockHeld) {
+            Write-HealthLog 'SKIP' 'Bloqueo de estado ocupado; se omite el reinicio de SnortIDS.'
+            try { $svcMutex.ReleaseMutex() } catch { $null = $_ }
+            $svcMutex.Dispose()
+            exit 0
+        }
     }
     try {
         $svc = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
@@ -87,17 +103,42 @@ if ($needRestart) {
             }
         }
     } finally {
+        if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
         try { $svcMutex.ReleaseMutex() } catch { $null = $_ }
         $svcMutex.Dispose()
     }
 }
 
-foreach ($name in @('Snort_Notify_Watcher', 'Snort_LogRotate')) {
+# F-30 (4k): Get-ScheduledTaskInfo no expone .State; Running + 0x800710E0 (ERROR_IGNORE_NEW) no es fallo.
+function Test-SnortTaskResultIgnored {
+    param([string]$TaskName, [string]$TaskState, [int64]$LastResult)
+    return (($TaskName -eq 'Snort_Notify_Watcher') -and ($TaskState -eq 'Running') -and ($LastResult -eq 2147946720))
+}
+
+foreach ($name in @('Snort_Notify_Watcher', 'Snort_LogRotate', 'Snort_NetRefresh')) {
     $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
     if (-not $task) {
         Write-HealthLog 'ERROR' "La tarea $name no existe."
-    } elseif ($task.State -eq 'Disabled') {
+        continue
+    }
+    if ($task.State -eq 'Disabled') {
         Write-HealthLog 'ERROR' "La tarea $name esta deshabilitada."
+        continue
+    }
+    # F-10 (4j): el watcher debe estar Running de forma continua.
+    if (($name -eq 'Snort_Notify_Watcher') -and ($task.State -ne 'Running')) {
+        Write-HealthLog 'WARN' "La tarea $name no esta Running (estado=$($task.State))."
+    }
+    # LastTaskResult distinto de 0 (excluyendo 267009 = tarea en ejecucion) indica fallo.
+    $taskInfo  = Get-ScheduledTaskInfo -TaskName $name -ErrorAction SilentlyContinue
+    $taskObj   = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+    $taskState = if ($taskObj) { [string]$taskObj.State } else { '' }
+    if ($taskInfo -and ($null -ne $taskInfo.LastTaskResult)) {
+        $lastResult = [int64]$taskInfo.LastTaskResult
+        $isIgnoreNewRunning = Test-SnortTaskResultIgnored -TaskName $name -TaskState $taskState -LastResult $lastResult
+        if (($lastResult -ne 0) -and ($lastResult -ne 267009) -and (-not $isIgnoreNewRunning)) {
+            Write-HealthLog 'WARN' "La tarea $name termino con LastTaskResult=$lastResult."
+        }
     }
 }
 

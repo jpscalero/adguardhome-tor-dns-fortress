@@ -12,7 +12,7 @@ Base `2.2.2` plus patches **`2.2.3`**(Snort ids),**`2.2.4`**(1 steg installation
 ## 2.2.10 Stängning av en revision: Panellösenord, tillfällig ACL och kompletta översättningar
 
 - **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` skriver redan det faktiska lösenordet (`$panelSecret`), rensar minnet och skriver bara efter en verifierad `icacls` Om ACL misslyckas, rensar filen och abort.
-- **`snort-notify.ps1`**: `.curlcfg` ACL med faktiska ASIs (`S-1-5-32-544` istället för obefintlig `S-1-5-32-519`), skapade tomma, bepansrade och verifierade med `$LASTEXITCODE` innan du skriver referenser `notify.env` också.
+- **`snort-notify.ps1`**: `.curlcfg` ACL med faktiska SIDs (`S-1-5-32-544` istället för obefintlig `S-1-5-32-519`), skapade tomma, bepansrade och verifierade med `$LASTEXITCODE` innan du skriver referenser `notify.env` också.
 - **`lint:ps`**: exkluderar `.git`, `node_modules` och `dist` CI anpassar parseus, BOM och PSSA med samma filter.
 - **`test_fortress.ps1`**: slutlig paus med interaktiva avrättningar och `-Pause` parameter.
 - **i18N verkliga**: `check-i18n.py` blockerar sammanfattningar och kräver paritet av sektioner, längd och version. 12 familjer översattes till 12 språk och fullbordade Wiki till 12 språk.

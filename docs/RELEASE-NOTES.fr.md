@@ -12,7 +12,7 @@ Base `2.2.2` plus patchs **`2.2.3`**(Snort ids),**`2.2.4`**(1 étape d'installat
 ## 2.2.10 - clôture d'une vérification: Mot de passe du panneau, ACL temporaire et traductions complètes
 
 - **`asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` écrit déjà le mot de passe réel (`$panelSecret`), efface la mémoire et n'écrit qu'après un `icacls` vérifié Si l'ACL échoue, efface le fichier et avorte.
-- **`snort-notify.ps1`**: `.curlcfg` ACL avec des ASI réels (`S-1-5-32-544` au lieu de `S-1-5-32-519` inexistant), créé vide, blindé et vérifié avec `$LASTEXITCODE` avant d'écrire des références `notify.env` ainsi.
+- **`snort-notify.ps1`**: `.curlcfg` ACL avec des SID réels (`S-1-5-32-544` au lieu de `S-1-5-32-519` inexistant), créé vide, blindé et vérifié avec `$LASTEXITCODE` avant d'écrire des références `notify.env` ainsi.
 - **`lint:ps`**: exclut `.git`, `node_modules` et `dist` CI aligne l'analyseur, BOM et PSSA avec le même filtre.
 - **`test_fortress.ps1`**: pause finale avec exécutions interactives et paramètre `-Pause`.
 - **i18N réel**: `check-i18n.py` bloque les résumés et exige la parité des sections, de la longueur et de la version. 12 familles entièrement traduites en 12 langues et le Wiki complet en 12 langues.

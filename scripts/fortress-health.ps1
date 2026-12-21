@@ -6,6 +6,65 @@
 # ==============================================================================
 
 $script:FortressDirDefault = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+$script:FortressStateMutex = $null
+$script:FortressAnalyzerMutex = $null
+
+# Crea un mutex Global con DACL explicita: SYSTEM y Administradores con
+# FullControl; LOCAL SERVICE (Snort_Notify_Watcher) con Synchronize+Modify
+# porque es consumidor legitimo. BUILTIN\Users queda fuera (A4): un usuario
+# estandar no debe poder abrir ni bloquear los cerrojos de estado.
+# Si la DACL no se puede aplicar se lanza error explicito (sin fallback opaco).
+function New-FortressSharedMutex {
+    param([Parameter(Mandatory=$true)][string]$Name)
+    $security = New-Object System.Security.AccessControl.MutexSecurity
+    $full = [System.Security.AccessControl.MutexRights]::FullControl
+    $syncModify = [System.Security.AccessControl.MutexRights]::Synchronize -bor [System.Security.AccessControl.MutexRights]::Modify
+    $allow = [System.Security.AccessControl.AccessControlType]::Allow
+    foreach ($sidText in @('S-1-5-18', 'S-1-5-32-544')) {
+        $sid = New-Object System.Security.Principal.SecurityIdentifier($sidText)
+        $rule = New-Object System.Security.AccessControl.MutexAccessRule($sid, $full, $allow)
+        $security.AddAccessRule($rule)
+    }
+    $localServiceSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-19')
+    $localServiceRule = New-Object System.Security.AccessControl.MutexAccessRule($localServiceSid, $syncModify, $allow)
+    $security.AddAccessRule($localServiceRule)
+    $created = $false
+    try {
+        return (New-Object System.Threading.Mutex($false, $Name, [ref]$created, $security))
+    } catch {
+        throw ('No se pudo crear el mutex {0} con DACL explicita: {1}' -f $Name, $_.Exception.Message)
+    }
+}
+
+# Cerrojo global entre sesiones (SYSTEM, tareas S4U y consola) para cambios de
+# DNS, firewall, AdGuardHome.yaml y servicios. Local\ no coordina sesiones.
+function Enter-FortressStateLock {
+    param([int]$TimeoutMs = 15000)
+    try {
+        if ($script:FortressStateMutex) { return $true }
+        $mutex = New-FortressSharedMutex -Name 'Global\FortressStateLock'
+        $acquired = $false
+        try { $acquired = $mutex.WaitOne($TimeoutMs) } catch [System.Threading.AbandonedMutexException] { $acquired = $true } catch { $acquired = $false }
+        if ($acquired) {
+            $script:FortressStateMutex = $mutex
+            return $true
+        }
+        $mutex.Dispose()
+        return $false
+    } catch {
+        return $false
+    }
+}
+
+function Exit-FortressStateLock {
+    try {
+        if ($script:FortressStateMutex) {
+            try { $script:FortressStateMutex.ReleaseMutex() } catch { $null = $_ }
+            try { $script:FortressStateMutex.Dispose() } catch { $null = $_ }
+            $script:FortressStateMutex = $null
+        }
+    } catch { $null = $_ }
+}
 
 function Get-FortressDir {
     param([string]$AdGuardDir = $script:FortressDirDefault)
@@ -247,6 +306,270 @@ function Get-FortressJsonFile {
     } catch {
         return $null
     }
+}
+
+function Write-FortressTextAtomic {
+    param([string]$Path, [string]$Content)
+    if (-not $Path) { throw 'Ruta de escritura vacia.' }
+    $dir = Split-Path -Parent $Path
+    if ($dir -and (-not (Test-Path -LiteralPath $dir))) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $tmp = $Path + '.' + $PID + '.' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.tmp'
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    try {
+        [System.IO.File]::WriteAllText($tmp, $Content, $utf8)
+        if (-not (Test-Path -LiteralPath $Path)) {
+            Move-Item -LiteralPath $tmp -Destination $Path -Force -ErrorAction Stop
+        } else {
+            try {
+                [System.IO.File]::Replace($tmp, $Path, $null, $true)
+            } catch {
+                # B3/C3: fallback transaccional. Nunca se borra $Path antes de tener
+                # el temporal colocado: se mueve el original a .bak, se coloca el
+                # temporal y solo entonces se elimina el .bak. Si falla, se restaura
+                # el original y se propaga el error (nunca se silencia).
+                $backup = $Path + '.bak-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+                Move-Item -LiteralPath $Path -Destination $backup -Force -ErrorAction Stop
+                try {
+                    Move-Item -LiteralPath $tmp -Destination $Path -Force -ErrorAction Stop
+                } catch {
+                    if (-not (Test-Path -LiteralPath $Path)) {
+                        try { Move-Item -LiteralPath $backup -Destination $Path -Force -ErrorAction Stop } catch { $null = $_ }
+                    }
+                    throw
+                }
+                Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue
+            }
+        }
+    } finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# A5: lock propio del analyzer. Nunca comparte Global\FortressWatchdog, que
+# watchdog.ps1 retiene durante toda la vida del daemon.
+function Enter-FortressAnalyzerLock {
+    param([int]$TimeoutMs = 15000, [string]$MutexName = 'Global\FortressAnalyzer')
+    if ($script:FortressAnalyzerMutex) { return $true }
+    try {
+        $mutex = New-FortressSharedMutex -Name $MutexName
+        $got = $false
+        try { $got = $mutex.WaitOne($TimeoutMs) } catch [System.Threading.AbandonedMutexException] { $got = $true } catch { $got = $false }
+        if ($got) {
+            $script:FortressAnalyzerMutex = $mutex
+            return $true
+        }
+        $mutex.Dispose()
+        return $false
+    } catch {
+        return $false
+    }
+}
+
+function Exit-FortressAnalyzerLock {
+    try {
+        if ($script:FortressAnalyzerMutex) {
+            try { $script:FortressAnalyzerMutex.ReleaseMutex() } catch { $null = $_ }
+            try { $script:FortressAnalyzerMutex.Dispose() } catch { $null = $_ }
+            $script:FortressAnalyzerMutex = $null
+        }
+    } catch { $null = $_ }
+}
+
+# A1: rechaza scripts de Snort escribibles por no administradores o con ACEs
+# ajenas a SYSTEM/Administradores, mirando tambien el directorio padre.
+# Rechaza SIDs no privilegiados con bits de escritura en archivo hoja o directorio padre.
+function Assert-SnortScriptNotUserWritable {
+    param([string]$Path)
+    if (-not $Path -or (-not (Test-Path -LiteralPath $Path -PathType Leaf))) {
+        throw ('No existe el script requerido: ' + $Path)
+    }
+    if ([System.IO.Path]::GetExtension($Path) -ine '.ps1') {
+        throw ('El script de Snort debe ser .ps1: ' + $Path)
+    }
+    $writeBits = [System.Security.AccessControl.FileSystemRights]::Write -bor `
+        [System.Security.AccessControl.FileSystemRights]::Delete -bor `
+        [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor `
+        [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor `
+        [System.Security.AccessControl.FileSystemRights]::TakeOwnership
+    $privileged = @('S-1-5-18', 'S-1-5-32-544')
+    $fileAcl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    foreach ($rule in @($fileAcl.Access)) {
+        if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+        $sid = ''
+        try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$rule.IdentityReference }
+        if ($sid -notin $privileged) {
+            if (($rule.FileSystemRights -band $writeBits) -ne 0) {
+                throw ('El script de Snort ' + $Path + ' tiene write para SID no privilegiado ' + $sid + '; se rechaza.')
+            }
+        }
+    }
+    $parent = Split-Path -Parent $Path
+    if ($parent -and (Test-Path -LiteralPath $parent -PathType Container)) {
+        $parentAcl = Get-Acl -LiteralPath $parent -ErrorAction Stop
+        foreach ($rule in @($parentAcl.Access)) {
+            if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+            $sid = ''
+            try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$rule.IdentityReference }
+            if ($sid -in $privileged) { continue }
+            if ($sid -in @('S-1-5-19', 'S-1-5-20', 'S-1-5-6')) {
+                if (($rule.FileSystemRights -band $writeBits) -ne 0) {
+                    throw ('El directorio padre de ' + $Path + ' es modificable por un SID de servicio (' + $sid + '); se rechaza.')
+                }
+                continue
+            }
+            if (($rule.FileSystemRights -band $writeBits) -ne 0) {
+                throw ('El directorio padre de ' + $Path + ' es modificable por un SID no privilegiado (' + $sid + '); se rechaza.')
+            }
+        }
+    }
+    return $Path
+}
+
+# A3: plan de ACL de C:\Snort. SYSTEM/Administradores Full en todo el arbol;
+# LOCAL SERVICE solo RX en bin/etc y scripts propios, y Modify solo en
+# log\notify y state. Nunca Modify sobre bin\snort.exe ni scripts de SYSTEM.
+function Get-FortressSnortAclPlan {
+    param([string]$SnortDir)
+    if (-not $SnortDir) { throw 'SnortDir vacio para el plan de ACL.' }
+    $root = $SnortDir.TrimEnd('\')
+    $privFull = @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+    $removeAll = @('*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20')
+    $ops = New-Object System.Collections.Generic.List[object]
+    $ops.Add(@{ Name = 'root'; Path = $root; Mode = 'tree'; LocalAccess = 'none'; Optional = $false; Args = @($root, '/inheritance:r', '/remove:g') + $removeAll + @('/grant:r') + $privFull + @('/T', '/C') })
+    foreach ($sub in @('bin', 'etc')) {
+        $p = Join-Path $root $sub
+        $ops.Add(@{ Name = $sub; Path = $p; Mode = 'tree'; LocalAccess = 'RX'; Optional = $false; Args = @($p, '/inheritance:r', '/remove:g') + $removeAll + @('/grant:r') + $privFull + @('*S-1-5-19:(OI)(CI)RX', '/T', '/C') })
+    }
+    foreach ($sub in @('log\notify', 'state')) {
+        $p = Join-Path $root $sub
+        $name = if ($sub -like '*notify*') { 'log_notify' } else { 'state' }
+        $ops.Add(@{ Name = $name; Path = $p; Mode = 'tree'; LocalAccess = 'M'; Optional = $false; Args = @($p, '/inheritance:r', '/remove:g') + $removeAll + @('/grant:r') + $privFull + @('*S-1-5-19:(OI)(CI)M', '/T', '/C') })
+    }
+    foreach ($item in @(
+        @{ Name = 'alert'; Rel = 'log\alert.ids'; LocalAccess = 'R'; Rights = '*S-1-5-19:R'; Optional = $true },
+        @{ Name = 'notify_env'; Rel = 'etc\notify.env'; LocalAccess = 'R'; Rights = '*S-1-5-19:R'; Optional = $true },
+        @{ Name = 'snort_notify_ps1'; Rel = 'snort-notify.ps1'; LocalAccess = 'RX'; Rights = '*S-1-5-19:RX'; Optional = $false },
+        @{ Name = 'fortress_health_ps1'; Rel = 'fortress-health.ps1'; LocalAccess = 'RX'; Rights = '*S-1-5-19:RX'; Optional = $false }
+    )) {
+        $p = Join-Path $root $item.Rel
+        $ops.Add(@{ Name = $item.Name; Path = $p; Mode = 'file'; LocalAccess = $item.LocalAccess; Optional = [bool]$item.Optional; Args = @($p, '/inheritance:r', '/remove:g') + $removeAll + @('/grant:r') + $privFull + @($item.Rights) })
+    }
+    return $ops.ToArray()
+}
+
+function Get-FortressAclSidRights {
+    param([string]$Path)
+    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    $map = @{}
+    foreach ($rule in @($acl.Access)) {
+        if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+        $sid = ''
+        try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = [string]$rule.IdentityReference }
+        if (-not $map.ContainsKey($sid)) { $map[$sid] = [int]$rule.FileSystemRights }
+        else { $map[$sid] = [int]$map[$sid] -bor [int]$rule.FileSystemRights }
+    }
+    return [pscustomobject]@{ Protected = [bool]$acl.AreAccessRulesProtected; Rights = $map }
+}
+
+function Assert-FortressSnortAcl {
+    param([string]$SnortDir)
+    $root = $SnortDir.TrimEnd('\')
+    $expectations = @(
+        @{ Label = 'root'; Path = $root; Local = 'none'; Optional = $false },
+        @{ Label = 'bin'; Path = (Join-Path $root 'bin'); Local = 'RX'; Optional = $false },
+        @{ Label = 'bin_snort'; Path = (Join-Path $root 'bin\snort.exe'); Local = 'RX'; Optional = $false },
+        @{ Label = 'etc'; Path = (Join-Path $root 'etc'); Local = 'RX'; Optional = $false },
+        @{ Label = 'notify_env'; Path = (Join-Path $root 'etc\notify.env'); Local = 'R'; Optional = $true },
+        @{ Label = 'log'; Path = (Join-Path $root 'log'); Local = 'none'; Optional = $false },
+        @{ Label = 'log_notify'; Path = (Join-Path $root 'log\notify'); Local = 'M'; Optional = $false },
+        @{ Label = 'state'; Path = (Join-Path $root 'state'); Local = 'M'; Optional = $false },
+        @{ Label = 'alert'; Path = (Join-Path $root 'log\alert.ids'); Local = 'R'; Optional = $true },
+        @{ Label = 'snort_notify_ps1'; Path = (Join-Path $root 'snort-notify.ps1'); Local = 'RX'; Optional = $false },
+        @{ Label = 'fortress_health_ps1'; Path = (Join-Path $root 'fortress-health.ps1'); Local = 'RX'; Optional = $false },
+        @{ Label = 'snort_logrotate_ps1'; Path = (Join-Path $root 'snort-logrotate.ps1'); Local = 'none'; Optional = $true },
+        @{ Label = 'snort_health_ps1'; Path = (Join-Path $root 'snort-health.ps1'); Local = 'none'; Optional = $true }
+    )
+    $writeMask = [int]([System.Security.AccessControl.FileSystemRights]::Write -bor [System.Security.AccessControl.FileSystemRights]::Delete -bor [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor [System.Security.AccessControl.FileSystemRights]::TakeOwnership)
+    $privMask = [int]([System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor [System.Security.AccessControl.FileSystemRights]::TakeOwnership)
+    $localSid = 'S-1-5-19'
+    foreach ($exp in $expectations) {
+        if (-not (Test-Path -LiteralPath $exp.Path)) {
+            if ($exp.Optional) { continue }
+            throw ('Falta ruta critica de Snort para verificar ACL: ' + $exp.Path)
+        }
+        $info = Get-FortressAclSidRights -Path $exp.Path
+        if (-not $info.Protected) { throw ('La herencia de ACL sigue activa en ' + $exp.Label + ' (' + $exp.Path + ').') }
+        foreach ($sid in @($info.Rights.Keys)) {
+            if ($sid -notin @('S-1-5-18', 'S-1-5-32-544', $localSid)) { throw ('SID no permitido en ' + $exp.Label + ': ' + $sid) }
+        }
+        if (-not $info.Rights.ContainsKey('S-1-5-18') -or -not $info.Rights.ContainsKey('S-1-5-32-544')) { throw ('Faltan ACE de SYSTEM/Administradores en ' + $exp.Label) }
+        $localRights = 0
+        if ($info.Rights.ContainsKey($localSid)) { $localRights = [int]$info.Rights[$localSid] }
+        if ($exp.Local -eq 'none') {
+            if ($localRights -ne 0) { throw ('LOCAL SERVICE no debe tener permisos en ' + $exp.Label + ' (' + $exp.Path + ').') }
+        } elseif ($exp.Local -eq 'M') {
+            if (($localRights -band [int][System.Security.AccessControl.FileSystemRights]::Write) -eq 0) { throw ('LOCAL SERVICE necesita Modify en ' + $exp.Label + '.') }
+            if (($localRights -band [int][System.Security.AccessControl.FileSystemRights]::Delete) -eq 0) { throw ('LOCAL SERVICE necesita Modify (Delete) en ' + $exp.Label + '.') }
+            if (($localRights -band $privMask) -ne 0) { throw ('LOCAL SERVICE tiene permisos excesivos en ' + $exp.Label + '.') }
+        } else {
+            if (($localRights -band $writeMask) -ne 0) { throw ('LOCAL SERVICE tiene permisos de escritura en ' + $exp.Label + ' (' + $exp.Path + ').') }
+            if (($localRights -band [int][System.Security.AccessControl.FileSystemRights]::Read) -eq 0) { throw ('LOCAL SERVICE necesita lectura en ' + $exp.Label + '.') }
+        }
+    }
+}
+
+# A3: aplica ACL exacta a una ruta. En directorios usa (OI)(CI) y en
+# archivos permisos sin flags de herencia (icacls con (OI)(CI) + /T deja a los
+# archivos sin ACE). Sin /T: cada ruta se procesa individualmente.
+function Set-FortressPathAcl {
+    param([string]$Path, [string]$LocalAccess = 'none')
+    $removeAll = @('*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20')
+    $isDir = Test-Path -LiteralPath $Path -PathType Container
+    if ($isDir) {
+        $grants = @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+    } else {
+        $grants = @('*S-1-5-18:F', '*S-1-5-32-544:F')
+    }
+    if ($LocalAccess -ne 'none') {
+        if ($LocalAccess -eq 'M') { $rights = 'M' }
+        elseif ($LocalAccess -eq 'RX') { $rights = 'RX' }
+        else { $rights = 'R' }
+        if ($isDir) { $grants += ('*S-1-5-19:(OI)(CI)' + $rights) }
+        else { $grants += ('*S-1-5-19:' + $rights) }
+    }
+    $icaclsArgs = @($Path, '/inheritance:r', '/remove:g') + $removeAll + @('/grant:r') + $grants + @('/C')
+    $out = (& icacls.exe @icaclsArgs 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { throw ('icacls fallo en ' + $Path + ' con codigo ' + $LASTEXITCODE + ': ' + $out) }
+}
+
+function Set-FortressSnortAcl {
+    param([string]$SnortDir)
+    $root = $SnortDir.TrimEnd('\')
+    foreach ($dir in @('bin', 'etc', 'log', 'log\notify', 'state')) {
+        $p = Join-Path $root $dir
+        if (-not (Test-Path -LiteralPath $p -PathType Container)) { throw ('Falta directorio critico de Snort: ' + $p) }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $root 'bin\snort.exe'))) { throw ('Falta bin\snort.exe en ' + $root) }
+    $ops = Get-FortressSnortAclPlan -SnortDir $root
+    foreach ($op in @($ops)) {
+        if ($op.Optional -and (-not (Test-Path -LiteralPath $op.Path))) { continue }
+        if (-not $op.Optional -and (-not (Test-Path -LiteralPath $op.Path))) { throw ('Falta ruta critica para ACL de Snort: ' + $op.Path) }
+        $targets = New-Object System.Collections.Generic.List[string]
+        if ($op.Mode -eq 'tree') {
+            if (-not (Test-Path -LiteralPath $op.Path -PathType Container)) { throw ('Se esperaba directorio para ACL de Snort: ' + $op.Path) }
+            $targets.Add((Get-Item -LiteralPath $op.Path -Force).FullName)
+            foreach ($child in @(Get-ChildItem -LiteralPath $op.Path -Recurse -Force -ErrorAction Stop)) {
+                $targets.Add($child.FullName)
+            }
+        } else {
+            $targets.Add((Get-Item -LiteralPath $op.Path -Force).FullName)
+        }
+        foreach ($t in $targets) {
+            Set-FortressPathAcl -Path $t -LocalAccess $op.LocalAccess
+        }
+    }
+    Assert-FortressSnortAcl -SnortDir $root
+    return $true
 }
 
 function Write-FortressState {
@@ -667,7 +990,9 @@ function Get-FortressEnvValue {
         [string]$Key
     )
     if (-not $Text) { return '' }
-    $match = [regex]::Match($Text, '(?m)^[ \t]*' + [regex]::Escape($Key) + '[ \t]*=[ \t]*([^\r\n]*)$')
+    # Consumir el CR opcional antes de $ para que los .env con CRLF (Windows)
+    # tambien se parseen; sin \r? el valor quedaba vacio y el perfil caia a tor.
+    $match = [regex]::Match($Text, '(?m)^[ \t]*' + [regex]::Escape($Key) + '[ \t]*=[ \t]*([^\r\n]*)\r?$')
     if (-not $match.Success) { return '' }
     $rawVal = $match.Groups[1].Value.Trim().Trim('"').Trim("'")
     if ($rawVal.StartsWith('DPAPI:')) {
@@ -745,7 +1070,11 @@ function Test-FortressLocalHttpUrl {
 function ConvertTo-FortressCurlQuoted {
     param([string]$Value)
     if ($null -eq $Value) { return '""' }
-    return ('"' + ($Value -replace '\\', '\\\\' -replace '"', '\"' -replace '[\r\n]', ' ') + '"')
+    $clean = ($Value -replace '[\x00-\x1F\x7F]', ' ')
+    # curl desescapa \\ y \" dentro de comillas dobles: cada barra invertida
+    # original se escribe como doble barra (1 -> 2), no como cuadruple.
+    $escaped = $clean.Replace('\', '\\').Replace('"', '\"')
+    return ('"' + $escaped + '"')
 }
 
 function Invoke-FortressTorPost {
@@ -772,7 +1101,9 @@ function Invoke-FortressTorPost {
         }
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($cfgFile, '', $utf8NoBom)
-        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:R' 2>&1 | Out-Null
+        # LOCAL SERVICE ejecuta alertas (Snort watcher/tareas): necesita Modify
+        # para escribir el .curlcfg; nunca Users ni Everyone.
+        & icacls $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:M' 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) {
             $code = $LASTEXITCODE
             try { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
@@ -781,13 +1112,16 @@ function Invoke-FortressTorPost {
         [System.IO.File]::WriteAllLines($cfgFile, $lines, $utf8NoBom)
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $curlPath
+        $isolationUser = 'fg-alert-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
         $argList = @(
             '-sS',
             '--socks5-hostname', '127.0.0.1:9050',
+            '--proxy-user', ($isolationUser + ':isolate'),
             '--max-time', [string]$MaxTimeSeconds,
             '--connect-timeout', [string]$ConnectTimeoutSeconds,
             '-K', $cfgFile,
-            '--data-binary', '@-'
+            '--data-binary', '@-',
+            '-w', "`n%{http_code}"
         )
         $psi.Arguments = ($argList | ForEach-Object {
             if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ }
@@ -803,21 +1137,35 @@ function Invoke-FortressTorPost {
         $bytes = $utf8NoBom.GetBytes($Body)
         $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $proc.StandardInput.Close()
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
         $exited = $proc.WaitForExit(($MaxTimeSeconds + 5) * 1000)
         if (-not $exited) {
             try { $proc.Kill() } catch { $null = $_ }
+            try { [void]$proc.WaitForExit(2000) } catch { $null = $_ }
             return [pscustomobject]@{ Ok = $false; Output = ''; Error = 'curl-timeout-local'; ExitCode = -1 }
         }
         $out = ''
         $err = ''
-        try { $out = $proc.StandardOutput.ReadToEnd() } catch { $null = $_ }
-        try { $err = $proc.StandardError.ReadToEnd() } catch { $null = $_ }
-        if ($proc.ExitCode -eq 0) {
-            return [pscustomobject]@{ Ok = $true; Output = $out; Error = $null; ExitCode = 0 }
+        try { $out = $outTask.Result } catch { $null = $_ }
+        try { $err = $errTask.Result } catch { $null = $_ }
+        $httpCode = 0
+        $bodyOut = $out
+        $lastNl = $out.LastIndexOf("`n")
+        if ($lastNl -ge 0) {
+            $codeText = $out.Substring($lastNl + 1).Trim()
+            [void][int]::TryParse($codeText, [ref]$httpCode)
+            $bodyOut = $out.Substring(0, $lastNl)
         }
         $errShort = ($err -replace '[\r\n]+', ' ').Trim()
         if ($errShort.Length -gt 160) { $errShort = $errShort.Substring(0, 160) }
-        return [pscustomobject]@{ Ok = $false; Output = $out; Error = ('curl-exit-' + $proc.ExitCode + $(if ($errShort) { ': ' + $errShort } else { '' })); ExitCode = $proc.ExitCode }
+        if ($proc.ExitCode -eq 0 -and $httpCode -ge 200 -and $httpCode -lt 300) {
+            return [pscustomobject]@{ Ok = $true; Output = $bodyOut; Error = $null; ExitCode = 0 }
+        }
+        if ($proc.ExitCode -eq 0 -and $httpCode -gt 0) {
+            return [pscustomobject]@{ Ok = $false; Output = $bodyOut; Error = ('http-' + $httpCode); ExitCode = $httpCode }
+        }
+        return [pscustomobject]@{ Ok = $false; Output = $bodyOut; Error = ('curl-exit-' + $proc.ExitCode + $(if ($errShort) { ': ' + $errShort } else { '' })); ExitCode = $proc.ExitCode }
     } catch {
         return [pscustomobject]@{ Ok = $false; Output = ''; Error = ('curl-exception-' + $_.Exception.GetType().Name); ExitCode = -1 }
     } finally {
@@ -854,32 +1202,41 @@ function Send-FortressAlert {
 
         $statePath = Get-FortressAlertStatePath -AdGuardDir $AdGuardDir
         $state = @{}
-        if (Test-Path $statePath) {
-            try {
-                $raw = Get-Content -Path $statePath -Raw -ErrorAction SilentlyContinue
-                if ($raw) {
-                    $obj = $raw | ConvertFrom-Json -ErrorAction Stop
-                    foreach ($prop in $obj.PSObject.Properties) { $state[$prop.Name] = $prop.Value }
-                }
-            } catch { }
-        }
-
-        if (-not $Force) {
-            $last = $state[$Code]
-            if ($last) {
+        $stateMutex = New-FortressSharedMutex -Name 'Global\FortressAlertState'
+        $stateMutexGot = $false
+        try {
+            try { $stateMutexGot = $stateMutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $stateMutexGot = $true } catch { $stateMutexGot = $false }
+            if (Test-Path $statePath) {
                 try {
-                    $age = ([DateTime]::UtcNow - [DateTime]::Parse($last).ToUniversalTime()).TotalSeconds
-                    if ($age -lt $config.MinIntervalSeconds) {
-                        $result.Skipped = 'rate-limited'
-                        return $result
+                    $raw = Get-Content -Path $statePath -Raw -ErrorAction SilentlyContinue
+                    if ($raw) {
+                        $obj = $raw | ConvertFrom-Json -ErrorAction Stop
+                        foreach ($prop in $obj.PSObject.Properties) { $state[$prop.Name] = $prop.Value }
                     }
                 } catch { }
             }
+            if (-not $Force) {
+                $last = $state[$Code]
+                if ($last) {
+                    try {
+                        $age = ([DateTime]::UtcNow - [DateTime]::Parse($last).ToUniversalTime()).TotalSeconds
+                        if ($age -lt $config.MinIntervalSeconds) {
+                            $result.Skipped = 'rate-limited'
+                            return $result
+                        }
+                    } catch { }
+                }
+            }
+        } finally {
+            if ($stateMutexGot) { try { $stateMutex.ReleaseMutex() } catch { $null = $_ } }
+            try { $stateMutex.Dispose() } catch { $null = $_ }
         }
 
         $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss')
         $hostName = $env:COMPUTERNAME
-        $title = 'Fortaleza DNS [{0}] {1}' -f $hostName, $Level
+        # Cabeceras HTTP solo ASCII (evita rechazos/inyeccion con nombres localizados).
+        $headerHost = [regex]::Replace([string]$hostName, '[^\x20-\x7E]', '?')
+        $title = 'Fortaleza DNS [{0}] {1}' -f $headerHost, $Level
         $text = '{0} | {1} {2}: {3} | {4} UTC' -f $hostName, $Level, $Code, $Message, $stamp
         $priority = switch ($Level.ToUpperInvariant()) {
             'ERROR' { 'urgent' }
@@ -948,7 +1305,7 @@ function Send-FortressAlert {
                 $customBase = $env:FORTRESS_TELEGRAM_API_BASE.Trim().TrimEnd('/')
                 try {
                     $customUri = [Uri]$customBase
-                    if ($customUri.Scheme -ieq 'http' -and ($customUri.Host -in @('127.0.0.1', 'localhost'))) {
+                    if ($customUri.Scheme -ieq 'http' -and ($customUri.Host -in @('127.0.0.1', 'localhost', '::1', '[::1]'))) {
                         $tgBase = $customBase
                     }
                 } catch { }
@@ -991,7 +1348,7 @@ function Send-FortressAlert {
                 }
             }
             if ($tgSent) {
-                if (-not $tgLocal -and -not ($result.Channels -contains 'telegram-direct-optin')) { $result.Channels += 'telegram' }
+                if ($result.Channels -notcontains 'telegram-direct-optin') { $result.Channels += 'telegram' }
             } else {
                 if (-not $allowDirect -and -not $tgLocal) {
                     $result.Errors += ('telegram: tor-failed fail-closed (' + $tgErr + ')')
@@ -1004,11 +1361,34 @@ function Send-FortressAlert {
         if ($result.Channels.Count -gt 0) {
             $result.Sent = $true
             try {
-                $state[$Code] = [DateTime]::UtcNow.ToString('o')
-                $state['lastSentAt'] = [DateTime]::UtcNow.ToString('o')
-                $state['lastCode'] = $Code
-                $json = ($state | ConvertTo-Json -Depth 6)
-                [System.IO.File]::WriteAllText($statePath, $json, (New-Object System.Text.UTF8Encoding($false)))
+                $writeLock = New-FortressSharedMutex -Name 'Global\FortressAlertState'
+                $writeLockGot = $false
+                try {
+                    try { $writeLockGot = $writeLock.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $writeLockGot = $true } catch { $writeLockGot = $false }
+                    $freshState = @{}
+                    if (Test-Path $statePath) {
+                        try {
+                            $rawNow = Get-Content -Path $statePath -Raw -ErrorAction SilentlyContinue
+                            if ($rawNow) {
+                                $objNow = $rawNow | ConvertFrom-Json -ErrorAction Stop
+                                foreach ($prop in $objNow.PSObject.Properties) { $freshState[$prop.Name] = $prop.Value }
+                            }
+                        } catch { }
+                    }
+                    if ($freshState.Count -eq 0) { foreach ($k in $state.Keys) { $freshState[$k] = $state[$k] } }
+                    if (-not $writeLockGot) {
+                        $result.Errors += 'alert-state: no se adquirio Global\\FortressAlertState; estado no escrito'
+                    } else {
+                        $freshState[$Code] = [DateTime]::UtcNow.ToString('o')
+                        $freshState['lastSentAt'] = [DateTime]::UtcNow.ToString('o')
+                        $freshState['lastCode'] = $Code
+                        $json = ($freshState | ConvertTo-Json -Depth 6)
+                        Write-FortressTextAtomic -Path $statePath -Content $json
+                    }
+                } finally {
+                    if ($writeLockGot) { try { $writeLock.ReleaseMutex() } catch { $null = $_ } }
+                    try { $writeLock.Dispose() } catch { $null = $_ }
+                }
             } catch { }
         }
     } catch {

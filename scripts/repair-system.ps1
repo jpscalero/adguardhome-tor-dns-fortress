@@ -2,12 +2,18 @@
 # Reparacion final: ACL con SIDs, firewall 443, DNS adaptadores y watchdog
 # El DNS del sistema solo se toca con -SetSystemDns (activacion final).
 # ==============================================================================
-param([switch]$SetSystemDns)
+param(
+    [switch]$SetSystemDns,
+    [string]$TargetDir = '',
+    [switch]$AclOnly,
+    [string]$LogFile = ''
+)
 
 $ErrorActionPreference = 'Continue'
-$dir = 'C:\AdGuardHome'
-$log = Join-Path $env:TEMP 'fortress-final-repair.log'
+$dir = if ($TargetDir) { $TargetDir } else { 'C:\AdGuardHome' }
+$log = if ($LogFile) { $LogFile } else { Join-Path $env:TEMP 'fortress-final-repair.log' }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$script:AclFailures = 0
 
 function L {
     param([string]$m)
@@ -18,38 +24,100 @@ function L {
 
 function Grant-Acl {
     param([string]$Path, [switch]$Directory, [switch]$UsersRead)
-    if (-not (Test-Path $Path)) { L ('ACL omitida (no existe): ' + $Path); return }
+    if (-not (Test-Path -LiteralPath $Path)) { L ('ACL omitida (no existe): ' + $Path); return }
     try {
+        $grantArgs = @()
+        $removeArgs = @()
         if ($Directory) {
             if ($UsersRead) {
-                & icacls.exe $Path /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C 2>&1 | Out-Null
+                $grantArgs = @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-32-545:(OI)(CI)RX')
             } else {
-                & icacls.exe $Path /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /C 2>&1 | Out-Null
+                $grantArgs = @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+                # B10: retirar cualquier ACE explicita no privilegiada que dejaron
+                # versiones anteriores (Users, Authenticated, Everyone, Interactive,
+                # SERVICE, LOCAL SERVICE, NETWORK SERVICE).
+                $removeArgs = @('/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20')
             }
+            $icaclsArgs = @($Path, '/inheritance:r') + $removeArgs + @('/grant:r') + $grantArgs + @('/C')
         } else {
             if ($UsersRead) {
-                & icacls.exe $Path /grant '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-32-545:RX' /C 2>&1 | Out-Null
+                $grantArgs = @('*S-1-5-18:F', '*S-1-5-32-544:F', '*S-1-5-32-545:RX')
             } else {
-                & icacls.exe $Path /grant '*S-1-5-18:F' '*S-1-5-32-544:F' /C 2>&1 | Out-Null
+                $grantArgs = @('*S-1-5-18:F', '*S-1-5-32-544:F')
+                $removeArgs = @('/remove:g', '*S-1-5-32-545', '*S-1-5-11', '*S-1-1-0', '*S-1-5-4', '*S-1-5-6', '*S-1-5-19', '*S-1-5-20')
+            }
+            $icaclsArgs = @($Path, '/inheritance:r') + $removeArgs + @('/grant:r') + $grantArgs + @('/C')
+        }
+        $icaclsOut = (& icacls.exe @icaclsArgs 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw ('icacls devolvio codigo ' + $LASTEXITCODE + ': ' + $icaclsOut)
+        }
+        $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+        if (-not $acl.AreAccessRulesProtected) {
+            throw 'la herencia de permisos sigue activa'
+        }
+        $allowSids = @()
+        foreach ($rule in @($acl.Access)) {
+            if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) { continue }
+            $sid = ''
+            try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value }
+            catch { $sid = [string]$rule.IdentityReference }
+            if ($allowSids -notcontains $sid) { $allowSids += $sid }
+        }
+        foreach ($requiredSid in @('S-1-5-18', 'S-1-5-32-544')) {
+            if ($allowSids -notcontains $requiredSid) {
+                throw ('falta ACE explicito para ' + $requiredSid + ' (encontrados: ' + ($allowSids -join ',') + ')')
             }
         }
-        L ('ACL OK: ' + $Path)
+        $allowedSids = @('S-1-5-18', 'S-1-5-32-544')
+        if ($UsersRead) { $allowedSids += 'S-1-5-32-545' }
+        $unexpected = @($allowSids | Where-Object { $_ -notin $allowedSids })
+        if ($unexpected.Count -gt 0) {
+            throw ('ACL con SIDs no permitidos: ' + ($unexpected -join ',') + ' (permitidos: ' + ($allowedSids -join ',') + ')')
+        }
+        if ((-not $UsersRead) -and ($allowSids -contains 'S-1-5-32-545')) {
+            throw 'Usuarios estandar conserva acceso a una ruta restringida'
+        }
+        L ('ACL OK: ' + $Path + ' (herencia protegida; SIDs=' + ($allowSids -join ',') + ')')
     } catch {
+        $script:AclFailures++
         L ('ACL ERROR ' + $Path + ': ' + $_.Exception.Message)
     }
+}
+
+function Grant-AclTree {
+    param([string]$RootPath, [switch]$UsersRead)
+    if (-not (Test-Path -LiteralPath $RootPath)) { L ('ACL omitida (no existe): ' + $RootPath); return }
+    # Recolectar antes de tocar ACL: al proteger el padre, los hijos sin ACE
+    # explicita podrian quedarse sin derechos de lectura para enumerarlos.
+    $items = @(Get-ChildItem -LiteralPath $RootPath -Recurse -Force -ErrorAction SilentlyContinue)
+    $files = @($items | Where-Object { -not $_.PSIsContainer })
+    $dirs = @($items | Where-Object { $_.PSIsContainer } | Sort-Object { $_.FullName.Length } -Descending)
+    foreach ($item in $files) { Grant-Acl -Path $item.FullName -UsersRead:$UsersRead }
+    foreach ($item in $dirs) { Grant-Acl -Path $item.FullName -Directory -UsersRead:$UsersRead }
+    Grant-Acl -Path $RootPath -Directory -UsersRead:$UsersRead
 }
 
 L 'Inicio reparacion final.'
 L ('Usuario: ' + [Security.Principal.WindowsIdentity]::GetCurrent().Name)
 
 # 1) ACL con SIDs (no depende del idioma de Windows).
+# La raiz no se aplica con /T para no propagar Usuarios a config/data/logs.
 Grant-Acl -Path $dir -Directory -UsersRead
-foreach ($sub in @('data', 'logs', 'node', 'scripts', 'launchers')) {
-    Grant-Acl -Path (Join-Path $dir $sub) -Directory -UsersRead
+foreach ($sub in @('node', 'scripts', 'launchers')) {
+    Grant-AclTree -RootPath (Join-Path $dir $sub) -UsersRead
 }
-Grant-Acl -Path (Join-Path $dir 'config') -Directory
-foreach ($f in @('AdGuardHome.yaml', 'AdGuardHome.exe', 'AdGuardHome.log', 'watchdog.log',
-                 'doh-bridge.log', 'failsafe.log', 'analyzer.log', 'guard.log',
+foreach ($sub in @('config', 'data', 'logs')) {
+    Grant-AclTree -RootPath (Join-Path $dir $sub)
+}
+# B9: configuracion (AdGuardHome.yaml) y logs sensibles solo SYSTEM/Admins.
+$restrictedFiles = @('AdGuardHome.yaml', 'AdGuardHome.log', 'watchdog.log',
+                     'doh-bridge.log', 'failsafe.log', 'analyzer.log', 'guard.log',
+                     'watchdog.heartbeat')
+foreach ($f in $restrictedFiles) {
+    Grant-Acl -Path (Join-Path $dir $f)
+}
+foreach ($f in @('AdGuardHome.exe',
                  'console-utf8.ps1', 'watchdog.ps1', 'fortress-health.ps1',
                  'fortress-analyzer.ps1', 'fortress-doctor.ps1', 'test_fortress.ps1',
                  'integrity-check.ps1', 'protect-fortress.ps1', 'watchdog-guard.ps1',
@@ -57,13 +125,22 @@ foreach ($f in @('AdGuardHome.yaml', 'AdGuardHome.exe', 'AdGuardHome.log', 'watc
                  'doh-tor-bridge.js', 'decoy_dns.js', 'dns-probe.js',
                  'ai_dns_guard.js', 'set-adguard-upstreams.js', 'failsafe-dns.ps1',
                  'fortress.manifest.json', 'edition-hardening.report.json',
-                 'network-hardening.state.json', 'watchdog.heartbeat')) {
+                 'network-hardening.state.json')) {
     Grant-Acl -Path (Join-Path $dir $f) -UsersRead
 }
 Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Extension -in @('.ps1', '.js', '.cmd', '.vbs') } |
     ForEach-Object { Grant-Acl -Path $_.FullName -UsersRead }
 Grant-Acl -Path (Join-Path $dir 'config\.env')
+
+if ($AclOnly) {
+    if ($script:AclFailures -gt 0) {
+        L ('Fin reparacion ACL con ' + $script:AclFailures + ' error(es).')
+        exit 1
+    }
+    L 'Fin reparacion ACL: todas las rutas verificadas.'
+    exit 0
+}
 
 # 2) Firewall: bloquear 443 directo de AdGuard (TCP y UDP).
 try {
@@ -243,4 +320,8 @@ try {
 } catch { L ('Manifest ERROR: ' + $_.Exception.Message) }
 
 L 'Fin reparacion final.'
+if ($script:AclFailures -gt 0) {
+    L ('Reparacion final con ' + $script:AclFailures + ' error(es) de ACL.')
+    exit 1
+}
 exit 0

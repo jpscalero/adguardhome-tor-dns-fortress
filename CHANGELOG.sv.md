@@ -8,6 +8,27 @@ Formatet är baserat på [Keep to Changelog](https://keepachangelog.com/es-ES/1.
 
 ## [2.2.10] - 2026-12-18
 
+### Faser 4–4j — fullständig revision, distribuerbar Snort-watcher och dokumentation (2026-12-20)
+
+- **Fas 4 (`1dba99e`)**: forensisk rättning av defekterna från revisionen `e8a597b`: failsafe per profil, strikt ACL i `repair-system.ps1` och `protect-fortress.ps1`, IPv6 i failsafe, Snort `event_filter` och dokumentation av de 7 basreglerna på 12 språk.
+- **Fas 4b (`4075f12`)**: riktad rättning: eget lås `Global\FortressAnalyzer` skilt från watchdog, obligatoriska `fortress-health.ps1` och lås i `setup-snort.ps1`, samt omfångsbaserad Snort ACL-plan.
+- **Fas 4c (`2cb25ea`)**: `protect-fortress.ps1` bygger `icacls`-argument med separata behörigheter och sprider exitkoden; `setup-snort.ps1` undviker självkopiering av `revert_snort.ps1`.
+- **Fas 4d (`bfaf825`)**: självkopiering av `watchdog.ps1` via `Copy-SnortRevertIfNeeded -FileName`; `install_fortress.ps1` sprider exitkoden från `protect-fortress.ps1`.
+- **Fas 4e (`4302a87`)**: `harden-env-acl.ps1` ger ingen Modify till ägaren, tar bort dess ACE och kontrollerar `$LASTEXITCODE`; `install_fortress.ps1` sprider exitkoden.
+- **Fas 4f (`e445c48`)**: `test_fortress.ps1` skiljer fel och varningar, och dess exit beror endast på `$failCount`; `install_fortress.ps1` kontrollerar exit och avslutar med explicit `exit 0`.
+- **Fas 4g (`81e22e5`)**: `Assert-SnortScriptNotUserWritable` tillåter RX och avvisar endast skrivbehörigheter för icke-privilegierade SID.
+- **Fas 4h (`73c30ac`)**: `harden-env-acl.ps1` tar bort ACE efter privilegierat SID och är oberoende av upphöjning; `setup-snort.ps1` startar om `Snort_Notify_Watcher` efter att det uppdaterade skriptet distribuerats.
+- **Fas 4i (`7a3744f`)**: `snort-notify.ps1` tillämpar inte `icacls` på `state` eller kön som LOCAL SERVICE; skriver startloggen före köinitiering och fångar felet med `WARN`.
+- **Fas 4j (denna gren)**: P0/P1/P2-rättningar (F-02..F-15, F-17, F-18): ACL för `alert.ids` efter rotation, `fortress-health.ps1` i ACL med RX, atomisk kö med Modify, CI med `npm test`, PSSA utan blockerande regler, lås i `rotate-upstream.ps1`, watcher startad efter ACL med Ready/Running och 5 min trigger, övervakning av Snort-uppgifter, `$LASTEXITCODE` i ACL och integritet, `InnerException` utan hemligheter, balanserad `suppressedBySid`, `decoy_dns.js` utan att räkna `ENOTFOUND`/`ENODATA`, avinstallation av Snort-uppgifter och kryptografisk RNG; dokumentation på 12 språk och 109 tester. Uppskjutet till 4k: F-16, F-19, F-20, F-23..F-28 och full exponentiell backoff.
+- **Fas 4k (denna gren)**: F-29/F-30/F-31 (distribution av `verify_snort.ps1` och `uninstall_fortress.ps1`, falsk positiv `2147946720` endast med watcher Running), F-16 (IPv6 DoH i nftables), F-32 (PSSA utan `Invoke-Expression`-undantag), F-34 (varningar vid skrivning av tillstånd), F-10 (exponentiell backoff 180/360/720 s), F-19 (beteendetester), F-33/F-35/F-20 (dokumentation 12 språk, 56 regler, 29/29, 109 tester). Uppskjutet: F-25, F-26, F-28 och F-36.
+
+
+### Fas 3 — forensisk rättelse och validering (2026-12-19)
+
+- **Failsafe och ACL**: regler verifierade per profil och konfiguration, IPv4/IPv6-DNS med status lyckat, delvis och misslyckat, larm utanför låset, verklig upplösning efter start av AdGuard, CRLF-parsning av `.env` och strikta verifierade ACL i `repair-system.ps1` för `config`, `data` och `logs`.
+- **AI DNS Guard, Snort och samtidighet**: karantän efter `set_rules` med rollback och atomär skrivning, RFC-validering och riktig PSL, maskerade loggar, Snort-installation i båda layouterna med tydligt fel utan tjänst, obligatorisk SHA-256-sidecar, `Snort_NetRefresh` var 15:e minut, mutex med explicit DACL och GoodbyeDPI-cooldown.
+- **Teknisk skuld och tester**: rättad curl-citering, tystare Decoy DNS (90–240 s standard), dynamiska Snort-nätverksvariabler och 59 Node-tester med simuleringar av AI Guard, failsafe, mutex, ACL och Snort-layouter i `tests/fixtures`.
+
 ### Korrigerad (stängd revision)
 
 - **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` Jag skrev `Password:` tomt eftersom rad 164 fortfarande använde `$Password` (som eliminerades från migration till `-InputFile`). Använd nu `$panelSecret`, rensa variabeln till minnet strax efter att ha skrivit filen och kontrollera `$LASTEXITCODE` efter `icacls` (om ACL misslyckas, ta bort filen och abortera innan du skriver lösenordet).

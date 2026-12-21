@@ -43,14 +43,30 @@ const BASE_DIR = process.env.FORTRESS_DIR || (IS_DEPLOYED ? __dirname : path.res
 const AGH_HOST = String(opts.host || process.env.DECOY_HOST || '127.0.0.1');
 const AGH_PORT = Number(opts.port || process.env.DECOY_PORT || 53);
 const DNS_TIMEOUT_MS = Number(opts.timeout || process.env.DECOY_TIMEOUT || 8000);
-const MIN_DELAY_MS = Number(opts.minDelay || 20000);
-const MAX_DELAY_MS = Number(opts.maxDelay || 55000);
+// Menos ruido por defecto: 1.5-4 min entre senuelos (antes 20-55 s). El ruido
+// sigue rompiendo el perfilado sin generar cientos de consultas por hora.
+const MIN_DELAY_MS = Number(opts.minDelay || process.env.DECOY_MIN_DELAY || 90000);
+const MAX_DELAY_MS = Number(opts.maxDelay || process.env.DECOY_MAX_DELAY || 240000);
 const FAILURE_PAUSE_MS = Number(opts.failurePause || 300000);
 const MAX_CONSECUTIVE_FAILURES = Number(opts.maxFailures || 3);
 const LOG_PATH = String(opts.logFile || process.env.DECOY_LOG || path.join(BASE_DIR, 'logs', 'decoy.log'));
 const STATUS_PATH = String(opts.statusFile || process.env.DECOY_STATUS || path.join(BASE_DIR, 'data', 'decoy-status.json'));
 const MAX_LOG_SIZE = 1 * 1024 * 1024;
 const ONCE = Boolean(opts.once);
+
+// F-15 (4j): ENOTFOUND/ENODATA son respuestas DNS sin dato, no fallos de
+// transporte; no deben abrir el circuit breaker. Solo cuentan estos codigos.
+const DECOY_FAILURE_CODES = new Set([
+    'ETIMEOUT', 'ECONNREFUSED', 'ESERVFAIL', 'EREFUSED', 'ECONNRESET', 'ETIMEDOUT'
+]);
+
+function isDecoyFailureCode(code) {
+    return DECOY_FAILURE_CODES.has(String(code || '').toUpperCase());
+}
+
+function nextConsecutiveFailures(current, code) {
+    return isDecoyFailureCode(code) ? (Number(current) || 0) + 1 : (Number(current) || 0);
+}
 
 const ACADEMIC_DOMAINS = [
     'mit.edu', 'stanford.edu', 'harvard.edu', 'ox.ac.uk', 'cam.ac.uk',
@@ -77,6 +93,14 @@ const POPULAR_DOMAINS = [
     'github.com', 'gitlab.com', 'stackoverflow.com', 'duckduckgo.com', 'proton.me'
 ];
 
+// Fuente unica del pool de dominios base usados por los senuelos.
+const DECOY_BASE_DOMAINS = new Set([...ACADEMIC_DOMAINS, ...POPULAR_DOMAINS].map((d) => String(d).toLowerCase()));
+
+function isKnownDecoyBase(base) {
+    const normalized = String(base || '').trim().replace(/\.$/, '').toLowerCase();
+    return Boolean(normalized) && DECOY_BASE_DOMAINS.has(normalized);
+}
+
 let state = ONCE ? 'probe' : 'starting';
 let queryCount = 0;
 let successes = 0;
@@ -91,6 +115,7 @@ let sleepTimer = null;
 let sleepResolve = null;
 let keepAliveTimer = null;
 let currentResolver = null;
+let sharedResolver = null;
 const startedAt = new Date().toISOString();
 
 function ensureDir(filePath) {
@@ -190,14 +215,20 @@ function testPort(port, timeoutMs) {
     });
 }
 
+function getSharedResolver(timeoutMs) {
+    if (!sharedResolver) {
+        try {
+            sharedResolver = new dns.Resolver({ timeout: Math.min(timeoutMs, 5000), tries: 1 });
+        } catch (err) {
+            sharedResolver = new dns.Resolver();
+        }
+    }
+    return sharedResolver;
+}
+
 function resolveWithTimeout(domain, timeoutMs) {
     return new Promise((resolve) => {
-        let resolver;
-        try {
-            resolver = new dns.Resolver({ timeout: Math.min(timeoutMs, 5000), tries: 1 });
-        } catch (err) {
-            resolver = new dns.Resolver();
-        }
+        const resolver = getSharedResolver(timeoutMs);
         currentResolver = resolver;
         const resolverServer = AGH_PORT === 53 ? AGH_HOST : (AGH_HOST + ':' + AGH_PORT);
         resolver.setServers([resolverServer]);
@@ -206,7 +237,7 @@ function resolveWithTimeout(domain, timeoutMs) {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
-            if (currentResolver === resolver) currentResolver = null;
+            if (currentResolver === resolver) currentResolver = resolver;
             resolve(result);
         };
         const timer = setTimeout(() => {
@@ -233,6 +264,17 @@ function pickRandomDomain() {
     const useAcademic = crypto.randomInt(0, 100) < 70;
     const pool = useAcademic ? ACADEMIC_DOMAINS : POPULAR_DOMAINS;
     return pool[crypto.randomInt(0, pool.length)];
+}
+
+// Cada consulta senuelo usa un subdominio aleatorio bajo un dominio conocido:
+// evita que AdGuard responda desde cache y que la consulta no llegue nunca al
+// upstream (la cache anulaba el ruido real de privacidad).
+function buildDecoyQueryName(domain) {
+    const base = String(domain || '').trim().replace(/\.$/, '').toLowerCase();
+    if (!base || !base.includes('.')) return base;
+    const label = 'd' + crypto.randomBytes(5).toString('hex');
+    const candidate = label + '.' + base;
+    return candidate.length <= 253 ? candidate : base;
 }
 
 function pickRealisticDelayMs(minMs = MIN_DELAY_MS, maxMs = MAX_DELAY_MS) {
@@ -290,7 +332,8 @@ async function runOnce(domain) {
         log(`[DECOY #${queryCount}] ${target} -> ${result.address}`);
     } else {
         failures++;
-        consecutiveFailures++;
+        // F-15 (4j): solo los codigos de fallo de transporte abren el circuit breaker.
+        consecutiveFailures = nextConsecutiveFailures(consecutiveFailures, result.error);
         lastError = result.error;
         log(`[DECOY #${queryCount}] ${target} fallo: ${result.error}`);
     }
@@ -301,7 +344,7 @@ async function runOnce(domain) {
 async function mainLoop() {
     if (!(await ensureReady())) return;
     while (!stopping) {
-        const domain = pickRandomDomain();
+        const domain = buildDecoyQueryName(pickRandomDomain());
         await runOnce(domain);
 
         let delayMs;
@@ -341,7 +384,7 @@ function shutdown(signal) {
     writeStatus();
     log(`Deteniendo por ${signal}.`);
     try {
-        if (currentResolver) currentResolver.cancel();
+        if (sharedResolver) sharedResolver.cancel();
     } catch (err) { /* ya cerrado */ }
     wakeSleep();
     setTimeout(() => process.exit(0), 100);
@@ -383,5 +426,10 @@ if (require.main === module) {
 module.exports = {
     parseArgs,
     pickRandomDomain,
-    pickRealisticDelayMs
+    pickRealisticDelayMs,
+    buildDecoyQueryName,
+    DECOY_BASE_DOMAINS,
+    isKnownDecoyBase,
+    isDecoyFailureCode,
+    nextConsecutiveFailures
 };

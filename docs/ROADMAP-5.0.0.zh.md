@@ -1,17 +1,17 @@
-# 路线图大师: DNS 2.2.4 → 5.0.
+# 路线图大师: DNS 2.2.10 → 5.0.
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
 > **指导原则:**没有按日期或化妆品发布任何版本 每一个里程碑都只有**所有**的输出标准具有自动CI和实际的套件(`scripts/test_fortress.ps1`)检查,而不牺牲稳定性或承诺[docs/LIMITS.md](LIMITS.zh.md)的虚假保证.
 
-## 现状(`2.2.4`生产基地)
+## 现状(`2.2.10`生产基地)
 
 目前的核心解决了DNS平面,并有经过核实的保证:
 
 -  **装甲DNS(`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1小时内存, `statistics` 24(h) 连接桥梁 `doh-tor-bridge.js` (`User-Agent` 退休 *EDNS0 铺设* RFC 8467 at 128 B, RFC 1929 旋转 `IsolateSOCKSAuth`,初级四极管+云层备份)或 a **Unbound 退休** (`127.0.0.1:5335`,反否认 `private-address:`, `deny-any: yes` 自动防火墙和 Linux 支持 `--unbound-uid`).
 -  **Harden监测和秘密**: `CookieAuthentication 1` 在托尔要求(`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`),加密 DPAPI `LocalMachine` 输入 `config/.env` (`protect-env-secrets.ps1`),反通道封锁. DoT `853/TCP` 编辑 `853/UDP`, mDNS `5353` 和 IPS 软件 DoH 输入 `443`, Chrome / 边缘 / 勇敢 / Firefox 无 DoH 或直接WebRTC,投手 不不安全的抬头看 `PATH` 和加硬的容器(`USER tor`, `cap_drop: ALL`, `read_only`).
 - **A和一个私人标志**: 由Tor SOCKS5(`AI_USE_TOR=1`, Fault-closed),HMAC(`data/checked_domains.json`),TTL(`data/ai_quarantine.json`,`--list-blocked`,`--unblock`),外部列表治疗器(`audit-filter-lists.ps1`)和诱导生成器与CSPRNG(`crypto.randomInt`)和三角分布进行暂时隔离.
-- **来自宿主和无摩擦的IDS** 显示: 2.9.x 鼻涕虫 Win64 被动模式(N)`2.2.3`27条规则 `SnortIDS` 服务, `ntfy` 通过 Tor 、 旋转和重置提醒) 和安装, 单双点击`2.2.4`, `INSTALAR-TODO.cmd`,官方下载和API AdGuard协助).
+- **来自宿主和无摩擦的IDS** 显示: 2.9.x 鼻涕虫 Win64 被动模式(N)`2.2.3`27条规则 `SnortIDS` 服务, `ntfy` 通过 Tor 、 旋转和重置提醒) 和安装, 单双点击`2.2.10`, `INSTALAR-TODO.cmd`,官方下载和API AdGuard协助).
 - **核实供应链**数字: 全部 GitHub Actions 由不可改变的SHA、SLSA在站台改造时的验证密码所建立,**CodeQL**联合来文,AST发现 `[switch]` 碰撞、美人鱼验证器和**28号套房** 检查。
 
 ---
@@ -20,7 +20,7 @@
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>（当前）"] --> V23["v2.3.0<br/>Windows 端点 +<br/>回环可观测性"]
+    V22["v2.2.10<br/>DNS+Tor+DPAPI+Snort<br/>（当前）"] --> V23["v2.3.0<br/>Windows 端点 +<br/>回环可观测性"]
     V23 --> V24["v2.4.0<br/>SBOM + 可复现构建 +<br/>CI 沙箱 + 模糊测试"]
     V24 --> V30["v3.0.0<br/>Linux systemd 对等 +<br/>AllSigned + HMAC"]
     V30 --> V35["v3.5.0<br/>多 DoH 分片 +<br/>ODoH + 后量子"]

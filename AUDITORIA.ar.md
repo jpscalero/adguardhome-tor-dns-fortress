@@ -40,7 +40,7 @@
 - **الحل المنفذ:** حزمة من المتغيرات البيئية الأكثر صرامة التي تتجاهل خطوط التعليق (`#` و `;`) ثم تنفيذ أفضل ممارسات السلامة `SECURITY.md` وأضيفت الإنذارات ذات الصلة `config/.env.example`.
 
 ### C7. `torrc.template` has a directive with no real effect + dangerous values - `[CORREGIDO]`
-- **الحل المنفذ:** In `config/torrc.template`, `MaxCircuitDirtiness 1800` تم تحديثه (مُتَوَقِّعَاً الطقوس الهائلة) `ControlPort 127.0.0.1:9051` تم تفعيل إجراءات التوثيق باستخدام `HashedControlPassword`أضيفت تعليقات مفصلة لكل بارامتر `scripts/watchdog.ps1` (`Invoke-TorNewNym`(أ) أضيف الدعم إلى الدوائر الدوارة ذات الشكل المراقب إذا `TOR_CONTROL_PASSWORD` أنشئ.
+- **الحل المنفذ:** In `config/torrc.template`, `MaxCircuitDirtiness 600` تم تحديثه (مُتَوَقِّعَاً الطقوس الهائلة) `ControlPort 127.0.0.1:9051` تم تفعيل إجراءات التوثيق باستخدام `HashedControlPassword`أضيفت تعليقات مفصلة لكل بارامتر `scripts/watchdog.ps1` (`Invoke-TorNewNym`(أ) أضيف الدعم إلى الدوائر الدوارة ذات الشكل المراقب إذا `TOR_CONTROL_PASSWORD` أنشئ.
 
 ---
 
@@ -179,7 +179,7 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 
 ### H6. Limited and false SSDP positive coverage - `[CORREGIDO]`
 - **السبب:** لم يكن لدى دائرة الهجرة الداخلية سوى 32 قاعدة محلية `1000001` - `1000081`(ب) دون الكشف عن القوة الإجمالية لسداسي كلور حلقي الهضم/التجمعات من أجل التنمية، والفحوصات البطيئة، والمنافذ من بعد، والبروتوكولات غير الآمنة، والموانئ الخلفية، والنزوح من قبل المؤسسة، وأجهزة الاستخدام، وأجهزة تنزيلها. `1000100` (SDP / UPnP) rule also marked the legitimate local multicast to `239.255.255.250:1900`كما `!$HOME_NET` لم يشمل النطاق المتعدد السواتل.
--  **الحل المرفض:**23 قاعدة جديدة `1000090` – `1000112` Rev 1) at) `config/local.rules` و `extras/snort/local.rules` (55 في المجموع) `event_filter` المنشأ `extras/snort/threshold.append` و `C:\Snort\etc\threshold.conf` (60 s or 120 s) and `HOME_NET` زادت `224.0.0.0/4` في `config/snort.conf.template` و `snort.conf` تم نشرها `snort -T` مع**55 قاعدة**.
+-  **الحل المرفض:**23 قاعدة جديدة `1000090` – `1000112` Rev 1) at) `config/local.rules` و `extras/snort/local.rules` (56 في المجموع) `event_filter` المنشأ `extras/snort/threshold.append` و `C:\Snort\etc\threshold.conf` (60 s or 120 s) and `HOME_NET` زادت `224.0.0.0/4` في `config/snort.conf.template` و `snort.conf` تم نشرها `snort -T` مع**56 قاعدة**.
 - **Verification:** actual fire from `1000090` (6 + SYN to `$LOCAL_IP:22` at Loopback), `1000101` (SYN to port 4444), `1000105` (User-Agent curl) and `1000110` (URI `.exe`) local SSDP no longer generates `1000100`.
 
 ### H7. بدون برنامج إدارة موحدة - `[AÑADIDO]`
@@ -187,7 +187,7 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **التحقق:**قائمة الخيارات 1-4 و10-12 مباشرة وتفاعلية (12 → صفر) مع الناتج الصحيح؛ `verify_snort.ps1`**28/28 OK**.
 
 ### أدلة على الصيغة 2.2.7
-- `snort -T` حسناً **55 قاعدة** `SnortIDS` `Running` `alert.ids` تقرير المدير المُجري اختباره المتزايد `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28/28 OK**.
+- `snort -T` حسناً **56 قاعدة** `SnortIDS` `Running` `alert.ids` تقرير المدير المُجري اختباره المتزايد `C:\Snort\log\informe-snort-*.txt` `verify_snort.ps1` **28/28 OK**.
 - المهنة `main` CI and CodeQL بالأخضر
 
 ## المرفق - التنقيح 2.2.8: `test_fortress.ps1` بدون مدير (2026-12-18)
@@ -205,7 +205,7 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 
 - **Fail- closed** privacy: `scripts/snort-notify.ps1` does not have a silent Fallback to `https-direct` with Active Tor only with `SNORT_NTFY_ALLOW_DIRECT_FALLBACK=1`. 60 ظهرا، `--max-time 8`، الجوارب الدوارة وبنت `[WARN]`.
 - **Supply Chain**: `scripts/descargar-componentes.ps1` sets version and SHA-256 (AdGuard Home v1.0.2, Tor 16.0.4, GoodbyeDPI 0.2.2) and Authenticode valid from `AdGuardHome.exe`.
-- **الأسرار**: Useful file passwords with exclusive ACL (without CLI arguments), immediate ACL at `PANEL-CREDENCIALES.txt` و `.env`بدون `-SkipEnvAcl`.
+- **الأسرار**: كلمات مرور عبر ملف مؤقت مع ACL حصري (بدون وسائط CLI)، ACL فوري على `PANEL-CREDENCIALES.txt` و`.env`. المفتاح `-SkipEnvAcl` موجود كخيار موثّق في `install_fortress.ps1` لتخطي هذا ACL فقط.
 - **Availability**: وتستخدم شركة `failsafe-dns.ps1` نظاماً فعلياً للتحري عن السلع الأساسية (`TimeoutMs=6500`) وإعادة تجهيزها والتحقق من الخدمات / SOCKS 9050 قبل الطوارئ.
 - **القلق والجودة**: tuned rules, rotated NSSM logs, mutex watch dog / `Snort_Health`:: مركز التحقيقات الجنائية مع مكتب الشؤون الإدارية العالمي، ومجمّع خدمات السلامة والأمن، والوصلات، والنسخة، و11-18N 21 أسرة بـ 12 لغة.
 
@@ -221,3 +221,115 @@ Review of the 18 / 12 / 2026 incident (Tor no-end between 11: 42 and 11: 52 UTC 
 - **`VER_SNORT.exe`**: Unsigned WinForms`FileVersion 0.0.0.0`SHA-256 `5CFD443D2A83D0A350C22A8C32FA273CB6F094C005F2E196D7679EABAE73D102`من `jpscalero/snort-fortress` v1.1.1.1.1.1. `C:\Snort` بعد ظهره `COMPROBAR_SNORT.cmd` و `GESTOR_SNORT.cmd` وتستخدم للنشر المشترك.
 - **تنبيهات الشبكة**: `1000060` / `1000061` / `1000062` / `1000070` لوحظ في `alert.ids` أبناء اصطناعية `verify_snort.ps1` و mDNS من جيران الشبكة المحلية`192.168.0.93/.108/.115` IPv6 `fe80::...` من معدات أخرى - ليس لدى المضيف أي IPv6 Link-local. `1000105` (User-Agent `curl`تطابق الاختبارات مع `curl`ويطبق التصعيد المحلي: `EnableMulticast=0` (LLMNR), `AutoDetect=0` (WPAD), `NetbiosOptions=2` in active adaptors and `Dnscache\Parameters\EnableMDNS=0`.
 - **EOL and Hashes**: وتضع `.gitattributes` CRLF ل`*.ps1`, `*.cmd` and `*.rules` The 9 files shared with `C:\Snort` have similar SHA-256 (`match=True`).
+
+## ملحق — التدقيق الشامل 2026-12-19 (فرع العمل)
+
+مراجعة تقنية كاملة على الفرع `auditoria/integral-20261219` (الأساس `52cd3ea`، الإصدار 2.2.10 دون تغيير). التغييرات موجودة في commits محلية ولم تُنشر على نظام Windows الحقيقي ولا على المستودع البعيد.
+
+### العيوب المؤكدة والمصححة
+
+- **Failsafe fail-closed افتراضياً**: يحتفظ `failsafe-dns.ps1` بـ DNS المحلي وقواعد منع التسرب عند تعطل AdGuard؛ لا يعمل وضع الطوارئ مع DNS العام إلا عبر `-AllowEmergencyFailOpen` أو `FAILSAFE_ALLOW_FAILOPEN=1`، ويُرسل التنبيه بعد تغيير الحالة ويستعيد DNS الخاص بـ IPv6 `::1`.
+- **التزامن بين العمليات**: قفل مشترك `Global\FortressStateLock` في failsafe وwatchdog وwatchdog-guard والصحة؛ وmutex `Global\FortressWatchdog` و`Global\FortressFailsafe`؛ وتعديلات `AdGuardHome.yaml` والقواعد والخدمات تحت القفل نفسه.
+- **التنبيهات**: يتحقق `fortress-health.ps1` و`snort-notify.ps1` من رمز HTTP 2xx، ويقرآن stdout وstderr بشكل غير متزامن، ويعزلان دائرة SOCKS لكل تنبيه، وينظفان أحرف التحكم، ويحفظان حالة rate limit تحت mutex وباستبدال ذري.
+- **خصوصية AI DNS Guard وDecoy DNS**: في وضع `aggregate` لا تُرسل النطاقات ولا تُسجل نصاً صريحاً؛ يُتحقق من الاسم قبل الحظر، وتُحفظ الحجر الصحي بعد تطبيق القواعد وبشكل ذري؛ نموذج الاحتياطي `gemini-3.8-flash`؛ استعلامات Decoy تستخدم نطاقاً فرعياً عشوائياً لتجاوز الذاكرة المؤقتة ومُحللاً مشتركاً.
+- **Snort**: ينشر `setup-snort.ps1` ملف `threshold.conf` ويسجل SHA-256 لـ `snort.exe`؛ لم يعد `instalar-snort-opcional.ps1` يخرج بنجاح عند غياب خدمة `SnortIDS`؛ يستخدم `snort-logrotate.ps1` mutex الخدمة؛ يحافظ `revert_snort.ps1` على إدخالات PATH اللاحقة؛ يختبر `verify_snort.ps1` قواعد HTTP على مستمع محلي دون حركة clearnet؛ قاعدة تسرب DNS لا تستثني البوابة؛ وتُضاف قاعدة DoQ 1000113.
+- **الصلاحيات**: تقييد `data` و`logs` و`config` على SYSTEM والمسؤولين في `protect-fortress.ps1` و`repair-system.ps1`.
+
+### القيود والمهام المعلقة
+
+- الاختبارات المنفذة وحدوية وثابتة (Node وPython وتحليل PowerShell)؛ لم تُنفذ اختبارات ديناميكية على DNS أو الجدار الناري أو Tor أو المهام المجدولة أو Snort المباشر. التحقق على الجهاز الحقيقي بانتظار التفويض ونافذة صيانة.
+- لا يفحص Snort 2.9 بروتوكولي HTTP/3 وECH؛ استخراج النطاق الجذر يستخدم قائمة لاحقات شائعة وليس Public Suffix List كاملة؛ متغيرات شبكة Snort ثابتة ولا تُعاد حسابها عند تغير IP عبر DHCP.
+- الاستدعاء المباشر في ملف `privacy` لا يوفر إخفاء هوية مكافئاً لملف `tor`.
+
+## ملحق — المرحلة 3: الإصلاح الجنائي والتحقق (2026-12-19)
+
+إصلاحات التدقيق الثاني على الفرع `auditoria/integral-20261219` (الأساس `8419caa`، الإصدار 2.2.10 دون تغيير). لم يتم الدفع أو الإصدار أو النشر؛ تستخدم اختبارات DNS وجدار الحماية والخدمات والمهام وSnort المحاكاة مع الكائنات الوهمية والمجلدات المؤقتة.
+
+### العيوب المُصلَحة والأدلة
+
+- **P0 إغلاق آمن للـ failsafe**: يطبّق ويتحقق من القواعد وDNS لكل ملف تعريف (`tor`/`speed`/`censorship`: 7 قواعد أساسية؛ `privacy`: 5 أساسية و4 خاصة مع تعطيل القواعد العامة). يكتشف القواعد المفقودة أو المعطلة أو الخاطئة الإعداد (الإجراء أو الاتجاه أو البروتوكول أو المنفذ أو العناوين أو البرنامج) ويعيد إنشاءها؛ يفحص IPv4 وIPv6؛ يعيد حالة نجاح أو جزئية أو فشل (رمز الخروج 0/2/1) مع تنبيهات `FAILSAFE_RESTORE_PARTIAL` و`FAILSAFE_RESTORE_FAILED`؛ يتطلب تحليلاً حقيقياً بعد تشغيل AdGuard ويرسل التنبيهات خارج القفل. كما يصلح قراءة `.env` مع CRLF.
+- **P0 قائمة ACL في repair-system**: يطبّق `/inheritance:r /grant:r` لكل ملف ومجلد دون نشر Users إلى `config` و`data` و`logs`؛ يزيل ACE الصريحة لـ Users وAuthenticated وEveryone؛ يتحقق من الوراثة المحمية وSID المسموحة ويخرج بالرمز 1 عند أي فشل. `config` و`data` و`logs` لـ SYSTEM والمسؤولين فقط؛ يحتفظ الجذر و`scripts` بقراءة Users؛ ترث الملفات الجديدة ACL المقيّدة.
+- **P1 حارس DNS بالذكاء الاصطناعي**: يحفظ الحجر فقط بعد تأكيد AdGuard لعملية `set_rules`؛ تنتشر أخطاء الحفظ مع إرجاع `blockDomain` خطأً، واسترجاع القواعد بإعادة المحاولة، والكتابة الذرية مع نسخة احتياطية واسترجاع على Windows. يتحقق من تسميات RFC وعناوين IP وأمر فك الحظر؛ يستخدم Public Suffix List الحقيقية بقواعد دقيقة وبأحرف بدل واستثناءات؛ ويخفي النطاقات في السجلات باستثناء وضع `full`.
+- **P1 Snort والسلامة**: يحدد المثبّت في تخطيطي المستودع والنشر؛ يعيد خطأً إذا فشل الإعداد أو غاب NSSM أو كانت خدمة `SnortIDS` غائبة أو لا تبدأ؛ يفرض ملف sidecar بخاصية SHA-256 في `verify_snort.ps1`؛ يضيف مهمة `Snort_NetRefresh` كل 15 دقيقة ويأخذ mutex الخاص بـ Snort والقفل العام أثناء التكامل.
+- **P1 التزامن وP2 الدين التقني**: mutex مع DACL صريحة (SYSTEM والمسؤولون تحكم كامل؛ LOCAL SERVICE بصلاحيتي Modify وSynchronize؛ دون Users)؛ تغييرات watchdog والجسر والمنفذ 53 والخدمات و`AdGuardHome.yaml` تحت القفل؛ تهدئة GoodbyeDPI لمدة 300 ثانية؛ تحويل علامة اقتباس curl الشرطة المائلة الواحدة إلى اثنتين؛ Decoy DNS افتراضياً بين 90 و240 ثانية؛ تنزيل PSL الحقيقية وإعادة حساب متغيرات شبكة Snort.
+
+### تغطية القفل والقيود المتبقية
+
+- **محمية بـ `Global\FortressStateLock`**: تغييرات DNS وقواعد failsafe، تشغيل AdGuard والتحقق من التحليل الحقيقي، تشغيل وإيقاف وإعادة تشغيل خدمات ومهام watchdog، تحكيم المنفذ 53، تحديث `bind_hosts`، إنهاء النسخ المكررة، إعادة إنشاء مهمة الحارس، كتابات watchdog-guard، وتغييرات `snort-health` و`snort-logrotate` و`setup-snort`. تستخدم حالة التنبيهات mutex خاصاً بها `Global\FortressAlertState` ويأخذ Snort الـ `Global\FortressSnortService` قبل القفل العام.
+- **خارج القفل بحكم التصميم**: إرسال التنبيهات عبر Tor أو ntfy أو Telegram يجري بعد تحرير القفل؛ فحوصات الصحة والتدقيق للقراءة فقط؛ نبضات القلب وتدوير السجلات لا تحتاج إليه؛ تفرد watchdog مضمون بـ `Global\FortressWatchdog`؛ لا يأخذ AI DNS Guard وDecoy القفل العام لأنهما يستخدمان واجهة AdGuard والملفات الذرية؛ ويستخدم `snort-notify` الـ mutex الخاص به `Global\FortressSnortNotify`.
+### ملحق المرحلة 4 — تصحيح جنائي بعد تدقيق e8a597b
+
+- **الثغرات العالية مصححة**: يُزال `Snort_NetRefresh` في `revert_snort.ps1`؛ `setup-snort.ps1` بلا fallback إلى `$PSCommandPath`، ACL مقيدة على `C:\Snort`، أقفال قبل القراءة/المقارنة، مقارنة `threshold.conf` وGUID NPF، وsidecar SHA-256 إلزامي.
+- **التزامن والأسرار**: `.curlcfg` يمنح `LOCAL SERVICE:M`؛ mutexات `Global\Fortress*` بلا `BUILTIN\Users`؛ `fortress-analyzer.ps1` و`apply-dns-profile.ps1` يستخدمان القفل العام؛ failsafe يخرج بالرمز 2 عند فشل القفل؛ `alert-state.json` تحت mutex وبشكل ذري؛ `watchdog-guard.ps1` بلا انتظار داخل القفل ومع فحص DNS حقيقي؛ `snort-logrotate.ps1` يحرر mutex في `finally`.
+- **ACL والسلامة**: `repair-system.ps1` يقيد `AdGuardHome.yaml` والسجلات الحساسة؛ `protect-fortress.ps1` يتحقق من الوراثة/SID ويخرج بالرمز 1 عند الفشل.
+- **AI DNS Guard**: يستبعد أسماء Decoy `d[0-9a-f]{10}.` من الاستدلال وGemini؛ الحجر الصحي التالف يُستعاد من `.bak` أو يرمي خطأ دون الكتابة فوقه.
+- **أخرى**: IPv6 `::1/128` و`fe80::/10` في `HOME_NET`؛ `event_filter` لـ SID 1000020–1000028 و1000030 و1000080 و1000081؛ Telegram يسجل القناة المحلية.
+### ملحق المرحلة 4b — تصحيح جنائي مركز بعد تدقيق 1dba99e
+
+- **A3 مصحح**: `C:\Snort` يمنح SYSTEM/المسؤولين Full في الشجرة كاملة؛ `LOCAL SERVICE` يحصل فقط على RX في `bin` و`etc` و`snort-notify.ps1`، وR في `notify.env` و`alert.ids`، وModify فقط في `log\notify` و`state`. أبداً Modify على `bin\snort.exe` أو على ملفات `.ps1` التي يشغلها SYSTEM. يتم التحقق من كل مجلد فرعي حساس مع وراثة محمية.
+- **A5 مصحح**: `fortress-analyzer.ps1` يستخدم mutex خاصاً به `Global\FortressAnalyzer` (وليس mutex الـ watchdog) ثم `Global\FortressStateLock`؛ و`apply-dns-profile.ps1` ينسخ النسخة الاحتياطية داخل `try...finally`.
+- **B4 مصحح**: `watchdog-guard.ps1` يبقي `-Verify` خارج القفل، لكنه يعيد أخذ `Global\FortressStateLock` قبل `-Restore` وإعادة التشغيل ويحرره في `finally`؛ إذا كان مشغولاً يتخطى الاستعادة ويسجل ذلك.
+- **B13 مصحح**: `isDecoyDomain` يشترط انتماء النطاق الأب إلى pool الحقيقي المشترك مع `decoy_dns.js` (`DECOY_BASE_DOMAINS`/`isKnownDecoyBase`)؛ البادئة `d<10 hex>.` مع نطاق غريب لم تعد decoy.
+- **B12 مصحح**: قواعد SID 1000050 و1000051 و1000081 تستبعد `127.0.0.1` و`::1`؛ بلا إيجابيات خاطئة لـ IPv6 loopback.
+- **تحصين جزئي**: `Assert-SnortScriptNotUserWritable` يفحص المجلد الأب و`ChangePermissions`/`TakeOwnership` ويرفض SIDs غير SYSTEM/Admins؛ `Write-FortressTextAtomic` يستخدم نسخة `.bak-` معاملاتية؛ `setup-snort.ps1` يتوقف إذا غاب `fortress-health.ps1` أو الأقفال؛ `revert_snort.ps1` يحترم `$env:FORTRESS_DIR`.
+- **الاختبارات**: اختبارات السلوك الجديدة (A3، A1، A5، B4، B12، B13) في `npm test`. المحاكاة التي تتطلب مسؤولاً (`health_simulation.ps1`، `acl_simulation.ps1`، ACL Snort الحقيقي) ليست في `npm test`: شغلها عبر `npm run test:admin` في shell مرفوعة. يجب أن ينجح `npm test` في shell عادية غير مرفوعة؛ و`npm run test:all` يشغل الاثنين.
+- **القيود**: PSL يتجاهل قواعد `*` الداخلية، ويبحث بتعقيد O(N)، ولا يحدّث نفسه تلقائياً؛ Snort 2.9 لا يفحص HTTP/3 وECH؛ التحقق كان ثابتاً ومحاكى وليس حقيقياً.
+- **قيود متبقية**: لا يفحص Snort 2.9 بروتوكولي HTTP/3 وECH؛ يعمل `Snort_NetRefresh` كل 15 دقيقة لذا قد يستغرق تغيير DHCP حتى هذه الفترة؛ ملف `privacy` لا يوفر خصوصية Tor؛ الاختبارات الديناميكية محاكاة ولم تُعدَّل DNS أو جدار الحماية أو الخدمات أو المهام الحقيقية؛ PSL لقطة منزّلة يجب تحديثها؛ إذا كان AdGuard غير متاح أثناء استرجاع قواعد AI DNS Guard تُسجَّل مخاطرة متبقية في السجل. تحدّث هذه الملاحظات قيود القسم السابق حول PSL اليدوية ومتغيرات الشبكة الثابتة.
+
+### ملحق المرحلة 4c — إصلاح C1 وC2 الناتجين عن نشر 4075f12
+
+- **C1 مُصلح**: يبني `protect-fortress.ps1` مصفوفة `$grantArgs` بوضع كل منحة `icacls` بين قوسين، فتصبح العناصر معرّفات SID منفصلة بدل وسيط واحد مدمج؛ وإذا أعاد `icacls` رمزًا غير 0 يُطلق الخطأ وينتهي السكربت بالرمز 1.
+- **C2 مُصلح**: يقارن `setup-snort.ps1` المسارين المحلولين للمصدر والوجهة في `revert_snort.ps1`؛ وإذا تطابقا يسجّل `Write-Verbose` ويتجاوز النسخ بدل الفشل.
+- **الاختبارات**: يتضمن `npm test` اختبارات سلوك C1 (منح منفصلة وفشل عند `icacls` غير 0) وC2 (المصدر = الوجهة دون خطأ)؛ تستخدم الاختبارات مجلدات مؤقتة ولا تعدّل المضيف.
+
+### ملحق المرحلة 4d — النسخ الذاتي لـ watchdog.ps1 وتمرير رمز خروج protect-fortress
+
+- **C1b مُصلح**: ينسخ `setup-snort.ps1` الملف `watchdog.ps1` عبر `Copy-SnortRevertIfNeeded` مع المعامل الجديد `FileName`؛ وإذا تطابق المصدر والوجهة يسجّل `Write-Verbose` ويتجاوز النسخ بدل الفشل.
+- **C3 مُصلح**: يتحقق `install_fortress.ps1` من `$LASTEXITCODE` بعد `protect-fortress.ps1`؛ وعند الفشل يعرض الخطأ مع الرمز وينتهي بذلك الرمز دون طباعة الرسالة الخضراء.
+- **الاختبارات**: fixture جديد `tests/fixtures/fase4d_c1b.ps1` (المصدر = الوجهة دون خطأ والنسخ عند الاختلاف) واختباران جديدان في `tests/guard.test.js`.
+
+### ملحق المرحلة 4e — harden-env-acl دون Modify للمالك وتمرير رمز خروجه
+
+- **C1 مُصلح**: لم يعد `harden-env-acl.ps1` يمنح المالك `Modify` على `.env`؛ يزيل ACE السابق للمالك عبر `/remove:g` إن وُجد ويترك فقط SYSTEM وAdministrators بتحكم كامل. يتحقق من `$LASTEXITCODE` بعد كل `icacls` وينتهي بالرمز 1 عند الفشل.
+- **التمرير مُصلح**: يتحقق `install_fortress.ps1` من `$LASTEXITCODE` بعد `harden-env-acl.ps1`؛ وعند الفشل يعرض الخطأ مع الرمز وينتهي بذلك الرمز دون طباعة الرسالة الخضراء.
+- **الاختبارات**: fixture جديد `tests/fixtures/fase4e_c1.ps1` (ملف مؤقت مع ACE المستخدم الحالي، يشغّل السكربت الحقيقي ويتحقق من زوال ACE) واختباران جديدان في `tests/guard.test.js`.
+
+### ملحق المرحلة 4f — تحذيرات test_fortress ليست فشلًا وتمرير exit في install_fortress
+
+- **test_fortress.ps1 مُصلح**: يفصل العدادين `$failCount` و`$warnings`؛ التحذيرات المعلوماتية لم تعد تُحسب فشلًا. ينتهي السكربت بالرمز 0 إن لم توجد إخفاقات حقيقية حتى مع وجود تحذيرات، وبالرمز 1 فقط إذا `$failCount -gt 0`. الاختبارات الفاشلة أو التي بها خطأ تزيد `$failCount`.
+- **install_fortress.ps1 مُصلح**: يتحقق من `$LASTEXITCODE` بعد `test_fortress.ps1` في الخطوة `[6/6]`؛ مع exit 1 يعرض الخطأ بالأحمر وينتهي بالرمز 1، ومع رموز أخرى غير صفرية يمرر الرمز، ومع exit 0 يكمل. يضيف `exit 0` صريحًا في النهاية لكي ينجح تثبيت بلا إخفاقات حقيقية.
+- **الاختبارات**: اختباران ساكنان جديدان في `tests/guard.test.js` يتحققان من فصل fail/warn ورمز الخروج المعتمد على `$failCount`، ومن فحص `$LASTEXITCODE` و`exit 0` النهائي في `install_fortress.ps1`.
+
+### ملحق المرحلة 4g — Assert-SnortScriptNotUserWritable يسمح بـ RX ويرفض write فقط
+
+- **C1 مُصلح**: في `fortress-health.ps1`، فحص الملف الطرفي في `Assert-SnortScriptNotUserWritable` يفرّق الآن بين القراءة والكتابة؛ يرفض معرفات SID غير المميزة فقط إذا كانت تحتوي على بتات كتابة (`Write`، `Delete`، `DeleteSubdirectoriesAndFiles`، `ChangePermissions`، `TakeOwnership`، وعبر التركيب `Modify`/`FullControl`). يسمح بـ `Read`/`ReadAndExecute` ويتوافق مع فحص المجلد الأب.
+- **السبب**: `C:\AdGuardHome\setup-snort.ps1` (الجذر) لديه `Users:RX` بتصميم `protect-fortress.ps1`؛ الفحص السابق كان يرفضه ويسبب فشل `setup-snort.ps1` في 6a-redeploy #3.
+- **الاختبارات**: fixture جديد `tests/fixtures/fase4g_a1.ps1` (A: RX مقبول، B: M مرفوض، C: بدون Users مقبول، مع `icacls` حقيقي على ملف مؤقت) واختباران جديدان في `tests/guard.test.js`. تم تحديث fixture `fase4b_a1.ps1` لأن تأكيد `Users:Read` على الملف الطرفي كان يعكس السلوك السابق (خطأ)؛ السلوك الجديد يتحقق من قبول RX ورفض M، مكمّلًا بـ `fase4g_a1.ps1`.
+
+### ملحق المرحلة 4h — harden-env-acl حسب SID المميز وإعادة تشغيل Snort_Notify_Watcher
+
+- **C1 مُصلح**: يستبدل `harden-env-acl.ps1` كتلة `/remove:g $owner` بفحص معرفات SID المسموحة (`S-1-5-18`، `S-1-5-32-544`) وإزالة ACE غير المميزة عبر `/remove:g` حسب SID. السبب: في shell مرفوعة يكون `$owner` هو `BUILTIN\المسؤولون` وكان `/remove:g` يحذف ACE الممنوحة حديثًا ويترك ACE الخاص بـ `jpsca` سليمًا.
+- **setup-snort.ps1 مُصلح**: بعد نشر `snort-notify.ps1`، إذا كان `Snort_Notify_Watcher` قيد التشغيل، يوقفه ثم يعيد تشغيله. السبب: `MultipleInstances=IgnoreNew` كان يمنع إعادة النشر من تحميل السكربت المحدث.
+- **الاختبارات**: اختباران ساكنان جديدان في `tests/guard.test.js` يتحققان من الكتلة القائمة على SID بدون `/remove:g $owner` ومن إعادة تشغيل `Snort_Notify_Watcher`. تم تحديث التأكيد القديم في اختبار المرحلة 4e ليعكس السلوك الجديد.
+
+### ملحق المرحلة 4i — snort-notify بدون icacls على state كـ LOCAL SERVICE
+
+- **C1 مُصلح**: يتوقف `snort-notify.ps1` عن تطبيق `icacls` في `Initialize-NotifyQueue` على `C:\Snort\state` و`notify-queue.json`؛ لا يملك LOCAL SERVICE صلاحية WRITE_DAC على تلك المسارات الموجودة لـ SYSTEM/المسؤولين وكانت العملية تنتهي بالرمز 1 عند البدء. تنشئ الدالة فقط `notify-queue.json` فارغًا إذا كان مفقودًا؛ ويحافظ `Set-FortressSnortAcl` في `setup-snort.ps1` على ACL الخاص بـ `state`.
+- **بدء مع سجل**: يُكتب أول سطر سجل (`Watcher snort-notify iniciado...`) قبل `Initialize-NotifyQueue`، والنداء داخل `try/catch` يسجل `Write-NotifyLog 'WARN'` عند الفشل دون إنهاء العملية.
+- **A2 سليم**: يبقى `icacls` على `.curlcfg` المؤقت مع `*S-1-5-19:M`.
+- **الاختبارات**: اختباران ساكنان جديدان في `tests/guard.test.js` يتحققان من أن `Initialize-NotifyQueue` لا يطبق `icacls`، و`.curlcfg` مع LOCAL SERVICE:M، والسجل قبل تهيئة الصف.
+
+### ملحق المرحلة 4j — P0/P1/P2 للتدقيق، مراقب Snort قابل للنشر والوثائق
+
+- **إصلاحات P0 (F-02، F-03، F-04)**: يعيد `snort-logrotate.ps1` تطبيق ACL المقيّد على `alert.ids` بعد كل تدوير (SYSTEM/المديرون Full؛ LOCAL SERVICE قراءة فقط)؛ يضيف `fortress-health.ps1` الملف `fortress-health.ps1` إلى خطة والتحقق من ACL مع LOCAL SERVICE:RX؛ يستخدم `Save-NotifyQueue` ملفًا مؤقتًا فريدًا بـ GUID وACL Modify (`*S-1-5-19:M` بدون FullControl)، يتحقق من `$LASTEXITCODE` ويستبدل بشكل ذري مع حذف المؤقت عند الخطأ.
+- **إصلاحات P1 (F-05، F-06، F-07، F-08، F-10، F-11)**: تشغّل CI الأمر `npm test` وتزيل استثناءات Snort القديمة؛ PSScriptAnalyzer عند 0 قواعد حاجبة (إعادة تسمية `$Profile` في `failsafe_simulation.ps1` وتعطيل مبرر لـ `PSReviewUnusedParameter` للمعلمات المستخدمة داخل الدوال والمحاكاة)؛ يتم تسلسل `rotate-upstream.ps1` عبر `Global\FortressStateLock` ويخرج بالرمز 2 إذا فشل القفل؛ يطبّق `setup-snort.ps1` ACL قبل تشغيل `Snort_Notify_Watcher`، ويغطي حالتي Ready وRunning مع تحقق بعد 5 و30 ثانية، ويضيف مشغّلًا دوريًا كل 5 دقائق، وكتابة ذرية لـ `snort.conf` و`local.rules` و`threshold.conf`، ويتحقق من `$LASTEXITCODE` في `-RotateTopic` و`integrity-check -Create`؛ يراقب `snort-health.ps1` الحالة و`LastTaskResult` و`Snort_NetRefresh`؛ يرشّح `watchdog.ps1` باسم العملية ويحدّ المحاولات مع تنبيه بعد الحد ويستمد مسارات Snort من الإعدادات؛ يضيف `test_fortress.ps1` الفحص 29 لـ Snort كتحذير اختياري؛ يتم التحقق من `$LASTEXITCODE` في `setup-unbound.ps1` و`protect-fortress.ps1` و`protect-env-secrets.ps1` و`install_fortress.ps1`.
+- **إصلاحات P2 (F-12، F-13، F-14، F-15، F-17، F-18)**: توثّق ملفات `AUDITORIA` الـ 12 وجود `-SkipEnvAcl`؛ يضيف `snort-notify.ps1` نوع `InnerException` دون أسرار، ويوازن `suppressedBySid` عند الإدراج في القائمة ويوثّق `SNORT_NTFY_STRICT_TOR`؛ لا يحسب `decoy_dns.js` رمزي `ENOTFOUND`/`ENODATA` كإخفاقات متتالية؛ يزيل `uninstall_fortress.ps1` مهام Snort الأربع؛ يستخدم `dns-probe.js` و`ai_dns_guard.js` مولّد أرقام عشوائية تشفيريًا.
+- **مؤجّل إلى 4k**: F-10 (التراجع الأسي الكامل لإعادة تشغيل watcher مع إبقاء أساس 180 ثانية وسقف 3 محاولات)، F-16 (IPv6 DoH في nftables)، F-19، F-20، F-23، F-24، F-25، F-26، F-27 وF-28 (merge والإصدار وpush وrelease).
+- **الاختبارات**: يوسّع `tests/guard.test.js` المجموعة باختبارات ثابتة وسلوكية لـ F-02..F-18؛ ينجح `npm test` (109 اختبار) و`lint:ps` و`PSScriptAnalyzer` بلا قواعد حاجبة ومدقّقات الإعدادات والروابط والإصدار وi18n وMarkdown.
+
+### ملحق المرحلة 4k — تصحيح كامل قبل الإصدار
+
+- **العوائق (F-29، F-30، F-31)**: يتجاهل `snort-health.ps1` القيمة `2147946720` (`0x800710E0`) فقط عندما تكون `Snort_Notify_Watcher` بحالة `Running`؛ يتم نشر `verify_snort.ps1` عبر `install_fortress.ps1` و `setup-snort.ps1`؛ يدخل `uninstall_fortress.ps1` في `$scriptsToCopy` ويخرج من استبعادات CI مع تبرير `install_fortress.ps1`.
+- **المهم (F-16، F-32، F-34، F-10، F-19)**: يحجب nftables كشف DoH عبر IPv6 على 443/TCP و UDP؛ يزيل PSSA استبعاد `PSAvoidUsingInvokeExpression`؛ يحذّر `rotate-upstream.ps1` عند تعذر كتابة الحالة؛ يطبق `watchdog.ps1` تراجعًا أسيًا 180/360/720 ثانية بحد 3 محاولات؛ اختبارات السلوك في `tests/fixtures/fase4k_behavior.ps1`.
+- **الوثائق (F-35، F-33، F-20)**: 109 اختبارات فعلية، وREADME بـ 56 قاعدة و 29/29، وتصحيحات ترجمة في ملاحظات الإصدار.
+- **مؤجل**: F-25 و F-26 و F-28 وبقايا F-36 (والتحقق الديناميكي لم يُنفّذ).

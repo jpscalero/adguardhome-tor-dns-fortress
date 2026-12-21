@@ -16,6 +16,7 @@
  */
 'use strict';
 
+const crypto = require('crypto');
 const dgram = require('dgram');
 const net = require('net');
 
@@ -48,7 +49,7 @@ function buildQuery(qname = name, useDnssec = dnssec) {
     const cleanName = String(qname || '').trim().replace(/\.$/, '');
     const labels = cleanName.split('.');
     const parts = [];
-    const id = Math.floor(Math.random() * 65535) + 1;
+    const id = crypto.randomInt(1, 65536);
     const header = Buffer.alloc(12);
     header.writeUInt16BE(id, 0);
     header.writeUInt16BE(0x0100, 2); // RD

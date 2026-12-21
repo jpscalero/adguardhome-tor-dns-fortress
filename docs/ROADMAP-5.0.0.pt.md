@@ -1,17 +1,17 @@
-# Mestre do Roteiro: DNS 2.2.4 → 5.0.0
+# Mestre do Roteiro: DNS 2.2.10 → 5.0.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
 > **Princípio orientador:**Nenhuma versão é publicada por data ou por cosméticos Cada marco avança apenas como**todos os critérios de saída** têm verificação automática de CI e Suite real (`scripts/test_fortress.ps1`), sem sacrificar estabilidade ou prometer falsas garantias no [docs/LIMITS.md](LIMITS.pt.md).
 
-## Situação actual (base de produção `2.2.4`)
+## Situação actual (base de produção `2.2.10`)
 
 O núcleo atual atualmente resolve o plano DNS com garantias verificadas:
 
 -  **DNS blindado (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1 hora de RAM, `statistics` 24 h) ligado à ponte `doh-tor-bridge.js` (`User-Agent` Reforma *EDNS0 pavimentação* RFC 8467 a 128 B, RFC 1929 rotação `IsolateSOCKSAuth`, Quad9 primário + backup de nuvem) ou um **Unbound Reforma** (`127.0.0.1:5335`, anti-negação `private-address:`, `deny-any: yes`, firewall automático e suporte Linux `--unbound-uid`).
 -  **Endureça o monitoramento e segredos**: `CookieAuthentication 1` exigido em Tor (`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`), criptografia DPAPI `LocalMachine` em `config/.env` (`protect-env-secrets.ps1`), bloqueio anti-bypass DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` e IPS DoH em `443`, Chrome / Edge / Brave / Firefox sem DoH ou WebRTC direto, jarros sem olhar para cima inseguro `PATH` e recipientes endurecidos (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **A e uma assinatura privada**: Consultas com Gemini sintonizadas por Tor SOCKS5 (`AI_USE_TOR=1`, Fechamento de Falhas), HMAC (`data/checked_domains.json`), quarentena temporária com TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), curador de listas externas (`audit-filter-lists.ps1`) e gerador de iscas com CSPRNG (`crypto.randomInt`) e distribuição triangular.
-- **IDS da máquina e exibição** sem fricção: Snort 2.9.x Win64 em modo passivo (`2.2.3`, 27 regras, serviço `SnortIDS`, alertas `ntfy` via Tor, rotação e reversão) e instalação com um único clique duplo (`2.2.4`, `INSTALAR-TODO.cmd`, downloads oficiais e assistência API AdGuard).
+- **IDS da máquina e exibição** sem fricção: Snort 2.9.x Win64 em modo passivo (`2.2.3`, 27 regras, serviço `SnortIDS`, alertas `ntfy` via Tor, rotação e reversão) e instalação com um único clique duplo (`2.2.10`, `INSTALAR-TODO.cmd`, downloads oficiais e assistência API AdGuard).
 - **Supply Chain verificado**: Todas as GitHub Actions estabelecidas por imutáveis SHA, SLSA Provenance criptographic atstation Reforms,**CodeQL**JS, AST detection of `[switch]` colisions, Mermaid validator and**Suite 28** checks.
 
 ---
@@ -20,7 +20,7 @@ O núcleo atual atualmente resolve o plano DNS com garantias verificadas:
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Atual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>observabilidade loopback"]
+    V22["v2.2.10<br/>DNS+Tor+DPAPI+Snort<br/>(Atual)"] --> V23["v2.3.0<br/>Endpoint Windows +<br/>observabilidade loopback"]
     V23 --> V24["v2.4.0<br/>SBOM + builds reproduzíveis +<br/>sandbox CI + fuzzing"]
     V24 --> V30["v3.0.0<br/>Paridade Linux systemd +<br/>AllSigned + HMAC"]
     V30 --> V35["v3.5.0<br/>Sharding multi-DoH +<br/>ODoH + pós-quântico"]

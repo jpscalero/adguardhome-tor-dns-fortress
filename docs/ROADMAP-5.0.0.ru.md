@@ -1,17 +1,17 @@
-# Мастер дорожной карты: DNS 2.2.4 → 5.0.0
+# Мастер дорожной карты: DNS 2.2.10 → 5.0.0
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
 > **Руководящий принцип:**Ни одна версия не публикуется по дате или по косметике Каждая веха продвигается только как**все** Критерии его выхода имеют автоматизированный CI и фактический Suite.`scripts/test_fortress.ps1`) проверять, не жертвуя стабильностью и не обещая ложных гарантий в [docs/LIMITS.md](LIMITS.ru.md).
 
-## Текущее состояние (производственная база `2.2.4`)
+## Текущее состояние (производственная база `2.2.10`)
 
 Текущее ядро в настоящее время разрешает плоскость DNS с проверенными гарантиями:
 
 -  **Бронированный DNS (`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1 час RAM, `statistics` 24 (h) соединены с мостом `doh-tor-bridge.js` (`User-Agent` Выход на пенсию *Брусчатка EDNS0* RFC 8467 на 128 B, ротация RFC 1929 `IsolateSOCKSAuth` Основная резервная копия Quad9 + Cloudflare) или **Unbound Выход на пенсию** (`127.0.0.1:5335` против отрицания `private-address:`, `deny-any: yes` Автоматический брандмауэр и поддержка Linux `--unbound-uid`).
 -  **Укрепление контроля и секретов**: `CookieAuthentication 1` Требуется в Торе `ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600` шифрование DPAPI `LocalMachine` в `config/.env` (`protect-env-secrets.ps1`), противообходная блокада DoT `853/TCP` DoQ `853/UDP`, mDNS `5353` и IPS DoH в `443` Chrome / Edge / Brave / Firefox DoH или прямой WebRTC, кувшины без небезопасного просмотра `PATH` Контейнеры Docker (`USER tor`, `cap_drop: ALL`, `read_only`).
 - **A и частный знак**: консультации с Gemini, настроенными Tor SOCKS5 (`AI_USE_TOR=1`, Fail-closed), HMAC (`data/checked_domains.json`), временный карантин с TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), внешним целителем списка (`audit-filter-lists.ps1`) и генератором заманивания с CSPRNG (`crypto.randomInt`) и треугольным распределением.
-- **IDS от хоста и дисплея** без трения: Snort 2.9.x Win64 в пассивном режиме (`2.2.3`, 27 правил, сервис `SnortIDS`, оповещения `ntfy` через Tor, вращение и реверсия) и установка с одним двойным кликом (`2.2.4`, `INSTALAR-TODO.cmd`, официальные загрузки и помощь API AdGuard).
+- **IDS от хоста и дисплея** без трения: Snort 2.9.x Win64 в пассивном режиме (`2.2.3`, 27 правил, сервис `SnortIDS`, оповещения `ntfy` через Tor, вращение и реверсия) и установка с одним двойным кликом (`2.2.10`, `INSTALAR-TODO.cmd`, официальные загрузки и помощь API AdGuard).
 - Цепь поставок **проверена**: все GitHub Actions, созданные неизменяемыми SHA, SLSA Provenance Cryptographic Atstation Reforms,**CodeQL**JS, AST обнаружение столкновений `[switch]`, валидатор Mermaid и**Suite 28**.
 
 ---
@@ -20,7 +20,7 @@
 
 ```mermaid
 flowchart LR
-    V22["v2.2.4<br/>DNS+Tor+DPAPI+Snort<br/>(Текущая)"] --> V23["v2.3.0<br/>Windows-клиент +<br/>наблюдаемость loopback"]
+    V22["v2.2.10<br/>DNS+Tor+DPAPI+Snort<br/>(Текущая)"] --> V23["v2.3.0<br/>Windows-клиент +<br/>наблюдаемость loopback"]
     V23 --> V24["v2.4.0<br/>SBOM + воспроизводимые сборки +<br/>песочница CI + фаззинг"]
     V24 --> V30["v3.0.0<br/>Паритет с Linux systemd +<br/>AllSigned + HMAC"]
     V30 --> V35["v3.5.0<br/>Шардирование multi-DoH +<br/>ODoH + постквантовая защита"]

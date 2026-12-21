@@ -260,6 +260,10 @@ if (-not (Test-Path $rootKey)) {
 
 # Permisos: solo SYSTEM y Administradores escriben la configuracion y el ancla.
 & icacls $UnboundDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    Write-Error ('No se pudo aplicar la ACL a {0} (icacls codigo {1}).' -f $UnboundDir, $LASTEXITCODE)
+    exit 1
+}
 
 $checkconf = Join-Path $UnboundDir 'unbound-checkconf.exe'
 if (Test-Path $checkconf) {

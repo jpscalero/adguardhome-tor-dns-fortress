@@ -9,8 +9,9 @@
       - AdGuard responde y ADEMAS resuelve nombres reales -> restaura MODO FORTALEZA
         (DNS 127.0.0.1 + reglas de bloqueo activas).
       - AdGuard NO responde o responde pero NO resuelve (puente DoH/Tor caido) ->
-        MODO EMERGENCIA: apaga las reglas anti-fuga y pone DNS publico para no
-        dejar el equipo sin Internet.
+        MODO FAIL-CLOSED por defecto: mantiene DNS 127.0.0.1/::1 y reglas
+        anti-fuga. El MODO EMERGENCIA (DNS publico + reglas desactivadas) solo
+        se activa con -AllowEmergencyFailOpen o FAILSAFE_ALLOW_FAILOPEN=1.
 
     Si AdGuard responde, restaura IPv4 127.0.0.1 en todos los adaptadores
     fisicos presentes, incluida Wi-Fi, aunque DHCP haya puesto un DNS publico:
@@ -44,6 +45,7 @@
     segun que caracteres no ASCII en scripts sin BOM.
 #>
 
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parametros usados dentro de funciones del script (ambito dinamico); falso positivo de PSSA en PS 5.1.')]
 [CmdletBinding()]
 param(
     [string]$AdGuardDir = '',
@@ -54,7 +56,8 @@ param(
     [int]$ProbeDelaySeconds = 2,
     [switch]$Trace,
     [switch]$DryRun,
-    [switch]$Restore
+    [switch]$Restore,
+    [switch]$AllowEmergencyFailOpen
 )
 
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
@@ -75,6 +78,20 @@ if (-not $LogFile) {
     $LogFile = Join-Path $AdGuardDir 'failsafe.log'
 }
 
+# Fail-open solo por decision explicita (switch, variable de entorno o .env).
+# En tor/censorship/privacy una averia nunca debe degradar a DNS publico sola.
+$script:FailOpenAllowed = $AllowEmergencyFailOpen.IsPresent
+if (-not $script:FailOpenAllowed -and $env:FAILSAFE_ALLOW_FAILOPEN -match '^(1|true|yes)$') { $script:FailOpenAllowed = $true }
+if (-not $script:FailOpenAllowed -and (Get-Command Get-FortressEnvValue -ErrorAction SilentlyContinue)) {
+    try {
+        $failsafeEnvPath = Join-Path $AdGuardDir 'config\.env'
+        if (Test-Path $failsafeEnvPath) {
+            $failsafeEnvValue = Get-FortressEnvValue -Text ([System.IO.File]::ReadAllText($failsafeEnvPath)) -Key 'FAILSAFE_ALLOW_FAILOPEN'
+            if ($failsafeEnvValue -match '^(1|true|yes)$') { $script:FailOpenAllowed = $true }
+        }
+    } catch { $null = $_ }
+}
+
 $FortressRules = @(
     'AdGuard_Block_Outbound_DNS_UDP',
     'AdGuard_Block_Outbound_DNS_TCP',
@@ -88,7 +105,9 @@ $FortressRules = @(
 function Write-FailsafeLog {
     param([string]$Message)
     $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
-    Write-Output $line
+    # La salida de consola no debe contaminar los valores de retorno de las
+    # funciones (estado de reglas/DNS); el registro persistente va al log.
+    Write-Host $line
     try {
         $dir = Split-Path -Parent $LogFile
         if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
@@ -180,69 +199,299 @@ function Test-TcpPortOpen {
     }
 }
 
-function Get-FortressRulesState {
-    $activeProfile = if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) {
-        Get-FortressDnsProfile -AdGuardDir $AdGuardDir
-    } else {
-        'tor'
+$script:PrivacyRules = @(
+    'AdGuard_Allow_Unbound_DNS_UDP',
+    'AdGuard_Allow_Unbound_DNS_TCP',
+    'AdGuard_Block_AdGuard_Direct_DNS_UDP',
+    'AdGuard_Block_AdGuard_Direct_DNS_TCP'
+)
+$script:GlobalPlainDnsRules = @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')
+$script:DohPublicIps = @('1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '149.112.112.112', '94.140.14.14', '94.140.14.15', '208.67.222.222', '208.67.220.220')
+
+function Get-FortressProfileContext {
+    $activeProfile = 'tor'
+    if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) {
+        try { $activeProfile = [string](Get-FortressDnsProfile -AdGuardDir $AdGuardDir) } catch { $activeProfile = 'tor' }
     }
-    $states = @()
-    foreach ($name in $FortressRules) {
-        if ($activeProfile -eq 'privacy' -and $name -in @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')) {
-            continue
-        }
-        $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
-        if ($rule) { $states += [bool]($rule.Enabled -eq 'True') }
-    }
+    $activeProfile = $activeProfile.Trim().ToLowerInvariant()
+    if ($activeProfile -notin @('tor', 'speed', 'censorship', 'privacy')) { $activeProfile = 'tor' }
     if ($activeProfile -eq 'privacy') {
-        foreach ($pName in @('AdGuard_Allow_Unbound_DNS_UDP', 'AdGuard_Allow_Unbound_DNS_TCP', 'AdGuard_Block_AdGuard_Direct_DNS_UDP', 'AdGuard_Block_AdGuard_Direct_DNS_TCP')) {
-            $rule = Get-NetFirewallRule -Name $pName -ErrorAction SilentlyContinue
-            if ($rule) { $states += [bool]($rule.Enabled -eq 'True') }
+        $required = @($FortressRules | Where-Object { $_ -notin $script:GlobalPlainDnsRules }) + @($script:PrivacyRules)
+        $disabled = @($script:GlobalPlainDnsRules)
+    } else {
+        $required = @($FortressRules)
+        $disabled = @($script:PrivacyRules)
+    }
+    return [pscustomobject]@{
+        Profile = $activeProfile
+        Required = @($required)
+        MustBeDisabled = @($disabled)
+    }
+}
+
+function Test-FortressRuleIsEnabled {
+    param($Rule)
+    if (-not $Rule) { return $false }
+    $value = [string]$Rule.Enabled
+    return [bool]($value -match '^(?i:true|1)$')
+}
+
+function Resolve-FailsafeUnboundExe {
+    if (Get-Command Resolve-FortressUnboundExe -ErrorAction SilentlyContinue) {
+        $found = Resolve-FortressUnboundExe -TargetDir $AdGuardDir
+        if ($found) { return $found }
+    }
+    foreach ($candidate in @(
+        (Join-Path $AdGuardDir 'unbound\unbound.exe'),
+        $(if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'Unbound\unbound.exe' } else { '' })
+    )) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+    }
+    return ''
+}
+
+function New-FortressRuleByName {
+    param([string]$Name)
+    $dohIps = $script:DohPublicIps
+    switch ($Name) {
+        'AdGuard_Block_Outbound_DNS_UDP' {
+            New-NetFirewallRule -Name $Name -DisplayName 'AdGuard - Block Outbound Plaintext DNS UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -Enabled True | Out-Null
+            return $true
+        }
+        'AdGuard_Block_Outbound_DNS_TCP' {
+            New-NetFirewallRule -Name $Name -DisplayName 'AdGuard - Block Outbound Plaintext DNS TCP' -Direction Outbound -Action Block -Protocol TCP -RemotePort 53 -Enabled True | Out-Null
+            return $true
+        }
+        'AdGuard_Block_Outbound_DOT_853' {
+            New-NetFirewallRule -Name $Name -DisplayName 'AdGuard - Block Outbound DNS-over-TLS 853' -Direction Outbound -Action Block -Protocol TCP -RemotePort 853 -Enabled True | Out-Null
+            return $true
+        }
+        'AdGuard_Block_Outbound_DOQ_853' {
+            New-NetFirewallRule -Name $Name -DisplayName 'AdGuard - Block Outbound DNS-over-QUIC 853 UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 853 -Enabled True | Out-Null
+            return $true
+        }
+        'AdGuard_Block_Outbound_DOH_IPs_TCP' {
+            New-NetFirewallRule -Name $Name -DisplayName 'AdGuard - Block Outbound Direct DoH IPs 443 TCP' -Direction Outbound -Action Block -Protocol TCP -RemotePort 443 -RemoteAddress $dohIps -Enabled True | Out-Null
+            return $true
+        }
+        'AdGuard_Block_Outbound_DOH_IPs_UDP' {
+            New-NetFirewallRule -Name $Name -DisplayName 'AdGuard - Block Outbound Direct DoH IPs 443 UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 443 -RemoteAddress $dohIps -Enabled True | Out-Null
+            return $true
+        }
+        'AdGuard_Block_Outbound_MDNS' {
+            New-NetFirewallRule -Name $Name -DisplayName 'AdGuard - Block Outbound mDNS 5353' -Direction Outbound -Action Block -Protocol UDP -RemotePort 5353 -Enabled True | Out-Null
+            return $true
         }
     }
-    if ($states.Count -eq 0) { return 'absent' }
-    if ($states -contains $false) { return 'partial' }
-    return 'on'
+    if ($Name -like 'AdGuard_Allow_Unbound_DNS_*') {
+        $ubExe = Resolve-FailsafeUnboundExe
+        if (-not $ubExe) { return $false }
+        $proto = if ($Name -like '*_TCP') { 'TCP' } else { 'UDP' }
+        New-NetFirewallRule -Name $Name -DisplayName ('AdGuard - Allow Unbound Recursive DNS ' + $proto + ' 53') -Direction Outbound -Action Allow -Protocol $proto -RemotePort 53 -Program $ubExe -Enabled True | Out-Null
+        return $true
+    }
+    if ($Name -like 'AdGuard_Block_AdGuard_Direct_DNS_*') {
+        $aghExe = Join-Path $AdGuardDir 'AdGuardHome.exe'
+        if (-not (Test-Path -LiteralPath $aghExe)) { return $false }
+        $proto = if ($Name -like '*_TCP') { 'TCP' } else { 'UDP' }
+        New-NetFirewallRule -Name $Name -DisplayName ('AdGuard - Block AdGuardHome Direct DNS ' + $proto + ' 53') -Direction Outbound -Action Block -Protocol $proto -RemotePort 53 -Program $aghExe -Enabled True | Out-Null
+        return $true
+    }
+    return $false
+}
+
+function ConvertTo-FortressRuleTokenList {
+    param($Value)
+    $out = @()
+    foreach ($item in @($Value)) {
+        if ($null -eq $item) { continue }
+        foreach ($part in ([string]$item -split ',')) {
+            $token = $part.Trim().Trim('"').ToLowerInvariant()
+            if (-not $token) { continue }
+            if ($token -match '^(.+)/32$') { $token = $matches[1] }
+            $out += $token
+        }
+    }
+    return @($out)
+}
+
+function Normalize-FortressProgramPath {
+    param([string]$ProgramPath)
+    if (-not $ProgramPath) { return '' }
+    $value = $ProgramPath.Trim().Trim('"')
+    try { $value = [Environment]::ExpandEnvironmentVariables($value) } catch { $null = $_ }
+    return $value.TrimEnd([char]92).ToLowerInvariant()
+}
+
+function Get-FortressRuleExpectedSpec {
+    param([string]$Name)
+    switch ($Name) {
+        'AdGuard_Block_Outbound_DNS_UDP' { return [pscustomobject]@{ Action = 'Block'; Protocol = 'UDP'; Port = 53; RemoteAddresses = @(); Program = '' } }
+        'AdGuard_Block_Outbound_DNS_TCP' { return [pscustomobject]@{ Action = 'Block'; Protocol = 'TCP'; Port = 53; RemoteAddresses = @(); Program = '' } }
+        'AdGuard_Block_Outbound_DOT_853' { return [pscustomobject]@{ Action = 'Block'; Protocol = 'TCP'; Port = 853; RemoteAddresses = @(); Program = '' } }
+        'AdGuard_Block_Outbound_DOQ_853' { return [pscustomobject]@{ Action = 'Block'; Protocol = 'UDP'; Port = 853; RemoteAddresses = @(); Program = '' } }
+        'AdGuard_Block_Outbound_DOH_IPs_TCP' { return [pscustomobject]@{ Action = 'Block'; Protocol = 'TCP'; Port = 443; RemoteAddresses = @($script:DohPublicIps); Program = '' } }
+        'AdGuard_Block_Outbound_DOH_IPs_UDP' { return [pscustomobject]@{ Action = 'Block'; Protocol = 'UDP'; Port = 443; RemoteAddresses = @($script:DohPublicIps); Program = '' } }
+        'AdGuard_Block_Outbound_MDNS' { return [pscustomobject]@{ Action = 'Block'; Protocol = 'UDP'; Port = 5353; RemoteAddresses = @(); Program = '' } }
+    }
+    if ($Name -like 'AdGuard_Allow_Unbound_DNS_*') {
+        $ubExe = Resolve-FailsafeUnboundExe
+        if (-not $ubExe) { return $null }
+        $proto = if ($Name -like '*_TCP') { 'TCP' } else { 'UDP' }
+        return [pscustomobject]@{ Action = 'Allow'; Protocol = $proto; Port = 53; RemoteAddresses = @(); Program = $ubExe }
+    }
+    if ($Name -like 'AdGuard_Block_AdGuard_Direct_DNS_*') {
+        $aghExe = Join-Path $AdGuardDir 'AdGuardHome.exe'
+        if (-not (Test-Path -LiteralPath $aghExe)) { return $null }
+        $proto = if ($Name -like '*_TCP') { 'TCP' } else { 'UDP' }
+        return [pscustomobject]@{ Action = 'Block'; Protocol = $proto; Port = 53; RemoteAddresses = @(); Program = $aghExe }
+    }
+    return $null
+}
+
+function Test-FortressRuleConfiguration {
+    param($Rule, [string]$Name)
+    if (-not $Rule) { return $false }
+    $spec = Get-FortressRuleExpectedSpec -Name $Name
+    if (-not $spec) { return $false }
+    try {
+        $ruleAction = [string]$Rule.Action
+        $ruleDirection = [string]$Rule.Direction
+        if (-not $ruleAction -or $ruleAction -ine $spec.Action) { return $false }
+        if (-not $ruleDirection -or $ruleDirection -ine 'Outbound') { return $false }
+        $portFilter = Get-NetFirewallPortFilter -AssociatedNetFirewallRule $Rule -ErrorAction Stop
+        if (-not $portFilter) { return $false }
+        if ([string]$portFilter.Protocol -ine $spec.Protocol) { return $false }
+        $ports = @(ConvertTo-FortressRuleTokenList -Value $portFilter.RemotePort)
+        if ($ports -notcontains ([string]$spec.Port)) { return $false }
+        if (@($spec.RemoteAddresses).Count -gt 0) {
+            $addrFilter = Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $Rule -ErrorAction Stop
+            if (-not $addrFilter) { return $false }
+            $actualAddresses = @(ConvertTo-FortressRuleTokenList -Value $addrFilter.RemoteAddress)
+            foreach ($expectedAddress in @($spec.RemoteAddresses)) {
+                $normAddress = ([string]$expectedAddress).Trim().ToLowerInvariant()
+                if ($actualAddresses -notcontains $normAddress) { return $false }
+            }
+        }
+        if ($spec.Program) {
+            $appFilter = Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $Rule -ErrorAction Stop
+            if (-not $appFilter) { return $false }
+            $expectedProgram = Normalize-FortressProgramPath -ProgramPath $spec.Program
+            $actualProgram = Normalize-FortressProgramPath -ProgramPath ([string]$appFilter.Program)
+            if (-not $expectedProgram -or $actualProgram -ne $expectedProgram) { return $false }
+        }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Test-FortressRuleMatches {
+    param($Rule, [string]$Name)
+    if (-not $Rule) { return $false }
+    if (-not (Test-FortressRuleIsEnabled -Rule $Rule)) { return $false }
+    return [bool](Test-FortressRuleConfiguration -Rule $Rule -Name $Name)
+}
+
+function Get-FortressRulesState {
+    try {
+        $ctx = Get-FortressProfileContext
+        $presentRequired = 0
+        $missing = 0
+        $disabled = 0
+        $misconfigured = 0
+        $conflicting = 0
+        foreach ($name in $ctx.Required) {
+            $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            if (-not $rule) { $missing++; continue }
+            $presentRequired++
+            if (-not (Test-FortressRuleIsEnabled -Rule $rule)) { $disabled++; continue }
+            if (-not (Test-FortressRuleConfiguration -Rule $rule -Name $name)) { $misconfigured++ }
+        }
+        foreach ($name in $ctx.MustBeDisabled) {
+            $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            if ($rule -and (Test-FortressRuleIsEnabled -Rule $rule)) { $conflicting++ }
+        }
+        if ($missing -eq 0 -and $disabled -eq 0 -and $misconfigured -eq 0 -and $conflicting -eq 0) { return 'on' }
+        if ($presentRequired -eq 0) { return 'absent' }
+        return 'partial'
+    } catch {
+        return 'error'
+    }
 }
 
 function Set-FortressRules {
     param([bool]$Enabled)
-    $activeProfile = if (Get-Command Get-FortressDnsProfile -ErrorAction SilentlyContinue) {
-        Get-FortressDnsProfile -AdGuardDir $AdGuardDir
-    } else {
-        'tor'
-    }
+    $ctx = Get-FortressProfileContext
     if ($DryRun) {
-        Write-FailsafeLog ("DRY-RUN: reglas firewall ({0}) -> {1}" -f $activeProfile, $(if ($Enabled) { 'ON' } else { 'OFF' }))
-        return
+        Write-FailsafeLog ("DRY-RUN: reglas firewall ({0}) -> {1}" -f $ctx.Profile, $(if ($Enabled) { 'ON' } else { 'OFF' }))
+        return $true
     }
     if ($Enabled) {
         if (Get-Command Sync-FortressProfileFirewall -ErrorAction SilentlyContinue) {
-            Sync-FortressProfileFirewall -ProfileName $activeProfile -TargetDir $AdGuardDir
-        }
-        foreach ($name in $FortressRules) {
-            if ($activeProfile -eq 'privacy' -and $name -in @('AdGuard_Block_Outbound_DNS_UDP', 'AdGuard_Block_Outbound_DNS_TCP')) {
-                continue
-            }
-            $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
-            if ($rule -and $rule.Enabled -ne 'True') {
-                Enable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            try { Sync-FortressProfileFirewall -ProfileName $ctx.Profile -TargetDir $AdGuardDir } catch {
+                Write-FailsafeLog ("ERROR sincronizando reglas del perfil {0}: {1}" -f $ctx.Profile, $_.Exception.Message)
             }
         }
-    } else {
-        $allDisable = @($FortressRules) + @(
-            'AdGuard_Allow_Unbound_DNS_UDP',
-            'AdGuard_Allow_Unbound_DNS_TCP',
-            'AdGuard_Block_AdGuard_Direct_DNS_UDP',
-            'AdGuard_Block_AdGuard_Direct_DNS_TCP'
-        )
-        foreach ($name in $allDisable) {
+        foreach ($name in $ctx.Required) {
             $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
-            if ($rule -and $rule.Enabled -eq 'True') {
-                Disable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            $configOk = ($rule -and (Test-FortressRuleConfiguration -Rule $rule -Name $name))
+            if (-not $configOk) {
+                if ($rule) {
+                    Write-FailsafeLog ("Regla {0} con configuracion incorrecta: eliminada y recreada." -f $name)
+                    try { Remove-NetFirewallRule -Name $name -ErrorAction SilentlyContinue | Out-Null } catch {
+                        Write-FailsafeLog ("ERROR eliminando regla {0}: {1}" -f $name, $_.Exception.Message)
+                    }
+                    $rule = $null
+                }
+                $created = $false
+                try { $created = [bool](New-FortressRuleByName -Name $name) } catch {
+                    Write-FailsafeLog ("ERROR creando regla {0}: {1}" -f $name, $_.Exception.Message)
+                }
+                if ($created) { Write-FailsafeLog ("Regla {0} ausente o invalida: recreada." -f $name) }
+                $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+                $configOk = ($rule -and (Test-FortressRuleConfiguration -Rule $rule -Name $name))
+            }
+            if ($rule -and $configOk -and (-not (Test-FortressRuleIsEnabled -Rule $rule))) {
+                try { Enable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue } catch {
+                    Write-FailsafeLog ("ERROR habilitando regla {0}: {1}" -f $name, $_.Exception.Message)
+                }
+            }
+        }
+        foreach ($name in $ctx.MustBeDisabled) {
+            $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+            if ($rule -and (Test-FortressRuleIsEnabled -Rule $rule)) {
+                try { Disable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue } catch {
+                    Write-FailsafeLog ("ERROR deshabilitando regla conflictiva {0}: {1}" -f $name, $_.Exception.Message)
+                }
+            }
+        }
+        $state = Get-FortressRulesState
+        if ($state -ne 'on') {
+            Write-FailsafeLog ("ERROR reglas anti-fuga del perfil {0}: estado={1}" -f $ctx.Profile, $state)
+            return $false
+        }
+        return $true
+    }
+    $allDisable = @($FortressRules) + @($script:PrivacyRules) | Select-Object -Unique
+    foreach ($name in $allDisable) {
+        $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+        if ($rule -and (Test-FortressRuleIsEnabled -Rule $rule)) {
+            try { Disable-NetFirewallRule -Name $name -ErrorAction SilentlyContinue } catch {
+                Write-FailsafeLog ("ERROR deshabilitando regla {0}: {1}" -f $name, $_.Exception.Message)
             }
         }
     }
+    $remaining = @()
+    foreach ($name in $allDisable) {
+        $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+        if ($rule -and (Test-FortressRuleIsEnabled -Rule $rule)) { $remaining += $name }
+    }
+    if ($remaining.Count -gt 0) {
+        Write-FailsafeLog ("ERROR: quedan reglas activas tras desactivarlas: {0}" -f ($remaining -join ','))
+        return $false
+    }
+    return $true
 }
 
 function Get-TargetAdapters {
@@ -272,96 +521,217 @@ function Get-CurrentDns {
     return @($cfg.ServerAddresses | Where-Object { $_ -and ([string]$_).Trim().Length -gt 0 })
 }
 
+function Test-FortressDnsMatches {
+    param([string[]]$Actual, [string[]]$Expected)
+    $a = @($Actual | Where-Object { $_ -and ([string]$_).Trim().Length -gt 0 } | ForEach-Object { ([string]$_).Trim().ToLowerInvariant() })
+    $e = @($Expected | Where-Object { $_ -and ([string]$_).Trim().Length -gt 0 } | ForEach-Object { ([string]$_).Trim().ToLowerInvariant() })
+    if ($a.Count -ne $e.Count) { return $false }
+    for ($i = 0; $i -lt $e.Count; $i++) {
+        if ($a[$i] -ne $e[$i]) { return $false }
+    }
+    return $true
+}
+
 function Set-SystemDns {
-    param([string[]]$ServersV4, [string[]]$ServersV6, [switch]$ForceFortress)
+    param([string[]]$ServersV4 = @(), [string[]]$ServersV6 = @(), [switch]$ForceFortress)
+    $serversV4List = @($ServersV4 | Where-Object { $_ })
+    $serversV6List = @($ServersV6 | Where-Object { $_ })
     $changed = 0
-    $fortressMode = ($ServersV4 -contains '127.0.0.1')
+    $verified = @()
+    $failed = @()
+    $fortressMode = ($serversV4List -contains '127.0.0.1')
     $ipv6Disabled = $false
     try {
         $dc = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
         if ($null -ne $dc -and [int]$dc -eq 255) { $ipv6Disabled = $true }
     } catch { }
-    $desired = @($ServersV4)
-    if (-not $ipv6Disabled -and @($ServersV6).Count -gt 0) { $desired += $ServersV6 }
+    $applyV6 = (-not $ipv6Disabled) -and ($serversV6List.Count -gt 0)
+    $desired = @($serversV4List)
+    if ($applyV6) { $desired += $serversV6List }
     $desiredText = ($desired -join ',')
-    foreach ($alias in Get-TargetAdapters -Aliases $script:RequestedInterfaces) {
+    if ($DryRun) {
+        foreach ($alias in Get-TargetAdapters -Aliases $script:RequestedInterfaces) {
+            Write-FailsafeLog ("DRY-RUN: {0} DNS -> {1}" -f $alias, $(if ($desiredText) { $desiredText } else { 'automatico' }))
+        }
+        return [pscustomobject]@{ Changed = 0; Success = $false; Status = 'dry-run'; FailedAdapters = @(); VerifiedAdapters = @(); IPv6Disabled = $ipv6Disabled; DryRun = $true }
+    }
+
+    foreach ($alias in @(Get-TargetAdapters -Aliases $script:RequestedInterfaces)) {
         $currentV4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
         $currentV6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
-        $isFortressV4 = ($currentV4.Count -eq 1 -and $currentV4[0] -eq '127.0.0.1')
-        $isFortressV6 = ($currentV6.Count -eq 1 -and $currentV6[0] -eq '::1')
+        $isFortressV4 = (Test-FortressDnsMatches -Actual $currentV4 -Expected @('127.0.0.1'))
+        $isFortressV6 = (Test-FortressDnsMatches -Actual $currentV6 -Expected @('::1'))
 
         if ($fortressMode) {
-            if ($isFortressV4 -and ($ipv6Disabled -or $isFortressV6)) { continue }
+            $alreadyOk = $isFortressV4 -and ($ipv6Disabled -or $isFortressV6)
+            if ($alreadyOk) {
+                $verified += $alias
+                continue
+            }
             $hasForeign = (($currentV4.Count -gt 0 -and -not $isFortressV4) -or (-not $ipv6Disabled -and $currentV6.Count -gt 0 -and -not $isFortressV6))
             if ($hasForeign -and -not $ForceFortress) {
-                if ($Trace) { Write-FailsafeLog ("{0}: DNS {1}/{2} no es de la fortaleza; no se toca" -f $alias, ($currentV4 -join ','), ($currentV6 -join ',')) }
+                Write-FailsafeLog ("ERROR {0}: DNS {1}/{2} ajeno a la fortaleza y ForceFortress no esta activo; no se verifica." -f $alias, ($currentV4 -join ','), ($currentV6 -join ','))
+                $failed += $alias
                 continue
             }
-            if ($DryRun) {
-                Write-FailsafeLog ("DRY-RUN: {0} DNS -> {1}" -f $alias, $desiredText)
+            try {
+                Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $desired -ErrorAction Stop
+            } catch {
+                Write-FailsafeLog ("ERROR {0}: no se pudo aplicar DNS {1}: {2}" -f $alias, $desiredText, $_.Exception.Message)
+                $failed += $alias
                 continue
             }
-            Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $desired -ErrorAction SilentlyContinue
-            $changed++
-            if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1}" -f $alias, $desiredText) }
+            $newV4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
+            $newV6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
+            $v4Ok = Test-FortressDnsMatches -Actual $newV4 -Expected $serversV4List
+            $v6Ok = (-not $applyV6) -or (Test-FortressDnsMatches -Actual $newV6 -Expected $serversV6List)
+            if ($v4Ok -and $v6Ok) {
+                $changed++
+                $verified += $alias
+                Write-FailsafeLog ("{0}: DNS -> {1} verificado (IPv4={2}; IPv6={3})" -f $alias, $desiredText, ($newV4 -join ','), $(if ($ipv6Disabled) { 'deshabilitado' } else { ($newV6 -join ',') }))
+            } else {
+                Write-FailsafeLog ("ERROR {0}: verificacion DNS fallida tras aplicar {1} (leido IPv4={2}; IPv6={3})." -f $alias, $desiredText, ($newV4 -join ','), ($newV6 -join ','))
+                $failed += $alias
+            }
             continue
         }
 
-        # Emergencia: solo cambia IPv4 si estaba apuntando a la fortaleza.
-        if (-not $isFortressV4) {
-            if ($Trace) { Write-FailsafeLog ("{0}: DNS {1} ajeno a la fortaleza; no se toca" -f $alias, ($currentV4 -join ',')) }
+        # Emergencia (solo con opt-in): cambia adaptadores que apuntaban a la fortaleza.
+        if ((-not $isFortressV4) -and (-not $isFortressV6)) {
+            if ($Trace) { Write-FailsafeLog ("{0}: DNS {1}/{2} ajeno a la fortaleza; no se toca" -f $alias, ($currentV4 -join ','), ($currentV6 -join ',')) }
             continue
         }
-        if ($DryRun) {
-            Write-FailsafeLog ("DRY-RUN: {0} DNS -> {1}" -f $alias, ($ServersV4 -join ','))
+        try {
+            if ($isFortressV6 -and (-not $ipv6Disabled)) {
+                Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -ErrorAction Stop
+            }
+            if ($serversV4List.Count -gt 0) {
+                Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $serversV4List -ErrorAction Stop
+            }
+        } catch {
+            Write-FailsafeLog ("ERROR {0}: no se pudo aplicar DNS de emergencia ({1}): {2}" -f $alias, ($serversV4List -join ','), $_.Exception.Message)
+            $failed += $alias
             continue
         }
-        Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $ServersV4 -ErrorAction SilentlyContinue
-        $changed++
-        if ($Trace) { Write-FailsafeLog ("{0}: DNS -> {1}" -f $alias, ($ServersV4 -join ',')) }
+        $newV4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
+        $newV6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
+        $v4Ok = Test-FortressDnsMatches -Actual $newV4 -Expected $serversV4List
+        $v6Ok = (-not $isFortressV6) -or (-not (Test-FortressDnsMatches -Actual $newV6 -Expected @('::1')))
+        if ($v4Ok -and $v6Ok) {
+            $changed++
+            $verified += $alias
+            Write-FailsafeLog ("{0}: DNS -> {1} verificado (IPv6 automatico si era ::1)" -f $alias, $(if ($serversV4List.Count -gt 0) { ($serversV4List -join ',') } else { 'automatico' }))
+        } else {
+            Write-FailsafeLog ("ERROR {0}: verificacion DNS de emergencia fallida (leido IPv4={1}; IPv6={2})." -f $alias, ($newV4 -join ','), ($newV6 -join ','))
+            $failed += $alias
+        }
     }
-    return $changed
+
+    $targets = @(Get-TargetAdapters -Aliases $script:RequestedInterfaces)
+    $status = 'failure'
+    $success = $false
+    if ($targets.Count -eq 0) {
+        $status = 'failure'
+        Write-FailsafeLog 'ERROR: no hay adaptadores de red destino para configurar DNS.'
+    } elseif ($failed.Count -eq 0) {
+        $status = 'success'
+        $success = $true
+    } elseif ($verified.Count -gt 0) {
+        $status = 'partial'
+    } else {
+        $status = 'failure'
+    }
+    return [pscustomobject]@{
+        Changed = $changed
+        Success = $success
+        Status = $status
+        FailedAdapters = @($failed)
+        VerifiedAdapters = @($verified)
+        IPv6Disabled = $ipv6Disabled
+        DryRun = $false
+    }
 }
 
 function Reset-SystemDns {
-    foreach ($alias in Get-TargetAdapters -Aliases $script:RequestedInterfaces) {
+    $ok = $true
+    foreach ($alias in @(Get-TargetAdapters -Aliases $script:RequestedInterfaces)) {
         $currentV4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
         $currentV6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
-        $isFortress = (($currentV4.Count -eq 1 -and $currentV4[0] -eq '127.0.0.1') -or ($currentV6.Count -eq 1 -and $currentV6[0] -eq '::1'))
+        $isFortress = (Test-FortressDnsMatches -Actual $currentV4 -Expected @('127.0.0.1')) -or (Test-FortressDnsMatches -Actual $currentV6 -Expected @('::1'))
         if (-not $isFortress) { continue }
         if ($DryRun) { Write-FailsafeLog ("DRY-RUN: {0} DNS -> automatico" -f $alias); continue }
-        Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -ErrorAction SilentlyContinue
-        Write-FailsafeLog ("{0}: DNS devuelto a automatico" -f $alias)
+        try {
+            Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -ErrorAction Stop
+            Write-FailsafeLog ("{0}: DNS devuelto a automatico" -f $alias)
+        } catch {
+            Write-FailsafeLog ("ERROR {0}: no se pudo devolver DNS a automatico: {1}" -f $alias, $_.Exception.Message)
+            $ok = $false
+        }
+    }
+    return $ok
+}
+
+function Invoke-FortressModeRestore {
+    param([string]$Context = 'fortress')
+    if ($DryRun) {
+        Write-FailsafeLog ("DRY-RUN: restauracion de modo fortaleza ({0})" -f $Context)
+        return [pscustomobject]@{ Status = 'dry-run'; RulesOk = $false; DnsOk = $false; RulesState = 'dry-run'; DnsStatus = 'dry-run'; FailedAdapters = @() }
+    }
+    $rulesOk = $false
+    try {
+        $rulesOk = [bool](Set-FortressRules $true)
+    } catch {
+        Write-FailsafeLog ("ERROR aplicando reglas anti-fuga ({0}): {1}" -f $Context, $_.Exception.Message)
+    }
+    $rulesState = Get-FortressRulesState
+    if ($rulesOk -and ($rulesState -ne 'on')) {
+        $rulesOk = $false
+    }
+    $dnsResult = $null
+    try {
+        $dnsResult = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
+    } catch {
+        Write-FailsafeLog ("ERROR aplicando DNS de fortaleza ({0}): {1}" -f $Context, $_.Exception.Message)
+        $dnsResult = [pscustomobject]@{ Changed = 0; Success = $false; Status = 'failure'; FailedAdapters = @('error'); VerifiedAdapters = @(); DryRun = $false }
+    }
+    $dnsOk = [bool]($dnsResult -and $dnsResult.Success)
+    $status = 'failure'
+    if ($rulesOk -and $dnsOk) { $status = 'success' }
+    elseif ($rulesOk -or $dnsOk) { $status = 'partial' }
+    try { Clear-DnsClientCache } catch { $null = $_ }
+    Write-FailsafeLog ("RESTAURACION {0}: estado={1} reglas={2} dns={3} adaptadores_fallidos={4}" -f $Context.ToUpperInvariant(), $status, $rulesState, $dnsResult.Status, (@($dnsResult.FailedAdapters) -join ','))
+    return [pscustomobject]@{
+        Status = $status
+        RulesOk = $rulesOk
+        DnsOk = $dnsOk
+        RulesState = $rulesState
+        DnsStatus = $dnsResult.Status
+        FailedAdapters = @($dnsResult.FailedAdapters)
     }
 }
 
-# ---------------------------------------------------------------------------
-# Ejecucion (con exclusion mutua para evitar condiciones de carrera)
-# ---------------------------------------------------------------------------
-
-$failsafeMutex = New-Object System.Threading.Mutex($false, 'Local\FortressFailsafe')
-$failsafeMutexAcquired = $false
-try {
-    try {
-        $failsafeMutexAcquired = $failsafeMutex.WaitOne(0)
-    } catch [System.Threading.AbandonedMutexException] {
-        $failsafeMutexAcquired = $true
-    } catch {
-        $failsafeMutexAcquired = $false
+function Invoke-FailsafeRestoreReport {
+    param([string]$Context)
+    $result = Invoke-FortressModeRestore -Context $Context
+    $alerts = @()
+    $code = 0
+    if ($result.Status -eq 'dry-run') {
+        return [pscustomobject]@{ ExitCode = 0; Alerts = @(); Result = $result }
     }
-    if (-not $failsafeMutexAcquired -and -not $Restore -and -not $DryRun) {
-        exit 0
+    if ($result.Status -eq 'partial') { $code = 2 }
+    elseif ($result.Status -eq 'failure') { $code = 1 }
+    if ($code -ne 0) {
+        $alertCode = if ($result.Status -eq 'partial') { 'FAILSAFE_RESTORE_PARTIAL' } else { 'FAILSAFE_RESTORE_FAILED' }
+        $alerts += [pscustomobject]@{
+            Code = $alertCode
+            Level = 'CRITICAL'
+            Message = ("Restauracion " + $result.Status + " (" + $Context + "): reglas=" + $result.RulesState + " dns=" + $result.DnsStatus + " adaptadores_fallidos=" + (@($result.FailedAdapters) -join ',') + ".")
+        }
     }
+    return [pscustomobject]@{ ExitCode = $code; Alerts = @($alerts); Result = $result }
+}
 
-    if ($Restore) {
-        Write-FailsafeLog 'MODO DESINSTALACION: devolviendo adaptadores a DNS automatico'
-        Reset-SystemDns
-        Set-FortressRules $false
-        Clear-DnsClientCache
-        Write-FailsafeLog 'Desinstalacion completada'
-        exit 0
-    }
-
+function Invoke-FailsafeCycle {
     $adguardUp = Test-AdGuard53
     $adguardResolves = $false
     if ($adguardUp) { $adguardResolves = Test-AdGuardResolves -Attempts $ProbeAttempts -DelaySeconds $ProbeDelaySeconds }
@@ -371,37 +741,42 @@ try {
     if ($Trace) {
         Write-FailsafeLog ("traza: adguard_53={0} adguard_resuelve={1} reglas={2} servicio={3}" -f $adguardUp, $adguardResolves, $rulesState, $(if ($service) { $service.Status } else { 'ausente' }))
     }
-
     if ($adguardUp -and (-not $adguardResolves)) {
         Write-FailsafeLog 'AdGuard responde en 53 pero no resuelve nombres (puente/upstream caido).'
     }
 
     if ($adguardUp -and $adguardResolves) {
-        $rulesChanged = ($rulesState -ne 'on')
-        if ($rulesChanged) {
+        if ($rulesState -ne 'on') {
             Write-FailsafeLog ("MODO FORTALEZA: AdGuard responde en 53 y las reglas estan {0}. Restaurando." -f $rulesState)
-            Set-FortressRules $true
-            Write-FailsafeLog 'MODO FORTALEZA restaurado (reglas anti-fuga)'
         }
-        $dnsChanged = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
-        if ((-not $DryRun) -and ($rulesChanged -or ($dnsChanged -gt 0))) {
-            Clear-DnsClientCache
-        }
-        exit 0
+        $rep = Invoke-FailsafeRestoreReport -Context 'adguard-ok'
+        return [pscustomobject]@{ ExitCode = [int]$rep.ExitCode; Alerts = @($rep.Alerts) }
     }
 
     # AdGuard no responde: intentar levantarlo antes de rendirse
     if ($service -and $service.Status -ne 'Running') {
         Write-FailsafeLog ("AdGuard no responde en 53 pero el servicio esta {0}. Intentando iniciarlo." -f $service.Status)
         if (-not $DryRun) {
-            try { Start-Service -Name 'AdGuardHome' -ErrorAction Stop } catch { }
-            Start-Sleep -Seconds 5
-            if (Test-AdGuard53) {
-                Write-FailsafeLog 'AdGuard arranco correctamente; no hace falta el modo emergencia'
-                Set-FortressRules $true
-                $dnsChanged = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
-                if (($rulesState -ne 'on') -or ($dnsChanged -gt 0)) { Clear-DnsClientCache }
-                exit 0
+            $started = $false
+            try {
+                Start-Service -Name 'AdGuardHome' -ErrorAction Stop
+                $started = $true
+            } catch {
+                Write-FailsafeLog ("ERROR iniciando AdGuardHome: {0}" -f $_.Exception.Message)
+            }
+            if ($started) {
+                Start-Sleep -Seconds 5
+                $portAfterStart = Test-AdGuard53
+                $resolvesAfterStart = $false
+                if ($portAfterStart) {
+                    $resolvesAfterStart = [bool](Test-AdGuardResolves -Attempts 1 -DelaySeconds 0)
+                }
+                if ($portAfterStart -and $resolvesAfterStart) {
+                    Write-FailsafeLog 'AdGuard arranco y resuelve DNS real; restaurando modo fortaleza.'
+                    $rep = Invoke-FailsafeRestoreReport -Context 'adguard-restarted'
+                    return [pscustomobject]@{ ExitCode = [int]$rep.ExitCode; Alerts = @($rep.Alerts) }
+                }
+                Write-FailsafeLog ("AdGuard arranco pero aun no resuelve DNS real (puerto53={0}); se aplica fail-closed." -f $portAfterStart)
             }
         }
     }
@@ -410,28 +785,150 @@ try {
         $torSocksUp = Test-TcpPortOpen -HostName '127.0.0.1' -Port 9050
         if ($torSocksUp) {
             Write-FailsafeLog ("AdGuard sigue respondiendo en 53 y el servicio esta Running, pero la resolucion fallo tras {0} intento(s); Tor SOCKS 9050 abierto: posible circuito Tor lento. Se hace una ronda extra antes de la emergencia." -f $ProbeAttempts)
-            $adguardResolves = Test-AdGuardResolves -Attempts 1 -DelaySeconds $ProbeDelaySeconds
+            $adguardResolves = [bool](Test-AdGuardResolves -Attempts 1 -DelaySeconds $ProbeDelaySeconds)
         } else {
             Write-FailsafeLog ("AdGuard responde en 53 pero no resuelve tras {0} intento(s) y Tor SOCKS 9050 no escucha: upstream/puente caido." -f $ProbeAttempts)
         }
     }
     if ($adguardUp -and $adguardResolves) {
         Write-FailsafeLog 'La resolucion se recupero en la ronda extra; no se activa el modo emergencia.'
-        Set-FortressRules $true
-        $dnsChanged = Set-SystemDns -ServersV4 @('127.0.0.1') -ServersV6 @('::1') -ForceFortress
-        if ((-not $DryRun) -and ($dnsChanged -gt 0)) { Clear-DnsClientCache }
-        exit 0
+        $rep = Invoke-FailsafeRestoreReport -Context 'adguard-recovered'
+        return [pscustomobject]@{ ExitCode = [int]$rep.ExitCode; Alerts = @($rep.Alerts) }
     }
-    Write-FailsafeLog 'MODO EMERGENCIA: AdGuard no resuelve; DNS publico y reglas anti-fuga desactivadas'
-    if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
-        [void](Send-FortressAlert -Code 'FAILSAFE_EMERGENCY' -Level 'ERROR' -Message 'AdGuard no resuelve; DNS publico activo y reglas anti-fuga desactivadas.' -AdGuardDir $AdGuardDir)
+
+    if (-not $script:FailOpenAllowed) {
+        Write-FailsafeLog 'MODO FAIL-CLOSED: AdGuard no resuelve; se aplican y verifican DNS local (127.0.0.1/::1) y reglas anti-fuga. No se usa DNS publico.'
+        $rep = Invoke-FailsafeRestoreReport -Context 'fail-closed'
+        $alerts = @()
+        if (-not $DryRun) {
+            $alerts += [pscustomobject]@{
+                Code = 'FAILSAFE_FAILCLOSED'
+                Level = 'CRITICAL'
+                Message = ('AdGuard no resuelve; FAIL-CLOSED activo con restauracion=' + $rep.Result.Status + ' (reglas=' + $rep.Result.RulesState + ', dns=' + $rep.Result.DnsStatus + '). Sin fallback a DNS publico.')
+            }
+            $alerts += @($rep.Alerts)
+        }
+        return [pscustomobject]@{ ExitCode = [int]$rep.ExitCode; Alerts = @($alerts) }
     }
-    Set-FortressRules $false
-    [void](Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @())
-    if (-not $DryRun) { Clear-DnsClientCache }
-    Write-FailsafeLog ("MODO EMERGENCIA activo (DNS {0})" -f ($FallbackServers -join ','))
-    exit 0
-} finally {
-    if ($failsafeMutexAcquired) { try { $failsafeMutex.ReleaseMutex() } catch { } }
-    $failsafeMutex.Dispose()
+
+    Write-FailsafeLog 'MODO EMERGENCIA (opt-in): AdGuard no resuelve; DNS publico y reglas anti-fuga desactivadas'
+    if ($DryRun) {
+        [void](Set-FortressRules $false)
+        [void](Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @())
+        return [pscustomobject]@{ ExitCode = 0; Alerts = @() }
+    }
+    $rulesOff = $false
+    try { $rulesOff = [bool](Set-FortressRules $false) } catch {
+        Write-FailsafeLog ("ERROR desactivando reglas en emergencia: {0}" -f $_.Exception.Message)
+    }
+    $dnsResult = $null
+    try { $dnsResult = Set-SystemDns -ServersV4 $FallbackServers -ServersV6 @() } catch {
+        Write-FailsafeLog ("ERROR aplicando DNS de emergencia: {0}" -f $_.Exception.Message)
+        $dnsResult = [pscustomobject]@{ Changed = 0; Success = $false; Status = 'failure'; FailedAdapters = @('error'); VerifiedAdapters = @(); DryRun = $false }
+    }
+    $dnsOk = [bool]($dnsResult -and $dnsResult.Success)
+    $status = 'failure'
+    if ($rulesOff -and $dnsOk) { $status = 'success' }
+    elseif ($rulesOff -or $dnsOk) { $status = 'partial' }
+    try { Clear-DnsClientCache } catch { $null = $_ }
+    Write-FailsafeLog ("MODO EMERGENCIA activo (DNS {0}); estado={1} reglas={2} dns={3}" -f ($FallbackServers -join ','), $status, $rulesOff, $dnsResult.Status)
+    $alerts = @()
+    $alerts += [pscustomobject]@{
+        Code = 'FAILSAFE_EMERGENCY'
+        Level = 'ERROR'
+        Message = ('AdGuard no resuelve; modo emergencia opt-in activo (DNS publico, reglas anti-fuga desactivadas); estado=' + $status + ' dns=' + $dnsResult.Status + '.')
+    }
+    $exitCode = 0
+    if ($status -eq 'partial') {
+        $exitCode = 2
+        $alerts += [pscustomobject]@{ Code = 'FAILSAFE_RESTORE_PARTIAL'; Level = 'CRITICAL'; Message = ('Emergencia parcial: reglas_off=' + $rulesOff + ' dns=' + $dnsResult.Status + ' adaptadores_fallidos=' + (@($dnsResult.FailedAdapters) -join ',') + '.') }
+    } elseif ($status -eq 'failure') {
+        $exitCode = 1
+        $alerts += [pscustomobject]@{ Code = 'FAILSAFE_RESTORE_FAILED'; Level = 'CRITICAL'; Message = ('Emergencia fallida: reglas_off=' + $rulesOff + ' dns=' + $dnsResult.Status + ' adaptadores_fallidos=' + (@($dnsResult.FailedAdapters) -join ',') + '.') }
+    }
+    return [pscustomobject]@{ ExitCode = $exitCode; Alerts = @($alerts) }
+}
+
+function Invoke-FailsafeMain {
+    $failsafeMutex = if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+        New-FortressSharedMutex -Name 'Global\FortressFailsafe'
+    } else {
+        New-Object System.Threading.Mutex($false, 'Global\FortressFailsafe')
+    }
+    $failsafeMutexAcquired = $false
+    $stateLockHeld = $false
+    $pendingAlerts = @()
+    $exitCode = 0
+    $skip = $false
+    try {
+        try {
+            $failsafeMutexAcquired = $failsafeMutex.WaitOne(0)
+        } catch [System.Threading.AbandonedMutexException] {
+            $failsafeMutexAcquired = $true
+        } catch {
+            $failsafeMutexAcquired = $false
+        }
+        if (-not $failsafeMutexAcquired -and -not $Restore -and -not $DryRun) {
+            $skip = $true
+        }
+        if ((-not $skip) -and (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) {
+            $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000
+            if (-not $stateLockHeld) {
+                Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; no se declara exito (B2).'
+                if (-not $DryRun) {
+                    $exitCode = 2
+                    $pendingAlerts += [pscustomobject]@{
+                        Code = 'FAILSAFE_STATE_LOCK_BUSY'
+                        Level = 'CRITICAL'
+                        Message = 'Failsafe no pudo adquirir Global\\FortressStateLock; ciclo omitido sin declarar exito.'
+                    }
+                }
+                $skip = $true
+            }
+        }
+        if (-not $skip) {
+            if ($Restore) {
+                Write-FailsafeLog 'MODO DESINSTALACION: devolviendo adaptadores a DNS automatico'
+                $resetOk = $true
+                try { $resetOk = [bool](Reset-SystemDns) } catch {
+                    $resetOk = $false
+                    Write-FailsafeLog ("ERROR restaurando DNS automatico: {0}" -f $_.Exception.Message)
+                }
+                $rulesOff = $false
+                try { $rulesOff = [bool](Set-FortressRules $false) } catch {
+                    Write-FailsafeLog ("ERROR desactivando reglas: {0}" -f $_.Exception.Message)
+                }
+                if (-not $DryRun) { try { Clear-DnsClientCache } catch { $null = $_ } }
+                if ($resetOk -and $rulesOff) {
+                    $exitCode = 0
+                    Write-FailsafeLog 'Desinstalacion completada'
+                } else {
+                    $exitCode = 1
+                    Write-FailsafeLog ("ERROR desinstalacion parcial: reset_ok={0} reglas_off={1}" -f $resetOk, $rulesOff)
+                }
+            } else {
+                $cycleResult = Invoke-FailsafeCycle
+                $exitCode = [int]$cycleResult.ExitCode
+                $pendingAlerts = @($cycleResult.Alerts)
+            }
+        }
+    } finally {
+        if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+        if ($failsafeMutexAcquired) { try { $failsafeMutex.ReleaseMutex() } catch { $null = $_ } }
+        try { $failsafeMutex.Dispose() } catch { $null = $_ }
+    }
+    # Las alertas salen por Tor DESPUES de liberar el cerrojo de estado.
+    if ((-not $DryRun) -and ($pendingAlerts.Count -gt 0) -and (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue)) {
+        foreach ($alert in $pendingAlerts) {
+            try {
+                [void](Send-FortressAlert -Code $alert.Code -Level $alert.Level -Message $alert.Message -AdGuardDir $AdGuardDir)
+            } catch { $null = $_ }
+        }
+    }
+    return $exitCode
+}
+
+if ($MyInvocation.InvocationName -ne '.') {
+    $failsafeExitCode = Invoke-FailsafeMain
+    exit $failsafeExitCode
 }

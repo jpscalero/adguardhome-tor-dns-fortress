@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.2.10] - 2026-12-18
 
+### Phases 4–4j — integral audit, deployable Snort watcher and docs (2026-12-20)
+
+- **Phase 4 (`1dba99e`)**: forensic correction of the defects from audit `e8a597b`: per-profile failsafe, strict ACL in `repair-system.ps1` and `protect-fortress.ps1`, IPv6 in failsafe, Snort `event_filter` and 7 base rules documented in 12 languages.
+- **Phase 4b (`4075f12`)**: focused correction: dedicated `Global\FortressAnalyzer` lock separate from the watchdog, mandatory `fortress-health.ps1` and locks in `setup-snort.ps1`, and scope-based Snort ACL plan.
+- **Phase 4c (`2cb25ea`)**: `protect-fortress.ps1` builds `icacls` arguments with separate grants and propagates the exit code; `setup-snort.ps1` avoids the `revert_snort.ps1` self-copy.
+- **Phase 4d (`bfaf825`)**: `watchdog.ps1` self-copy through `Copy-SnortRevertIfNeeded -FileName`; `install_fortress.ps1` propagates the `protect-fortress.ps1` exit code.
+- **Phase 4e (`4302a87`)**: `harden-env-acl.ps1` grants no Modify to the owner, removes its ACE and checks `$LASTEXITCODE`; `install_fortress.ps1` propagates the exit code.
+- **Phase 4f (`e445c48`)**: `test_fortress.ps1` separates failures and warnings, and its exit depends only on `$failCount`; `install_fortress.ps1` checks its exit and ends with explicit `exit 0`.
+- **Phase 4g (`81e22e5`)**: `Assert-SnortScriptNotUserWritable` allows RX and rejects only write permissions for non-privileged SIDs.
+- **Phase 4h (`73c30ac`)**: `harden-env-acl.ps1` removes ACEs by privileged SID and is elevation-agnostic; `setup-snort.ps1` restarts `Snort_Notify_Watcher` after deploying the updated script.
+- **Phase 4i (`7a3744f`)**: `snort-notify.ps1` does not apply `icacls` on `state` or the queue as LOCAL SERVICE; writes the startup log before initializing the queue and catches the failure with `WARN`.
+- **Phase 4j (this branch)**: P0/P1/P2 fixes (F-02..F-15, F-17, F-18): `alert.ids` ACL after rotation, `fortress-health.ps1` in the ACL with RX, atomic queue with Modify, CI with `npm test`, PSSA without blocking rules, lock in `rotate-upstream.ps1`, watcher started after ACL with Ready/Running and 5 min trigger, Snort task monitoring, `$LASTEXITCODE` in ACL and integrity, `InnerException` without secrets, balanced `suppressedBySid`, `decoy_dns.js` ignoring `ENOTFOUND`/`ENODATA`, Snort task uninstall and cryptographic RNG; documentation in 12 languages and 109 tests. Deferred to 4k: F-16, F-19, F-20, F-23..F-28 and full exponential backoff.
+- **Phase 4k (this branch)**: F-29/F-30/F-31 (deploy of `verify_snort.ps1` and `uninstall_fortress.ps1`, `2147946720` false positive only with watcher Running), F-16 (IPv6 DoH in nftables), F-32 (PSSA without `Invoke-Expression` exclusion), F-34 (warnings when writing state), F-10 (180/360/720 s exponential backoff), F-19 (behavior tests), F-33/F-35/F-20 (docs 12 languages, 56 rules, 29/29, 109 tests). Deferred: F-25, F-26, F-28 and F-36.
+
+
+### Phase 3 — forensic remediation and validation (2026-12-19)
+
+- **Failsafe and ACL**: rules verified per profile and configuration, IPv4/IPv6 DNS with success, partial and failure states, alerts outside the lock, real resolution after starting AdGuard, CRLF `.env` parsing and strict verified ACLs in `repair-system.ps1` for `config`, `data` and `logs`.
+- **AI DNS Guard, Snort and concurrency**: quarantine saved after `set_rules` with rollback and atomic writes, RFC validation and real PSL, redacted logs, Snort installation in both layouts with explicit failure without the service, mandatory SHA-256 sidecar, `Snort_NetRefresh` every 15 minutes, mutex with explicit DACL and GoodbyeDPI cooldown.
+- **Technical debt and tests**: fixed curl quoting, lower-noise Decoy DNS (90–240 s default), dynamic Snort network variables, and 59 Node tests with AI Guard, failsafe, mutex, ACL and Snort layout simulations in `tests/fixtures`.
+
+### Integral audit 2026-12-19 (work branch, unpublished)
+
+- **Failsafe and concurrency**: fail-closed by default with explicit emergency opt-in (`FAILSAFE_ALLOW_FAILOPEN=0`), alert after the state change, IPv6 `::1` reset, shared `Global\FortressStateLock` and global mutexes in failsafe, watchdog and watchdog-guard.
+- **Alerts and state**: HTTP 2xx validation, asynchronous stdout and stderr reads, per-send SOCKS isolation, header and curl sanitization, and atomic `alert-state.json` writes under a mutex.
+- **AI DNS Guard and Decoy DNS**: domain redaction in logs and aggregate mode, name validation, atomic quarantine after `set_rules`, `gemini-3.8-flash` fallback, correct timestamp ordering, random subdomains in Decoy DNS and a shared resolver.
+- **Snort and permissions**: `threshold.conf` deployed, `snort.exe` SHA-256, installer catch-22 removed, mutex-protected rotation, non-destructive PATH rollback, HTTP verification over loopback without clearnet traffic, DoQ rule 1000113, leak rules without `$GATEWAY_IP` and restricted ACL for `data`, `logs` and `config`.
+- **Documentation**: ROADMAP updated to the 2.2.10 baseline, audit annex in `AUDITORIA.en.md` and known limitations (HTTP/3, ECH, full PSL, static network variables). No version bump and no remote publication.
+
 ### Fixed (close-out audit)
 
 - **`scripts/asistente-adguard.ps1`**: `PANEL-CREDENCIALES.txt` wrote an empty `Password:` because line 164 still used `$Password` (removed when moving to `-InputFile`). It now uses `$panelSecret`, clears the variable from memory right after writing the file and checks `$LASTEXITCODE` after `icacls` (if the ACL fails, it removes the file and aborts before writing the password).

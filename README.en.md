@@ -1,6 +1,6 @@
 # 🛡️ AdGuard Home + Tor DNS Privacy Fortress
 
-> **Current version: 2.2.10**— audit close-out: fixes `asistente-adguard.ps1` (the panel password was written empty into `PANEL-CREDENCIALES.txt` and is now cleared from memory after a verified `icacls`), validates the `.curlcfg` temporary file ACL in `snort-notify.ps1` with real SIDs (`S-1-5-32-544` and `S-1-5-18`/`S-1-5-19`), excludes `node_modules`/`dist` from `lint:ps` and PSSA, adds an interactive pause to `test_fortress.ps1`, hardens `check-i18n.py` against stubs and fully translates the documentation and Wiki into**12 languages**. Keeps 2.2.9 (fail-closed notify, SHA-256/Authenticode installer, tolerant failsafe, 55 rules and Snort mutex).
+> **Current version: 2.2.10**— audit close-out: fixes `asistente-adguard.ps1` (the panel password was written empty into `PANEL-CREDENCIALES.txt` and is now cleared from memory after a verified `icacls`), validates the `.curlcfg` temporary file ACL in `snort-notify.ps1` with real SIDs (`S-1-5-32-544` and `S-1-5-18`/`S-1-5-19`), excludes `node_modules`/`dist` from `lint:ps` and PSSA, adds an interactive pause to `test_fortress.ps1`, hardens `check-i18n.py` against stubs and fully translates the documentation and Wiki into**12 languages**. Keeps 2.2.9 (fail-closed notify, SHA-256/Authenticode installer, tolerant failsafe, 56 rules and Snort mutex).
 
 [English](README.en.md) · [Español](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md) · [Ελληνικά](README.el.md) · [Svenska](README.sv.md)
 
@@ -102,7 +102,7 @@ flowchart TD
 | **🕵️ Browser privacy** | Firefox with a uniform fingerprint (UTC time zone, en-US locale) and isolated cookies; Chrome/Edge without third-party cookies or direct WebRTC. |
 | **🔗 Local protocol hardening** | Disables LLMNR, NetBIOS over TCP/IP, WPAD and SMBv1 (server and client), closing name poisoning and NTLM relay on the LAN. Reversible with `-Undo`. |
 | **🪟 Windows edition profiles** | Detects Home, Pro, Education or Enterprise and applies only the hardening that edition supports, without breaking the DNS/Tor core. |
-| **🔎 Snort 2.9.x Win64 IDS (optional)**| Passive LAN inspection in `C:\Snort` via Npcap coexisting with WinDivert (`scripts/setup-snort.ps1`),**55 local rules** (`config/local.rules`), Tor-routed DPAPI `ntfy` alerts (`scripts/snort-notify.ps1`), console manager (`GESTOR_SNORT.cmd`), 1-click verifier (`COMPROBAR_SNORT.cmd`), and rollback (`revert_snort.ps1`). Also available as a separate project and release: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (standalone and combined modes). |
+| **🔎 Snort 2.9.x Win64 IDS (optional)**| Passive LAN inspection in `C:\Snort` via Npcap coexisting with WinDivert (`scripts/setup-snort.ps1`),**56 local rules** (`config/local.rules`), Tor-routed DPAPI `ntfy` alerts (`scripts/snort-notify.ps1`), console manager (`GESTOR_SNORT.cmd`), 1-click verifier (`COMPROBAR_SNORT.cmd`), and rollback (`revert_snort.ps1`). Also available as a separate project and release: [Snort Fortress](https://github.com/jpscalero/snort-fortress) (standalone and combined modes). |
 
 ---
 
@@ -254,7 +254,7 @@ Expected output:
 [28] v2.2 hardening (authenticated ControlPort, DoQ 853/UDP, DoH IPs)... OK
 
 ==========================================================
-   ✅ ALL TESTS PASSED (28/28): FORTRESS 100% ACTIVE
+   ✅ ALL TESTS PASSED (29/29): FORTRESS 100% ACTIVE
 ==========================================================
 ```
 
@@ -305,10 +305,10 @@ Details and limits in [docs/ANALYZER.en.md](docs/ANALYZER.en.md).
 
 ## 🔎 What is new in 2.2.7 — Stronger Snort and a complete manager
 
-- **55 local rules (`config/local.rules`, `extras/snort/local.rules`)**: 23 new rules (`SID 1000090`–`1000112`) for SSH/RDP brute force, scans and ICMP floods, remote access from outside the LAN, Telnet/FTP/SMB/RDP/VNC/SSDP to the Internet, backdoor/C2 ports (`1337, 4444, 4445, 6667, 31337`), large ICMP exfiltration, user agents (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) and `.exe`/`.ps1`/`.bat` downloads over HTTP.
+- **56 local rules (`config/local.rules`, `extras/snort/local.rules`)**: 23 new rules (`SID 1000090`–`1000112`) for SSH/RDP brute force, scans and ICMP floods, remote access from outside the LAN, Telnet/FTP/SMB/RDP/VNC/SSDP to the Internet, backdoor/C2 ports (`1337, 4444, 4445, 6667, 31337`), large ICMP exfiltration, user agents (`curl`, `wget`, PowerShell, `python-requests`, `Go-http-client`) and `.exe`/`.ps1`/`.bat` downloads over HTTP.
 - **Fewer false positives**: `HOME_NET` now includes local multicast `224.0.0.0/4`; LAN SSDP/UPnP (`239.255.255.250:1900`) no longer triggers `1000100`. Every new SID has a per-source `event_filter` (60 or 120 s).
 - **Snort manager (`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: console program with 12 options (status, alerts, rules and SID search, config, verification, service, rotation, ntfy notifications, integrity, full report, tasks and detailed help) plus direct mode `-Opcion N` for automation.
-- **Verified live**: `snort -T` with 55 rules, real triggers for `1000090`, `1000101`, `1000105` and `1000110`, manager tested and `verify_snort.ps1` 28/28.
+- **Verified live**: `snort -T` with 56 rules, real triggers for `1000090`, `1000101`, `1000105` and `1000110`, manager tested and `verify_snort.ps1` 28/28.
 
 ## 🔎 What is new in 2.2.3 — Native Snort 2.9.x Win64 IDS
 
@@ -407,7 +407,7 @@ adguardhome-tor-dns-fortress/
 │   ├── torrc.template                # Hardened Tor service configuration
 │   ├── unbound.conf.template         # Recursive resolver: loopback only + DNSSEC
 │   ├── snort.conf.template           # Passive Snort 2.9.x Win64 template (checksum_mode: none)
-│   ├── local.rules                   # 55 local IDS rules (brute force, scans, DNS leaks, WPAD, downloads)
+│   ├── local.rules                   # 56 local IDS rules (brute force, scans, DNS leaks, WPAD, downloads)
 │   └── .env.example                 # Environment variables and sample credentials
 ├── scripts/
 │   ├── install_fortress.ps1         # Automated installer for Windows 11/10
@@ -474,7 +474,7 @@ All the exhaustive technical documentation is available in the **[Official GitHu
 * 🤖 **[AI Sentinel and Decoy Traffic](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Centinela-AI-y-Trafico-Senuelo)**: Shannon entropy algorithm for DGA, C2 beacons and random jitter (20-55s).
 * 🎯 **[Blocklists and Threat Feeds](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Listas-Negras-y-Feeds-de-Ciberinteligencia)**: directory of active lists, advanced syntax and dynamic feeds (URLhaus/ThreatFox).
 * 🌐 **[Browser and System Hardening](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Hardening-Navegadores-y-Sistemas)**: Encrypted Client Hello (ECH), disabling LLMNR, NetBIOS and WPAD on Windows.
-* 🔎 **[Native Snort 2.9.x IDS on Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: passive Npcap/WinDivert integration, 55 local rules, console manager, `ntfy` alerts via Tor and rollback.
+* 🔎 **[Native Snort 2.9.x IDS on Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: passive Npcap/WinDivert integration, 56 local rules, console manager, `ntfy` alerts via Tor and rollback.
 * 📡 **[Router and Mobile Device Integration](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Integracion-en-Router-y-Dispositivos-Moviles)**: protection for the whole LAN (smart TVs, phones, consoles) and mobile VPN (WireGuard/Tailscale).
 * ⚡ **[Benchmarks and Performance Tests](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: 0 ms latency with the optimistic cache, memory impact (< 180 MB) and test scripts.
 * 🚨 **[Operations Runbook and Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: maintenance procedures, Tor rotation and incident playbooks.

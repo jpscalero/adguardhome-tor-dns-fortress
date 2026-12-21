@@ -123,7 +123,35 @@ function Test-RepairCooldown {
     return (((Get-Date) - $Last).TotalSeconds -ge $Seconds)
 }
 
-$watchdogMutex = New-Object System.Threading.Mutex($false, 'Local\FortressWatchdog')
+function Invoke-WithWatchdogStateLock {
+    param(
+        [Parameter(Mandatory=$true)][string]$Reason,
+        [Parameter(Mandatory=$true)][scriptblock]$Action,
+        [int]$TimeoutMs = 5000
+    )
+    $held = $false
+    if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+        $held = [bool](Enter-FortressStateLock -TimeoutMs $TimeoutMs)
+    } else {
+        $held = $true
+    }
+    if (-not $held) {
+        Write-WatchdogLog "WARN" "Bloqueo de estado ocupado; se pospone la operacion: $Reason."
+        return $false
+    }
+    try {
+        & $Action
+        return $true
+    } finally {
+        if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
+    }
+}
+
+$watchdogMutex = if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+    New-FortressSharedMutex -Name 'Global\FortressWatchdog'
+} else {
+    New-Object System.Threading.Mutex($false, 'Global\FortressWatchdog')
+}
 $watchdogMutexAcquired = $false
 try {
     $watchdogMutexAcquired = $watchdogMutex.WaitOne(0)
@@ -167,6 +195,7 @@ $torExitFailCount = 0
 $lastAghRestart = $null
 $lastBridgeRestart = $null
 $lastDecoyStart = $null
+$lastGoodbyeRestart = $null
 
 while ($true) {
     try {
@@ -184,8 +213,10 @@ while ($true) {
             $torSvc = Get-Service -Name "tor" -ErrorAction SilentlyContinue
             if ((-not $torSvc) -or ($torSvc.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running)) {
                 Write-WatchdogLog "WARN" "Tor Service no esta en ejecucion. Iniciando..."
-                Start-Service -Name "tor" -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 3
+                [void](Invoke-WithWatchdogStateLock -Reason 'iniciar Tor' -Action {
+                    Start-Service -Name "tor" -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 3
+                })
             }
 
             $torPortOpen = Test-PortOpen -IP "127.0.0.1" -Port 9050 -TimeoutMs 2000
@@ -205,17 +236,19 @@ while ($true) {
                         Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando Tor Service por falta de respuesta en puerto 9050..."
                         Add-FortressEvent -Code 'TOR_RESTART' -Level 'WARN' -Message 'Puerto 9050 sin respuesta; reinicio de Tor.' -AdGuardDir $AdGuardDir
                         $lastTorRestart = Get-Date
-                        if ($torSvc -and $torSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) {
-                            Stop-Service -Name "tor" -Force -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 2
-                            $torCheckStop = Get-Service -Name "tor" -ErrorAction SilentlyContinue
-                            if ($torCheckStop -and $torCheckStop.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped) {
-                                Get-Process -Name "tor" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-                                Start-Sleep -Seconds 1
+                        [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar Tor' -Action {
+                            if ($torSvc -and $torSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) {
+                                Stop-Service -Name "tor" -Force -ErrorAction SilentlyContinue
+                                Start-Sleep -Seconds 2
+                                $torCheckStop = Get-Service -Name "tor" -ErrorAction SilentlyContinue
+                                if ($torCheckStop -and $torCheckStop.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped) {
+                                    Get-Process -Name "tor" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                                    Start-Sleep -Seconds 1
+                                }
                             }
-                        }
-                        Start-Service -Name "tor" -ErrorAction SilentlyContinue
-                        Start-Sleep -Seconds 5
+                            Start-Service -Name "tor" -ErrorAction SilentlyContinue
+                            Start-Sleep -Seconds 5
+                        })
                         $torPortOpen = Test-PortOpen -IP "127.0.0.1" -Port 9050 -TimeoutMs 2000
                         $torFailCount = 0
                     } elseif ($cycle % 10 -eq 0) {
@@ -256,14 +289,16 @@ while ($true) {
                 Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando puente DoH/Tor (tarea AdGuardHome_Fortress_DoHBridge)..."
                 Add-FortressEvent -Code 'BRIDGE_RESTART' -Level 'WARN' -Message 'Puente 5336 no sano; reinicio controlado.' -AdGuardDir $AdGuardDir
                 $lastBridgeRestart = Get-Date
-                $bridgeProcs = Get-FortressProcessList -Pattern '*doh-tor-bridge.js*'
-                foreach ($bp in $bridgeProcs) {
-                    try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
-                }
-                Stop-ScheduledTask -TaskName "AdGuardHome_Fortress_DoHBridge" -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 1
-                Start-ScheduledTask -TaskName "AdGuardHome_Fortress_DoHBridge" -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 4
+                [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar puente DoH/Tor' -Action {
+                    $bridgeProcs = Get-FortressProcessList -Pattern '*doh-tor-bridge.js*'
+                    foreach ($bp in $bridgeProcs) {
+                        try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
+                    }
+                    Stop-ScheduledTask -TaskName "AdGuardHome_Fortress_DoHBridge" -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 1
+                    Start-ScheduledTask -TaskName "AdGuardHome_Fortress_DoHBridge" -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 4
+                })
                 if (Test-PortOpen -IP "127.0.0.1" -Port 5336 -TimeoutMs 2000) {
                     $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 12000
                     $bridgeHealthy = [bool]$bridgeProbe.Success
@@ -285,8 +320,15 @@ while ($true) {
         try {
             $gdSvc = Get-Service -Name "GoodbyeDPI" -ErrorAction SilentlyContinue
             if ($gdSvc -and ($gdSvc.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running)) {
-                Write-WatchdogLog "WARN" "GoodbyeDPI Service no esta en ejecucion. Iniciando..."
-                Start-Service -Name "GoodbyeDPI" -ErrorAction SilentlyContinue
+                if (Test-RepairCooldown -Last $lastGoodbyeRestart -Seconds 300) {
+                    Write-WatchdogLog "WARN" "GoodbyeDPI Service no esta en ejecucion. Iniciando..."
+                    [void](Invoke-WithWatchdogStateLock -Reason 'iniciar GoodbyeDPI' -Action {
+                        Start-Service -Name "GoodbyeDPI" -ErrorAction SilentlyContinue
+                    })
+                    $lastGoodbyeRestart = Get-Date
+                } elseif ($cycle % 10 -eq 0) {
+                    Write-WatchdogLog "WARN" "GoodbyeDPI sigue detenido; inicio en espera por cooldown de 5 minutos."
+                }
             }
         } catch {
             Write-WatchdogLog "ERROR" "Error comprobando GoodbyeDPI: $($_.Exception.Message)"
@@ -300,8 +342,18 @@ while ($true) {
         $snortLogBytes = 0
         $snortNotifyRunning = $false
         try {
-            $snortLogPath = 'C:\Snort\log\alert.ids'
-            $snortRotateLock = 'C:\Snort\log\.rotating'
+            # F-10 (4j): rutas reales desde config (.env SNORT_DIR / FORTRESS_SNORT_DIR / defecto).
+            $snortDirSetting = ''
+            $snortEnvCfg = Join-Path $AdGuardDir 'config\.env'
+            if ((Test-Path -LiteralPath $snortEnvCfg) -and (Get-Command Get-FortressEnvValue -ErrorAction SilentlyContinue)) {
+                try {
+                    $snortEnvText = [System.IO.File]::ReadAllText($snortEnvCfg)
+                    $snortDirSetting = Get-FortressEnvValue -Text $snortEnvText -Key 'SNORT_DIR'
+                } catch { $snortDirSetting = '' }
+            }
+            if (-not $snortDirSetting) { $snortDirSetting = if ($env:FORTRESS_SNORT_DIR) { $env:FORTRESS_SNORT_DIR } else { 'C:\Snort' } }
+            $snortLogPath = Join-Path $snortDirSetting 'log\alert.ids'
+            $snortRotateLock = Join-Path $snortDirSetting 'log\.rotating'
             $isRotating = $false
             if (Test-Path $snortRotateLock) {
                 $lockAge = ((Get-Date) - (Get-Item $snortRotateLock).LastWriteTime).TotalSeconds
@@ -311,7 +363,11 @@ while ($true) {
             $snortSvc = Get-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
             if ($snortSvc -and (-not $isRotating)) {
                 # Mutex compartido con Snort_Health: evita que ambos reinicien SnortIDS a la vez.
-                $snortMutex = New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+                $snortMutex = if (Get-Command New-FortressSharedMutex -ErrorAction SilentlyContinue) {
+                    New-FortressSharedMutex -Name 'Global\FortressSnortService'
+                } else {
+                    New-Object System.Threading.Mutex($false, 'Global\FortressSnortService')
+                }
                 $snortMutexGot = $false
                 try { $snortMutexGot = $snortMutex.WaitOne(10000) } catch [System.Threading.AbandonedMutexException] { $snortMutexGot = $true } catch { $snortMutexGot = $false }
                 if (-not $snortMutexGot) {
@@ -324,15 +380,19 @@ while ($true) {
                     if (Get-Command Add-FortressEvent -ErrorAction SilentlyContinue) {
                         Add-FortressEvent -Code 'SNORT_RESTART' -Level 'WARN' -Message 'SnortIDS detenido; reinicio automatico.' -AdGuardDir $AdGuardDir
                     }
-                    Start-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
-                    Start-Sleep -Seconds 3
+                    [void](Invoke-WithWatchdogStateLock -Reason 'iniciar SnortIDS' -Action {
+                        Start-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
+                        Start-Sleep -Seconds 3
+                    })
                     $snortSvc = Get-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
                 }
                 $snortProc = @(Get-Process -Name "snort" -ErrorAction SilentlyContinue)
                 $snortRunning = ($snortSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) -and ($snortProc.Count -gt 0)
                 if ($snortSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running -and $snortProc.Count -eq 0) {
                     Write-WatchdogLog "WARN" "SnortIDS figura Running pero snort.exe no esta vivo. Reiniciando..."
-                    Restart-Service -Name "SnortIDS" -Force -ErrorAction SilentlyContinue
+                    [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar SnortIDS' -Action {
+                        Restart-Service -Name "SnortIDS" -Force -ErrorAction SilentlyContinue
+                    })
                 }
                 } finally {
                     try { $snortMutex.ReleaseMutex() } catch { $null = $_ }
@@ -358,25 +418,50 @@ while ($true) {
                 Write-WatchdogLog "INFO" "SnortIDS activo; aun no se ha generado C:\Snort\log\alert.ids (sin alertas nuevas)."
             }
 
+            # F-10 (4j): filtrar por nombre de proceso y aplicar tope de reintentos.
             $notifyProc = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-                Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like "*-File*snort-notify.ps1*" })
+                Where-Object { $_.Name -eq 'powershell.exe' -and $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like "*-File*snort-notify.ps1*" })
             $snortNotifyRunning = ($notifyProc.Count -gt 0)
             if (-not $snortNotifyRunning) {
                 $notifyTask = Get-ScheduledTask -TaskName "Snort_Notify_Watcher" -ErrorAction SilentlyContinue
                 if ($notifyTask) {
+                    $maxRetries = 3
+                    if ($null -eq $script:snortNotifyRetries) { $script:snortNotifyRetries = 0 }
                     if ($null -eq $script:launchBackoff) { $script:launchBackoff = @{} }
                     $lastNotifyStart = $script:launchBackoff["snort_notify"]
-                    $coolingNotify = ($lastNotifyStart -and ((Get-Date) - $lastNotifyStart).TotalSeconds -lt 180)
-                    if (-not $coolingNotify) {
+                    # F-10 (4k): backoff exponencial 180/360/720 s segun reintentos acumulados.
+                    $backoffSec = [Math]::Min(720, [int](180 * [Math]::Pow(2, [Math]::Max(0, $script:snortNotifyRetries - 1))))
+                    $coolingNotify = ($lastNotifyStart -and ((Get-Date) - $lastNotifyStart).TotalSeconds -lt $backoffSec)
+                    if ($script:snortNotifyRetries -ge $maxRetries) {
+                        if (-not $script:snortNotifyAlerted) {
+                            $script:snortNotifyAlerted = $true
+                            Write-WatchdogLog "ERROR" "Snort_Notify_Watcher no arranca tras $maxRetries intentos; se deja de relanzar hasta que vuelva a estar activo."
+                            if (Get-Command Add-FortressEvent -ErrorAction SilentlyContinue) {
+                                Add-FortressEvent -Code 'SNORT_NOTIFY_FAILED' -Level 'ERROR' -Message 'Snort_Notify_Watcher no arranca tras el tope de reintentos.' -AdGuardDir $AdGuardDir
+                            }
+                            if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+                                [void](Send-FortressAlert -Code 'SNORT_NOTIFY_FAILED' -Level 'ERROR' -Message 'Snort_Notify_Watcher no arranca tras el tope de reintentos.' -AdGuardDir $AdGuardDir)
+                            }
+                        }
+                    } elseif (-not $coolingNotify) {
                         $script:launchBackoff["snort_notify"] = Get-Date
-                        Write-WatchdogLog "WARN" "Watcher Snort_Notify_Watcher no esta activo. Iniciando tarea..."
-                        Start-ScheduledTask -TaskName "Snort_Notify_Watcher" -ErrorAction SilentlyContinue
+                        $script:snortNotifyRetries++
+                        Write-WatchdogLog "WARN" "Watcher Snort_Notify_Watcher no esta activo. Iniciando tarea (intento $($script:snortNotifyRetries)/$maxRetries)..."
+                        [void](Invoke-WithWatchdogStateLock -Reason 'iniciar Snort_Notify_Watcher' -Action {
+                            Start-ScheduledTask -TaskName "Snort_Notify_Watcher" -ErrorAction SilentlyContinue
+                        })
                     }
                 }
-            } elseif ($notifyProc.Count -gt 1) {
-                $notifyProc | Select-Object -Skip 1 | ForEach-Object {
-                    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-                    Write-WatchdogLog "WARN" "Terminada instancia duplicada de snort-notify.ps1 (PID: $($_.ProcessId))."
+            } else {
+                $script:snortNotifyRetries = 0
+                $script:snortNotifyAlerted = $false
+                if ($notifyProc.Count -gt 1) {
+                    [void](Invoke-WithWatchdogStateLock -Reason 'terminar snort-notify duplicado' -Action {
+                        $notifyProc | Select-Object -Skip 1 | ForEach-Object {
+                            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+                            Write-WatchdogLog "WARN" "Terminada instancia duplicada de snort-notify.ps1 (PID: $($_.ProcessId))."
+                        }
+                    })
                 }
             }
         } catch {
@@ -390,8 +475,10 @@ while ($true) {
             $aghSvc = Get-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
             if ((-not $aghSvc) -or ($aghSvc.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running)) {
                 Write-WatchdogLog "WARN" "AdGuard Home Service detenido. Iniciando..."
-                Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 3
+                [void](Invoke-WithWatchdogStateLock -Reason 'iniciar AdGuardHome' -Action {
+                    Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 3
+                })
             }
 
             $aghDnsHealthy = $false
@@ -409,8 +496,10 @@ while ($true) {
                             Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando AdGuard Home por falta de respuesta DNS..."
                             Add-FortressEvent -Code 'ADGUARD_RESTART' -Level 'WARN' -Message 'AdGuard no resuelve con el puente sano; reinicio controlado.' -AdGuardDir $AdGuardDir
                             $lastAghRestart = Get-Date
-                            Restart-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 4
+                            [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar AdGuardHome sin DNS' -Action {
+                                Restart-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
+                                Start-Sleep -Seconds 4
+                            })
                             $aghFailCount = 0
                         } elseif ($aghFailCount -ge 2) {
                             Write-WatchdogLog "WARN" "AdGuard sigue sin resolver; reinicio en espera por cooldown de 5 minutos."
@@ -437,30 +526,73 @@ while ($true) {
         # Ensures AdGuard Home bind_hosts always matches the machine's current Wi-Fi/Ethernet IP
         # Prevents daemon failure on DHCP lease renewal or network switching
         try {
-            $activeIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
-                $_.InterfaceAlias -in @("Wi-Fi", "Ethernet") -and
-                $_.IPAddress -notlike "169.254*" -and
-                $_.IPAddress -ne "127.0.0.1"
-            }).IPAddress | Select-Object -First 1
+            $defaultRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
+            $activeIp = ''
+            if ($defaultRoute) {
+                $activeIp = (Get-NetIPAddress -InterfaceIndex $defaultRoute.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
+                    $_.IPAddress -notlike '169.254*' -and $_.IPAddress -ne '127.0.0.1'
+                }).IPAddress | Select-Object -First 1
+            }
+            if (-not $activeIp) {
+                $activeIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
+                    $_.InterfaceAlias -in @('Wi-Fi', 'Ethernet') -and
+                    $_.IPAddress -notlike '169.254*' -and
+                    $_.IPAddress -ne '127.0.0.1'
+                }).IPAddress | Select-Object -First 1
+            }
+            $parsedIp = $null
+            if ($activeIp -and ((-not [System.Net.IPAddress]::TryParse([string]$activeIp, [ref]$parsedIp)) -or ($parsedIp.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork))) {
+                $activeIp = ''
+            }
 
             $cfgPath = Join-Path $AdGuardDir "AdGuardHome.yaml"
             if ($activeIp -and (Test-Path $cfgPath)) {
                 $cfg = [System.IO.File]::ReadAllText($cfgPath)
-                if ($cfg -match "bind_hosts:\s*\r?\n\s*-\s*'?127\.0\.0\.1'?\s*\r?\n\s*-\s*'?(\d{1,3}(?:\.\d{1,3}){3})'?\s*\r?\n\s*-\s*'?::1'?") {
-                    $boundIp = $Matches[1]
-                    $bindBlock = $Matches[0]
-                    if ($boundIp -ne $activeIp) {
+                $bindMatch = [regex]::Match($cfg, '(?ms)^([ \t]*bind_hosts:[ \t]*\r?\n)((?:[ \t]*-[ \t]*[^\r\n]*\r?\n)+)')
+                if ($bindMatch.Success) {
+                    $bindSection = $bindMatch.Groups[2].Value
+                    $bindLines = $bindSection -split "`n"
+                    $boundIp = ''
+                    $newLines = @()
+                    foreach ($lineText in $bindLines) {
+                        $lineCopy = $lineText
+                        if ($lineCopy -match '^([ \t]*-[ \t]*[''"]?)(\d{1,3}(?:\.\d{1,3}){3})([''"]?[ \t]*\r?)$') {
+                            $lineIp = $Matches[2]
+                            if (($lineIp -ne '127.0.0.1') -and (-not $boundIp)) {
+                                $boundIp = $lineIp
+                                if ($lineIp -ne $activeIp) {
+                                    $lineCopy = $Matches[1] + $activeIp + $Matches[3]
+                                }
+                            }
+                        }
+                        $newLines += $lineCopy
+                    }
+                    if ($boundIp -and ($boundIp -ne $activeIp)) {
                         Write-WatchdogLog "WARN" "Cambio de IP de red detectado ($boundIp -> $activeIp). Actualizando bind_hosts..."
-                        $newBlock = $bindBlock.Replace($boundIp, $activeIp)
-                        $cfg = $cfg.Replace($bindBlock, $newBlock)
-                        Stop-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
-                        try {
-                            $aghWait = Get-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
-                            if ($aghWait) { $aghWait.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) }
-                        } catch { Start-Sleep -Seconds 2 }
-                        [System.IO.File]::WriteAllText($cfgPath, $cfg, (New-Object System.Text.UTF8Encoding($false)))
-                        Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
-                        Write-WatchdogLog "HEAL" "[AUTO-REPAIR] AdGuard Home reconfigurado y reiniciado con la nueva IP activa ($activeIp)."
+                        $newSection = ($newLines -join "`n")
+                        $cfg = $cfg.Remove($bindMatch.Groups[2].Index, $bindMatch.Groups[2].Length).Insert($bindMatch.Groups[2].Index, $newSection)
+                        $lockHeld = $false
+                        if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+                            $lockHeld = Enter-FortressStateLock -TimeoutMs 5000
+                        } else {
+                            $lockHeld = $true
+                        }
+                        if (-not $lockHeld) {
+                            Write-WatchdogLog "WARN" "Bloqueo de estado ocupado; se pospone la actualizacion de bind_hosts."
+                        } else {
+                            try {
+                                Stop-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
+                                try {
+                                    $aghWait = Get-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
+                                    if ($aghWait) { $aghWait.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) }
+                                } catch { Start-Sleep -Seconds 2 }
+                                [System.IO.File]::WriteAllText($cfgPath, $cfg, (New-Object System.Text.UTF8Encoding($false)))
+                                Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
+                                Write-WatchdogLog "HEAL" "[AUTO-REPAIR] AdGuard Home reconfigurado y reiniciado con la nueva IP activa ($activeIp)."
+                            } finally {
+                                if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
+                            }
+                        }
                     }
                 }
             }
@@ -487,32 +619,34 @@ while ($true) {
                     $procPath = $proc.Path
                     Write-WatchdogLog "WARN" "Puerto 53 UDP ocupado por proceso no autorizado: $($proc.Name) (PID: $($proc.Id), Ruta: $procPath)."
 
-                    # Disable ICS DNS in registry
-                    $regPath = "HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters"
-                    Set-ItemProperty -Path $regPath -Name "IcsDnsEnabled" -Value 0 -Type DWord -ErrorAction SilentlyContinue
+                    [void](Invoke-WithWatchdogStateLock -Reason 'arbitrar puerto 53' -TimeoutMs 8000 -Action {
+                        # Disable ICS DNS in registry
+                        $regPath = "HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters"
+                        Set-ItemProperty -Path $regPath -Name "IcsDnsEnabled" -Value 0 -Type DWord -ErrorAction SilentlyContinue
 
-                    # Try graceful stop of SharedAccess
-                    Stop-Service SharedAccess -Force -ErrorAction SilentlyContinue
-                    Start-Sleep -Seconds 2
+                        # Try graceful stop of SharedAccess
+                        Stop-Service SharedAccess -Force -ErrorAction SilentlyContinue
+                        Start-Sleep -Seconds 2
 
-                    # Verify if still holding port
-                    $stillHolding = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue |
-                        Where-Object { $_.OwningProcess -eq $ep.OwningProcess })
+                        # Verify if still holding port
+                        $stillHolding = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue |
+                            Where-Object { $_.OwningProcess -eq $ep.OwningProcess })
 
-                    if ($stillHolding.Count -gt 0) {
-                        # Only terminate if confirmed to host SharedAccess / ipnathlp (never arbitrary svchost)
-                        if ($hostsSharedAccess -or ($procPath -like "*ipnathlp*")) {
-                            Stop-Process -Id $ep.OwningProcess -Force -ErrorAction SilentlyContinue
-                            Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Secuestrador ICS terminado forzosamente (PID: $($ep.OwningProcess))."
-                        } else {
-                            Write-WatchdogLog "WARN" "El proceso $($proc.Name) (PID: $($proc.Id)) retiene el puerto 53 pero no aloja SharedAccess. Omitiendo terminacion forzada para proteger el sistema."
-                            continue
+                        if ($stillHolding.Count -gt 0) {
+                            # Only terminate if confirmed to host SharedAccess / ipnathlp (never arbitrary svchost)
+                            if ($hostsSharedAccess -or ($procPath -like "*ipnathlp*")) {
+                                Stop-Process -Id $ep.OwningProcess -Force -ErrorAction SilentlyContinue
+                                Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Secuestrador ICS terminado forzosamente (PID: $($ep.OwningProcess))."
+                            } else {
+                                Write-WatchdogLog "WARN" "El proceso $($proc.Name) (PID: $($proc.Id)) retiene el puerto 53 pero no aloja SharedAccess. Omitiendo terminacion forzada para proteger el sistema."
+                                return
+                            }
                         }
-                    }
 
-                    # Restart AdGuard Home to reclaim port
-                    Restart-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
-                    Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Puerto 53 recuperado para AdGuard Home."
+                        # Restart AdGuard Home to reclaim port
+                        Restart-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
+                        Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Puerto 53 recuperado para AdGuard Home."
+                    })
                 }
             }
         } catch {
@@ -624,10 +758,12 @@ while ($true) {
                 }
             } elseif ($aiProc.Count -gt 1) {
                 # Deduplicate multiple instances
-                $aiProc | Select-Object -Skip 1 | ForEach-Object {
-                    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-                    Write-WatchdogLog "WARN" "Terminada instancia duplicada de Centinela AI (PID: $($_.ProcessId))."
-                }
+                [void](Invoke-WithWatchdogStateLock -Reason 'terminar Centinela AI duplicado' -Action {
+                    $aiProc | Select-Object -Skip 1 | ForEach-Object {
+                        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+                        Write-WatchdogLog "WARN" "Terminada instancia duplicada de Centinela AI (PID: $($_.ProcessId))."
+                    }
+                })
             }
         } catch {
             Write-WatchdogLog "ERROR" "Error comprobando Centinela AI: $($_.Exception.Message)"
@@ -698,10 +834,12 @@ while ($true) {
                 }
             } elseif ($decoyProc.Count -gt 1) {
                 # Deduplicate multiple instances
-                $decoyProc | Select-Object -Skip 1 | ForEach-Object {
-                    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-                    Write-WatchdogLog "WARN" "Terminada instancia duplicada de Decoy DNS (PID: $($_.ProcessId))."
-                }
+                [void](Invoke-WithWatchdogStateLock -Reason 'terminar Decoy DNS duplicado' -Action {
+                    $decoyProc | Select-Object -Skip 1 | ForEach-Object {
+                        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+                        Write-WatchdogLog "WARN" "Terminada instancia duplicada de Decoy DNS (PID: $($_.ProcessId))."
+                    }
+                })
             }
         } catch {
             Write-WatchdogLog "ERROR" "Error comprobando Generador Decoy: $($_.Exception.Message)"
@@ -727,7 +865,9 @@ while ($true) {
                         } else {
                             $guardPrincipal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Highest
                         }
-                        Register-ScheduledTask -TaskName "AdGuardHome_Fortress_Guard" -Action $guardAction -Trigger $guardTriggers -Settings $guardSettings -Principal $guardPrincipal -Force | Out-Null
+                        [void](Invoke-WithWatchdogStateLock -Reason 'recrear tarea guardian' -Action {
+                            Register-ScheduledTask -TaskName "AdGuardHome_Fortress_Guard" -Action $guardAction -Trigger $guardTriggers -Settings $guardSettings -Principal $guardPrincipal -Force | Out-Null
+                        })
                         Write-WatchdogLog "HEAL" "[ANTI-TAMPER] Guardian eliminado; tarea recreada."
                     }
                 }
@@ -765,7 +905,7 @@ while ($true) {
                             Add-FortressEvent -Code 'TOR_RESTART' -Level 'WARN' -Message 'Salida Tor fallida en 2 auditorias; reinicio de Tor.' -AdGuardDir $AdGuardDir
                             $lastTorRestart = Get-Date
                             $torExitFailCount = 0
-                            try {
+                            [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar Tor tras auditoria' -Action {
                                 Stop-Service -Name "tor" -Force -ErrorAction SilentlyContinue
                                 Start-Sleep -Seconds 2
                                 $torCheckStop = Get-Service -Name "tor" -ErrorAction SilentlyContinue
@@ -775,7 +915,7 @@ while ($true) {
                                 }
                                 Start-Service -Name "tor" -ErrorAction SilentlyContinue
                                 Start-Sleep -Seconds 5
-                            } catch { }
+                            })
                         } else {
                             Add-FortressEvent -Code 'TOR_EXIT_FAIL' -Level 'WARN' -Message "Salida Tor fallida: $torDetail" -AdGuardDir $AdGuardDir
                         }
@@ -788,14 +928,16 @@ while ($true) {
                             Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando puente DoH/Tor tras auditoria fallida..."
                             Add-FortressEvent -Code 'BRIDGE_FAIL' -Level 'WARN' -Message "Puente fallido: $bridgeDetail" -AdGuardDir $AdGuardDir
                             $lastBridgeRestart = Get-Date
-                            $bridgeProcs = Get-FortressProcessList -Pattern '*doh-tor-bridge.js*'
-                            foreach ($bp in $bridgeProcs) {
-                                try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
-                            }
-                            Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 1
-                            Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 4
+                            [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar puente tras auditoria' -Action {
+                                $bridgeProcs = Get-FortressProcessList -Pattern '*doh-tor-bridge.js*'
+                                foreach ($bp in $bridgeProcs) {
+                                    try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
+                                }
+                                Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                                Start-Sleep -Seconds 1
+                                Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                                Start-Sleep -Seconds 4
+                            })
                         }
                     }
 
@@ -804,8 +946,10 @@ while ($true) {
                             Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando AdGuard tras auditoria DNS fallida..."
                             Add-FortressEvent -Code 'ADGUARD_DNS_FAIL' -Level 'WARN' -Message "AdGuard DNS fallido: $aghDetail" -AdGuardDir $AdGuardDir
                             $lastAghRestart = Get-Date
-                            Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 4
+                            [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar AdGuard tras auditoria' -Action {
+                                Restart-Service -Name 'AdGuardHome' -Force -ErrorAction SilentlyContinue
+                                Start-Sleep -Seconds 4
+                            })
                         }
                     }
                 }

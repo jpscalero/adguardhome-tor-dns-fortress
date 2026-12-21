@@ -178,7 +178,33 @@ if (-not (Test-Path $snortExe)) {
         $verOut = (& cmd /c "snort.exe -V 2>&1" | Out-String)
         $verLine = ($verOut -split "`r?`n" | Where-Object { $_ -match 'Version\s+2\.9' } | Select-Object -First 1)
         if ($LASTEXITCODE -eq 0 -and $verLine) {
-            Write-CheckResult -Label 'snort -V' -Status 'OK' -Detail $verLine.Trim()
+            $hashNote = ''
+            $hashOk = $true
+            $hashSidecar = 'C:\Snort\bin\snort.exe.sha256'
+            if (-not (Test-Path -LiteralPath $hashSidecar)) {
+                # El sidecar SHA-256 es obligatorio: su ausencia es un fallo de integridad.
+                $hashOk = $false
+                $hashNote = ' | SHA-256 sidecar ausente (snort.exe.sha256)'
+            } else {
+                try {
+                    $expectedHash = ((Get-Content -LiteralPath $hashSidecar -ErrorAction Stop | Select-Object -First 1) -split '\s+')[0]
+                    $currentHash = (Get-FileHash -LiteralPath $snortExe -Algorithm SHA256 -ErrorAction Stop).Hash
+                    if ($expectedHash -and ($expectedHash -match '^[0-9A-Fa-f]{64}$') -and ($expectedHash -ieq $currentHash)) {
+                        $hashNote = ' | SHA-256 verificado'
+                    } else {
+                        $hashOk = $false
+                        $hashNote = ' | SHA-256 NO coincide o sidecar corrupto (snort.exe.sha256)'
+                    }
+                } catch {
+                    $hashOk = $false
+                    $hashNote = ' | SHA-256 no verificable (sidecar corrupto o snort.exe ilegible)'
+                }
+            }
+            if ($hashOk) {
+                Write-CheckResult -Label 'snort -V' -Status 'OK' -Detail ($verLine.Trim() + $hashNote)
+            } else {
+                Write-CheckResult -Label 'snort -V' -Status 'FAIL' -Detail ($verLine.Trim() + $hashNote)
+            }
         } else {
             Write-CheckResult -Label 'snort -V' -Status 'FAIL' -Detail "ExitCode=$LASTEXITCODE"
         }
@@ -234,48 +260,9 @@ try {
     try { $rdpClient.Close() } catch { $null = $_ }
 }
 
-try {
-    $exIp = ([System.Net.Dns]::GetHostAddresses('example.com') | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1).IPAddressToString
-    if ($exIp) {
-        $httpClient = New-Object System.Net.Sockets.TcpClient
-        try {
-            $arHttp = $httpClient.BeginConnect($exIp, 80, $null, $null)
-            if ($arHttp.AsyncWaitHandle.WaitOne(2500, $false) -and $httpClient.Connected) {
-                $httpClient.EndConnect($arHttp)
-                $stream = $httpClient.GetStream()
-                $reqBytes = [System.Text.Encoding]::ASCII.GetBytes("GET /wpad.dat HTTP/1.1`r`nHost: facebook.com`r`nConnection: close`r`n`r`n")
-                $stream.Write($reqBytes, 0, $reqBytes.Length)
-                $stream.Flush()
-            }
-        } finally {
-            try { $httpClient.Close() } catch { $null = $_ }
-        }
-    }
-} catch {
-    $null = $_
-}
-
-try {
-    $wpadIp = ([System.Net.Dns]::GetHostAddresses('example.com') | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1).IPAddressToString
-    if ($wpadIp) {
-        $wpadClient = New-Object System.Net.Sockets.TcpClient
-        try {
-            $arWpad = $wpadClient.BeginConnect($wpadIp, 80, $null, $null)
-            if ($arWpad.AsyncWaitHandle.WaitOne(2500, $false) -and $wpadClient.Connected) {
-                $wpadClient.EndConnect($arWpad)
-                $wpadStream = $wpadClient.GetStream()
-                $wpadReq = [System.Text.Encoding]::ASCII.GetBytes("GET / HTTP/1.1`r`nHost: wpad`r`nConnection: close`r`n`r`n")
-                $wpadStream.Write($wpadReq, 0, $wpadReq.Length)
-                $wpadStream.Flush()
-                Start-Sleep -Milliseconds 300
-            }
-        } finally {
-            try { $wpadClient.Close() } catch { $null = $_ }
-        }
-    }
-} catch {
-    $null = $_
-}
+# Sin trafico HTTP a Internet: las reglas de cabecera/URI HTTP (1000001, 1000071,
+# 1000072) se disparan en Loopback (seccion 5) contra un listener local, para no
+# generar conexiones clearnet ajenas a Tor durante la verificacion.
 
 $udp = New-Object System.Net.Sockets.UdpClient
 try {
@@ -302,7 +289,7 @@ $firedSids = @($newLines | ForEach-Object {
     if ($_ -match '\[\d+:(\d+):\d+\]') { $Matches[1] }
 } | Select-Object -Unique)
 
-if ($afterLen -gt $beforeLen -and $firedSids.Count -ge 4) {
+if ($afterLen -gt $beforeLen -and $firedSids.Count -ge 3) {
     Write-CheckResult -Label 'Crecimiento de C:\Snort\log\alert.ids' -Status 'OK' -Detail "$beforeLen -> $afterLen bytes (+$($afterLen - $beforeLen) B) | SIDs: $($firedSids -join ', ')"
 } elseif ($afterLen -gt $beforeLen) {
     Write-CheckResult -Label 'Crecimiento de C:\Snort\log\alert.ids' -Status 'WARN' -Detail "$beforeLen -> $afterLen bytes | SIDs detectados: $($firedSids -join ', ')"
@@ -312,12 +299,9 @@ if ($afterLen -gt $beforeLen -and $firedSids.Count -ge 4) {
 
 foreach ($expected in @(
     @{ Sid = '1000010'; Name = 'Regla ICMP (ping LAN)' },
-    @{ Sid = '1000001'; Name = 'Regla Facebook (TCP/HTTP)' },
     @{ Sid = '1000061'; Name = 'Regla LLMNR (:5355)' },
     @{ Sid = '1000062'; Name = 'Regla NBT-NS (:137)' },
-    @{ Sid = '1000070'; Name = 'Regla WPAD (UDP)' },
-    @{ Sid = '1000071'; Name = 'Regla WPAD (HTTP/TCP, Host: wpad)' },
-    @{ Sid = '1000072'; Name = 'Regla WPAD (/wpad.dat en http_uri)' }
+    @{ Sid = '1000070'; Name = 'Regla WPAD (UDP)' }
 )) {
     if ($firedSids -contains $expected.Sid) {
         Write-CheckResult -Label "$($expected.Name) [SID $($expected.Sid)]" -Status 'OK'
@@ -372,6 +356,27 @@ if ($SkipLoopback) {
         } finally {
             try { $uLb.Close() } catch { $null = $_ }
         }
+        # HTTP local en 127.0.0.1:8080 para disparar 1000001/1000071/1000072 sin salir a Internet.
+        try {
+            $localListener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 8080)
+            $localListener.Start()
+            foreach ($reqText in @(
+                "GET /wpad.dat HTTP/1.1`r`nHost: facebook.com`r`nConnection: close`r`n`r`n",
+                "GET / HTTP/1.1`r`nHost: wpad`r`nConnection: close`r`n`r`n"
+            )) {
+                $acceptTask = $localListener.AcceptTcpClientAsync()
+                $localClient = New-Object System.Net.Sockets.TcpClient
+                try {
+                    $localClient.Connect('127.0.0.1', 8080)
+                    $reqBytes = [System.Text.Encoding]::ASCII.GetBytes($reqText)
+                    $reqStream = $localClient.GetStream()
+                    $reqStream.Write($reqBytes, 0, $reqBytes.Length)
+                    $reqStream.Flush()
+                    if ($acceptTask.Wait(1500)) { $srvClient = $acceptTask.Result; $srvClient.Close() }
+                } catch { $null = $_ } finally { $localClient.Close() }
+            }
+            $localListener.Stop()
+        } catch { $null = $_ }
         Start-Sleep -Seconds 2
         if ($lbProc -and (-not $lbProc.HasExited)) {
             Stop-Process -Id $lbProc.Id -Force -ErrorAction SilentlyContinue
@@ -380,13 +385,14 @@ if ($SkipLoopback) {
         $lbAlert = Join-Path $lbDir 'alert.ids'
         $lbText = if (Test-Path $lbAlert) { Get-Content -Path $lbAlert -Encoding UTF8 -Raw } else { '' }
         $lbSids = @()
-        foreach ($sid in @('1000020', '1000030', '1000002', '1000040')) {
+        $lbExpected = @('1000020', '1000030', '1000002', '1000040', '1000001', '1000071', '1000072')
+        foreach ($sid in $lbExpected) {
             if ($lbText -match "\[1:${sid}:") { $lbSids += $sid }
         }
-        if ($lbSids.Count -eq 4) {
-            Write-CheckResult -Label 'Loopback TCP:80 (1000020), SSH:22 (1000030), DNS Facebook (1000002), RDP:3389 a IP local (1000040)' -Status 'OK'
+        if ($lbSids.Count -eq $lbExpected.Count) {
+            Write-CheckResult -Label 'Loopback HTTP local: reglas 80/SYN, SSH, DNS, RDP, Facebook, WPAD header y wpad.dat' -Status 'OK'
         } else {
-            Write-CheckResult -Label 'Loopback TCP:80 / SSH:22 / DNS Facebook / RDP:3389 a IP local' -Status 'WARN' -Detail ("Detectados: $($lbSids -join ', ')")
+            Write-CheckResult -Label 'Loopback HTTP local (80/SYN, SSH, DNS, RDP, Facebook, WPAD header, wpad.dat)' -Status 'WARN' -Detail ("Detectados: $($lbSids -join ', ')")
         }
     } finally {
         if ($lbProc -and (-not $lbProc.HasExited)) {

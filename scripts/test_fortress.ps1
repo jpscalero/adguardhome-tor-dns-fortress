@@ -79,6 +79,7 @@ Write-Host ""
 
 $passed = 0
 $warnings = 0
+$failCount = 0
 $total = 0
 
 function Assert-Check {
@@ -98,9 +99,11 @@ function Assert-Check {
             $script:warnings++
         } else {
             Write-Host "FAILED" -ForegroundColor Red
+            $script:failCount++
         }
     } catch {
         Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
+        $script:failCount++
     }
 }
 
@@ -786,19 +789,36 @@ Assert-Check "Endurecimiento v2.2 (ControlPort con auth, DoQ 853/UDP, IPs DoH)" 
     return $true
 }
 
+# 29. Integracion Snort IDS opcional (AVISO si no esta activa; nunca fallo del nucleo DNS)
+Assert-Check "Integracion Snort IDS opcional (SnortIDS y Snort_Notify_Watcher)" {
+    $snortSvc29 = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
+    $snortTask29 = Get-ScheduledTask -TaskName 'Snort_Notify_Watcher' -ErrorAction SilentlyContinue
+    $svcOk29 = [bool]($snortSvc29 -and $snortSvc29.Status -eq 'Running')
+    $taskOk29 = [bool]($snortTask29 -and $snortTask29.State -eq 'Running')
+    if ($svcOk29 -and $taskOk29) {
+        Write-Host "(SnortIDS Running + Snort_Notify_Watcher Running) " -NoNewline -ForegroundColor Gray
+        return $true
+    }
+    $detail29 = @()
+    if (-not $svcOk29) { $detail29 += ('SnortIDS=' + $(if ($snortSvc29) { $snortSvc29.Status } else { 'ausente' })) }
+    if (-not $taskOk29) { $detail29 += ('Snort_Notify_Watcher=' + $(if ($snortTask29) { $snortTask29.State } else { 'ausente' })) }
+    Write-Host (" (opcional: Snort no activo -> {0}; no es fallo del nucleo DNS) " -f ($detail29 -join ', ')) -NoNewline -ForegroundColor Yellow
+    return "WARN"
+}
+
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-if ($passed -eq $total) {
+if ($failCount -eq 0 -and $warnings -eq 0 -and $passed -eq $total) {
     Write-Host "   ✅ TODAS LAS PRUEBAS SUPERADAS ($passed/$total): FORTALEZA 100% ACTIVA" -ForegroundColor Green
-} elseif (($passed + $warnings) -eq $total) {
-    Write-Host "   ✅ NÚCLEO CRÍTICO PROTEGIDO ($passed/$total servicios OK, $warnings avisos en módulos opcionales)" -ForegroundColor Green
+} elseif ($failCount -eq 0) {
+    Write-Host "   ✅ NÚCLEO CRÍTICO PROTEGIDO ($passed/$total servicios OK, $warnings avisos, $failCount fallos)" -ForegroundColor Green
 } else {
-    Write-Host "   ⚠️ RESULTADO: $passed de $total pruebas superadas" -ForegroundColor Yellow
+    Write-Host "   ❌ RESULTADO: $passed superadas, $failCount fallos, $warnings avisos de $total pruebas" -ForegroundColor Red
 }
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# El código de salida debe reflejar el resultado: los avisos tampoco son un OK.
-$finalCode = if ($passed -eq $total) { 0 } else { 1 }
+# El código de salida depende solo de fallos reales: los avisos informativos no son fallo.
+$finalCode = if ($failCount -gt 0) { 1 } else { 0 }
 if ($RcFile) { try { Set-Content -LiteralPath $RcFile -Value $finalCode -Encoding ASCII } catch { $null = $_ } }
 $isInteractive = (-not $env:npm_lifecycle_event) -and [Environment]::UserInteractive -and (-not [Console]::IsInputRedirected) -and (-not [Console]::IsOutputRedirected)
 if ($Pause -or ((-not $NoElevate) -and (-not $RcFile) -and $isInteractive)) {

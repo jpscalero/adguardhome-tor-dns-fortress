@@ -471,7 +471,7 @@ if (-not $Rotate) {
                 candidates = @($results | ForEach-Object { [ordered]@{ address = $_.Address; healthy = $_.Healthy; dnssec = $_.AdBit; ms = $_.ElapsedMs } })
             }
             [System.IO.File]::WriteAllText($statePath, ($state | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
-        } catch { }
+        } catch { Write-Warning ('No se pudo escribir upstream-rotation.state.json: ' + $_.Exception.Message) }
     }
     exit 0
 }
@@ -525,6 +525,19 @@ if ($DryRun) {
     exit 0
 }
 
+# F-07 (4j): serializar la rotacion con Global\FortressStateLock para no competir
+# con watchdog, failsafe, analyzer u otros scripts que tocan AdGuardHome.yaml o
+# el servicio AdGuardHome. Si el cerrojo no esta disponible u ocupado: exit 2.
+if ((-not (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) -or (-not (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue))) {
+    Write-Warning 'No se pudo cargar Global\FortressStateLock; rotacion omitida.'
+    exit 2
+}
+if (-not (Enter-FortressStateLock -TimeoutMs 15000)) {
+    Write-Warning 'Bloqueo Global\FortressStateLock ocupado; rotacion omitida.'
+    exit 2
+}
+
+try {
 $backup = $configPath + '.bak-rotation-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
 Copy-Item -Path $configPath -Destination $backup -Force
 $svc = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
@@ -612,6 +625,9 @@ try {
             backup = $backup
         }
         [System.IO.File]::WriteAllText($statePath, ($failedState | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
-    } catch { }
+    } catch { Write-Warning ('No se pudo escribir upstream-rotation.state.json: ' + $_.Exception.Message) }
     exit 3
+}
+} finally {
+    if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
 }

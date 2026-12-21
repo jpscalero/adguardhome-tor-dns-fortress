@@ -333,7 +333,29 @@ function Invoke-AnalyzerCycle {
 
     $repairs = New-Object System.Collections.Generic.List[string]
     $bridgeFailures = if ($bridgeRequired -and -not $bridgeHealthy) { $prevBridgeFailures + 1 } else { 0 }
+    # A5 (Fase 4b): el analyzer usa su propio mutex Global\FortressAnalyzer y
+    # despues Global\FortressStateLock. Nunca el mutex del daemon watchdog, que
+    # se retiene durante toda su vida (bloquearia toda reparacion).
+    $repairLockError = ''
+    $analyzerStateLockHeld = $false
     if ($Repair) {
+        try {
+            $analyzerGot = $false
+            if (Get-Command Enter-FortressAnalyzerLock -ErrorAction SilentlyContinue) {
+                $analyzerGot = [bool](Enter-FortressAnalyzerLock -TimeoutMs 15000)
+            }
+            if (-not $analyzerGot) {
+                $repairLockError = 'analyzer-busy'
+            } elseif (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+                $analyzerStateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
+                if (-not $analyzerStateLockHeld) { $repairLockError = 'state-lock-busy' }
+            } else {
+                $repairLockError = 'state-lock-missing'
+            }
+        } catch { $repairLockError = 'lock-error' }
+    }
+    try {
+    if ($Repair -and (-not $repairLockError)) {
         if ($badDns.Count -gt 0) {
             $n = Set-SystemDnsLoopback -Adapters $adapters
             if ($n -gt 0) { [void]$repairs.Add('DNS 127.0.0.1 reaplicado en ' + $n + ' adaptador(es)') }
@@ -398,6 +420,11 @@ function Invoke-AnalyzerCycle {
             Clear-DnsClientCache -ErrorAction SilentlyContinue
         }
     }
+    } finally {
+        if ($analyzerStateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+        if ($Repair -and (Get-Command Exit-FortressAnalyzerLock -ErrorAction SilentlyContinue)) { Exit-FortressAnalyzerLock }
+    }
+    if ($repairLockError) { Write-AnalyzerLog 'WARN' ('Reparacion omitida por concurrencia: ' + $repairLockError) }
 
     if ($repairs.Count -gt 0) {
         foreach ($r in $repairs) { Write-AnalyzerLog 'HEAL' $r }

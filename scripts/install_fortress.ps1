@@ -146,6 +146,25 @@ if (Test-Path $unboundTemplate) {
     Copy-Item -Path $unboundTemplate -Destination (Join-Path $TargetDir "unbound.conf.template") -Force
 }
 
+# 2.4b. Recursos de Snort (layout desplegado C:\AdGuardHome) y PSL para AI Guard.
+$extraDeployFiles = @(
+    @{ Src = 'config\public_suffix_list.dat'; Dst = 'config\public_suffix_list.dat' },
+    @{ Src = 'config\snort.conf.template'; Dst = 'config\snort.conf.template' },
+    @{ Src = 'config\local.rules'; Dst = 'config\local.rules' },
+    @{ Src = 'extras\snort\threshold.append'; Dst = 'extras\snort\threshold.append' },
+    @{ Src = 'revert_snort.ps1'; Dst = 'revert_snort.ps1' },
+    @{ Src = 'verify_snort.ps1'; Dst = 'verify_snort.ps1' }
+)
+foreach ($extra in $extraDeployFiles) {
+    $extraSrc = Join-Path $repoRoot $extra.Src
+    if (Test-Path -LiteralPath $extraSrc) {
+        $extraDst = Join-Path $TargetDir $extra.Dst
+        $extraDir = Split-Path -Parent $extraDst
+        if (-not (Test-Path -LiteralPath $extraDir)) { New-Item -ItemType Directory -Path $extraDir -Force | Out-Null }
+        Copy-Item -Path $extraSrc -Destination $extraDst -Force
+    }
+}
+
 # 2.5. Tor Configuration Deployment
 Write-Host "[2.5/6] Verificando y desplegando configuración de Tor..." -ForegroundColor Yellow
 $torPaths = @("C:\Tor\torrc", "C:\Program Files\Tor\torrc")
@@ -197,7 +216,12 @@ $scriptsToCopy = @(
     "instalar-todo.ps1",
     "descargar-componentes.ps1",
     "asistente-adguard.ps1",
-    "instalar-snort-opcional.ps1"
+    "instalar-snort-opcional.ps1",
+    "setup-snort.ps1",
+    "snort-notify.ps1",
+    "snort-logrotate.ps1",
+    "snort-health.ps1",
+    "uninstall_fortress.ps1"
 )
 foreach ($s in $scriptsToCopy) {
     $src = Join-Path $repoRoot "scripts\$s"
@@ -454,7 +478,11 @@ if ((-not $SkipEnvAcl) -and (Test-Path $envFilePath)) {
     $aclScript = Join-Path $TargetDir "harden-env-acl.ps1"
     if (Test-Path $aclScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $aclScript -EnvFile $envFilePath
-        Write-Host "  -> ACL del .env restringida (SYSTEM + Administradores + propietario)." -ForegroundColor Green
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ("  -> ERROR: harden-env-acl.ps1 fallo con exit " + $LASTEXITCODE) -ForegroundColor Red
+            exit $LASTEXITCODE
+        }
+        Write-Host "  -> ACL del .env restringida (SYSTEM + Administradores)." -ForegroundColor Green
     }
 } elseif (-not $SkipEnvAcl) {
     Write-Host "  -> AVISO: no existe config\.env todavia; crea tus credenciales y ejecuta scripts\harden-env-acl.ps1" -ForegroundColor Yellow
@@ -464,7 +492,11 @@ if (-not $SkipBrowserDoh) {
     $browserScript = Join-Path $TargetDir "harden-browser-doh.ps1"
     if (Test-Path $browserScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $browserScript
-        Write-Host "  -> DoH propio de los navegadores desactivado (Chrome/Edge/Firefox)." -ForegroundColor Green
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning ("  -> harden-browser-doh.ps1 devolvio codigo " + $LASTEXITCODE + "; revisa las politicas de navegador.")
+        } else {
+            Write-Host "  -> DoH propio de los navegadores desactivado (Chrome/Edge/Firefox)." -ForegroundColor Green
+        }
     }
 }
 
@@ -472,7 +504,11 @@ if (-not $SkipBrowserPrivacy) {
     $privacyScript = Join-Path $TargetDir "harden-browser-privacy.ps1"
     if (Test-Path $privacyScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $privacyScript
-        Write-Host "  -> Fingerprint uniforme y cookies aisladas (Firefox/Chrome/Edge)." -ForegroundColor Green
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning ("  -> harden-browser-privacy.ps1 devolvio codigo " + $LASTEXITCODE + "; revisa las politicas de navegador.")
+        } else {
+            Write-Host "  -> Fingerprint uniforme y cookies aisladas (Firefox/Chrome/Edge)." -ForegroundColor Green
+        }
     }
 }
 
@@ -532,6 +568,10 @@ if (-not $SkipProtection) {
     $protectScript = Join-Path $TargetDir "protect-fortress.ps1"
     if (Test-Path $protectScript) {
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $protectScript -TargetDir $TargetDir
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ("  -> ERROR: protect-fortress.ps1 fallo con exit " + $LASTEXITCODE + ". ACL no aplicada correctamente.") -ForegroundColor Red
+            exit $LASTEXITCODE
+        }
         Write-Host "  -> ACL, recuperacion de servicios, guardian y manifiesto aplicados." -ForegroundColor Green
     }
 } else {
@@ -540,6 +580,10 @@ if (-not $SkipProtection) {
     if ((Test-Path $existingManifest) -and (Test-Path $integrityScript)) {
         Write-Host "[5.9/6] Actualizando manifiesto de integridad existente (-SkipProtection)..." -ForegroundColor Yellow
         & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $integrityScript -Create -TargetDir $TargetDir
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error ('integrity-check.ps1 -Create fallo con codigo ' + $LASTEXITCODE + '.')
+            exit $LASTEXITCODE
+        }
     }
 }
 
@@ -583,6 +627,14 @@ if ($SkipDiagnostics) {
     $diagScript = Join-Path $repoRoot "scripts\test_fortress.ps1"
     if (Test-Path $diagScript) {
         & $diagScript
+        if ($LASTEXITCODE -eq 1) {
+            Write-Host ("  -> ERROR: test_fortress.ps1 detecto fallos reales (exit " + $LASTEXITCODE + ").") -ForegroundColor Red
+            exit 1
+        } elseif ($LASTEXITCODE -ne 0) {
+            Write-Host ("  -> ERROR: test_fortress.ps1 fallo con exit " + $LASTEXITCODE + ".") -ForegroundColor Red
+            exit $LASTEXITCODE
+        }
+        Write-Host "  -> Comprobacion de salud completada sin fallos reales." -ForegroundColor Green
     }
 }
 
@@ -595,3 +647,4 @@ if ($SkipDiagnostics) {
 if ($fortressProfile) {
     Write-Host ("Perfil Windows aplicado: {0}" -f $fortressProfile.Summary) -ForegroundColor Cyan
 }
+exit 0

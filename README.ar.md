@@ -4,7 +4,7 @@
 
 > **يبدأ مع:** إذا كانت أول مرة لك، استخدام [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd): تحميل AdGuard Home"تور" GoodbyeDPI مع فحص SHA-256، إنشاء مستعمل فريقك دون عرض كلمات السر في خط القيادة وتطبيق الحصن في خطوة واحدة. [docs/INSTALACION-FACIL.md](docs/INSTALACION-FACIL.ar.md).
 
-> **الصيغة الحالية: 2.2.10**- إغلاق مراجعة الحسابات: إصلاح `asistente-adguard.ps1` (كلمة مرور بانيل مكتوبة فارغة) `PANEL-CREDENCIALES.txt` والآن هو واضح من الذاكرة بعد `icacls` تم التحقق من صحتها في الملف الزمني `.curlcfg` of of `snort-notify.ps1` مـع معاينات التفتيش الموقعي الفعلية `S-1-5-32-544` و `S-1-5-18` / `S-1-5-19`) واستبعادات(`node_modules` / `dist` في `lint:ps` و PSSA, adds interactive pause to `test_fortress.ps1` هاردن. `check-i18n.py` والترجمة الكاملة للوثائق والوايكي إلى**12 لغة** 2.2.9)إخطار المفقودين المفلسين SHA-256(Authenticode والتسامح، 55 قاعدة، وشخير المتحولين.
+> **الصيغة الحالية: 2.2.10**- إغلاق مراجعة الحسابات: إصلاح `asistente-adguard.ps1` (كلمة مرور بانيل مكتوبة فارغة) `PANEL-CREDENCIALES.txt` والآن هو واضح من الذاكرة بعد `icacls` تم التحقق من صحتها في الملف الزمني `.curlcfg` of of `snort-notify.ps1` مـع معاينات التفتيش الموقعي الفعلية `S-1-5-32-544` و `S-1-5-18` / `S-1-5-19`) واستبعادات(`node_modules` / `dist` في `lint:ps` و PSSA, adds interactive pause to `test_fortress.ps1` هاردن. `check-i18n.py` والترجمة الكاملة للوثائق والوايكي إلى**12 لغة** 2.2.9)إخطار المفقودين المفلسين SHA-256(Authenticode والتسامح، 56 قاعدة، وشخير المتحولين.
 
 > [!IMPORTANT]
 > **إطلاقان مستقلان**DNS (DNS)AdGuard Home + Tor + Unbound + GoodbyeDPIيُنشر في هذا المستودع**Snort ids**وله مستودع خاص به وإطلاق سراحه: [jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)Snort operates**فقط**(ممتاز، بدون ادغارد)/تور) GoodbyeDPIأو**مع الحصن** (المشاركة مع ntfy "عن طريق (تور)" "الطريقة تُكتشف تلقائياً" `INSTALAR-TODO.cmd` وبإطلاق سراح (فورتاليزا دي إن)
@@ -103,7 +103,7 @@ flowchart TD
 |  **🕵️ خصوصية الأخوة**  | Firefox with a uniform fingerprint (UTC time zone, en-US language) and insulated Cookies Chrome / Edge without third party Cookies or direct WebRTC. |
 | **🔗 Local** protocols | Deactivates LLMNR, NetBIOS about TCP / IP, WPAD and SMBv1 (server and client), closing name poisoning and NTLM relaying at the LAN. عكس مع `-Undo`. |
 | **🪟 Windows** Edit Profiles | It detects Home, Pro, Education or Enterprise and applying only the hardening that this edition supports without breaking the DNS / Tor core. |
-| **🔎 Snort 2.9.x Win64 IDS (optional)**| رصد الشبكة السلبية `C:\Snort` المسار Npcap التعايش مع WinDivert (`scripts/setup-snort.ps1`),**55 قاعدة محلية** (`config/local.rules` ادفع `ntfy` معلومة باستخدام تور `scripts/snort-notify.ps1` مدير شركة كونول `GESTOR_SNORT.cmd` نقرة واحدة (`COMPROBAR_SNORT.cmd` and Reversion  `revert_snort.ps1` أيضاً كمشروع مستقل وإطلاق: [قلعة الشخير](https://github.com/jpscalero/snort-fortress) (ممتاز ومشترك). |
+| **🔎 Snort 2.9.x Win64 IDS (optional)**| رصد الشبكة السلبية `C:\Snort` المسار Npcap التعايش مع WinDivert (`scripts/setup-snort.ps1`),**56 قاعدة محلية** (`config/local.rules` ادفع `ntfy` معلومة باستخدام تور `scripts/snort-notify.ps1` مدير شركة كونول `GESTOR_SNORT.cmd` نقرة واحدة (`COMPROBAR_SNORT.cmd` and Reversion  `revert_snort.ps1` أيضاً كمشروع مستقل وإطلاق: [قلعة الشخير](https://github.com/jpscalero/snort-fortress) (ممتاز ومشترك). |
 
 ---
 
@@ -263,7 +263,7 @@ powershell.exe -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 [28] Endurecimiento v2.2 (ControlPort con auth, DoQ 853/UDP, IPs DoH)... OK
 
 ==========================================================
-   ✅ TODAS LAS PRUEBAS SUPERADAS (28/28): FORTALEZA 100% ACTIVA
+   ✅ TODAS LAS PRUEBAS SUPERADAS (29/29): FORTALEZA 100% ACTIVA
 ==========================================================
 ```
 
@@ -315,10 +315,10 @@ Get-Content C:\AdGuardHome\analyzer.log -Tail 20
 
 ## 🔎 News from 2.2.7 - strongerer Snort and complete manager
 
--  **55 قاعدة محلية `config/local.rules`, `extras/snort/local.rules`)**: 23 قاعدة جديدة `SID 1000090` – `1000112`  ضد القوة الإجمالية لمحطة SSH/ RDP، وأجهزة المسح الضوئي والفيضانات التابعة للمبادرة الدولية، البعيدة عن الشبكة المحلية، والهاتف/FTP//SMB / RDP/VNC/SDP إلى شبكة الإنترنت، والموانئ الخلفية/C2 `1337, 4444, 4445, 6667, 31337` (أ) ارتفاع معدل التسلل في إطار المبادرة الدولية لمكافحة الفساد، وأجهزة الاستخدام (المستعملون) `curl`, `wget`, PowerShell, `python-requests`, `Go-http-client` والتحميلات `.exe` / `.ps1` / `.bat` من قبل شركة HTTP.
+-  **56 قاعدة محلية `config/local.rules`, `extras/snort/local.rules`)**: 23 قاعدة جديدة `SID 1000090` – `1000112`  ضد القوة الإجمالية لمحطة SSH/ RDP، وأجهزة المسح الضوئي والفيضانات التابعة للمبادرة الدولية، البعيدة عن الشبكة المحلية، والهاتف/FTP//SMB / RDP/VNC/SDP إلى شبكة الإنترنت، والموانئ الخلفية/C2 `1337, 4444, 4445, 6667, 31337` (أ) ارتفاع معدل التسلل في إطار المبادرة الدولية لمكافحة الفساد، وأجهزة الاستخدام (المستعملون) `curl`, `wget`, PowerShell, `python-requests`, `Go-http-client` والتحميلات `.exe` / `.ps1` / `.bat` من قبل شركة HTTP.
 - **مطروحا منه**: `HOME_NET` تشمل التعددية المحلية `224.0.0.0/4` The LAN SSDP / UPnP`239.255.255.250:1900`توقف عن وضع العلامات `1000100`جميع الـ "دي آي" الجديدة `event_filter` (60 أو 120 س).
 - **مدير شخير (Snort Manager)`GESTOR_SNORT.cmd`, `snort-manager.ps1`)**: Conole program with 12 options (status, alerts, rules and search by SID, formation, verification, service, circulation, ntfy الإخطارات، والنزاهة، والتقرير الكامل، والمهام، والمساعدة المفصلة) `-Opcion N` طريقة مباشرة للتشغيل الآلي
-- **فحص ساخن**: `snort -T` مع 55 قاعدة، إطلاق النار الفعلي `1000090`, `1000101`, `1000105` و `1000110`مدير اختبار `verify_snort.ps1` 28 / 28.
+- **فحص ساخن**: `snort -T` مع 56 قاعدة، إطلاق النار الفعلي `1000090`, `1000101`, `1000105` و `1000110`مدير اختبار `verify_snort.ps1` 28 / 28.
 
 ## 🔎 News from 2.2.3 - Snort 2.9.x Win64 IDS native
 
@@ -415,7 +415,7 @@ adguardhome-tor-dns-fortress/
 │   ├── torrc.template                # Configuración endurecida del servicio Tor
 │   ├── unbound.conf.template         # Resolutor recursivo: solo loopback + DNSSEC
 │   ├── snort.conf.template           # Plantilla pasiva Snort 2.9.x Win64 (checksum_mode: none)
-│   ├── local.rules                   # 55 reglas locales IDS (fuerza bruta, escaneos, fugas DNS, WPAD, descargas)
+│   ├── local.rules                   # 56 reglas locales IDS (fuerza bruta, escaneos, fugas DNS, WPAD, descargas)
 │   └── .env.example                 # Variables de entorno y credenciales de ejemplo
 ├── scripts/
 │   ├── install_fortress.ps1         # Instalador automatizado para Windows 11/10
@@ -482,7 +482,7 @@ adguardhome-tor-dns-fortress/
 * 🤖 **[Sentinel AI and Seat Traffic](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Centinela-AI-y-Trafico-Senuelo)**: خوارزمية (شانون) لـ (دي جي) و (سي 2) و (جيتر) عشوائي (20-55)
 * 🎯 **[Realty Lists and Feds](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Listas-Negras-y-Feeds-de-Ciberinteligencia)**: Directory of active lists, advanced syntax and dynamic feeds (URLhaus / ThreatFox).
 * 🌐 **[Navigation and](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Hardening-Navegadores-y-Sistemas)**: Encrypled Customerello (ECH), deactivation of LLMNR, NetBIOS and WPAD on Windows.
-* 🔎 **[Snort 2.9.x IDS Native to Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: دمج سلبي مع Npcap و WinDivert، و 55 قاعدة محلية، ومدير كونول، و `ntfy` تنبيهات باستخدام تور وإعادة التحويل.
+* 🔎 **[Snort 2.9.x IDS Native to Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11)**: دمج سلبي مع Npcap و WinDivert، و 56 قاعدة محلية، ومدير كونول، و `ntfy` تنبيهات باستخدام تور وإعادة التحويل.
 * 📡 **[Integration into Router and Mobile Devices](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Integracion-en-Router-y-Dispositivos-Moviles)**: Protection for the whole LAN (Smart TVs, mobile, consoles) and mobile VPN (WireGuard / Tailscale).
 * ⚡ **[Benchmarks and Performance Tests](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento)**: تقلص في صفر متر مع مخبأ متفائل، وتأثير الذاكرة (180 ميغابايت) ومخطوطات الاختبار.
 * 🚨 **[Operating and Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery)**: إجراءات الصيانة، دوران (تور) وكتب اللعب مع الحادثة
