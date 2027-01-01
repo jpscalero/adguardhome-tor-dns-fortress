@@ -54,6 +54,25 @@ function Grant-Acl {
         if ($LASTEXITCODE -ne 0) {
             throw ('icacls devolvio codigo ' + $LASTEXITCODE + ': ' + $icaclsOut)
         }
+        $allowedSids = @('S-1-5-18', 'S-1-5-32-544')
+        if ($UsersRead) { $allowedSids += 'S-1-5-32-545' }
+        # Retirar cualquier ACE explicita residual de cuentas locales/creador (ej. S-1-5-21-...)
+        $aclPre = Get-Acl -LiteralPath $Path -ErrorAction Stop
+        $extraSids = @()
+        foreach ($rule in @($aclPre.Access)) {
+            $sid = ''
+            try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value }
+            catch { $sid = [string]$rule.IdentityReference }
+            if ($sid -and ($sid -notin $allowedSids) -and ($extraSids -notcontains $sid)) {
+                $extraSids += $sid
+            }
+        }
+        foreach ($sid in $extraSids) {
+            $rmOut = (& icacls.exe $Path /remove:g ('*' + $sid) /remove:d ('*' + $sid) /C 2>&1 | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0) {
+                throw ('icacls remove fallo para ' + $sid + ' con codigo ' + $LASTEXITCODE + ': ' + $rmOut)
+            }
+        }
         $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
         if (-not $acl.AreAccessRulesProtected) {
             throw 'la herencia de permisos sigue activa'
@@ -71,8 +90,6 @@ function Grant-Acl {
                 throw ('falta ACE explicito para ' + $requiredSid + ' (encontrados: ' + ($allowSids -join ',') + ')')
             }
         }
-        $allowedSids = @('S-1-5-18', 'S-1-5-32-544')
-        if ($UsersRead) { $allowedSids += 'S-1-5-32-545' }
         $unexpected = @($allowSids | Where-Object { $_ -notin $allowedSids })
         if ($unexpected.Count -gt 0) {
             throw ('ACL con SIDs no permitidos: ' + ($unexpected -join ',') + ' (permitidos: ' + ($allowedSids -join ',') + ')')

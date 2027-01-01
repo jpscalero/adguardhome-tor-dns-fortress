@@ -714,6 +714,23 @@ function Set-FortressPathAcl {
     $icaclsArgs = @($Path, '/inheritance:r', '/remove:g') + $removeAll + @('/grant:r') + $grants + @('/C')
     $out = (& icacls.exe @icaclsArgs 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -ne 0) { throw ('icacls fallo en ' + $Path + ' con codigo ' + $LASTEXITCODE + ': ' + $out) }
+    # Retirar cualquier ACE explicita residual (ej. cuenta local/creador S-1-5-21-...)
+    $allowedSids = @('S-1-5-18', 'S-1-5-32-544')
+    if ($LocalAccess -ne 'none') { $allowedSids += 'S-1-5-19' }
+    $aclNow = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    $extraSids = @()
+    foreach ($rule in @($aclNow.Access)) {
+        $sid = ''
+        try { $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value }
+        catch { $sid = [string]$rule.IdentityReference }
+        if ($sid -and ($sid -notin $allowedSids) -and ($extraSids -notcontains $sid)) {
+            $extraSids += $sid
+        }
+    }
+    foreach ($sid in $extraSids) {
+        $rmOut = (& icacls.exe $Path /remove:g ('*' + $sid) /remove:d ('*' + $sid) /C 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0) { throw ('icacls remove fallo en ' + $Path + ' para ' + $sid + ' con codigo ' + $LASTEXITCODE + ': ' + $rmOut) }
+    }
 }
 
 function Set-FortressSnortAcl {
