@@ -21,8 +21,8 @@
     emergencia solo cambia adaptadores que ya apuntaban a la fortaleza.
 
     Sonda: consulta DNS real por UDP a 127.0.0.1:53 (peticion A con respuesta
-    NOERROR y al menos una respuesta). El tiempo de espera (6500 ms) supera el
-    upstream_timeout de AdGuard (5 s) y se repite varias veces (ProbeAttempts)
+    NOERROR y al menos una respuesta). El tiempo de espera (14000 ms) supera el
+    upstream_timeout de AdGuard (13 s) y se repite varias veces (ProbeAttempts)
     para no declarar caida por un circuito Tor de 3 saltos momentaneamente
     lento. Antes de abrir las reglas anti-fuga se distingue entre AdGuard
     caido y una resolucion lenta por Tor.
@@ -147,7 +147,7 @@ function Test-AdGuardResolves {
     # un circuito Tor lento ocasional.
     param(
         [string[]]$Names = @('example.com', 'www.wikipedia.org'),
-        [int]$TimeoutMs = 6500,
+        [int]$TimeoutMs = 14000,
         [int]$Attempts = 3,
         [int]$DelaySeconds = 2
     )
@@ -540,11 +540,13 @@ function Set-SystemDns {
     $verified = @()
     $failed = @()
     $fortressMode = ($serversV4List -contains '127.0.0.1')
-    $ipv6Disabled = $false
+    $ipv6Disabled = $true
     try {
-        $dc = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
-        if ($null -ne $dc -and [int]$dc -eq 255) { $ipv6Disabled = $true }
-    } catch { }
+        if (Get-Command Get-FortressIpv6Status -ErrorAction SilentlyContinue) {
+            $ipv6Info = Get-FortressIpv6Status -AdGuardDir $AdGuardDir -DnsPort 53
+            $ipv6Disabled = -not ([bool]$ipv6Info.ShouldUseLoopback)
+        }
+    } catch { $ipv6Disabled = $true }
     $applyV6 = (-not $ipv6Disabled) -and ($serversV6List.Count -gt 0)
     $desired = @($serversV4List)
     if ($applyV6) { $desired += $serversV6List }
@@ -698,7 +700,9 @@ function Invoke-FortressModeRestore {
     $status = 'failure'
     if ($rulesOk -and $dnsOk) { $status = 'success' }
     elseif ($rulesOk -or $dnsOk) { $status = 'partial' }
-    try { Clear-DnsClientCache } catch { $null = $_ }
+    $changedCount = 0
+    if ($dnsResult -and $dnsResult.PSObject.Properties['Changed']) { $changedCount = [int]$dnsResult.Changed }
+    if ($changedCount -gt 0) { try { Clear-DnsClientCache } catch { $null = $_ } }
     Write-FailsafeLog ("RESTAURACION {0}: estado={1} reglas={2} dns={3} adaptadores_fallidos={4}" -f $Context.ToUpperInvariant(), $status, $rulesState, $dnsResult.Status, (@($dnsResult.FailedAdapters) -join ','))
     return [pscustomobject]@{
         Status = $status
@@ -732,11 +736,21 @@ function Invoke-FailsafeRestoreReport {
 }
 
 function Invoke-FailsafeCycle {
+    param($Probe = $null)
     $adguardUp = Test-AdGuard53
     $adguardResolves = $false
-    if ($adguardUp) { $adguardResolves = Test-AdGuardResolves -Attempts $ProbeAttempts -DelaySeconds $ProbeDelaySeconds }
-    $rulesState = Get-FortressRulesState
-    $service = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+    $rulesState = 'error'
+    $service = $null
+    if ($Probe) {
+        $adguardUp = [bool]$Probe.AdGuard53
+        $adguardResolves = [bool]$Probe.AdGuardResolves
+        $rulesState = [string]$Probe.RulesState
+        $service = $Probe.Service
+    } else {
+        if ($adguardUp) { $adguardResolves = Test-AdGuardResolves -Attempts $ProbeAttempts -DelaySeconds $ProbeDelaySeconds }
+        $rulesState = Get-FortressRulesState
+        $service = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+    }
 
     if ($Trace) {
         Write-FailsafeLog ("traza: adguard_53={0} adguard_resuelve={1} reglas={2} servicio={3}" -f $adguardUp, $adguardResolves, $rulesState, $(if ($service) { $service.Status } else { 'ausente' }))
@@ -753,6 +767,8 @@ function Invoke-FailsafeCycle {
         return [pscustomobject]@{ ExitCode = [int]$rep.ExitCode; Alerts = @($rep.Alerts) }
     }
 
+    if (-not $Probe) {
+        # Compatibilidad: sin -Probe el ciclo hace sus propias sondas (fixture/uso directo).
     # AdGuard no responde: intentar levantarlo antes de rendirse
     if ($service -and $service.Status -ne 'Running') {
         Write-FailsafeLog ("AdGuard no responde en 53 pero el servicio esta {0}. Intentando iniciarlo." -f $service.Status)
@@ -790,6 +806,8 @@ function Invoke-FailsafeCycle {
             Write-FailsafeLog ("AdGuard responde en 53 pero no resuelve tras {0} intento(s) y Tor SOCKS 9050 no escucha: upstream/puente caido." -f $ProbeAttempts)
         }
     }
+    }
+
     if ($adguardUp -and $adguardResolves) {
         Write-FailsafeLog 'La resolucion se recupero en la ronda extra; no se activa el modo emergencia.'
         $rep = Invoke-FailsafeRestoreReport -Context 'adguard-recovered'
@@ -830,7 +848,9 @@ function Invoke-FailsafeCycle {
     $status = 'failure'
     if ($rulesOff -and $dnsOk) { $status = 'success' }
     elseif ($rulesOff -or $dnsOk) { $status = 'partial' }
-    try { Clear-DnsClientCache } catch { $null = $_ }
+    $emergencyChanged = 0
+    if ($dnsResult -and $dnsResult.PSObject.Properties['Changed']) { $emergencyChanged = [int]$dnsResult.Changed }
+    if ($emergencyChanged -gt 0) { try { Clear-DnsClientCache } catch { $null = $_ } }
     Write-FailsafeLog ("MODO EMERGENCIA activo (DNS {0}); estado={1} reglas={2} dns={3}" -f ($FallbackServers -join ','), $status, $rulesOff, $dnsResult.Status)
     $alerts = @()
     $alerts += [pscustomobject]@{
@@ -847,6 +867,41 @@ function Invoke-FailsafeCycle {
         $alerts += [pscustomobject]@{ Code = 'FAILSAFE_RESTORE_FAILED'; Level = 'CRITICAL'; Message = ('Emergencia fallida: reglas_off=' + $rulesOff + ' dns=' + $dnsResult.Status + ' adaptadores_fallidos=' + (@($dnsResult.FailedAdapters) -join ',') + '.') }
     }
     return [pscustomobject]@{ ExitCode = $exitCode; Alerts = @($alerts) }
+}
+
+function Get-FailsafeBootstrapState {
+    $result = [pscustomobject]@{ Reachable = $false; Progress = $null; Summary = ''; Active = $false }
+    try {
+        if (Get-Command Get-FortressTorBootstrapStatus -ErrorAction SilentlyContinue) {
+            $b = Get-FortressTorBootstrapStatus -AdGuardDir $AdGuardDir -TimeoutMs 1500
+            if ($b -and $b.Reachable) {
+                $result.Reachable = $true
+                $result.Progress = $b.Progress
+                $result.Summary = [string]$b.Summary
+                if ($null -ne $b.Progress -and $b.Progress -gt 0 -and $b.Progress -lt 100) { $result.Active = $true }
+            }
+        }
+    } catch { }
+    return $result
+}
+
+function Test-FailsafeDnsConform {
+    $v6Disabled = $true
+    try {
+        if (Get-Command Get-FortressIpv6Status -ErrorAction SilentlyContinue) {
+            $ipv6Info = Get-FortressIpv6Status -AdGuardDir $AdGuardDir -DnsPort 53
+            $v6Disabled = -not ([bool]$ipv6Info.ShouldUseLoopback)
+        }
+    } catch { $v6Disabled = $true }
+    $allOk = $true
+    foreach ($alias in @(Get-TargetAdapters -Aliases $script:RequestedInterfaces)) {
+        $v4 = @(Get-CurrentDns -Alias $alias -Family 'IPv4')
+        $v6 = @(Get-CurrentDns -Alias $alias -Family 'IPv6')
+        $isFortressV4 = Test-FortressDnsMatches -Actual $v4 -Expected @('127.0.0.1')
+        $isFortressV6 = Test-FortressDnsMatches -Actual $v6 -Expected @('::1')
+        if (-not ($isFortressV4 -and ($v6Disabled -or $isFortressV6))) { $allOk = $false }
+    }
+    return [pscustomobject]@{ Conform = $allOk; IPv6Disabled = $v6Disabled }
 }
 
 function Invoke-FailsafeMain {
@@ -871,45 +926,161 @@ function Invoke-FailsafeMain {
         if (-not $failsafeMutexAcquired -and -not $Restore -and -not $DryRun) {
             $skip = $true
         }
-        if ((-not $skip) -and (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) {
-            $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000
-            if (-not $stateLockHeld) {
-                Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; no se declara exito (B2).'
-                if (-not $DryRun) {
-                    $exitCode = 2
-                    $pendingAlerts += [pscustomobject]@{
-                        Code = 'FAILSAFE_STATE_LOCK_BUSY'
-                        Level = 'CRITICAL'
-                        Message = 'Failsafe no pudo adquirir Global\\FortressStateLock; ciclo omitido sin declarar exito.'
+        if ((-not $skip) -and $Restore) {
+            # Desinstalacion: mutacion completa bajo el cerrojo global.
+            if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+                $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000
+                if (-not $stateLockHeld) {
+                    Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; no se declara exito (B2).'
+                    if (-not $DryRun) {
+                        $exitCode = 2
+                        $pendingAlerts += [pscustomobject]@{ Code = 'FAILSAFE_STATE_LOCK_BUSY'; Level = 'CRITICAL'; Message = 'Failsafe no pudo adquirir Global\\FortressStateLock; ciclo omitido sin declarar exito.' }
                     }
+                    $skip = $true
                 }
-                $skip = $true
+            }
+            if (-not $skip) {
+                try {
+                    Write-FailsafeLog 'MODO DESINSTALACION: devolviendo adaptadores a DNS automatico'
+                    $resetOk = $true
+                    try { $resetOk = [bool](Reset-SystemDns) } catch {
+                        $resetOk = $false
+                        Write-FailsafeLog ("ERROR restaurando DNS automatico: {0}" -f $_.Exception.Message)
+                    }
+                    $rulesOff = $false
+                    try { $rulesOff = [bool](Set-FortressRules $false) } catch {
+                        Write-FailsafeLog ("ERROR desactivando reglas: {0}" -f $_.Exception.Message)
+                    }
+                    if (-not $DryRun) { try { Clear-DnsClientCache } catch { $null = $_ } }
+                    if ($resetOk -and $rulesOff) {
+                        $exitCode = 0
+                        Write-FailsafeLog 'Desinstalacion completada'
+                    } else {
+                        $exitCode = 1
+                        Write-FailsafeLog ("ERROR desinstalacion parcial: reset_ok={0} reglas_off={1}" -f $resetOk, $rulesOff)
+                    }
+                } finally {
+                    Exit-FortressStateLock
+                    $stateLockHeld = $false
+                }
             }
         }
-        if (-not $skip) {
-            if ($Restore) {
-                Write-FailsafeLog 'MODO DESINSTALACION: devolviendo adaptadores a DNS automatico'
-                $resetOk = $true
-                try { $resetOk = [bool](Reset-SystemDns) } catch {
-                    $resetOk = $false
-                    Write-FailsafeLog ("ERROR restaurando DNS automatico: {0}" -f $_.Exception.Message)
-                }
-                $rulesOff = $false
-                try { $rulesOff = [bool](Set-FortressRules $false) } catch {
-                    Write-FailsafeLog ("ERROR desactivando reglas: {0}" -f $_.Exception.Message)
-                }
-                if (-not $DryRun) { try { Clear-DnsClientCache } catch { $null = $_ } }
-                if ($resetOk -and $rulesOff) {
-                    $exitCode = 0
-                    Write-FailsafeLog 'Desinstalacion completada'
+        if ((-not $skip) -and (-not $Restore)) {
+            # FASE 1: sondas (53, resolucion real, servicio, reglas y bootstrap Tor) FUERA del cerrojo.
+            $bootstrap = Get-FailsafeBootstrapState
+            $adguardUp = Test-AdGuard53
+            $adguardResolves = $false
+            if ($adguardUp) { $adguardResolves = [bool](Test-AdGuardResolves -Attempts $ProbeAttempts -DelaySeconds $ProbeDelaySeconds) }
+            $service = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+            if ($adguardUp -and (-not $adguardResolves) -and $service -and $service.Status -eq 'Running' -and (-not $bootstrap.Active)) {
+                $torSocksUp = Test-TcpPortOpen -HostName '127.0.0.1' -Port 9050
+                if ($torSocksUp) {
+                    Write-FailsafeLog ("AdGuard sigue respondiendo en 53 y el servicio esta Running, pero la resolucion fallo tras {0} intento(s); Tor SOCKS 9050 abierto: posible circuito Tor lento. Se hace una ronda extra antes de la emergencia." -f $ProbeAttempts)
+                    $adguardResolves = [bool](Test-AdGuardResolves -Attempts 1 -DelaySeconds $ProbeDelaySeconds)
                 } else {
-                    $exitCode = 1
-                    Write-FailsafeLog ("ERROR desinstalacion parcial: reset_ok={0} reglas_off={1}" -f $resetOk, $rulesOff)
+                    Write-FailsafeLog ("AdGuard responde en 53 pero no resuelve tras {0} intento(s) y Tor SOCKS 9050 no escucha: upstream/puente caido." -f $ProbeAttempts)
                 }
-            } else {
-                $cycleResult = Invoke-FailsafeCycle
-                $exitCode = [int]$cycleResult.ExitCode
-                $pendingAlerts = @($cycleResult.Alerts)
+            }
+            $probe = [pscustomobject]@{
+                AdGuard53 = [bool]$adguardUp
+                AdGuardResolves = [bool]$adguardResolves
+                Service = $service
+                RulesState = (Get-FortressRulesState)
+                BootstrapActive = [bool]$bootstrap.Active
+                BootstrapProgress = $bootstrap.Progress
+            }
+
+            # FASE 2: bootstrap Tor + fail-closed. Si DNS y reglas ya son conformes: silencio y sin tocar nada.
+            if ($bootstrap.Active -and (-not $script:FailOpenAllowed)) {
+                $conform = $false
+                try { $conform = [bool](Test-FailsafeDnsConform).Conform } catch { $conform = $false }
+                if ($conform -and $probe.RulesState -eq 'on') {
+                    if ($Trace) { Write-FailsafeLog ("bootstrap Tor en curso (" + $bootstrap.Progress + "%) y fail-closed conforme: sin cambios.") }
+                    $skip = $true
+                } else {
+                    Write-FailsafeLog ("bootstrap Tor en curso (" + $bootstrap.Progress + "%), fail-closed no conforme: restaurando DNS/reglas.")
+                }
+            }
+
+            # FASE 3: AdGuard parado -> arranque con cerrojo corto; espera y sonda fuera.
+            if ((-not $skip) -and (-not $adguardUp) -and $service -and $service.Status -ne 'Running' -and (-not $bootstrap.Active)) {
+                Write-FailsafeLog ("AdGuard no responde en 53 pero el servicio esta {0}. Intentando iniciarlo." -f $service.Status)
+                $started = $false
+                if (-not $DryRun) {
+                    if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) { $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000 } else { $stateLockHeld = $true }
+                    if (-not $stateLockHeld) {
+                        Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; no se declara exito (B2).'
+                        $exitCode = 2
+                        $pendingAlerts += [pscustomobject]@{ Code = 'FAILSAFE_STATE_LOCK_BUSY'; Level = 'CRITICAL'; Message = 'Failsafe no pudo adquirir Global\\FortressStateLock; ciclo omitido sin declarar exito.' }
+                        $skip = $true
+                    } else {
+                        try {
+                            try { Start-Service -Name 'AdGuardHome' -ErrorAction Stop; $started = $true } catch { Write-FailsafeLog ("ERROR iniciando AdGuardHome: {0}" -f $_.Exception.Message) }
+                        } finally {
+                            if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
+                            $stateLockHeld = $false
+                        }
+                    }
+                }
+                if ($started) {
+                    Start-Sleep -Seconds 5
+                    $portAfterStart = Test-AdGuard53
+                    $resolvesAfterStart = $false
+                    if ($portAfterStart) { $resolvesAfterStart = [bool](Test-AdGuardResolves -Attempts 1 -DelaySeconds 0) }
+                    if ($portAfterStart -and $resolvesAfterStart) {
+                        Write-FailsafeLog 'AdGuard arranco y resuelve DNS real; restaurando modo fortaleza.'
+                        $lockOk = if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) { Enter-FortressStateLock -TimeoutMs 15000 } else { $true }
+                        if (-not $lockOk) {
+                            Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; no se declara exito (B2).'
+                            $exitCode = 2
+                            $pendingAlerts += [pscustomobject]@{ Code = 'FAILSAFE_STATE_LOCK_BUSY'; Level = 'CRITICAL'; Message = 'Failsafe no pudo adquirir Global\\FortressStateLock; ciclo omitido sin declarar exito.' }
+                        } else {
+                            try {
+                                $rep = Invoke-FailsafeRestoreReport -Context 'adguard-restarted'
+                                $exitCode = [int]$rep.ExitCode
+                                $pendingAlerts = @($rep.Alerts)
+                            } finally {
+                                if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
+                            }
+                        }
+                        $skip = $true
+                    } else {
+                        Write-FailsafeLog ("AdGuard arranco pero aun no resuelve DNS real (puerto53={0}); se aplica fail-closed." -f $portAfterStart)
+                        $probe.AdGuard53 = [bool]$portAfterStart
+                        $probe.AdGuardResolves = [bool]$resolvesAfterStart
+                        $probe.Service = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+                        $probe.RulesState = Get-FortressRulesState
+                    }
+                }
+            }
+
+            # FASE 4: mutacion bajo Global\\FortressStateLock (sin sondas DNS ni esperas dentro).
+            if (-not $skip) {
+                if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+                    $stateLockHeld = Enter-FortressStateLock -TimeoutMs 15000
+                    if (-not $stateLockHeld) {
+                        Write-FailsafeLog 'Otro proceso mantiene el bloqueo de estado; no se declara exito (B2).'
+                        if (-not $DryRun) {
+                            $exitCode = 2
+                            $pendingAlerts += [pscustomobject]@{
+                                Code = 'FAILSAFE_STATE_LOCK_BUSY'
+                                Level = 'CRITICAL'
+                                Message = 'Failsafe no pudo adquirir Global\\FortressStateLock; ciclo omitido sin declarar exito.'
+                            }
+                        }
+                        $skip = $true
+                    }
+                }
+                if (-not $skip) {
+                    try {
+                        $cycleResult = Invoke-FailsafeCycle -Probe $probe
+                        $exitCode = [int]$cycleResult.ExitCode
+                        $pendingAlerts = @($cycleResult.Alerts)
+                    } finally {
+                        if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
+                        $stateLockHeld = $false
+                    }
+                }
             }
         }
     } finally {

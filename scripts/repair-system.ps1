@@ -10,6 +10,8 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+$healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path $healthHelper) { . $healthHelper }
 $dir = if ($TargetDir) { $TargetDir } else { 'C:\AdGuardHome' }
 $log = if ($LogFile) { $LogFile } else { Join-Path $env:TEMP 'fortress-final-repair.log' }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -176,13 +178,14 @@ if (-not $SetSystemDns) {
     L 'DNS del sistema sin cambios (usar -SetSystemDns para apuntarlo a la fortaleza).'
 } else {
     try {
-        $ipv6Disabled = $false
+        $ipv6Info = $null
         try {
-            $dc = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
-            if ($null -ne $dc -and [int]$dc -eq 255) { $ipv6Disabled = $true }
-        } catch { }
+            if (Get-Command Get-FortressIpv6Status -ErrorAction SilentlyContinue) {
+                $ipv6Info = Get-FortressIpv6Status -AdGuardDir $dir -DnsPort 53
+            }
+        } catch { $ipv6Info = $null }
         $dnsServers = @('127.0.0.1')
-        if (-not $ipv6Disabled) { $dnsServers += '::1' }
+        if ($ipv6Info -and $ipv6Info.ShouldUseLoopback -and ($ipv6Info.Status -in @('Operational', 'Partial'))) { $dnsServers += '::1' }
         $dnsLabel = ($dnsServers -join '/')
         $adapters = @(Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object {
             $_.Status -ne 'Not Present' -and

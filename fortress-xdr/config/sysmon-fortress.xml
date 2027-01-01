@@ -1,0 +1,110 @@
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>sha256</HashAlgorithms>
+  <EventFiltering>
+    <RuleGroup name="Fortress-Noise" groupRelation="or">
+      <ProcessCreate onmatch="exclude">
+        <Image condition="is">C:\AdGuardHome\AdGuardHome.exe</Image>
+        <Image condition="is">C:\AdGuardHome\node\node.exe</Image>
+        <Image condition="is">C:\Windows\System32\tor.exe</Image>
+        <Image condition="is">C:\Snort\snort.exe</Image>
+        <Image condition="is">C:\ProgramData\Microsoft\Windows Defender\Platform\*\MsMpEng.exe</Image>
+        <Image condition="is">C:\Program Files\Wireshark\tshark.exe</Image>
+        <Image condition="is">C:\Program Files\Wireshark\dumpcap.exe</Image>
+        <Image condition="is">C:\FortressXDR\models\llm\llama-server.exe</Image>
+        <Image condition="is">C:\FortressXDR\.venv\Scripts\python.exe</Image>
+      </ProcessCreate>
+      <FileCreate onmatch="exclude">
+        <Image condition="is">C:\AdGuardHome\AdGuardHome.exe</Image>
+        <Image condition="is">C:\AdGuardHome\node\node.exe</Image>
+        <Image condition="is">C:\Windows\System32\tor.exe</Image>
+        <Image condition="is">C:\Snort\snort.exe</Image>
+        <Image condition="is">C:\Program Files\Wireshark\tshark.exe</Image>
+        <Image condition="is">C:\FortressXDR\.venv\Scripts\python.exe</Image>
+      </FileCreate>
+      <DnsQuery onmatch="exclude">
+        <Image condition="is">C:\AdGuardHome\AdGuardHome.exe</Image>
+        <Image condition="is">C:\AdGuardHome\node\node.exe</Image>
+        <Image condition="is">C:\Windows\System32\tor.exe</Image>
+        <Image condition="is">C:\Snort\snort.exe</Image>
+        <Image condition="is">C:\Program Files\Wireshark\tshark.exe</Image>
+        <Image condition="is">C:\FortressXDR\models\llm\llama-server.exe</Image>
+        <Image condition="is">C:\FortressXDR\.venv\Scripts\python.exe</Image>
+      </DnsQuery>
+    </RuleGroup>
+
+    <RuleGroup name="Fortress-ProcessCreate" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <Rule name="Any-Process" groupRelation="and">
+          <Image condition="is not">C:\AdGuardHome\AdGuardHome.exe</Image>
+        </Rule>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- Regla unica exclude para garantizar captura de todas las conexiones salientes (Event ID 3) -->
+    <RuleGroup name="Fortress-NetworkConnect" groupRelation="or">
+      <NetworkConnect onmatch="exclude">
+        <Initiated condition="is">false</Initiated>
+        <DestinationIp condition="is">127.0.0.1</DestinationIp>
+        <DestinationIp condition="is">::1</DestinationIp>
+        <DestinationIp condition="begin with">127.</DestinationIp>
+        <Image condition="is">C:\AdGuardHome\AdGuardHome.exe</Image>
+        <Image condition="is">C:\AdGuardHome\node\node.exe</Image>
+        <Image condition="is">C:\Windows\System32\tor.exe</Image>
+        <Image condition="is">C:\Snort\snort.exe</Image>
+        <Image condition="is">C:\Program Files\Wireshark\tshark.exe</Image>
+        <Image condition="is">C:\Program Files\Wireshark\dumpcap.exe</Image>
+        <Image condition="is">C:\FortressXDR\models\llm\llama-server.exe</Image>
+        <Image condition="is">C:\FortressXDR\.venv\Scripts\python.exe</Image>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <RuleGroup name="Fortress-CreateRemoteThread" groupRelation="or">
+      <CreateRemoteThread onmatch="include">
+        <Rule name="Any-CRT" groupRelation="and">
+          <TargetImage condition="contains">.</TargetImage>
+        </Rule>
+      </CreateRemoteThread>
+    </RuleGroup>
+
+    <RuleGroup name="Fortress-ProcessAccess" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="is">C:\Windows\System32\lsass.exe</TargetImage>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <RuleGroup name="Fortress-FileCreate" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="contains">\Downloads\</TargetFilename>
+        <TargetFilename condition="contains">\AppData\Local\Temp\</TargetFilename>
+        <TargetFilename condition="contains">\Windows\Temp\</TargetFilename>
+        <TargetFilename condition="contains">\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\</TargetFilename>
+        <TargetFilename condition="contains">\ProgramData\</TargetFilename>
+        <TargetFilename condition="end with">.exe</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="end with">.bat</TargetFilename>
+        <TargetFilename condition="end with">.vbs</TargetFilename>
+        <TargetFilename condition="end with">.js</TargetFilename>
+        <TargetFilename condition="end with">.scr</TargetFilename>
+        <TargetFilename condition="end with">.dll</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <RuleGroup name="Fortress-Registry" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\RunOnce</TargetObject>
+        <TargetObject condition="contains">\CurrentControlSet\Services\</TargetObject>
+        <TargetObject condition="contains">\Image File Execution Options\</TargetObject>
+        <TargetObject condition="contains">\Windows\CurrentVersion\Explorer\StartupApproved\</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <RuleGroup name="Fortress-DnsQuery" groupRelation="or">
+      <DnsQuery onmatch="include">
+        <Rule name="Any-DNS" groupRelation="and">
+          <QueryName condition="contains">.</QueryName>
+        </Rule>
+      </DnsQuery>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

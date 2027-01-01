@@ -43,19 +43,50 @@ if (-not $svc) {
 
 $proc = Get-Process -Name 'snort' -ErrorAction SilentlyContinue
 $alert = Get-Item -Path $alertFile -ErrorAction SilentlyContinue
-$age = if ($alert) { [int]((Get-Date) - $alert.LastWriteTime).TotalMinutes } else { -1 }
+$age = if ($alert) { [int]([DateTime]::UtcNow - $alert.LastWriteTimeUtc).TotalMinutes } else { -1 }
 $needRestart = ($svc.Status -ne 'Running') -or (-not $proc)
 if (-not $alert) { Write-HealthLog 'WARN' 'alert.ids no existe; puede ser normal si no hay alertas.' }
+
+function ConvertTo-SnortRestartUtc {
+    param($Value)
+    if ($null -eq $Value) { return $null }
+    if ($Value -is [datetime]) { return $Value.ToUniversalTime() }
+    $text = ([string]$Value).Trim()
+    if (-not $text) { return $null }
+    # Compatibilidad con estados antiguos serializados por PS 5.1 (/Date(ms)/).
+    if ($text -match '^/Date\((-?\d+)\)/$') {
+        try { return [DateTimeOffset]::FromUnixTimeMilliseconds([int64]$matches[1]).UtcDateTime } catch { return $null }
+    }
+    $styles = [System.Globalization.DateTimeStyles]::AssumeUniversal -bor [System.Globalization.DateTimeStyles]::AdjustToUniversal
+    try { return [DateTime]::Parse($text, [System.Globalization.CultureInfo]::InvariantCulture, $styles) } catch { return $null }
+}
+
+function ConvertTo-SnortRestartStateJson {
+    param([object[]]$Timestamps = @())
+    $iso = @()
+    foreach ($item in @($Timestamps)) {
+        $dt = ConvertTo-SnortRestartUtc -Value $item
+        if ($dt) { $iso += $dt.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    }
+    # JSON manual: PowerShell 5.1 desenvuelve arrays de 0/1 elementos al usar
+    # la pipeline con ConvertTo-Json y dejaria de ser un array JSON.
+    $parts = @()
+    foreach ($ts in $iso) { $parts += ('"' + $ts + '"') }
+    return ('[' + ($parts -join ',') + ']')
+}
 
 $restarts = @()
 if (Test-Path $stateFile) {
     try {
         $raw = Get-Content -Path $stateFile -Raw -ErrorAction Stop
-        if ($raw) { $restarts = @($raw | ConvertFrom-Json) }
+        if ($raw) {
+            $parsedState = $raw | ConvertFrom-Json
+            if ($null -ne $parsedState) { $restarts = @($parsedState) }
+        }
     } catch { $restarts = @() }
 }
-$cutoff = (Get-Date).AddHours(-1)
-$restarts = @($restarts | Where-Object { $_ -and ([datetime]$_ -gt $cutoff) })
+$cutoffUtc = [DateTime]::UtcNow.AddHours(-1)
+$restarts = @($restarts | ForEach-Object { ConvertTo-SnortRestartUtc -Value $_ } | Where-Object { $_ -and ($_.ToUniversalTime() -gt $cutoffUtc) } | ForEach-Object { $_.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') })
 
 if ($needRestart) {
     if ($restarts.Count -ge 3) {
@@ -94,8 +125,9 @@ if ($needRestart) {
             try {
                 Restart-Service -Name 'SnortIDS' -Force -ErrorAction Stop
                 (Get-Service -Name 'SnortIDS').WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
-                $restarts += (Get-Date)
-                $restarts | ConvertTo-Json | Set-Content -Path $stateFile -Encoding UTF8
+                $restarts += [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+                $restartJson = ConvertTo-SnortRestartStateJson -Timestamps @($restarts)
+                [System.IO.File]::WriteAllText($stateFile, $restartJson, (New-Object System.Text.UTF8Encoding($false)))
                 Write-HealthLog 'INFO' 'SnortIDS arrancado correctamente.'
             } catch {
                 Write-HealthLog 'ERROR' "No se pudo arrancar SnortIDS: $($_.Exception.Message)"

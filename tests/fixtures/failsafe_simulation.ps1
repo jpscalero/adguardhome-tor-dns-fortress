@@ -146,6 +146,30 @@ function Get-ItemProperty {
     }
     return $null
 }
+function Get-FortressIpv6Status {
+    param([string]$AdGuardDir = '', [int]$DnsPort = 53, [int]$ProbeTimeoutMs = 4000)
+    $dc = $script:Ipv6Disabled
+    $policy = 'Enabled'
+    if ($null -ne $dc) {
+        try {
+            $u = [uint32]([int64]$dc -band 0xFFFFFFFF)
+            if (($u -eq 255) -or ($u -eq 0xFFFFFFFF)) { $policy = 'Disabled' }
+        } catch { $policy = 'Unknown' }
+    }
+    $usable = ($policy -eq 'Enabled')
+    return [pscustomobject]@{
+        Status = $(if ($usable) { 'Operational' } elseif ($policy -eq 'Disabled') { 'Disabled' } else { 'Unknown' })
+        Policy = $policy
+        DisabledByPolicy = ($policy -eq 'Disabled')
+        DisabledComponents = [string]$dc
+        HasIpv6Address = $usable
+        HasGlobalIpv6 = $usable
+        AdGuardListeningOnV6 = $usable
+        DnsResolutionV6 = $usable
+        ShouldUseLoopback = $usable
+        Detail = 'simulado'
+    }
+}
 function Clear-DnsClientCache { }
 function Get-Service {
     param([string]$Name = '', [Parameter(ValueFromRemainingArguments=$true)]$Rest)

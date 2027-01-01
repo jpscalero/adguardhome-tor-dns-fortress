@@ -18,6 +18,11 @@ const path = require('path');
 const tls = require('tls');
 // B13 (Fase 4b): el filtro Decoy comparte la fuente real del pool con decoy_dns.js.
 const { isKnownDecoyBase } = require('./decoy_dns.js');
+// Fase 6 (XDR v4): pre-filtro JS local, linea base, feedback y cliente loopback.
+const aiFeatures = require('./ai_dns_features.js');
+const aiBaseline = require('./ai_dns_baseline.js');
+const aiFeedback = require('./ai_dns_feedback.js');
+const aiLlm = require('./ai_dns_llm.js');
 
 // Portable paths — detect flat deployment (C:\AdGuardHome) vs repository (scripts/)
 const IS_DEPLOYED = fs.existsSync(path.join(__dirname, 'AdGuardHome.exe')) ||
@@ -145,12 +150,21 @@ function log(msg) {
   } catch (e) { /* silent */ }
 }
 
+let dpapiResolutionFailed = false;
 function resolveEnvSecret(rawVal) {
   if (!rawVal || typeof rawVal !== 'string') return '';
   if (!rawVal.startsWith('DPAPI:')) return rawVal;
-  if (process.platform !== 'win32') return '';
+  if (process.platform !== 'win32') {
+    dpapiResolutionFailed = true;
+    log('ERROR [DPAPI_RESOLVE_FAILED]: secreto DPAPI en .env sin Windows para descifrarlo.');
+    return '';
+  }
   const payload = rawVal.slice(6).trim();
-  if (!payload) return '';
+  if (!payload) {
+    dpapiResolutionFailed = true;
+    log('ERROR [DPAPI_RESOLVE_FAILED]: secreto DPAPI vacio o corrupto en .env.');
+    return '';
+  }
   try {
     const psScript = [
       'Add-Type -AssemblyName System.Security;',
@@ -165,7 +179,8 @@ function resolveEnvSecret(rawVal) {
       windowsHide: true
     }).replace(/[\r\n]+$/, '');
   } catch (e) {
-    log('⚠️ AVISO: No se pudo descifrar un secreto DPAPI en .env (ejecuta como el usuario/maquina que lo cifro).');
+    dpapiResolutionFailed = true;
+    log('ERROR [DPAPI_RESOLVE_FAILED]: no se pudo descifrar un secreto DPAPI en .env (ejecuta como el usuario/maquina que lo cifro).');
     return '';
   }
 }
@@ -197,7 +212,12 @@ let lastGeminiErrorAt = 0;
 // aggregate : a la nube solo viajan un hash con sal y metadatos estructurales.
 // full      : se envia el dominio completo (maxima deteccion, cero privacidad).
 const AI_MODE_RAW = (env.AI_MODE || process.env.AI_MODE || 'aggregate').toLowerCase();
-const AI_MODE = ['off', 'local', 'aggregate', 'full'].includes(AI_MODE_RAW) ? AI_MODE_RAW : 'aggregate';
+const AI_MODE = ['off', 'local', 'local_xdr', 'aggregate', 'full'].includes(AI_MODE_RAW) ? AI_MODE_RAW : 'aggregate';
+// Modo sombra obligatorio en local_xdr: por defecto no bloquea nunca en AdGuard.
+const AI_LOCAL_DRY_RUN_RAW = String(env.AI_LOCAL_DRY_RUN || process.env.AI_LOCAL_DRY_RUN || '1').trim().toLowerCase();
+const AI_LOCAL_DRY_RUN = !['0', 'false', 'no', 'off'].includes(AI_LOCAL_DRY_RUN_RAW);
+const AI_XDR_URL = env.FORTRESS_XDR_URL || process.env.FORTRESS_XDR_URL || aiLlm.DEFAULT_XDR_URL;
+const AI_XDR_TOKEN_PATH = env.FORTRESS_XDR_TOKEN || process.env.FORTRESS_XDR_TOKEN || aiLlm.DEFAULT_TOKEN_PATH;
 const AI_USE_TOR_RAW = String(env.AI_USE_TOR || process.env.AI_USE_TOR || '1').trim().toLowerCase();
 const AI_USE_TOR = !['0', 'false', 'no', 'off'].includes(AI_USE_TOR_RAW);
 const AI_TOR_SOCKS_HOST = env.AI_TOR_SOCKS_HOST || process.env.AI_TOR_SOCKS_HOST || '127.0.0.1';
@@ -228,12 +248,36 @@ function ensureHashSalt() {
 
 const HASH_SALT = ensureHashSalt();
 
+// Normaliza dominios: minusculas, sin espacios, puntos Unicode a '.', sin
+// puntos iniciales/finales y sin puntos duplicados.
+function normalizeDomain(domain) {
+  return String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\u3002\uFF0E\uFF61]/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .replace(/\.{2,}/g, '.');
+}
+
+// Veredicto exacto del modelo: solo MALICIOUS o SAFE tras normalizar comillas
+// y puntuacion exterior. Cualquier otra respuesta es invalida y el llamador
+// aplica la heuristica local (nunca .includes()).
+function parseAiVerdict(rawAnswer) {
+  const norm = String(rawAnswer == null ? '' : rawAnswer)
+    .trim()
+    .toUpperCase()
+    .replace(/^[^A-Z]+|[^A-Z]+$/g, '');
+  if (norm === 'MALICIOUS') return 'MALICIOUS';
+  if (norm === 'SAFE') return 'SAFE';
+  return null;
+}
+
 // Sustituye el dominio por un hash con sal + metadatos estructurales.
 function redactDomain(domain) {
   const apex = extractApexLabel(domain);
   const entropy = calculateEntropy(apex);
   const digits = (apex.match(/\d/g) || []).length;
-  const digest = crypto.createHash('sha256').update(HASH_SALT + domain).digest('hex').slice(0, 20);
+  const digest = crypto.createHash('sha256').update(HASH_SALT + normalizeDomain(domain)).digest('hex').slice(0, 20);
   // Sin TLD ni etiquetas en claro: solo metadatos agregados no reversibles.
   return `sha256:${digest} (apex_len=${apex.length}, entropy=${entropy.toFixed(2)}, digits=${digits})`;
 }
@@ -256,14 +300,59 @@ function heuristicVerdict(apex, entropy) {
 }
 
 function assertCredentials() {
+  if (dpapiResolutionFailed && isPlaceholderSecret(AGH_PASS)) {
+    log('❌ ERROR [DPAPI_RESOLVE_FAILED]: ADGUARD_PASSWORD no se pudo descifrar; no se enviaran peticiones HTTP.');
+    return false;
+  }
   if (isPlaceholderSecret(AGH_PASS)) {
     log('❌ ERROR: ADGUARD_PASSWORD falta o sigue con un valor de plantilla en config/.env.');
     return false;
   }
-  if (AI_MODE !== 'off' && AI_MODE !== 'local' && !GEMINI_KEY) {
+  if (AI_MODE !== 'off' && AI_MODE !== 'local' && AI_MODE !== 'local_xdr' && !GEMINI_KEY) {
     log('⚠️ AVISO: AI_MODE=' + AI_MODE + ' sin GEMINI_API_KEY valida; se usara la heuristica local.');
   }
   return true;
+}
+
+// Modelo local XDR (127.0.0.1:18443). Fail-closed a JS local si XDR no responde.
+function askLocalXdrModel(domain, details, resolve, extra = {}) {
+  try {
+    if (aiFeedback.isAllowlisted(domain, { filePath: process.env.AI_FEEDBACK_FILE || aiFeedback.DEFAULT_PATH })) {
+      resolve('SAFE');
+      return;
+    }
+  } catch (e) { /* continuar si feedback no disponible */ }
+  const apexLabel = extractApexLabel(domain);
+  const opts = Object.assign({ qtype: (extra && extra.qtype) || 'A', status: (extra && extra.status) || 'NOERROR', answers: (extra && extra.answers) || null, beacon: (extra && extra.beacon) || null }, extra || {});
+  const feats = aiFeatures.extractFeatures(domain, opts);
+  const local = aiFeatures.localScore(domain, opts);
+  const fallback = local.verdict === 'MALICIOUS' ? 'MALICIOUS' : heuristicVerdict(apexLabel, calculateEntropy(apexLabel));
+  aiLlm.analyzeDomainViaXdr(domain, {
+    baseUrl: AI_XDR_URL,
+    tokenPath: AI_XDR_TOKEN_PATH,
+    source: 'ai_dns_guard',
+    timeoutMs: 4000,
+    qtype: opts.qtype,
+    status: opts.status,
+    answers: opts.answers,
+    beacon: opts.beacon,
+    local_features: feats,
+  }).then((res) => {
+    if (!res || !res.ok) {
+      log(`Aviso XDR no disponible (${res ? res.error : 'error'}); fallback JS local (${local.score}).`);
+      resolve(fallback);
+      return;
+    }
+    if (res.llm && res.llm.verdict === 'benign') {
+      resolve('SAFE');
+      return;
+    }
+    if (res.verdict === 'MALICIOUS') {
+      resolve('MALICIOUS');
+      return;
+    }
+    resolve('SAFE');
+  }).catch(() => resolve(fallback));
 }
 
 // Modelo local (Ollama). El dominio no sale del equipo.
@@ -300,8 +389,8 @@ function askLocalModel(domain, details, resolve) {
     res.on('end', () => {
       try {
         const json = JSON.parse(data);
-        const answer = String(json.response || '').toUpperCase();
-        done(answer.includes('MALICIOUS') ? 'MALICIOUS' : 'SAFE');
+        const verdict = parseAiVerdict(json.response);
+        done(verdict || fallback());
       } catch (e) {
         done(fallback());
       }
@@ -552,7 +641,7 @@ const MULTI_PART_SUFFIXES = new Set([
   'com.sa', 'org.sa', 'net.sa', 'gov.sa', 'edu.sa'
 ]);
 function extractApexLabel(domain) {
-  const clean = String(domain || '').toLowerCase().replace(/\.$/, '');
+  const clean = normalizeDomain(domain);
   const parts = clean.split('.');
   if (parts.length <= 1) return parts[0] || '';
   let suffixLen = getPublicSuffixLength(parts);
@@ -611,7 +700,7 @@ const BENIGN_ROOTS = [
 ];
 
 function isKnownBenign(domain) {
-  const d = String(domain || '').toLowerCase();
+  const d = normalizeDomain(domain);
   for (const root of BENIGN_ROOTS) {
     if (d === root || d.endsWith('.' + root)) return true;
   }
@@ -782,6 +871,11 @@ function aghRequest(endpoint, method = 'GET', body = null) {
     const safeResolve = (val) => { if (!settled) { settled = true; resolve(val); } };
     const safeReject = (err) => { if (!settled) { settled = true; reject(err); } };
 
+    if (dpapiResolutionFailed || isPlaceholderSecret(AGH_PASS)) {
+      safeReject(new Error(dpapiResolutionFailed ? 'DPAPI_RESOLVE_FAILED: no se envia ninguna peticion HTTP con secretos sin descifrar.' : 'AGH_CREDENTIALS_MISSING: ADGUARD_PASSWORD no valida.'));
+      return;
+    }
+
     const auth = Buffer.from(`${AGH_USER}:${AGH_PASS}`).toString('base64');
     const headers = {
       'Authorization': 'Basic ' + auth
@@ -840,7 +934,7 @@ function aghRequest(endpoint, method = 'GET', body = null) {
 
 // ─── Gemini AI Threat Analysis ──────────────────────────────────────────────
 // Queries Gemini API with contextual awareness of legitimate cloud hosts
-function askGemini(domain, details) {
+function askGemini(domain, details, extra = {}) {
   return new Promise((resolve) => {
     let settled = false;
     const safeResolve = (val) => { if (!settled) { settled = true; resolve(val); } };
@@ -855,6 +949,10 @@ function askGemini(domain, details) {
     }
     if (AI_MODE === 'local') {
       askLocalModel(domain, details, safeResolve);
+      return;
+    }
+    if (AI_MODE === 'local_xdr') {
+      askLocalXdrModel(domain, details, safeResolve, extra);
       return;
     }
     if ((AI_MODE === 'aggregate' || AI_MODE === 'full') && !GEMINI_KEY) {
@@ -938,13 +1036,12 @@ Reply with EXACTLY one word: "MALICIOUS" or "SAFE".`;
           }
           try {
             const json = JSON.parse(data);
-            const answer = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()?.toUpperCase() || '';
-            if (!answer) {
+            const answer = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const verdict = parseAiVerdict(answer);
+            if (!verdict) {
               safeResolve(heuristicVerdict(apexLabel, apexEntropy));
-            } else if (answer.includes('MALICIOUS')) {
-              safeResolve('MALICIOUS');
             } else {
-              safeResolve('SAFE');
+              safeResolve(verdict);
             }
           } catch (e) {
             log(`Gemini respuesta invalida: ${e.message}`);
@@ -1046,7 +1143,7 @@ function saveQuarantine(blockedObj) {
 // No basta el prefijo: el dominio padre debe pertenecer al pool real de
 // decoy_dns.js; si no, un atacante podria evadir DGA/Gemini con ese prefijo.
 function isDecoyDomain(name) {
-  const lower = String(name || '').trim().toLowerCase();
+  const lower = normalizeDomain(name);
   const m = /^d[a-f0-9]{10}\.([a-z0-9.-]+)$/.exec(lower);
   return Boolean(m && isKnownDecoyBase(m[1]));
 }
@@ -1218,6 +1315,10 @@ async function unblockDomainCli(domain) {
     console.error('Uso: node ai_dns_guard.js --unblock <dominio-valido>');
     return 2;
   }
+  if (dpapiResolutionFailed) {
+    console.error('ERROR [DPAPI_RESOLVE_FAILED]: ADGUARD_PASSWORD no se pudo descifrar; no se envia ninguna peticion HTTP.');
+    return 5;
+  }
   if (isPlaceholderSecret(AGH_PASS)) {
     console.error('ERROR: ADGUARD_PASSWORD no valido; no se puede confirmar el desbloqueo en AdGuard Home.');
     return 1;
@@ -1260,6 +1361,13 @@ async function unblockDomainCli(domain) {
       console.error('ERROR guardando cuarentena tras desbloqueo: ' + saveErr.message);
       return 1;
     }
+  }
+  try {
+    aiFeedback.recordUnblock(target, { reason: existed ? 'quarantine-unblock' : 'manual-unblock' }, {
+      filePath: process.env.AI_FEEDBACK_FILE || aiFeedback.DEFAULT_PATH,
+    });
+  } catch (fbErr) {
+    console.error('Aviso: no se pudo guardar feedback HMAC: ' + fbErr.message);
   }
   console.log(`Desbloqueado ${target} (estaba en cuarentena=${existed}).`);
   return 0;
@@ -1318,7 +1426,7 @@ async function scanRecentQueries() {
   try {
     const data = await aghRequest(`/control/querylog?limit=${QUERY_LIMIT}`);
     const logs = data.data || [];
-    const candidates = new Set();
+    const candidates = new Map();
     const now = Date.now();
 
     for (const item of logs) {
@@ -1348,32 +1456,54 @@ async function scanRecentQueries() {
         recordDomainTimestamp(domainQueryTimes, qname, itemTime, 10);
       }
 
-      // Only flag for entropy analysis if not already checked
-      if (!hasChecked(qname, checkedDomains, now)) {
-        candidates.add(qname);
+      // Only flag for analysis if not already checked
+      if (!hasChecked(qname, checkedDomains, now) && !candidates.has(qname)) {
+        const qtype = String(item.question?.type || 'A').toUpperCase();
+        const status = String(item.status || 'NOERROR').toUpperCase();
+        const answers = Array.isArray(item.answer)
+          ? item.answer
+            .map((a) => ({ ip: a?.value || '', ttl: a?.ttl != null ? Number(a.ttl) : null, type: a?.type || '' }))
+            .filter((a) => a.ip)
+          : null;
+        candidates.set(qname, { qtype, status, answers });
       }
     }
 
-    // ── Phase 1: Analyze New Domains (Entropy / DGA on Apex Domain) ──
-    for (const domain of candidates) {
+    // ── Phase 1: Analyze New Domains (DGA / Phishing / Tunneling / Fast-Flux) ──
+    for (const [domain, meta] of candidates.entries()) {
       markChecked(domain, checkedDomains, now);
 
       // Extract the registrable apex label instead of random container subdomains
       const apexLabel = extractApexLabel(domain);
       const entropy = calculateEntropy(apexLabel);
       const punycodeApex = isPunycodeLabel(apexLabel);
+      const localEval = aiFeatures.localScore(domain, meta);
 
-      // Punycode (IDN): no usar la regla longitud+digitos para evitar falsos
-      // positivos; solo entropia claramente anomala.
-      const isSuspicious = entropy > 3.85 || ((!punycodeApex) && apexLabel.length > 20 && /\d/.test(apexLabel));
+      // Dispara si hay DGA apex O puntuacion local v4.5 sospechosa (phishing/homoglifos/tunneling/Fast-Flux)
+      const isSuspicious =
+        entropy > 3.85 ||
+        ((!punycodeApex) && apexLabel.length > 20 && /\d/.test(apexLabel)) ||
+        localEval.score >= 45;
 
       if (isSuspicious) {
-        const apexDetail = AI_MODE === 'aggregate' ? 'Apex Label: [redacted]' : `Apex Label: "${apexLabel}"`;
-        log(`🔍 Inspeccionando dominio sospechoso por entropía apex (${entropy.toFixed(2)}): ${formatDomainForLog(domain)} [label: ${AI_MODE === 'aggregate' ? '[redacted]' : apexLabel}]`);
-        const verdict = await askGemini(domain, `${apexDetail}, Entropy: ${entropy.toFixed(2)}`);
+        const apexDetail = AI_MODE === 'full' ? `Apex Label: "${apexLabel}"` : 'Apex Label: [redacted]';
+        const reasonTag = localEval.score >= 45 ? `local=${localEval.score}` : `entropia=${entropy.toFixed(2)}`;
+        log(`🔍 Inspeccionando dominio sospechoso (${reasonTag}, qtype=${meta.qtype}): ${formatDomainForLog(domain)} [label: ${AI_MODE === 'full' ? apexLabel : '[redacted]'}]`);
+        const verdict = await askGemini(
+          domain,
+          `${apexDetail}, Entropy: ${entropy.toFixed(2)}, LocalScore: ${localEval.score}, QType: ${meta.qtype}, Status: ${meta.status}`,
+          { qtype: meta.qtype, status: meta.status, answers: meta.answers, local_features: localEval.features }
+        );
         log(`   🤖 Veredicto IA: ${verdict} para ${formatDomainForLog(domain)}`);
+        if (AI_MODE === 'local_xdr') {
+          try { aiBaseline.recordScore(entropy, new Date(now).getHours(), process.env.AI_BASELINE_FILE || aiBaseline.DEFAULT_PATH); } catch (e) { /* linea base no critica */ }
+        }
         if (verdict === 'MALICIOUS') {
-          await blockDomain(domain, `DGA entropy=${entropy.toFixed(2)}`);
+          if (AI_MODE === 'local_xdr' && AI_LOCAL_DRY_RUN) {
+            log(`   🧪 DRY_RUN local_xdr: no se bloquea ${formatDomainForLog(domain)} en AdGuard.`);
+          } else {
+            await blockDomain(domain, `AI ${reasonTag}`);
+          }
         }
         await new Promise(r => setTimeout(r, AI_RATE_DELAY_MS));
       }
@@ -1386,10 +1516,15 @@ async function scanRecentQueries() {
       if (beacon) {
         markChecked(`beacon:${domain}`, checkedDomains, now);
         log(`⚠️ ALERTA DE BEACONING PERIÓDICO DETECTADO (~${beacon.avg.toFixed(1)}s, stddev: ${beacon.stddev.toFixed(2)}s): ${formatDomainForLog(domain)}`);
-        const verdict = await askGemini(domain, `Periodic query interval: ~${beacon.avg.toFixed(1)}s, jitter stddev: ${beacon.stddev.toFixed(2)}s`);
+        const beaconCv = beacon.avg > 0 ? (beacon.stddev / beacon.avg) : 1;
+        const verdict = await askGemini(domain, `Periodic query interval: ~${beacon.avg.toFixed(1)}s, jitter stddev: ${beacon.stddev.toFixed(2)}s`, { beacon: { avg: beacon.avg, stddev: beacon.stddev, cv: Number(beaconCv.toFixed(4)), count: 5 }, qtype: 'A' });
         log(`   🤖 Veredicto IA para Beaconing: ${verdict} en ${formatDomainForLog(domain)}`);
         if (verdict === 'MALICIOUS') {
-          await blockDomain(domain, `C2 beacon avg=${beacon.avg.toFixed(1)}s`);
+          if (AI_MODE === 'local_xdr' && AI_LOCAL_DRY_RUN) {
+            log(`   🧪 DRY_RUN local_xdr: no se bloquea beaconing ${formatDomainForLog(domain)} en AdGuard.`);
+          } else {
+            await blockDomain(domain, `C2 beacon avg=${beacon.avg.toFixed(1)}s`);
+          }
         }
         await new Promise(r => setTimeout(r, AI_RATE_DELAY_MS));
       }
@@ -1436,6 +1571,22 @@ async function main() {
     }
     process.exit(0);
   }
+  if (argv.includes('--ai-status')) {
+    const feats = aiFeatures;
+    console.log(JSON.stringify({
+      mode: AI_MODE,
+      dry_run: AI_MODE === 'local_xdr' ? AI_LOCAL_DRY_RUN : null,
+      xdr_url: AI_XDR_URL,
+      baseline: aiBaseline.summary(aiBaseline.load(process.env.AI_BASELINE_FILE || aiBaseline.DEFAULT_PATH)),
+      feedback: aiFeedback.stats(process.env.AI_FEEDBACK_FILE || aiFeedback.DEFAULT_PATH),
+      local_prefilter: typeof feats.localScore === 'function',
+    }, null, 2));
+    process.exit(0);
+  }
+  if (argv.includes('--feedback-stats')) {
+    console.log(JSON.stringify(aiFeedback.stats(process.env.AI_FEEDBACK_FILE || aiFeedback.DEFAULT_PATH), null, 2));
+    process.exit(0);
+  }
   const unblockIdx = argv.indexOf('--unblock');
   if (unblockIdx !== -1) {
     const code = await unblockDomainCli(argv[unblockIdx + 1]);
@@ -1443,14 +1594,24 @@ async function main() {
   }
 
   if (!assertCredentials()) {
-    process.exit(1);
+    process.exit(dpapiResolutionFailed ? 4 : 1);
   }
 
   log('🛡️ AI DNS Guard v2.2 (modo ' + AI_MODE + ' + DGA Apex + C2 Beaconing + Cloud Protect) activo.');
   log('   📁 Base: ' + BASE_DIR);
   log('   🔗 AdGuard Home: http://' + AGH_HOST + ':' + AGH_PORT);
-  log('   🤖 Modelo Gemini: ' + GEMINI_MODEL);
-  log('   🧅 Ruta Gemini API: ' + (AI_USE_TOR ? ('Tor SOCKS5 ' + AI_TOR_SOCKS_HOST + ':' + AI_TOR_SOCKS_PORT + ' (fail-closed)') : 'HTTPS directo (AI_USE_TOR=0)'));
+  if (AI_MODE === 'aggregate' || AI_MODE === 'full') {
+    log('   🤖 Modelo Gemini: ' + GEMINI_MODEL);
+    log('   🧅 Ruta Gemini API: ' + (AI_USE_TOR ? ('Tor SOCKS5 ' + AI_TOR_SOCKS_HOST + ':' + AI_TOR_SOCKS_PORT + ' (fail-closed)') : 'HTTPS directo (AI_USE_TOR=0)'));
+  } else if (AI_MODE === 'local_xdr') {
+    log('   🛰️  Modelo local XDR: ' + AI_XDR_URL + ' (sin nube)');
+    log('   🧅 Ruta nube Gemini: desactivada en modo ' + AI_MODE);
+  } else if (AI_MODE === 'local') {
+    log('   🏠 Modelo local: ' + AI_LOCAL_URL + ' (' + AI_LOCAL_MODEL + ')');
+    log('   🧅 Ruta nube Gemini: desactivada en modo local');
+  } else {
+    log('   🛑 Modelo IA: desactivado (AI_MODE=off)');
+  }
   log('   ⏱️  Intervalo de escaneo: ' + (SCAN_INTERVAL_MS / 1000) + 's');
   if (AI_MODE === 'aggregate') {
     log('   🔒 Privacidad: solo se envia un hash con sal del dominio (nunca el nombre).');
@@ -1458,6 +1619,8 @@ async function main() {
     log('   ⚠️  Privacidad: AI_MODE=full envia el dominio completo a la API de Gemini.');
   } else if (AI_MODE === 'local') {
     log('   🏠 Privacidad: analisis local en ' + AI_LOCAL_URL + ' (' + AI_LOCAL_MODEL + ').');
+  } else if (AI_MODE === 'local_xdr') {
+    log('   🛰️  Modo local_xdr: XDR en ' + AI_XDR_URL + ' (DRY_RUN=' + (AI_LOCAL_DRY_RUN ? '1' : '0') + ').');
   } else {
     log('   🛑 Privacidad: AI_MODE=off, sin llamadas externas.');
   }
@@ -1487,8 +1650,16 @@ if (require.main === module) {
 
 module.exports = {
   AI_MODE,
+  AI_LOCAL_DRY_RUN,
   AI_USE_TOR,
+  askLocalXdrModel,
+  aiFeatures,
+  aiBaseline,
+  aiFeedback,
+  aiLlm,
   resolveEnvSecret,
+  normalizeDomain,
+  parseAiVerdict,
   buildTorSocksFrames,
   hashCacheKey,
   hasChecked,

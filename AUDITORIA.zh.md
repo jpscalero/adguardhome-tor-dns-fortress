@@ -337,3 +337,10 @@ Pro和强制企业简介,检查防火墙,DNS注册,
 - **重要项（F-16、F-32、F-34、F-10、F-19）**：nftables 在 443/TCP 和 UDP 上阻断 IPv6 DoH；PSSA 移除 `PSAvoidUsingInvokeExpression` 排除；`rotate-upstream.ps1` 写状态失败时发出警告；`watchdog.ps1` 应用 180/360/720 秒指数退避，最多 3 次重试；行为测试位于 `tests/fixtures/fase4k_behavior.ps1`。
 - **文档（F-35、F-33、F-20）**：109 项实际测试，README 改为 56 条规则与 29/29，并修正版本说明翻译。
 - **延期**：F-25、F-26、F-28 与残留 F-36（动态验证未执行）。
+
+### 附录 阶段 4l — v2.3.1 安全与完整性修复（分支 fix/v2.3.1-fase4l）
+
+- **安全与完整性（A-01、A-02、A-04、A-05、A-06、A-07、A-09、A-10、A-11、A-17、A-18、A-19、A-20、A-21、A-22、A-23、A-24）**：`decoy_dns.js` 导入时无副作用；Snort `-RefreshNetwork` 封闭流程并使用 `snort.exe -T` 校验；`$PSScriptRoot` 路径优先及独立模式；`snort-health.ps1` 在 PowerShell 5.1 下使用 ISO-8601 UTC 日期和 0/1/多项的 JSON 数组；`revert_snort.ps1` 回滚不留下不一致的 manifest；UDP 5350 规则；可验证的 ACL 备份；密钥不保留明文 `.env` 副本并进行 DPAPI 往返校验；安全的 `.env` 解析器；DPAPI fail-closed（退出码 4/5）以及 tor/speed/censorship/privacy 配置；域名规范化与精确 `MALICIOUS` 判定；Unbound 强制 SHA-256；`instalar-todo.ps1` 路径与错误传播；obfs4 拒绝控制字符；`fortress-doctor.ps1 -Fix` 使用 StateLock；AdGuard Home manifest 在验证来源、SHA-256、Authenticode、签名者、版本和复制结果后仅更新 `AdGuardHome.exe`，含备份与回滚；nftables 拒绝 root UID，单一事务，`nft --check` 与 `trap EXIT`。
+- **并发与 IPv6（A-13、A-14、A-15）**：共享 mutex 使用显式 DACL、线程所有权、受控重入和安全双重释放；IPv6 检测包含 `Disabled`、`EnabledNoConnectivity`、`Operational`、`Partial` 和 `Unknown` 状态，处理 `0`、`0x20`、`255`、`-1`、`0xFFFFFFFF`、`null` 和读取错误；仅当 AdGuard 监听并可通过 IPv6 解析本地 DNS 时才添加 `::1`。
+- **测试与 CI（B-01、D-01/D-02）**：`test_fortress.ps1` 中 `FORTRESS_DIR` 回退；CI `windows` 任务使用 PowerShell 5.1、语法检查、参数冲突检查、PSScriptAnalyzer 和测试；`fase4l_*.ps1` fixtures；124 项测试。
+- **验证与范围**：`npm test`（124/124）、`npm run test:admin`、`npm run lint:ps`（66 个带 UTF-8 BOM 的 `.ps1` 文件）、JavaScript 与 Bash 语法、`validate:config`、`check:version`、`check:i18n`、`check:md`、`check:links` 和 `git diff --check` 全部通过。更改未提交，保留在分支上；未触碰生产主机，未部署或发布。推迟至 v2.3.2：完整 A-08、B-02、A-25、A-26、Docker/Snort 迁移、备份和旧文件清理、批量 `catch {}` 清理、批量翻译和通用重构。

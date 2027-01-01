@@ -18,7 +18,17 @@ const { buildGeneratedConfig } = require('../tools/generate_config.js');
 const { buildMasterFortressConfig } = require('../tools/build_master_fortress.js');
 
 test('AI_MODE por defecto es aggregate (privacidad primero)', () => {
-  assert.strictEqual(guard.AI_MODE, 'aggregate');
+  // Aislar FORTRESS_DIR/ENV_FILE del entorno desplegado para validar el default del codigo
+  const r = spawnSync(process.execPath, ['-e', "const g=require('./scripts/ai_dns_guard.js'); console.log(g.AI_MODE)"], {
+    cwd: path.resolve(__dirname, '..'),
+    env: Object.assign({}, process.env, {
+      FORTRESS_DIR: path.join(os.tmpdir(), 'fortress_nodir_' + process.pid),
+      ENV_FILE: path.join(os.tmpdir(), 'fortress_noenv_' + process.pid),
+      AI_MODE: '',
+    }),
+    encoding: 'utf8',
+  });
+  assert.strictEqual(r.stdout.trim().split(/\r?\n/).pop(), 'aggregate');
 });
 
 test('entropia de Shannon distingue dominio normal de cadena aleatoria', () => {
@@ -548,7 +558,7 @@ test('snort-notify: fail-closed por defecto con ViaTor y fallback directo solo o
 
 test('failsafe-dns: sonda UDP real tolerante con reintentos y verificacion de Tor antes de emergencia', () => {
   const fsSafe = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'failsafe-dns.ps1'), 'utf8');
-  assert.match(fsSafe, /TimeoutMs\s*=\s*6500/);
+  assert.match(fsSafe, /TimeoutMs\s*=\s*14000/);
   assert.match(fsSafe, /Test-AdGuardResolves\s+-Attempts\s+\$ProbeAttempts\s+-DelaySeconds\s+\$ProbeDelaySeconds/);
   assert.match(fsSafe, /Test-TcpPortOpen\s+-HostName\s+'127\.0\.0\.1'\s+-Port\s+9050/);
   assert.match(fsSafe, /ReceiveTimeout\s*=\s*\$TimeoutMs/);
@@ -1712,4 +1722,896 @@ test('regresion fase 4k (F-19 comportamiento): F-30, F-29 y F-04 sin Admin', { s
   const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
   assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
   assert.match(r.stdout || '', /ALL_PHASE4K_BEHAVIOR_OK/);
+});
+
+test('regresion fase 4l (D-01/D-02): CI ejecuta tests Windows y valida PowerShell 5.1', () => {
+  const root = path.resolve(__dirname, '..');
+  const ci = fs.readFileSync(path.join(root, '.github', 'workflows', 'main.yml'), 'utf8');
+  const start = ci.indexOf('  windows:');
+  const end = ci.indexOf('  node:', start);
+  assert.ok(start > 0 && end > start, 'debe existir un job windows en CI');
+  const win = ci.slice(start, end);
+  assert.ok(win.includes('runs-on: windows-latest'), 'el job windows debe usar windows-latest');
+  assert.ok(win.includes('npm test'), 'el job windows debe ejecutar npm test (pruebas Windows habilitadas)');
+  assert.ok(win.includes('npm run test:admin'), 'el job windows debe ejecutar test:admin');
+  assert.ok(win.includes('shell: powershell'), 'el job windows debe usar Windows PowerShell 5.1');
+  assert.ok(win.includes('tools\\check-ps-syntax.ps1'), 'debe validar sintaxis/BOM con PowerShell 5.1');
+  assert.ok(win.includes('tools\\check-ps-param-collisions.ps1'), 'debe validar colisiones de parametros con PowerShell 5.1');
+  assert.ok(win.includes('Invoke-ScriptAnalyzer'), 'debe ejecutar PSScriptAnalyzer en PowerShell 5.1');
+  assert.ok(!/runs-on:\s*windows-latest[\s\S]{0,800}if:\s*false/.test(win), 'el job windows no puede quedar deshabilitado');
+});
+
+// ---------------------------------------------------------------------------
+// Fase 4l (v2.3.1) — regresiones de seguridad, integridad y concurrencia
+// ---------------------------------------------------------------------------
+
+function runFase4lPsFixture(rel) {
+  const root = path.resolve(__dirname, '..');
+  const fixture = path.join(root, rel);
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
+  return r;
+}
+
+test('regresion fase 4l (A-01): decoy_dns no registra handlers al importar y si al ejecutarse como main', () => {
+  const root = path.resolve(__dirname, '..');
+  const code = "require('./scripts/decoy_dns.js'); console.log(['SIGINT','SIGTERM','SIGBREAK','uncaughtException','unhandledRejection'].map(function(e){return process.listenerCount(e);}).join(','));";
+  const r = spawnSync(process.execPath, ['-e', code], { cwd: root, encoding: 'utf8', timeout: 30000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.strictEqual((r.stdout || '').trim(), '0,0,0,0,0', 'importar decoy_dns no debe registrar handlers de proceso');
+  const src = fs.readFileSync(path.join(root, 'scripts', 'decoy_dns.js'), 'utf8');
+  assert.ok(src.includes('function installProcessHandlers()'), 'debe existir installProcessHandlers');
+  assert.ok(/if \(require\.main === module\) \{\s*installProcessHandlers\(\);\s*main\(\);/.test(src), 'main siempre registra los handlers');
+});
+
+test('regresion fase 4l (A-18/A-17): normalizacion de dominios, veredicto exacto y DPAPI fail-closed en ai_dns_guard', () => {
+  const root = path.resolve(__dirname, '..');
+  const guardSrc = fs.readFileSync(path.join(root, 'scripts', 'ai_dns_guard.js'), 'utf8');
+  const ai = require(path.join(root, 'scripts', 'ai_dns_guard.js'));
+  assert.strictEqual(typeof ai.normalizeDomain, 'function');
+  assert.strictEqual(ai.normalizeDomain('  Ejemplo.COM. '), 'ejemplo.com');
+  assert.strictEqual(ai.normalizeDomain('example\u3002com'), 'example.com');
+  assert.strictEqual(ai.normalizeDomain('a..b.'), 'a.b');
+  assert.strictEqual(typeof ai.parseAiVerdict, 'function');
+  assert.strictEqual(ai.parseAiVerdict(' MALICIOUS. '), 'MALICIOUS');
+  assert.strictEqual(ai.parseAiVerdict('"SAFE"'), 'SAFE');
+  assert.strictEqual(ai.parseAiVerdict('not malicious'), null, 'no debe aceptar MALICIOUS embebido');
+  assert.strictEqual(ai.parseAiVerdict('MALICIOUSLY'), null);
+  assert.strictEqual(ai.parseAiVerdict(''), null);
+  assert.ok(!guardSrc.includes(".includes('MALICIOUS')"), 'sin deteccion .includes(MALICIOUS)');
+  assert.ok(guardSrc.includes('dpapiResolutionFailed') && guardSrc.includes('DPAPI_RESOLVE_FAILED'), 'debe distinguir fallo DPAPI');
+  assert.ok(guardSrc.includes('process.exit(dpapiResolutionFailed ? 4 : 1)'), 'codigo de salida inequivoco para fallo DPAPI');
+  const reqStart = guardSrc.indexOf('function aghRequest');
+  assert.ok(reqStart > 0);
+  const reqBody = guardSrc.slice(reqStart, reqStart + 1500);
+  assert.ok(reqBody.includes('dpapiResolutionFailed'), 'aghRequest debe comprobar fallo DPAPI');
+  assert.ok(reqBody.indexOf('dpapiResolutionFailed') < reqBody.indexOf('const auth ='), 'debe abortar antes de construir Basic auth');
+  assert.ok(guardSrc.includes('return 5;'), '--unblock debe devolver codigo propio ante fallo DPAPI');
+});
+
+test('regresion fase 4l (A-17/A-13): set-adguard-upstreams respeta perfiles, valida upstreams y falla cerrado', () => {
+  const root = path.resolve(__dirname, '..');
+  const os = require('os');
+  const mod = require(path.join(root, 'scripts', 'set-adguard-upstreams.js'));
+  const env = mod.parseEnvText('DNS_PROFILE=privacy\nADGUARD_PASSWORD=\nOTRA=valor\n# comentario\nAI_MODE=full\n');
+  assert.strictEqual(env.ADGUARD_PASSWORD, '', 'variable vacia no captura la linea siguiente');
+  assert.strictEqual(env.OTRA, 'valor');
+  assert.strictEqual(env.AI_MODE, 'full');
+  assert.deepStrictEqual(mod.desiredConfigForProfile('privacy').upstream_dns, ['127.0.0.1:5335'], 'privacy no debe usar el puente Tor');
+  assert.deepStrictEqual(mod.desiredConfigForProfile('privacy').bootstrap_dns, ['127.0.0.1:5335']);
+  for (const p of ['tor', 'speed', 'censorship']) {
+    assert.deepStrictEqual(mod.desiredConfigForProfile(p).upstream_dns, ['127.0.0.1:5336', '[/onion/]127.0.0.1:5350'], p + ' debe conservar puente Tor');
+  }
+  assert.strictEqual(mod.desiredConfigForProfile('inventado'), null);
+  assert.strictEqual(mod.validateUpstreams(['127.0.0.1:5335']).ok, true);
+  assert.strictEqual(mod.validateUpstreams(['127.0.0.1:5336', '[/onion/]127.0.0.1:5350']).ok, true);
+  assert.strictEqual(mod.validateUpstreams(['[/onion/]127.0.0.1:5335']).ok, false, 'onion solo por 5350');
+  assert.strictEqual(mod.validateUpstreams(['8.8.8.8:53']).ok, false, 'sin upstream remoto');
+  const bad = mod.resolveSecret('DPAPI:AAAA');
+  assert.strictEqual(bad.ok, false);
+  assert.ok(/^DPAPI_/.test(bad.code), 'debe devolver codigo DPAPI inequivoco');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fortress-f4l-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'config'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'config', '.env'), 'DNS_PROFILE=privacy\nADGUARD_PASSWORD=DPAPI:AAAA\n', 'utf8');
+    const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'set-adguard-upstreams.js')], {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 30000,
+      env: Object.assign({}, process.env, { FORTRESS_DIR: tmp, AGH_HOST: '127.0.0.1', AGH_PORT: '1' })
+    });
+    assert.strictEqual(r.status, 5, 'debe salir 5 sin intentar HTTP: ' + (r.stderr || ''));
+    assert.ok(!/ECONNREFUSED/i.test(r.stderr || ''), 'no debe haber intentado conectar por HTTP');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('regresion fase 4l (A-19): setup-unbound exige SHA-256 obligatorio antes de descomprimir', () => {
+  const root = path.resolve(__dirname, '..');
+  const src = fs.readFileSync(path.join(root, 'scripts', 'setup-unbound.ps1'), 'utf8');
+  assert.ok(src.includes('ExpectedSha256 es obligatorio'), 'debe exigir ExpectedSha256 con -PackagePath');
+  assert.ok(src.includes('DownloadUrl requiere -ExpectedSha256'));
+  assert.ok(src.includes('No se descomprime el paquete'));
+  const hashIdx = src.indexOf('Get-FileHash -LiteralPath $zip');
+  const expandIdx = src.indexOf('Expand-Archive -LiteralPath $zip');
+  assert.ok(hashIdx > 0 && expandIdx > hashIdx, 'el hash debe verificarse antes de Expand-Archive');
+  assert.ok(src.includes('$downloadZip') && src.includes('Remove-Item -LiteralPath $downloadZip'), 'debe limpiar la descarga temporal');
+  assert.ok(!src.includes("Join-Path $env:TEMP 'unbound-fortress.zip'"), 'descarga temporal unica, no nombre fijo');
+});
+
+test('regresion fase 4l (A-21): tor-bridges valida lineas obfs4 y rechaza caracteres de control', { skip: process.platform !== 'win32' }, () => {
+  const r = runFase4lPsFixture('tests/fixtures/fase4l_tor_bridge.ps1');
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_FASE4L_TOR_BRIDGE_OK/);
+});
+
+test('regresion fase 4l (A-24): nftables rechaza UID 0/compartido y usa transaccion atomica con trap EXIT', (t) => {
+  const root = path.resolve(__dirname, '..');
+  const sh = fs.readFileSync(path.join(root, 'scripts', 'linux', 'nftables-fortress.sh'), 'utf8');
+  assert.ok(sh.includes('validate_nonzero_uid'));
+  assert.ok(sh.includes('assert_distinct_uids'));
+  assert.ok(sh.includes('4294967294'));
+  assert.ok(sh.includes('nft --check -f "$txn"'), 'debe validar la transaccion completa');
+  assert.ok(sh.includes('nft -f "$txn"'), 'debe aplicar la transaccion unica');
+  assert.ok(!/nft delete table inet "\$\{TABLE\}" 2>\/dev\/null \|\| true/.test(sh), 'sin borrado previo no atomico');
+  assert.ok(/trap 'rm -f "\$tmp" "\$txn"' EXIT/.test(sh), 'limpieza con trap EXIT');
+  const bashCandidates = process.platform === 'win32'
+    ? ['C:\\Program Files\\Git\\bin\\bash.exe', 'C:\\Program Files\\Git\\usr\\bin\\bash.exe', 'bash']
+    : ['bash'];
+  const workingBash = bashCandidates.find((bin) => {
+    const probe = spawnSync(bin, ['--version'], { encoding: 'utf8' });
+    return !probe.error && probe.status === 0;
+  });
+  if (!workingBash) { t.skip('bash funcional no disponible'); return; }
+  const r1 = spawnSync(workingBash, ['scripts/linux/nftables-fortress.sh', '--dry-run', '--tor-uid', '0'], { cwd: root, encoding: 'utf8' });
+  assert.strictEqual(r1.status, 2, 'UID 0 debe rechazarse: ' + (r1.stderr || ''));
+  const r2 = spawnSync(workingBash, ['scripts/linux/nftables-fortress.sh', '--dry-run', '--tor-uid', '100', '--unbound-uid', '100'], { cwd: root, encoding: 'utf8' });
+  assert.strictEqual(r2.status, 2, 'UID compartido Tor/Unbound debe rechazarse');
+  const r3 = spawnSync(workingBash, ['scripts/linux/nftables-fortress.sh', '--dry-run', '--tor-uid', 'no-num'], { cwd: root, encoding: 'utf8' });
+  assert.strictEqual(r3.status, 2, 'UID no numerico debe rechazarse');
+});
+
+test('regresion fase 4l (B-01/A-20/A-13): FORTRESS_DIR con fallback, errores/rutas y parseo .env seguro', () => {
+  const root = path.resolve(__dirname, '..');
+  const tf = fs.readFileSync(path.join(root, 'scripts', 'test_fortress.ps1'), 'utf8');
+  assert.ok(tf.includes("$fortressDir = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\\AdGuardHome' }"), 'fortressDir con fallback');
+  assert.ok(!tf.includes('Join-Path $env:FORTRESS_DIR'), 'sin Join-Path directo a variable de entorno sin fallback');
+  const it = fs.readFileSync(path.join(root, 'scripts', 'instalar-todo.ps1'), 'utf8');
+  assert.ok(it.includes('& powershell.exe @lista 2>&1 | ForEach-Object { Write-Host $_ }'), 'salida del hijo fuera del valor de retorno');
+  assert.ok(!it.includes('$null = Invoke-Child'), 'no ocultar fallo de failsafe');
+  assert.ok(it.includes("-Script 'failsafe-dns.ps1' -Argumentos @('-AdGuardDir', $TargetDir)"));
+  assert.ok(it.includes("$envFile = Join-Path $TargetDir 'config\\.env'"), 'envFile bajo TargetDir');
+  assert.ok(it.includes('$env:FORTRESS_DIR = $TargetDir') && it.includes('Remove-Item Env:\\FORTRESS_DIR'), 'propaga y restaura FORTRESS_DIR');
+  assert.ok(!it.includes('C:\\AdGuardHome\\PANEL-CREDENCIALES.txt'), 'sin ruta hardcodeada de credenciales');
+  assert.ok(it.includes("-Script 'instalar-snort-opcional.ps1' -Argumentos @('-TargetDir', $TargetDir)"));
+  const envFiles = ['scripts/rotate-upstream.ps1', 'scripts/watchdog-guard.ps1', 'scripts/watchdog.ps1', 'scripts/test_fortress.ps1', 'scripts/apply-dns-profile.ps1'];
+  for (const rel of envFiles) {
+    const s = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(!/\(\?m\)\^\\s\*[A-Za-z_]+\\s\*=/.test(s), rel + ' no debe usar \\s* en regex de .env');
+    assert.ok(s.includes('[ \\t]*'), rel + ' debe usar [ \\t]* en el parser .env');
+  }
+  const rotate = fs.readFileSync(path.join(root, 'scripts', 'rotate-upstream.ps1'), 'utf8');
+  assert.ok(rotate.includes('[ \\t]*DNS_PROFILE[ \\t]*=[ \\t]*([A-Za-z0-9_-]+)'));
+  assert.ok(rotate.includes('[ \\t]*UPSTREAM_CANDIDATES[ \\t]*=[ \\t]*([^\\r\\n]+)'));
+  const wd = fs.readFileSync(path.join(root, 'scripts', 'watchdog.ps1'), 'utf8');
+  assert.ok(wd.includes('[ \\t]*ADGUARD_PASSWORD[ \\t]*=[ \\t]*([^\\r\\n]*)'));
+  assert.ok(wd.includes('[ \\t]*GEMINI_API_KEY[ \\t]*=[ \\t]*([^\\r\\n]*)'));
+  const ap = fs.readFileSync(path.join(root, 'scripts', 'apply-dns-profile.ps1'), 'utf8');
+  assert.ok(ap.includes('[ \\t]*DNS_PROFILE[ \\t]*=') && !ap.includes('(?m)^\\s*DNS_PROFILE'));
+});
+
+test('regresion fase 4l (A-10/A-11/A-09): backups ACL verificables, secretos sin copia plaintext y UDP 5350', () => {
+  const root = path.resolve(__dirname, '..');
+  const harden = fs.readFileSync(path.join(root, 'scripts', 'harden-env-acl.ps1'), 'utf8');
+  assert.ok(harden.includes('sin sobrescribir respaldos existentes'));
+  assert.ok(harden.includes("$backup = '{0}.{1}.{2}' -f $backup, $stamp"), 'backup ACL unico si ya existe');
+  assert.ok(harden.includes(".env-acl-backup*"), 'restore localiza respaldo verificado');
+  assert.ok(harden.includes('icacls /restore proceso 0 archivos'), 'falla si procesa 0 archivos');
+  assert.ok(harden.includes('fallo(s) parciales'), 'detecta fallos parciales');
+  assert.ok(harden.includes('El respaldo de ACL {0} esta vacio'), 'verifica respaldo no vacio');
+  const ps = fs.readFileSync(path.join(root, 'scripts', 'protect-env-secrets.ps1'), 'utf8');
+  assert.ok(!ps.includes('Copy-Item -LiteralPath $EnvFile -Destination $backupPath'), 'sin copia plaintext del .env');
+  assert.ok(ps.includes('function Initialize-ProtectedTempFile'));
+  assert.ok(ps.includes('icacls $Path /inheritance:r') && ps.includes("'*S-1-5-18:(F)'") && ps.includes("'*S-1-5-32-544:(F)'"), 'temporal protegido antes de escribir');
+  assert.ok(ps.includes('$backupContent = if ($Unprotect) { $rawContent } else { $updatedText }'), 'respaldo solo cifrado');
+  assert.ok(ps.includes('[System.IO.File]::Replace($tmpPath, $EnvFile, $null)'), 'sustitucion atomica');
+  assert.ok(ps.includes('function Assert-EnvSecretsOutput') && ps.includes('roundtrip DPAPI'), 'valida descifrado/roundtrip antes de sustituir');
+  assert.ok(ps.includes('No se modifico {0}: {1}'), 'conserva original en error');
+  const pf = fs.readFileSync(path.join(root, 'scripts', 'protect-fortress.ps1'), 'utf8');
+  assert.ok(pf.includes("'AdGuard_Block_Inbound_DNSPort_5350_UDP'"), 'regla en lista inbound');
+  assert.ok(pf.includes("New-NetFirewallRule -Name 'AdGuard_Block_Inbound_DNSPort_5350_UDP'"), 'regla UDP 5350 creada');
+  assert.ok(pf.includes('icacls $TargetDir /restore $backupFile 2>&1'));
+  assert.ok(pf.includes('ACL original NO restaurada'));
+  assert.ok(pf.includes('El respaldo de ACL existente {0} esta vacio'));
+  const un = fs.readFileSync(path.join(root, 'scripts', 'uninstall_fortress.ps1'), 'utf8');
+  assert.ok(un.includes("'AdGuard_Block_Inbound_DNSPort_5350_UDP'"), 'uninstall conoce la regla UDP 5350');
+});
+
+test('regresion fase 4l (A-14/A-15/A-22): IPv6 compartido, ownership del mutex y StateLock en doctor', () => {
+  const root = path.resolve(__dirname, '..');
+  const health = fs.readFileSync(path.join(root, 'scripts', 'fortress-health.ps1'), 'utf8');
+  assert.ok(health.includes('$script:FortressStateLockOwner'), 'debe registrar propietario del mutex');
+  assert.ok(health.includes('function ConvertTo-FortressIpv6Policy'));
+  assert.ok(health.includes('function Get-FortressIpv6Status'));
+  for (const st of ['Disabled', 'EnabledNoConnectivity', 'Operational', 'Partial', 'Unknown']) {
+    assert.ok(health.includes("'" + st + "'"), 'estado A-15: ' + st);
+  }
+  assert.ok(health.includes('AdGuardListeningOnV6') && health.includes('DnsResolutionV6') && health.includes('ShouldUseLoopback'));
+  assert.ok(health.includes("-Server '::1'"), 'debe probar resolucion DNS real por ::1');
+  const consumers = [
+    ['scripts/install_fortress.ps1', 'Get-FortressIpv6Status -AdGuardDir $TargetDir'],
+    ['scripts/repair-system.ps1', 'Get-FortressIpv6Status -AdGuardDir $dir'],
+    ['scripts/fortress-analyzer.ps1', 'Get-FortressIpv6Status -AdGuardDir $AdGuardDir'],
+    ['scripts/failsafe-dns.ps1', 'Get-FortressIpv6Status -AdGuardDir $AdGuardDir'],
+    ['scripts/test_fortress.ps1', 'Get-FortressIpv6Status -AdGuardDir $fortressDir']
+  ];
+  for (const [rel, needle] of consumers) {
+    const s = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(s.includes(needle), rel + ' debe usar Get-FortressIpv6Status');
+    assert.ok(!/\[int\]\$(dc|dc17)\s*-eq\s*255/.test(s), rel + ' no debe usar la deteccion antigua de IPv6');
+  }
+  const tf = fs.readFileSync(path.join(root, 'scripts', 'test_fortress.ps1'), 'utf8');
+  assert.ok(!tf.includes('Resolve-DnsName'), 'test_fortress ya no usa Resolve-DnsName (helper comun)');
+  const doc = fs.readFileSync(path.join(root, 'scripts', 'fortress-doctor.ps1'), 'utf8');
+  const fixIdx = doc.indexOf('if ($Fix) {');
+  const enterIdx = doc.indexOf('Enter-FortressStateLock', fixIdx);
+  const exitIdx = doc.lastIndexOf('Exit-FortressStateLock');
+  assert.ok(fixIdx > 0 && enterIdx > fixIdx, 'doctor -Fix debe adquirir StateLock');
+  assert.ok(exitIdx > enterIdx && doc.includes('} finally {'), 'debe liberar StateLock en finally');
+  assert.ok(doc.includes('FIX_STATE_LOCK'), 'debe registrar fallo si no obtiene el cerrojo');
+});
+
+test('regresion fase 4l (A-14/A-15 comportamiento): valores DisabledComponents, estados y mutex', { skip: process.platform !== 'win32' }, () => {
+  const r = runFase4lPsFixture('tests/fixtures/fase4l_ipv6_mutex.ps1');
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_FASE4L_IPV6_MUTEX_OK/);
+});
+
+test('regresion fase 4l (A-06): snort-health serializa fechas ISO UTC y arrays JSON 0/1/varios', { skip: process.platform !== 'win32' }, () => {
+  const r = runFase4lPsFixture('tests/fixtures/fase4l_snort_health.ps1');
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_FASE4L_SNORT_HEALTH_OK/);
+});
+
+test('regresion fase 4l (A-02/A-04/A-05): RefreshNetwork cerrado, prioridad de rutas y modo standalone', () => {
+  const root = path.resolve(__dirname, '..');
+  const setup = fs.readFileSync(path.join(root, 'scripts', 'setup-snort.ps1'), 'utf8');
+  const refreshStart = setup.indexOf('if ($RefreshNetwork) {');
+  const nextFull = setup.indexOf('$npcapSvc = Get-Service', refreshStart);
+  assert.ok(refreshStart > 0 && nextFull > refreshStart);
+  const refreshBlock = setup.slice(refreshStart, nextFull);
+  assert.ok(refreshBlock.includes('snort.exe -T -c'), 'debe validar configuracion temporal');
+  assert.ok(refreshBlock.includes('.refresh-'), 'temporales de refresco');
+  assert.ok(refreshBlock.includes('Write-SnortTextAtomic'));
+  assert.ok(refreshBlock.includes("Restart-Service -Name 'SnortIDS'"), 'solo reinicia si hay cambio');
+  assert.ok(refreshBlock.includes('exit 0'), 'el flujo cerrado no cae al flujo completo');
+  const refreshCode = refreshBlock.split(/\r?\n/).filter(function (l) { return !/^\s*#/.test(l); }).join('\n');
+  assert.ok(!refreshCode.includes('integrity-check'), 'RefreshNetwork no ejecuta integrity-check');
+  assert.ok(!refreshBlock.includes('Register-ScheduledTask'), 'RefreshNetwork no re-registra tareas');
+  assert.ok(!refreshBlock.includes('Copy-SnortRevertIfNeeded'), 'RefreshNetwork no toca watchdog/verify');
+  assert.ok(!refreshBlock.includes('Set-FortressSnortAcl'), 'RefreshNetwork no re-aplica ACL');
+  assert.ok(refreshBlock.includes('finally') && refreshBlock.includes('Remove-Item -LiteralPath $tmpFile'), 'limpia temporales');
+  const validateIdx = refreshBlock.indexOf('snort.exe -T -c');
+  const writeIdx = refreshBlock.indexOf('Write-SnortTextAtomic -Path $confDestCheck');
+  assert.ok(validateIdx > 0 && writeIdx > validateIdx, 'solo sustituye tras validar');
+  const fullFlowCode = setup.slice(nextFull).split(/\r?\n/).filter(function (l) { return !/^\s*#/.test(l); }).join('\n');
+  assert.ok(fullFlowCode.includes('integrity-check.ps1 -Create'), 'integrity-check -Create solo permanece en el flujo completo');
+  const tplFn = setup.slice(setup.indexOf('function Get-SnortTemplatePath'), setup.indexOf('function Get-SnortRulesSourcePath'));
+  assert.ok(tplFn.indexOf('(Join-Path $PSScriptRoot \'config\\snort.conf.template\')') < tplFn.indexOf('(Join-Path $repoRoot \'config\\snort.conf.template\')'), 'plantilla: PSScriptRoot antes que repoRoot');
+  const rulesFn = setup.slice(setup.indexOf('function Get-SnortRulesSourcePath'), setup.indexOf('function Get-SnortThresholdSourcePath'));
+  assert.ok(rulesFn.indexOf('(Join-Path $PSScriptRoot \'config\\local.rules\')') < rulesFn.indexOf('(Join-Path $repoRoot \'config\\local.rules\')'), 'rules: PSScriptRoot antes que repoRoot');
+  const thrFn = setup.slice(setup.indexOf('function Get-SnortThresholdSourcePath'), setup.indexOf('function Get-SnortRevertPath'));
+  assert.ok(thrFn.indexOf('(Join-Path $PSScriptRoot \'extras\\snort\\threshold.append\')') < thrFn.indexOf('(Join-Path $repoRoot \'extras\\snort\\threshold.append\')'), 'threshold: PSScriptRoot antes que repoRoot');
+  const revFn = setup.slice(setup.indexOf('function Get-SnortRevertPath'), setup.indexOf('function Copy-SnortRevertIfNeeded'));
+  assert.ok(revFn.indexOf('(Join-Path $PSScriptRoot $FileName)') < revFn.indexOf('(Join-Path $TargetDir $FileName)'), 'revert: PSScriptRoot antes que TargetDir');
+  assert.ok(setup.includes('if (-not $refreshScript) {'), 'rama standalone si no hay TargetDir');
+  assert.ok(setup.includes("$standaloneTools = Join-Path $SnortDir 'tools'"));
+  assert.ok(setup.includes('Copy-SnortRevertIfNeeded -SourcePath $localSetupSrc -TargetDir $standaloneTools -FileName \'setup-snort.ps1\''));
+  const aclIdx = setup.indexOf('Set-FortressSnortAcl -SnortDir');
+  const refreshTaskIdx = setup.indexOf('# 8b. Tarea de refresco');
+  assert.ok(aclIdx > 0 && aclIdx < refreshTaskIdx, 'ACL aplicada antes de la tarea de refresco/standalone');
+});
+
+test('regresion fase 4l (A-07/A-23 comportamiento): manifest de revert y manifest selectivo de AdGuard', { skip: process.platform !== 'win32' }, () => {
+  const r = runFase4lPsFixture('tests/fixtures/fase4l_manifest.ps1');
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /ALL_FASE4L_MANIFEST_OK/);
+});
+
+test('regresion fase 4l (A-23): bootstrap valida origen/firma/version y actualiza solo AdGuardHome.exe bajo StateLock', () => {
+  const root = path.resolve(__dirname, '..');
+  const src = fs.readFileSync(path.join(root, 'scripts', 'bootstrap-adguard-home.ps1'), 'utf8');
+  assert.ok(src.includes('Assert-OfficialAssetSource'));
+  assert.ok(src.includes('https://github.com/AdguardTeam/AdGuardHome/releases/download/{0}/{1}'));
+  assert.ok(src.includes('Get-VerifiedAdGuardSignature'));
+  assert.ok(src.includes('Get-VerifiedAdGuardVersionInfo'));
+  assert.ok(src.includes('Get-FortressManifestState'));
+  assert.ok(src.includes('New-FortressManifestWithUpdatedAdGuard'));
+  assert.ok(src.includes('Enter-FortressStateLock -TimeoutMs 30000'));
+  assert.ok(src.includes('Exit-FortressStateLock'));
+  assert.ok(!src.includes('integrity-check'), 'A-23 prohibido usar integrity-check -Create en bootstrap');
+  assert.ok(src.includes("'config\\baseline'") && src.includes("'AdGuardHome.exe'"));
+  const preCheckIdx = src.indexOf('$manifestState = Get-FortressManifestState');
+  const lockIdx = src.indexOf('Enter-FortressStateLock -TimeoutMs 30000');
+  const copyIdx = src.indexOf('Copy-Item -LiteralPath $extractedExe -Destination $aghExe');
+  assert.ok(preCheckIdx > 0 && lockIdx > preCheckIdx && copyIdx > lockIdx, 'orden: manifest intacto -> StateLock -> copia');
+  assert.ok(src.includes('$copiedSha256 = (Get-FileHash -LiteralPath $aghExe') && src.indexOf('$copiedSha256 = (Get-FileHash -LiteralPath $aghExe') > copyIdx, 'verifica hash tras copiar');
+  assert.ok(src.includes('El SHA-256 del AdGuardHome.exe copiado no coincide'));
+  assert.ok(src.includes('La version del binario'));
+  assert.ok(src.includes('El thumbprint del firmante cambio tras copiar'));
+  assert.ok(src.includes('Manifest actualizado exclusivamente en la entrada AdGuardHome.exe'));
+  assert.ok(src.includes('Referencia baseline config\\baseline\\AdGuardHome.exe actualizada'));
+  assert.ok(src.includes('Errores durante el rollback'));
+  assert.ok(src.includes('Rollback realizado al binario anterior'));
+});
+
+test('regresion fase 4l (docs 12 idiomas): anexo 4l en los 12 AUDITORIA y entrada en los 12 CHANGELOG', () => {
+  const root = path.resolve(__dirname, '..');
+  const suffixes = ['', '.en', '.fr', '.de', '.pt', '.it', '.sv', '.el', '.ru', '.pl', '.zh', '.ar'];
+  for (const sfx of suffixes) {
+    const aud = fs.readFileSync(path.join(root, 'AUDITORIA' + sfx + '.md'), 'utf8');
+    assert.ok(aud.includes('4l'), 'AUDITORIA' + sfx + ' debe documentar la Fase 4l');
+    assert.ok(/A-23/.test(aud) && /A-15/.test(aud) && /A-24/.test(aud), 'anexo 4l debe cubrir hallazgos clave en ' + sfx);
+    const ch = fs.readFileSync(path.join(root, 'CHANGELOG' + sfx + '.md'), 'utf8');
+    assert.ok(/4l/.test(ch), 'CHANGELOG' + sfx + ' debe incluir la Fase 4l');
+    assert.ok(ch.indexOf('4l') < ch.indexOf('F-29/F-30/F-31'), 'entrada 4l antes de 4k en ' + sfx);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Auto-reparacion 2026-12-26: puente DoH/Tor, failsafe y analyzer
+// ---------------------------------------------------------------------------
+function resetBridgeHealthForTests() {
+  for (const u of bridge.upstreams) Object.assign(u.health, bridge.makeHealth());
+}
+
+test('doh-tor-bridge: configuracion por defecto 10500/7000/3000/30000 y exports de auto-reparacion', () => {
+  assert.strictEqual(bridge.status.timeoutMs, 10500);
+  assert.strictEqual(bridge.status.upstreamTimeoutMs, 7000);
+  assert.strictEqual(bridge.status.hedgeDelayMs, 3000);
+  assert.strictEqual(bridge.status.minCircuitRotateMs, 30000);
+  for (const fn of ['h2PostOnSession', 'queryUpstream', 'forward', 'recordFailure', 'recordSuccess', 'rotateCircuit', 'requestCircuitRotation', 'upstreamHealthSnapshot', 'recoverFromFatal', 'warmupTor', 'orderedUpstreams', 'evictUpstreamSession']) {
+    assert.strictEqual(typeof bridge[fn], 'function', 'falta export ' + fn);
+  }
+  assert.strictEqual(typeof bridge.testHooks, 'object');
+  assert.deepStrictEqual(bridge.BACKOFF_MS, [15000, 30000, 60000, 120000, 180000]);
+  const snap = JSON.stringify(bridge.upstreamHealthSnapshot());
+  assert.ok(!/secreto|example\.com|wikipedia/i.test(snap), 'upstreamHealth no debe exponer dominios');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'doh-tor-bridge.js'), 'utf8');
+  assert.match(src, /first\.reused && err && err\.retryableOnFreshSession && remaining\(\) >= 1500/);
+  assert.match(src, /const TIMEOUT_MS = numberOpt\(opts\.timeout, 10500\)/);
+  assert.match(src, /const UPSTREAM_TIMEOUT_MS = numberOpt\(opts\.upstreamTimeout, 7000\)/);
+  assert.match(src, /const HEDGE_DELAY_MS = numberOpt\(opts\.hedgeDelayMs, 3000\)/);
+  assert.match(src, /--upstream-timeout invalido \(entero 3500\.\.10000 ms\)/);
+  assert.match(src, /--upstream-timeout 7000     Timeout por intento y upstream \(3500\.\.10000 ms\)/);
+  assert.match(src, /const MIN_CIRCUIT_ROTATE_MS = numberOpt\(opts\.minCircuitRotateMs, 30000\)/);
+  assert.match(src, /process\.on\('uncaughtException', \(err\) => recoverFromFatal/);
+  assert.match(src, /process\.on\('unhandledRejection', \(err\) => recoverFromFatal/);
+  assert.ok(!src.includes("log('ERROR ' + err.message"), 'los logs no deben volcar mensajes sin sanear');
+});
+
+test('doh-tor-bridge: evict de sesion HTTP/2 en HTTP 403/429/>=500 y timeouts', async () => {
+  const { EventEmitter } = require('node:events');
+  const up = { host: '192.0.2.10', port: 443, path: '/dns-query', sni: 'dns.quad9.net', raw: 'https://192.0.2.10/dns-query' };
+  const query = Buffer.from(bridge.WARMUP_QUERY);
+  function fakeEntry(status, hang) {
+    const req = new EventEmitter();
+    req.close = () => {}; req.setTimeout = (ms, cb) => { req.timeoutCb = cb; }; req.end = () => {};
+    const session = { closed: false, destroyed: false, request: () => req, close() { this.closed = true; }, destroy() { this.destroyed = true; } };
+    const entry = { session, secure: { destroyed: false, destroy() { this.destroyed = true; } }, socket: { destroyed: false, destroy() { this.destroyed = true; } }, idleTimer: null, fire() {} };
+    entry.fire = () => {
+      setImmediate(() => {
+        if (status) req.emit('response', { ':status': status });
+        if (!hang) { req.emit('data', Buffer.from([0, 1, 2])); req.emit('end'); }
+      });
+    };
+    return { entry, req };
+  }
+  for (const code of [403, 429, 500, 503]) {
+    const f = fakeEntry(code, false); f.entry.fire();
+    const err = await bridge.h2PostOnSession(f.entry, up, query, 500).then(() => null, (e) => e);
+    assert.ok(err && err.httpStatus === code, 'debe rechazar HTTP ' + code);
+    assert.strictEqual(f.entry.session.destroyed, true, 'debe evictar la sesion en HTTP ' + code);
+  }
+  const t1 = fakeEntry(0, true);
+  const errT = await bridge.h2PostOnSession(t1.entry, up, query, 25).then(() => null, (e) => e);
+  assert.match(String(errT && errT.message), /Timeout DoH\/HTTP2/);
+  assert.strictEqual(t1.entry.session.destroyed, true, 'Timeout DoH/HTTP2 debe evictar la sesion');
+  const t2 = fakeEntry(0, true);
+  const p2 = bridge.h2PostOnSession(t2.entry, up, query, 5000);
+  t2.req.timeoutCb();
+  const errS = await p2.then(() => null, (e) => e);
+  assert.match(String(errS && errS.message), /Timeout HTTP\/2/);
+  assert.strictEqual(t2.entry.session.destroyed, true, 'request.setTimeout debe evictar la sesion');
+  const ok = fakeEntry(200, false); ok.entry.fire();
+  const res = await bridge.h2PostOnSession(ok.entry, up, query, 500);
+  assert.strictEqual(res.length, 3);
+  assert.strictEqual(ok.entry.session.destroyed, false);
+});
+
+test('doh-tor-bridge: cooldown 403/429 (600 s), bloqueo total (120 s + rotacion) y backoff 15s-180s', () => {
+  const logs = [];
+  const origLog = console.log;
+  console.log = (...a) => { logs.push(a.join(' ')); };
+  try {
+    resetBridgeHealthForTests();
+    bridge._setMinCircuitRotateMs(0);
+    const u0 = bridge.upstreams[0];
+    bridge.recordFailure(u0, { message: 'Timeout DoH/HTTP2.' });
+    assert.ok(u0.health.cooldownUntil - Date.now() > 14000 && u0.health.cooldownUntil - Date.now() <= 15100, 'backoff 15s');
+    assert.strictEqual(u0.health.consecutiveFailures, 1);
+    bridge.recordFailure(u0, { message: 'Timeout DoH/HTTP2.' });
+    let rem = u0.health.cooldownUntil - Date.now();
+    assert.ok(rem > 29000 && rem <= 30100, 'backoff 30s, resto=' + rem);
+    bridge.recordFailure(u0, { message: 'DoH devolvio HTTP 502.', httpStatus: 502 });
+    rem = u0.health.cooldownUntil - Date.now();
+    assert.ok(rem > 59000 && rem <= 60100, 'backoff 60s, resto=' + rem);
+    bridge.recordFailure(u0, { message: 'x', httpStatus: 500 });
+    rem = u0.health.cooldownUntil - Date.now();
+    assert.ok(rem > 119000 && rem <= 120100, 'backoff 120s, resto=' + rem);
+    bridge.recordFailure(u0, { message: 'x', httpStatus: 500 });
+    rem = u0.health.cooldownUntil - Date.now();
+    assert.ok(rem > 179000 && rem <= 180100, 'cap 180s, resto=' + rem);
+    const epochBase = bridge.getCircuitState().circuitEpoch;
+    resetBridgeHealthForTests();
+    bridge.recordFailure(u0, { message: 'Timeout SOCKS5.' });
+    bridge.recordFailure(u0, { message: 'Timeout TLS.' });
+    assert.strictEqual(bridge.getCircuitState().circuitEpoch, epochBase + 1);
+    assert.strictEqual(bridge.getCircuitState().lastCircuitRotateReason, 'fallos-conexion');
+    assert.ok(logs.some((l) => /INFO Rotacion reactiva de circuito Tor \(epoch=\d+, motivo=fallos-conexion\)/.test(l)), 'log de rotacion por fallos de conexion');
+    assert.strictEqual(u0.health.cooldownUntil, 0, 'la rotacion limpia cooldowns solo-timeout');
+    const marker = logs.length;
+    resetBridgeHealthForTests();
+    const epoch0 = bridge.getCircuitState().circuitEpoch;
+    for (const u of bridge.upstreams) bridge.recordFailure(u, { message: 'DoH devolvio HTTP 403.', httpStatus: 403 });
+    for (const u of bridge.upstreams) {
+      const r = u.health.cooldownUntil - Date.now();
+      assert.ok(r > 110000 && r <= 120100, 'bloqueo total: cooldown 120 s, resto=' + r);
+      assert.ok(u.health.http403Count >= 1);
+    }
+    assert.strictEqual(bridge.getCircuitState().circuitEpoch, epoch0 + 1);
+    assert.strictEqual(bridge.getCircuitState().lastCircuitRotateReason, 'http403-todos');
+    assert.ok(logs.slice(marker).some((l) => /INFO Rotacion reactiva de circuito Tor \(epoch=\d+, motivo=http403-todos\)/.test(l)));
+    resetBridgeHealthForTests();
+    bridge.recordFailure(bridge.upstreams[0], { message: 'DoH devolvio HTTP 429.', httpStatus: 429 });
+    const rem429 = bridge.upstreams[0].health.cooldownUntil - Date.now();
+    assert.ok(rem429 > 599000 && rem429 <= 600100, '429 cooldown 600 s, resto=' + rem429);
+    resetBridgeHealthForTests();
+    bridge.recordSuccess(bridge.upstreams[2], 20);
+    bridge.recordSuccess(bridge.upstreams[0], 80);
+    assert.strictEqual(bridge.orderedUpstreams()[0].host, bridge.upstreams[2].host);
+    for (const u of bridge.upstreams) { u.health.cooldownUntil = Date.now() + (bridge.upstreams.indexOf(u) + 1) * 1000; }
+    assert.strictEqual(bridge.orderedUpstreams()[0].host, bridge.upstreams[0].host);
+  } finally {
+    console.log = origLog;
+    bridge._setMinCircuitRotateMs(30000);
+    resetBridgeHealthForTests();
+  }
+});
+
+test('doh-tor-bridge: hedging escalonado 3000 ms cancela perdedora sin fugas y respeta MAX_INFLIGHT', async () => {
+  resetBridgeHealthForTests();
+  bridge.status.inflight = 0;
+  bridge.status.queue = 0;
+  const origHook = bridge.testHooks.queryUpstream;
+  const calls = [];
+  bridge.testHooks.queryUpstream = (upstream, query, deadline, attempt) => new Promise((resolve, reject) => {
+    calls.push({ upstream, attempt, resolve, reject });
+  });
+  try {
+    const p = bridge.forward(Buffer.from(bridge.WARMUP_QUERY));
+    await new Promise((r) => setTimeout(r, 80));
+    assert.strictEqual(calls.length, 1, 'solo el primer upstream antes del hedge');
+    assert.strictEqual(bridge.status.inflight, 0, 'sin slots extra antes del hedge');
+    await new Promise((r) => setTimeout(r, 3050));
+    assert.strictEqual(calls.length, 2, 'el hedge lanza el segundo upstream a los 3000 ms');
+    assert.strictEqual(bridge.status.inflight, 1, 'el hedge ocupa exactamente un slot extra');
+    const resp = Buffer.from(bridge.WARMUP_QUERY);
+    calls[1].resolve(resp);
+    const out = await p;
+    assert.strictEqual(out.readUInt16BE(0), resp.readUInt16BE(0));
+    assert.strictEqual(calls[0].attempt.cancelled, true, 'la perdedora debe cancelarse');
+    assert.strictEqual(bridge.status.inflight, 0, 'sin fugas de slot inflight');
+    calls[0].reject(Object.assign(new Error('Intento cancelado.'), { cancelled: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.strictEqual(bridge.status.inflight, 0);
+  } finally {
+    bridge.testHooks.queryUpstream = origHook;
+    resetBridgeHealthForTests();
+  }
+});
+
+test('doh-tor-bridge: recuperacion interna limpia cola/inflight y status sin dominios', () => {
+  bridge.recoverFromFatal('uncaughtException', new Error('fallo interno de prueba'));
+  assert.ok(bridge.status.recoveries >= 1);
+  assert.strictEqual(bridge.status.queue, 0);
+  assert.strictEqual(bridge.status.inflight, 0);
+  assert.ok(bridge.status.lastRecoveryAt);
+  const dump = JSON.stringify(bridge.status);
+  assert.ok(!/example\.com|wikipedia|secreto/i.test(dump), 'status sin dominios');
+});
+
+test('doh-tor-bridge: circuito frio de 5500 ms responde OK sin cooldown', async () => {
+  resetBridgeHealthForTests();
+  bridge.status.inflight = 0;
+  bridge.status.queue = 0;
+  const origHook = bridge.testHooks.queryUpstream;
+  const query = Buffer.from(bridge.WARMUP_QUERY);
+  bridge.testHooks.queryUpstream = (upstream, q, deadline, attempt) => new Promise((resolve, reject) => {
+    const budget = Math.min(bridge.status.upstreamTimeoutMs, deadline - Date.now());
+    if (budget < 5500) {
+      reject(new Error('Timeout DoH/HTTP2.'));
+      return;
+    }
+    const timer = setTimeout(() => resolve(Buffer.from(query)), 5500);
+    if (attempt) {
+      attempt.cancel = () => {
+        clearTimeout(timer);
+        attempt.cancelled = true;
+        reject(Object.assign(new Error('Intento cancelado.'), { cancelled: true }));
+      };
+    }
+  });
+  try {
+    assert.ok(bridge.status.timeoutMs >= 5500, 'timeout total cubre circuito frio');
+    assert.ok(bridge.status.upstreamTimeoutMs >= 5500, 'timeout por upstream cubre circuito frio');
+    const out = await bridge.forward(query);
+    assert.ok(out.length >= 12);
+    for (const u of bridge.upstreams) {
+      assert.strictEqual(u.health.failures, 0);
+      assert.strictEqual(u.health.consecutiveFailures, 0);
+      assert.strictEqual(u.health.cooldownUntil, 0);
+    }
+  } finally {
+    bridge.testHooks.queryUpstream = origHook;
+    resetBridgeHealthForTests();
+  }
+});
+
+test('doh-tor-bridge: rotateCircuit no destruye intento en vuelo y nuevas consultas abren en epoch+1', async () => {
+  resetBridgeHealthForTests();
+  bridge.sessionPool.clear();
+  bridge._setMinCircuitRotateMs(0);
+  const { EventEmitter } = require('node:events');
+  const up = bridge.upstreams[0];
+  const req = new EventEmitter();
+  let streamClosed = 0;
+  req.close = () => { streamClosed++; };
+  req.setTimeout = () => {};
+  req.end = () => {};
+  const session = {
+    closed: false,
+    destroyed: false,
+    close() { this.closed = true; },
+    destroy() { this.destroyed = true; },
+    request() { return req; }
+  };
+  const secure = { destroyed: false, destroy() { this.destroyed = true; } };
+  const socket = { destroyed: false, destroy() { this.destroyed = true; } };
+  const entry = { session, secure, socket, idleTimer: null, authEpoch: bridge.getCircuitState().circuitEpoch };
+  bridge.sessionPool.set(up.raw, entry);
+  const query = Buffer.from(bridge.WARMUP_QUERY);
+  const inFlight = bridge.h2PostOnSession(entry, up, query, 5000);
+  const epoch0 = bridge.getCircuitState().circuitEpoch;
+  try {
+    assert.strictEqual(bridge.rotateCircuit('rotacion-prueba', 'test'), true);
+    assert.strictEqual(bridge.getCircuitState().circuitEpoch, epoch0 + 1);
+    assert.strictEqual(entry.draining, true);
+    assert.strictEqual(entry.evictedByRotation, true);
+    assert.strictEqual(session.draining, true);
+    assert.strictEqual(session.evictedByRotation, true);
+    assert.strictEqual(session.closed, true, 'cierre suave de la sesion');
+    assert.strictEqual(session.destroyed, false, 'no destruye la sesion en vuelo');
+    assert.strictEqual(secure.destroyed, false);
+    assert.strictEqual(socket.destroyed, false);
+    assert.strictEqual(streamClosed, 0, 'no cancela el stream en vuelo');
+    setImmediate(() => {
+      req.emit('response', { ':status': 200 });
+      req.emit('data', Buffer.from([1, 2, 3]));
+      req.emit('end');
+    });
+    const response = await inFlight;
+    assert.strictEqual(response.length, 3, 'el intento en epoch 0 completa su respuesta');
+    const nextEpoch = bridge.getCircuitState().circuitEpoch;
+    const pending = bridge.getOrCreateSession(up, 5, null);
+    const created = bridge.sessionPool.get(up.raw);
+    assert.ok(created, 'la nueva consulta crea una entrada en sessionPool');
+    assert.strictEqual(created.authEpoch, nextEpoch, 'nueva consulta abre en el epoch nuevo');
+    assert.notStrictEqual(created, entry, 'no reutiliza la sesion anterior');
+    await pending.catch(() => {});
+  } finally {
+    bridge.sessionPool.clear();
+    bridge._setMinCircuitRotateMs(30000);
+    resetBridgeHealthForTests();
+  }
+});
+
+test('doh-tor-bridge: errores rotationEvicted o cancelled no suman fallos, cooldown ni racha', () => {
+  resetBridgeHealthForTests();
+  bridge._setMinCircuitRotateMs(0);
+  try {
+    bridge.recordSuccess(bridge.upstreams[0], 10);
+    const u = bridge.upstreams[1];
+    const epoch0 = bridge.getCircuitState().circuitEpoch;
+    bridge.recordFailure(u, Object.assign(new Error('fallo por rotacion'), { rotationEvicted: true }));
+    bridge.recordFailure(u, Object.assign(new Error('Intento cancelado.'), { cancelled: true }));
+    assert.strictEqual(u.health.failures, 0);
+    assert.strictEqual(u.health.consecutiveFailures, 0);
+    assert.strictEqual(u.health.cooldownUntil, 0);
+    assert.strictEqual(u.health.lastFailureAt, null);
+    assert.strictEqual(bridge.getCircuitState().circuitFailureStreak, 0);
+    for (let i = 0; i < 10; i++) {
+      bridge.recordFailure(u, Object.assign(new Error('SOCKS5 evicted'), { rotationEvicted: true, message: 'SOCKS5 evicted' }));
+    }
+    assert.strictEqual(u.health.failures, 0);
+    assert.strictEqual(u.health.cooldownUntil, 0);
+    assert.strictEqual(bridge.getCircuitState().circuitFailureStreak, 0);
+    assert.strictEqual(bridge.getCircuitState().circuitEpoch, epoch0);
+  } finally {
+    bridge._setMinCircuitRotateMs(30000);
+    resetBridgeHealthForTests();
+  }
+});
+
+test('doh-tor-bridge: evict no corta handshake en curso y catch marca rotationEvicted', async () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'doh-tor-bridge.js'), 'utf8');
+  assert.match(src, /else if \(entry\.connectingPromise\) \{[\s\S]*?setTimeout\(destroySockets, Math\.max\(TIMEOUT_MS, 2000\)\)/);
+  assert.match(src, /catch \(err\) \{\s*entry\.connectingPromise = null;\s*if \(err && typeof err === 'object' && \(entry\.draining \|\| entry\.evictedByRotation\)\) \{\s*err\.rotationEvicted = true;/);
+  const up = { raw: 'https://192.0.2.30/dns-query' };
+  let resolveConnect;
+  const pending = new Promise((res) => { resolveConnect = res; });
+  const entry = {
+    session: null,
+    secure: { destroyed: false, destroy() { this.destroyed = true; } },
+    socket: { destroyed: false, destroy() { this.destroyed = true; } },
+    idleTimer: null,
+    connectingPromise: pending
+  };
+  bridge.sessionPool.set(up.raw, entry);
+  bridge.evictUpstreamSession(up, entry, false);
+  assert.strictEqual(bridge.sessionPool.has(up.raw), false, 'la entrada sale del pool');
+  assert.strictEqual(entry.socket.destroyed, false, 'no corta el socket mientras el handshake sigue pendiente');
+  assert.strictEqual(entry.secure.destroyed, false, 'no corta TLS mientras el handshake sigue pendiente');
+  resolveConnect(entry);
+  await pending;
+  await new Promise((res) => setImmediate(res));
+  assert.strictEqual(entry.socket.destroyed, true, 'destruye el socket cuando el handshake termina');
+  assert.strictEqual(entry.secure.destroyed, true, 'destruye TLS cuando el handshake termina');
+});
+
+test('doh-tor-bridge: fallo de warmupTor deja epoch 0 y cooldowns en 0', async () => {
+  const { spawn } = require('node:child_process');
+  const server = net.createServer((sock) => {
+    sock.on('error', () => {});
+    setTimeout(() => { try { sock.destroy(); } catch (err) { /* ignorar */ } }, 15);
+  });
+  await new Promise((res) => server.listen(0, '127.0.0.1', res));
+  const port = server.address().port;
+  const script = [
+    "process.argv = [process.argv[0], 'doh-tor-bridge.js', '--socks-port', process.env.TEST_SOCKS_PORT];",
+    "const bridge = require(process.env.TEST_BRIDGE_PATH);",
+    "bridge.warmupTor().then(() => {",
+    "  const st = bridge.getCircuitState();",
+    "  const cooldowns = bridge.upstreams.map((u) => u.health.cooldownUntil);",
+    "  const failures = bridge.upstreams.map((u) => u.health.failures);",
+    "  console.log('WARMUP_RESULT=' + JSON.stringify({ epoch: st.circuitEpoch, cooldowns, failures }));",
+    "}).catch((err) => { console.log('WARMUP_ERROR=' + err.message); process.exitCode = 1; });"
+  ].join('\n');
+  let stdout = '';
+  let stderr = '';
+  try {
+    await new Promise((resolve) => {
+      const child = spawn(process.execPath, ['-e', script], {
+        windowsHide: true,
+        env: Object.assign({}, process.env, {
+          TEST_SOCKS_PORT: String(port),
+          TEST_BRIDGE_PATH: path.join(__dirname, '..', 'scripts', 'doh-tor-bridge.js')
+        })
+      });
+      child.stdout.on('data', (d) => { stdout += d.toString('utf8'); });
+      child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
+      child.on('close', () => resolve());
+      child.on('error', () => resolve());
+    });
+  } finally {
+    await new Promise((res) => server.close(res));
+  }
+  const m = stdout.match(/WARMUP_RESULT=(\{.*\})/);
+  assert.ok(m, 'debe emitir resultado: ' + stdout + ' ' + stderr);
+  const result = JSON.parse(m[1]);
+  assert.strictEqual(result.epoch, 0);
+  for (const c of result.cooldowns) assert.strictEqual(c, 0);
+  for (const f of result.failures) assert.strictEqual(f, 0);
+});
+
+test('doh-tor-bridge: timeout simultaneo de 4 upstreams se acota a 20000 ms y rotateCircuit limpia cooldowns solo-timeout', () => {
+  resetBridgeHealthForTests();
+  bridge._setMinCircuitRotateMs(0);
+  try {
+    for (const u of bridge.upstreams) {
+      bridge.recordFailure(u, new Error('Timeout DoH/HTTP2.'));
+      bridge.recordFailure(u, new Error('Timeout DoH/HTTP2.'));
+    }
+    for (const u of bridge.upstreams) {
+      const rem = u.health.cooldownUntil - Date.now();
+      assert.ok(rem > 0 && rem <= 20000, 'cooldown acotado <= 20000 ms, resto=' + rem);
+    }
+    resetBridgeHealthForTests();
+    const u0 = bridge.upstreams[0];
+    u0.health.last403At = Date.now();
+    u0.health.cooldownUntil = Date.now() + 600000;
+    for (let i = 1; i < bridge.upstreams.length; i++) {
+      bridge.upstreams[i].health.cooldownUntil = Date.now() + 90000;
+      bridge.upstreams[i].health.last403At = 0;
+    }
+    bridge.rotateCircuit('limpieza-timeout', 'test');
+    assert.ok(u0.health.cooldownUntil > Date.now() + 590000, 'conserva cooldown 403');
+    for (let i = 1; i < bridge.upstreams.length; i++) {
+      assert.strictEqual(bridge.upstreams[i].health.cooldownUntil, 0, 'limpia cooldown solo-timeout');
+    }
+  } finally {
+    bridge._setMinCircuitRotateMs(30000);
+    resetBridgeHealthForTests();
+  }
+});
+
+test('doh-tor-bridge: rafaga de 20 fallos y timers produce exactamente 1 rotacion dentro de minCircuitRotateMs', async () => {
+  resetBridgeHealthForTests();
+  bridge._setMinCircuitRotateMs(0);
+  bridge.rotateCircuit('base', 'test');
+  bridge._setMinCircuitRotateMs(250);
+  try {
+    const epoch0 = bridge.getCircuitState().circuitEpoch;
+    for (let i = 0; i < 20; i++) {
+      bridge.recordFailure(bridge.upstreams[i % bridge.upstreams.length], new Error('Timeout SOCKS5.'));
+    }
+    for (let i = 0; i < 5; i++) {
+      assert.strictEqual(bridge.rotateCircuit('directo', 'test'), false, 'rotate directo respeta la guardia');
+    }
+    assert.strictEqual(bridge.getCircuitState().pendingRotate, true, 'debe haber un timer pendiente');
+    await new Promise((r) => setTimeout(r, 450));
+    assert.strictEqual(bridge.getCircuitState().circuitEpoch, epoch0 + 1, 'exactamente 1 rotacion');
+    assert.strictEqual(bridge.getCircuitState().pendingRotate, false, 'sin timers pendientes');
+  } finally {
+    bridge._setMinCircuitRotateMs(30000);
+    resetBridgeHealthForTests();
+  }
+});
+
+test('doh-tor-bridge: cierre de stream sin cabeceras no emite DoH devolvio HTTP 0', async () => {
+  const { EventEmitter } = require('node:events');
+  const up = { host: '192.0.2.20', port: 443, path: '/dns-query', sni: 'dns.quad9.net', raw: 'https://192.0.2.20/dns-query' };
+  const req = new EventEmitter();
+  req.close = () => {};
+  req.setTimeout = () => {};
+  req.end = () => {};
+  const session = { closed: false, destroyed: false, request: () => req, close() { this.closed = true; }, destroy() { this.destroyed = true; } };
+  const entry = { session, secure: { destroyed: false, destroy() { this.destroyed = true; } }, socket: { destroyed: false, destroy() { this.destroyed = true; } }, idleTimer: null };
+  const p = bridge.h2PostOnSession(entry, up, Buffer.from(bridge.WARMUP_QUERY), 500);
+  setImmediate(() => req.emit('end'));
+  const err = await p.then(() => null, (e) => e);
+  assert.ok(err, 'debe rechazar');
+  assert.ok(!/DoH devolvio HTTP 0\./.test(String(err.message)), 'no debe emitir HTTP 0');
+  assert.match(String(err.message), /sin cabeceras|cerrad/i);
+});
+
+test('regresion fase 2b/3 (test 8): watchdog respeta 120 s post-NEWNYM, sondea 20 s el puente y da gracia Tor de 75 s con Progress 100', { skip: process.platform !== 'win32' }, () => {
+  const fixture = path.join(__dirname, 'fixtures', 'watchdog_bridgefix_simulation.ps1');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fixture], { encoding: 'utf8', timeout: 90000 });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout || '', /post_nym_60s_blocked=OK/);
+  assert.match(r.stdout || '', /post_nym_120s_allowed=OK/);
+  assert.match(r.stdout || '', /escalation_t0_new_nym=OK/);
+  assert.match(r.stdout || '', /escalation_t80_no_repeat_new_nym=OK/);
+  assert.match(r.stdout || '', /escalation_t125_bridge_restart=OK/);
+  assert.match(r.stdout || '', /post_boot_74s_grace=OK/);
+  assert.match(r.stdout || '', /recovery_poll_every_4s_max_20s=OK/);
+  assert.match(r.stdout || '', /ALL_WATCHDOG_BRIDGEFIX_OK/);
+  const root = path.resolve(__dirname, '..');
+  const wd = fs.readFileSync(path.join(root, 'scripts', 'watchdog.ps1'), 'utf8');
+  assert.match(wd, /function Test-WatchdogPostNymGate/);
+  assert.match(wd, /function Test-WatchdogTorPostBootGrace/);
+  assert.match(wd, /function Wait-WatchdogBridgeRecovery/);
+  assert.match(wd, /function Get-WatchdogBridgeEscalation/);
+  assert.match(wd, /-not \$BridgeNewNymSent[^\r\n]*Test-RepairCooldown -Last \$LastNewNym -Seconds 75/);
+  assert.match(wd, /\$bridgeEscalation = Get-WatchdogBridgeEscalation/);
+  assert.match(wd, /if \(\$bridgeHealthy\) \{\s*\$bridgeNewNymSent = \$false/);
+  assert.match(wd, /\$bridgeNewNymSent = \$true/);
+  assert.match(wd, /Test-WatchdogPostNymGate -LastNewNym \$lastNewNym[^\r\n]*Test-RepairCooldown -Last \$lastBridgeRestart -Seconds 180/);
+  assert.match(wd, /Test-WatchdogPostNymGate -LastNewNym \$lastNewNym[^\r\n]*Test-RepairCooldown -Last \$lastTorRestart -Seconds 300/);
+  assert.match(wd, /Test-WatchdogTorPostBootGrace -CompletedAt \$torBootCompletedAt -Seconds 75/);
+  assert.match(wd, /Wait-WatchdogBridgeRecovery -WindowSeconds 20 -IntervalSeconds 4 -DnsTimeoutMs 14000/);
+  const timeoutLines = wd.split(/\r?\n/).filter((l) => l.includes('Test-FortressDnsQuery') && (l.includes('-Port 5336') || l.includes('-Port 53')) && !l.includes('$DnsTimeoutMs'));
+  assert.ok(timeoutLines.length >= 2, 'deben quedar sondas DNS de puente y AdGuard');
+  for (const line of timeoutLines) assert.match(line, /-TimeoutMs 14000/, 'sonda DNS con TimeoutMs 14000: ' + line.trim());
+});
+
+test('autoheal PS: bootstrap 45/100 sin cookie, failsafe sin Clear sin cambios y analyzer IPv6 null->false', async () => {
+  const { spawn } = require('node:child_process');
+  const root = path.resolve(__dirname, '..');
+  const healthPath = path.join(root, 'scripts', 'fortress-health.ps1');
+  const health = fs.readFileSync(healthPath, 'utf8');
+  assert.match(health, /function Get-FortressTorBootstrapStatus/);
+  assert.match(health, /function Invoke-FortressTorNewNym/);
+  assert.match(health, /CooldownSeconds = 60/);
+  assert.match(health, /lastNewNymAt/);
+
+  const authLines = [];
+  let phaseCalls = 0;
+  const server = net.createServer((sock) => {
+    let buf = '';
+    sock.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).replace(/\r$/, '');
+        buf = buf.slice(nl + 1);
+        if (line.startsWith('AUTHENTICATE')) { authLines.push(line); sock.write('250 OK\r\n'); }
+        else if (line.startsWith('GETINFO status/bootstrap-phase')) {
+          const progress = phaseCalls === 0 ? 45 : 100;
+          phaseCalls++;
+          const tag = progress === 100 ? 'done' : 'conn';
+          const summary = progress === 100 ? 'Done' : 'Connecting';
+          sock.write('250-status/bootstrap-phase=PROGRESS=' + progress + ' TAG=' + tag + ' SUMMARY="' + summary + '"\r\n250 OK\r\n');
+        } else if (line.startsWith('QUIT')) { sock.end(); }
+      }
+    });
+    sock.on('error', () => {});
+  });
+  await new Promise((res) => server.listen(0, '127.0.0.1', res));
+  const port = server.address().port;
+  let stdout = '';
+  let stderr = '';
+  try {
+    const hs = healthPath.replace(/'/g, "''");
+    const ps = ". '" + hs + "'; $a = Get-FortressTorBootstrapStatus -Port " + port + " -TimeoutMs 1500; $b = Get-FortressTorBootstrapStatus -Port " + port + " -TimeoutMs 1500; Write-Output ('R=' + $a.Reachable + ';P=' + $a.Progress + ';S=' + $a.Summary + ';R2=' + $b.Reachable + ';P2=' + $b.Progress)";
+    await new Promise((resolve) => {
+      const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true });
+      child.stdout.on('data', (d) => { stdout += d.toString('utf8'); });
+      child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
+      child.on('close', () => resolve());
+      child.on('error', () => resolve());
+    });
+  } finally {
+    await new Promise((res) => server.close(res));
+  }
+  assert.match(stdout, /R=True;P=45;S=Connecting;R2=True;P2=100/, 'bootstrap 45/100: ' + stdout + ' ' + stderr);
+  assert.ok(authLines.length >= 2 && authLines.every((l) => l.startsWith('AUTHENTICATE')), 'autenticacion por cookie hex o AUTHENTICATE sin cookie');
+
+  const fsSafe = fs.readFileSync(path.join(root, 'scripts', 'failsafe-dns.ps1'), 'utf8');
+  assert.match(fsSafe, /function Get-FailsafeBootstrapState/);
+  assert.match(fsSafe, /function Test-FailsafeDnsConform/);
+  assert.match(fsSafe, /if \(\$changedCount -gt 0\) \{ try \{ Clear-DnsClientCache/);
+  assert.match(fsSafe, /if \(\$emergencyChanged -gt 0\) \{ try \{ Clear-DnsClientCache/);
+  const mainBody = fsSafe.slice(fsSafe.indexOf('function Invoke-FailsafeMain'));
+  const probeIdx = mainBody.indexOf('$adguardUp = Test-AdGuard53');
+  const lockIdx = mainBody.indexOf('Enter-FortressStateLock -TimeoutMs 15000', probeIdx);
+  assert.ok(probeIdx > 0 && lockIdx > probeIdx, 'las sondas DNS deben ejecutarse antes del cerrojo');
+  assert.ok(mainBody.includes('Invoke-FailsafeCycle -Probe $probe'));
+  assert.ok(mainBody.includes('FAILSAFE_STATE_LOCK_BUSY'));
+  assert.ok(mainBody.includes("if ($conform -and $probe.RulesState -eq 'on')"));
+  const cycleBody = fsSafe.slice(fsSafe.indexOf('function Invoke-FailsafeCycle'), fsSafe.indexOf('function Get-FailsafeBootstrapState'));
+  assert.ok(cycleBody.includes('if (-not $Probe) {'), 'el flujo clasico con sondas solo se usa sin -Probe');
+
+  const an = fs.readFileSync(path.join(root, 'scripts', 'fortress-analyzer.ps1'), 'utf8');
+  assert.match(an, /\$ipv6Disabled = \[bool\]\(\$ipv6Info -and \(\$ipv6Info\.DisabledByPolicy -eq \$true\) -and \(\$ipv6Status -eq 'Disabled'\)\)/);
+  assert.match(an, /Enter-FortressAnalyzerLock -TimeoutMs 0 -MutexName 'Global\\FortressAnalyzer'/);
+  assert.ok(!an.includes("'Local\\FortressAnalyzer'"), 'el analyzer no debe usar el mutex Local');
+  assert.match(an, /Get-FortressTorBootstrapStatus/);
+  assert.match(an, /\$bridgeAgeSeconds = if \(\$bridgeStartedAt\)/);
+  assert.ok(!an.includes('Clear-DnsClientCache -ErrorAction SilentlyContinue\n    }'), 'analyzer no debe limpiar cache sin cambios');
+
+  const wd = fs.readFileSync(path.join(root, 'scripts', 'watchdog.ps1'), 'utf8');
+  assert.match(wd, /Self-Healing Watchdog v3\.1/);
+  assert.match(wd, /Get-FortressTorBootstrapStatus/);
+  assert.match(wd, /Escalon 1\/3/);
+  assert.match(wd, /Escalon 2\/3/);
+  assert.match(wd, /Escalon 3\/3/);
+  assert.match(wd, /Invoke-FortressTorNewNym -AdGuardDir \$AdGuardDir -CooldownSeconds 75/);
+  const wdMain = wd.slice(wd.indexOf('$torFailCount = 0'));
+  assert.ok(wdMain.length > 0, 'cuerpo principal del watchdog presente');
+  const wdLf = wd.replace(/\r\n/g, '\n');
+  assert.ok(wdLf.includes('$bridgeHealthy = [bool](Wait-WatchdogBridgeRecovery -WindowSeconds 20 -IntervalSeconds 4 -DnsTimeoutMs 14000)'), 'el sondeo del puente queda fuera del cerrojo y dura hasta 20 s');
+  assert.ok(wdLf.includes("Start-Sleep -Seconds 5\n                        $torPortOpen = Test-PortOpen"), 'el sondeo de Tor queda fuera del cerrojo');
+  assert.match(fs.readFileSync(path.join(root, 'scripts', 'apply-dns-profile.ps1'), 'utf8'), /\$timeout = '10s'/);
 });

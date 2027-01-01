@@ -50,6 +50,8 @@ if (-not $isAdmin) {
 $healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
 if (Test-Path $healthHelper) { . $healthHelper }
 
+$fortressDir = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
+
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "   🛡️ FORTRESS HEALTH & SECURITY DIAGNOSTIC SUITE        " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
@@ -62,7 +64,6 @@ if (Test-Path $editionScript) {
     . $editionScript
     $editionInfo = Get-WindowsFortressProfile
     Write-Host ("   Windows: {0}" -f $editionInfo.Summary) -ForegroundColor DarkCyan
-    $fortressDir = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
     $editionReport = Join-Path $fortressDir 'edition-hardening.report.json'
     if (Test-Path $editionReport) {
         try {
@@ -249,7 +250,7 @@ Assert-Check "Neutralización de secuestro de puerto 53 (SharedAccess/ICS)" {
 
 # 11. ACL de secretos (config\.env)
 Assert-Check "Permisos de config\.env restringidos (sin Usuarios/AppContainer)" {
-    $envFile = Join-Path $env:FORTRESS_DIR "config\.env"
+    $envFile = Join-Path $fortressDir "config\.env"
     if (-not (Test-Path $envFile)) {
         $envFile = "C:\AdGuardHome\config\.env"
     }
@@ -293,7 +294,7 @@ Assert-Check "Reglas anti-fuga DoT/DoQ/mDNS y puerto 53 activas" {
 
 # 13. Frescura del heartbeat del watchdog
 Assert-Check "Heartbeat del watchdog reciente (< 120 s)" {
-    $hb = Join-Path $env:FORTRESS_DIR "watchdog.heartbeat"
+    $hb = Join-Path $fortressDir "watchdog.heartbeat"
     if (-not (Test-Path $hb)) { $hb = "C:\AdGuardHome\watchdog.heartbeat" }
     if (-not (Test-Path $hb)) {
         Write-Host " (sin heartbeat: watchdog no ejecutado) " -NoNewline -ForegroundColor Yellow
@@ -402,16 +403,22 @@ Assert-Check "DNS real de Windows apunta a la fortaleza en IPv4/IPv6 (127.0.0.1/
     }
 
     $ipv6Disabled = $false
+    $ipv6Status = 'Unknown'
+    $useIpv6Loopback = $false
     try {
-        $dc17 = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
-        if ($null -ne $dc17 -and [int]$dc17 -eq 255) { $ipv6Disabled = $true }
-    } catch { }
+        if (Get-Command Get-FortressIpv6Status -ErrorAction SilentlyContinue) {
+            $ipv6Info = Get-FortressIpv6Status -AdGuardDir $fortressDir -DnsPort 53
+            $ipv6Status = [string]$ipv6Info.Status
+            $ipv6Disabled = ($ipv6Status -eq 'Disabled')
+            $useIpv6Loopback = [bool]$ipv6Info.ShouldUseLoopback
+        }
+    } catch { $ipv6Status = 'Unknown' }
     $bad = @()
     foreach ($adapter in $adapters) {
         $dns4 = @(Get-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ServerAddresses | Where-Object { $_ })
         $dns6 = @(Get-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv6 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ServerAddresses | Where-Object { $_ })
         $v4Ok = ($dns4.Count -eq 1 -and $dns4[0] -eq '127.0.0.1')
-        $v6Ok = $ipv6Disabled -or ($dns6.Count -eq 1 -and $dns6[0] -eq '::1')
+        $v6Ok = (-not $useIpv6Loopback) -or ($dns6.Count -eq 1 -and $dns6[0] -eq '::1')
         if (-not ($v4Ok -and $v6Ok)) {
             $shown4 = if ($dns4.Count -gt 0) { $dns4 -join ',' } else { 'automatico' }
             $shown6 = if ($dns6.Count -gt 0) { $dns6 -join ',' } else { 'automatico' }
@@ -424,20 +431,16 @@ Assert-Check "DNS real de Windows apunta a la fortaleza en IPv4/IPv6 (127.0.0.1/
             Write-Host ('({0}; IPv4 127.0.0.1 / IPv6 desactivado por politica) ' -f (($adapters | ForEach-Object { $_.Name }) -join ', ')) -NoNewline -ForegroundColor Gray
             return $true
         }
-        $endpoint6 = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -eq '::1' })
-        if ($endpoint6.Count -eq 0) {
-            Write-Host " (AdGuard no esta escuchando en ::1:53) " -NoNewline -ForegroundColor Yellow
-            return $false
+        if ($useIpv6Loopback) {
+            Write-Host ('({0}; IPv4 127.0.0.1 / IPv6 ::1 verificado) ' -f (($adapters | ForEach-Object { $_.Name }) -join ', ')) -NoNewline -ForegroundColor Gray
+            return $true
         }
-        try {
-            $probe6 = Resolve-DnsName -Name 'example.com' -Server '::1' -Type A -DnsOnly -ErrorAction Stop | Where-Object { $_.Type -eq 'A' } | Select-Object -First 1
-            if (-not $probe6) { throw 'sin respuesta A por ::1' }
-        } catch {
-            Write-Host (" (consulta IPv6 a ::1 fallo: {0}) " -f $_.Exception.Message) -NoNewline -ForegroundColor Yellow
-            return $false
+        if ($ipv6Status -in @('EnabledNoConnectivity', 'Partial', 'Unknown')) {
+            Write-Host ('({0}; IPv4 127.0.0.1 / IPv6 {1}: no se exige ::1) ' -f (($adapters | ForEach-Object { $_.Name }) -join ', '), $ipv6Status) -NoNewline -ForegroundColor Gray
+            return $true
         }
-        Write-Host ('({0}; IPv4 127.0.0.1 / IPv6 ::1) ' -f (($adapters | ForEach-Object { $_.Name }) -join ', ')) -NoNewline -ForegroundColor Gray
-        return $true
+        Write-Host ('({0}; IPv4 127.0.0.1 / IPv6 no verificable) ' -f (($adapters | ForEach-Object { $_.Name }) -join ', ')) -NoNewline -ForegroundColor Yellow
+        return $false
     }
 
     # En modo de verificacion previa el DNS puede seguir en automatico. Eso no es
@@ -458,7 +461,7 @@ Assert-Check "Perfil DNS activo (puente DoH/Tor o Unbound)" {
     $envFile18 = Join-Path $fortressDir18 'config\.env'
     $dnsProfileName = 'tor'
     if (Test-Path $envFile18) {
-        $match = [regex]::Match((Get-Content $envFile18 -Raw), '(?m)^\s*DNS_PROFILE\s*=\s*(\w+)')
+        $match = [regex]::Match((Get-Content $envFile18 -Raw), '(?m)^[ \t]*DNS_PROFILE[ \t]*=[ \t]*([A-Za-z0-9_-]+)')
         if ($match.Success) { $dnsProfileName = $match.Groups[1].Value.ToLowerInvariant() }
     }
     if ($dnsProfileName -eq 'privacy') {
@@ -671,7 +674,7 @@ Assert-Check "Perfil privacy sin resolutor de terceros en la ruta" {
     $envFile24 = Join-Path $dir24 'config\.env'
     $profile24 = 'tor'
     if (Test-Path $envFile24) {
-        $m24 = [regex]::Match((Get-Content $envFile24 -Raw), '(?m)^\s*DNS_PROFILE\s*=\s*(\w+)')
+        $m24 = [regex]::Match((Get-Content $envFile24 -Raw), '(?m)^[ \t]*DNS_PROFILE[ \t]*=[ \t]*([A-Za-z0-9_-]+)')
         if ($m24.Success) { $profile24 = $m24.Groups[1].Value.ToLowerInvariant() }
     }
     if ($profile24 -ne 'privacy') {

@@ -100,6 +100,7 @@ $rules = @(
     'AdGuard_Block_Inbound_SOCKS_9050',
     'AdGuard_Block_Inbound_TorControl_9051',
     'AdGuard_Block_Inbound_DNSPort_5350',
+    'AdGuard_Block_Inbound_DNSPort_5350_UDP',
     'AdGuard_Block_Inbound_Unbound_5335',
     'AdGuard_Block_Inbound_Unbound_5335_UDP',
     'AdGuard_Block_Inbound_DoHBridge_5336',

@@ -60,16 +60,48 @@ if (-not (Test-Path $EnvFile)) {
     exit 0
 }
 
+function Get-VerifiedAclBackup {
+    param([string]$RequestedPath, [string]$Directory)
+    $candidates = @()
+    if (Test-Path -LiteralPath $RequestedPath) { $candidates += Get-Item -LiteralPath $RequestedPath }
+    $candidates += @(Get-ChildItem -LiteralPath $Directory -Filter '.env-acl-backup*' -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 0 })
+    $nonEmpty = @($candidates | Where-Object { $_.Length -gt 0 })
+    if ($nonEmpty.Count -eq 0) { return $null }
+    $chosen = $nonEmpty | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    return $chosen.FullName
+}
+
 if ($Restore) {
-    if (-not (Test-Path $backup)) {
-        Write-Output ("No hay respaldo de ACL en {0}." -f $backup)
+    $restoreBackup = Get-VerifiedAclBackup -RequestedPath $backup -Directory $BackupDir
+    if (-not $restoreBackup) {
+        Write-Error ("No hay respaldo de ACL verificable (no vacio) en {0}." -f $BackupDir)
         exit 1
     }
-    Write-Output ("Restaurando ACL desde {0} ..." -f $backup)
+    Write-Output ("Restaurando ACL desde {0} ..." -f $restoreBackup)
     if ($DryRun) { Write-Output '  DRY-RUN: icacls /restore'; exit 0 }
-    (& icacls (Split-Path -Parent $EnvFile) /restore $backup) 2>&1 | ForEach-Object { Write-Output ('  ' + $_) }
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error ('icacls /restore fallo con codigo ' + $LASTEXITCODE)
+    $restoreOut = @()
+    $restoreOut += @(& icacls (Split-Path -Parent $EnvFile) /restore $restoreBackup 2>&1)
+    $restoreCode = $LASTEXITCODE
+    $restoreOut | ForEach-Object { Write-Output ('  ' + $_) }
+    if ($restoreCode -ne 0) {
+        Write-Error ('icacls /restore fallo con codigo ' + $restoreCode)
+        exit 1
+    }
+    $restoreText = ($restoreOut | Out-String)
+    $mProcessed = [regex]::Match($restoreText, '(?i)(\d+)\s+(?:files?|archivos?|elementos?|entries?)')
+    $failedCount = 0
+    $mFailed = [regex]::Match($restoreText, '(?i)(?:failed processing|failed to process|no se pudieron procesar|no se pudo procesar|errores?)\D{0,20}(\d+)')
+    if ($mFailed.Success) { $failedCount = [int]$mFailed.Groups[1].Value }
+    if (-not $mProcessed.Success) {
+        Write-Error 'No se pudo verificar cuantos archivos proceso icacls /restore; no se informa como correcto.'
+        exit 1
+    }
+    if ([int]$mProcessed.Groups[1].Value -le 0) {
+        Write-Error 'icacls /restore proceso 0 archivos; la restauracion no es valida.'
+        exit 1
+    }
+    if ($failedCount -gt 0) {
+        Write-Error ('icacls /restore informo de ' + $failedCount + ' fallo(s) parciales.')
         exit 1
     }
     Show-Acl $EnvFile
@@ -79,14 +111,6 @@ if ($Restore) {
 Write-Output ("Fichero: {0}" -f $EnvFile)
 Show-Acl $EnvFile
 
-Write-Output 'Guardando respaldo de la ACL...'
-if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
-(& icacls (Split-Path -Parent $EnvFile) /save $backup /t /c) 2>&1 | ForEach-Object { Write-Output ('  ' + $_) }
-if ($LASTEXITCODE -ne 0) {
-    Write-Error ('icacls /save fallo con codigo ' + $LASTEXITCODE)
-    exit 1
-}
-
 if ($DryRun) {
     Write-Output ''
     Write-Output 'DRY-RUN: se aplicarian estos cambios:'
@@ -95,6 +119,26 @@ if ($DryRun) {
     Write-Output '  icacls <env> /grant *S-1-5-32-544:(F)      # Administradores'
     Write-Output '  icacls <env> /remove:g <propietario>       # quita Modify del propietario'
     exit 0
+}
+
+Write-Output 'Guardando respaldo de la ACL (sin sobrescribir respaldos existentes)...'
+if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
+if (Test-Path -LiteralPath $backup) {
+    $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
+    $backup = '{0}.{1}.{2}' -f $backup, $stamp, ([guid]::NewGuid().ToString('N').Substring(0, 8))
+}
+(& icacls (Split-Path -Parent $EnvFile) /save $backup /t /c) 2>&1 | ForEach-Object { Write-Output ('  ' + $_) }
+if ($LASTEXITCODE -ne 0) {
+    Write-Error ('icacls /save fallo con codigo ' + $LASTEXITCODE)
+    exit 1
+}
+if (-not (Test-Path -LiteralPath $backup)) {
+    Write-Error ('icacls /save no creo el respaldo {0}; no se modifican ACL.' -f $backup)
+    exit 1
+}
+if ((Get-Item -LiteralPath $backup).Length -le 0) {
+    Write-Error ('El respaldo de ACL {0} esta vacio; no se modifican ACL.' -f $backup)
+    exit 1
 }
 
 Write-Output 'Quitando herencia (elimina Usuarios / Authenticated Users / AppContainer)...'

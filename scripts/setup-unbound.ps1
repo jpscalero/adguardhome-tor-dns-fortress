@@ -149,55 +149,65 @@ if (-not (Test-Path $TargetDir)) {
 $exe = Join-Path $UnboundDir 'unbound.exe'
 $tempRoot = Join-Path $env:TEMP 'fortress-unbound'
 
+$downloadZip = ''
 if (-not (Test-Path $exe)) {
+    if ($PackagePath -and $DownloadUrl) {
+        Write-Error 'Usa -PackagePath o -DownloadUrl, no ambos.'
+        exit 2
+    }
     $zip = $PackagePath
-    if ($DownloadUrl -or $ExpectedSha256) {
-        if (-not $DownloadUrl -or -not $ExpectedSha256) {
-            Write-Error 'DownloadUrl y ExpectedSha256 deben indicarse juntos.'
+    if ($DownloadUrl) {
+        if (-not $ExpectedSha256) {
+            Write-Error 'DownloadUrl requiere -ExpectedSha256 (SHA-256 oficial del ZIP).'
+            exit 2
+        }
+        $zip = Join-Path $env:TEMP ('unbound-fortress-' + [guid]::NewGuid().ToString('N') + '.zip')
+        $downloadZip = $zip
+    }
+    if ($zip) {
+        if (-not $ExpectedSha256) {
+            Write-Error 'ExpectedSha256 es obligatorio para verificar el paquete Unbound antes de descomprimir.'
             exit 2
         }
         if ($ExpectedSha256 -notmatch '^[0-9a-fA-F]{64}$') {
             Write-Error 'ExpectedSha256 no tiene 64 caracteres hexadecimales.'
             exit 2
         }
-        $zip = Join-Path $env:TEMP 'unbound-fortress.zip'
-        Write-Step ("Descargando {0}" -f $DownloadUrl)
-        Invoke-WebRequest -Uri $DownloadUrl -OutFile $zip -UseBasicParsing
-        $hash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
-        if ($hash -ne $ExpectedSha256.ToUpperInvariant()) {
-            Write-Error ("SHA256 no coincide. Esperado {0}, obtenido {1}." -f $ExpectedSha256.ToUpperInvariant(), $hash)
-            Remove-Item $zip -Force -ErrorAction SilentlyContinue
-            exit 3
-        }
-        Write-Host '  SHA256 del paquete verificado.' -ForegroundColor Green
-    }
-
-    if ($zip) {
-        if (-not (Test-Path $zip)) {
-            Write-Error ("No existe el paquete {0}." -f $zip)
-            exit 2
-        }
-        if (-not $PackagePath -and $ExpectedSha256) {
-            $hash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
-            if ($hash -ne $ExpectedSha256.ToUpperInvariant()) {
-                Write-Error 'SHA256 del paquete no coincide.'
+        $expectedSha256Upper = $ExpectedSha256.ToUpperInvariant()
+        try {
+            if ($DownloadUrl) {
+                Write-Step ("Descargando {0}" -f $DownloadUrl)
+                Invoke-WebRequest -Uri $DownloadUrl -OutFile $zip -UseBasicParsing
+            }
+            if (-not (Test-Path -LiteralPath $zip)) {
+                Write-Error ("No existe el paquete {0}." -f $zip)
+                exit 2
+            }
+            $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToUpperInvariant()
+            if ($hash -ne $expectedSha256Upper) {
+                Write-Error ("SHA256 no coincide. Esperado {0}, obtenido {1}. No se descomprime el paquete." -f $expectedSha256Upper, $hash)
                 exit 3
             }
+            Write-Host '  SHA256 del paquete verificado.' -ForegroundColor Green
+            if (Test-Path $tempRoot) { Remove-Item $tempRoot -Recurse -Force -ErrorAction SilentlyContinue }
+            New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
+            Expand-Archive -LiteralPath $zip -DestinationPath $tempRoot -Force
+            $found = Get-ChildItem -Path $tempRoot -Filter 'unbound.exe' -Recurse | Select-Object -First 1
+            if (-not $found) {
+                Write-Error 'El ZIP no contiene unbound.exe.'
+                exit 3
+            }
+            if (-not (Test-Path $UnboundDir)) {
+                New-Item -ItemType Directory -Path $UnboundDir -Force | Out-Null
+            }
+            Copy-Item -Path (Join-Path $found.DirectoryName '*') -Destination $UnboundDir -Recurse -Force
+            Write-Host ("  Binario desplegado en {0}." -f $UnboundDir) -ForegroundColor Green
+            $exe = Join-Path $UnboundDir 'unbound.exe'
+        } finally {
+            if ($downloadZip -and (Test-Path -LiteralPath $downloadZip)) {
+                Remove-Item -LiteralPath $downloadZip -Force -ErrorAction SilentlyContinue
+            }
         }
-        if (Test-Path $tempRoot) { Remove-Item $tempRoot -Recurse -Force -ErrorAction SilentlyContinue }
-        New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
-        Expand-Archive -Path $zip -DestinationPath $tempRoot -Force
-        $found = Get-ChildItem -Path $tempRoot -Filter 'unbound.exe' -Recurse | Select-Object -First 1
-        if (-not $found) {
-            Write-Error 'El ZIP no contiene unbound.exe.'
-            exit 3
-        }
-        if (-not (Test-Path $UnboundDir)) {
-            New-Item -ItemType Directory -Path $UnboundDir -Force | Out-Null
-        }
-        Copy-Item -Path (Join-Path $found.DirectoryName '*') -Destination $UnboundDir -Recurse -Force
-        Write-Host ("  Binario desplegado en {0}." -f $UnboundDir) -ForegroundColor Green
-        $exe = Join-Path $UnboundDir 'unbound.exe'
     }
 }
 

@@ -51,6 +51,60 @@ function Write-Step {
     Write-Host "[REVERT] $Msg" -ForegroundColor Cyan
 }
 
+function Restore-FortressManifestWithoutSnort {
+    param([string]$SourceManifest, [string]$AdGuardDir)
+    if (-not $SourceManifest -or (-not (Test-Path -LiteralPath $SourceManifest))) {
+        return [pscustomobject]@{ Restored = $false; Reason = 'missing-backup'; ManifestEntries = 0 }
+    }
+    $manifestObj = $null
+    try {
+        $manifestRaw = [System.IO.File]::ReadAllText($SourceManifest, [System.Text.Encoding]::UTF8)
+        $manifestObj = $manifestRaw | ConvertFrom-Json
+    } catch {
+        $manifestObj = $null
+    }
+    if (-not $manifestObj) {
+        return [pscustomobject]@{ Restored = $false; Reason = 'invalid-json'; ManifestEntries = 0 }
+    }
+    if (-not ($manifestObj.PSObject.Properties.Name -contains 'files')) {
+        return [pscustomobject]@{ Restored = $false; Reason = 'no-files'; ManifestEntries = 0 }
+    }
+    $keptEntries = @()
+    foreach ($entry in @($manifestObj.files)) {
+        if ($null -eq $entry) { continue }
+        $entryPath = ''
+        if ($entry.path) { $entryPath = [string]$entry.path }
+        if (-not $entryPath) { continue }
+        if ([System.IO.Path]::GetFileName($entryPath) -ieq 'setup-snort.ps1') { continue }
+        $keptEntries += $entry
+    }
+    $missingEntries = @()
+    foreach ($entry in $keptEntries) {
+        $entryFull = Join-Path $AdGuardDir ([string]$entry.path)
+        if (-not (Test-Path -LiteralPath $entryFull)) { $missingEntries += [string]$entry.path }
+    }
+    if ($missingEntries.Count -gt 0) {
+        return [pscustomobject]@{ Restored = $false; Reason = ('missing-entries: ' + ($missingEntries -join ', ')); ManifestEntries = 0 }
+    }
+    $newManifest = [ordered]@{}
+    foreach ($prop in $manifestObj.PSObject.Properties) {
+        if ($prop.Name -eq 'files') { $newManifest['files'] = @($keptEntries) }
+        else { $newManifest[$prop.Name] = $prop.Value }
+    }
+    $manifestJson = $newManifest | ConvertTo-Json -Depth 5
+    $manifestTarget = Join-Path $AdGuardDir 'fortress.manifest.json'
+    $manifestTmp = $manifestTarget + '.tmp-' + [guid]::NewGuid().ToString('N')
+    try {
+        [System.IO.File]::WriteAllText($manifestTmp, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
+        Move-Item -LiteralPath $manifestTmp -Destination $manifestTarget -Force -ErrorAction Stop
+    } finally {
+        if (Test-Path -LiteralPath $manifestTmp) { Remove-Item -LiteralPath $manifestTmp -Force -ErrorAction SilentlyContinue }
+    }
+    $staleBaseline = Join-Path $AdGuardDir 'config\baseline\setup-snort.ps1'
+    if (Test-Path -LiteralPath $staleBaseline) { Remove-Item -LiteralPath $staleBaseline -Force -ErrorAction SilentlyContinue }
+    return [pscustomobject]@{ Restored = $true; Reason = 'ok'; ManifestEntries = @($keptEntries).Count }
+}
+
 # 1. Tareas programadas de Snort
 foreach ($taskName in @('Snort_Notify_Watcher', 'Snort_LogRotate', 'Snort_Health', 'Snort_NetRefresh', 'SnortIDS_Start')) {
     $t = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
@@ -168,8 +222,16 @@ if ($fortressPresent -and (Test-Path -LiteralPath $BackupDir)) {
         }
     }
     if (Test-Path $origManifest) {
-        Write-Step 'Restaurando C:\AdGuardHome\fortress.manifest.json...'
-        Copy-Item -Path $origManifest -Destination (Join-Path $AdGuardDir 'fortress.manifest.json') -Force
+        Write-Step 'Restaurando C:\AdGuardHome\fortress.manifest.json (sin entradas setup-snort.ps1)...'
+        # A-07: el manifest pre-Snort puede referenciar setup-snort.ps1, que este
+        # rollback elimina de AdGuardDir. La funcion filtra esa entrada y su copia
+        # baseline, verifica que el resto existe y escribe de forma atomica.
+        $manifestResult = Restore-FortressManifestWithoutSnort -SourceManifest $origManifest -AdGuardDir $AdGuardDir
+        if ($manifestResult.Restored) {
+            Write-Step ('Manifest restaurado sin setup-snort.ps1 ({0} entradas verificadas).' -f $manifestResult.ManifestEntries)
+        } else {
+            Write-Warning ('Se omite la restauracion del manifest ({0}) para no dejar un manifest incoherente.' -f $manifestResult.Reason)
+        }
     }
 
     # Reiniciar el proceso del watchdog para que tome la version restaurada

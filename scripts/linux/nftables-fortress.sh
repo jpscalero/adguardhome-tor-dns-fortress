@@ -54,20 +54,39 @@ usage() {
     sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
 }
 
+validate_nonzero_uid() {
+    local label="$1"
+    local value="$2"
+    if ! [[ "$value" =~ ^[1-9][0-9]*$ ]]; then
+        echo "ERROR: ${label} rechazado ('${value}'): debe ser un UID numerico distinto de 0 (root nunca es Tor/Unbound)." >&2
+        exit 2
+    fi
+    if [ "${#value}" -gt 10 ] || [ "$value" -gt 4294967294 ]; then
+        echo "ERROR: ${label} fuera de rango ('${value}')." >&2
+        exit 2
+    fi
+    printf '%s\n' "$value"
+}
+
+assert_distinct_uids() {
+    local tor_uid="$1"
+    local ub_uid="${2:-}"
+    if [ -n "$ub_uid" ] && [ "$ub_uid" = "$tor_uid" ]; then
+        echo "ERROR: Unbound y Tor no pueden compartir UID (${tor_uid}); revisa --tor-uid/--unbound-uid." >&2
+        exit 2
+    fi
+}
+
 resolve_tor_uid() {
     local allow_example="${1:-0}"
     if [ -n "$TOR_UID" ]; then
-        if ! [[ "$TOR_UID" =~ ^[0-9]+$ ]]; then
-            echo "ERROR: --tor-uid debe ser un entero positivo (recibido: '${TOR_UID}')." >&2
-            exit 2
-        fi
-        printf '%s\n' "$TOR_UID"
+        validate_nonzero_uid "--tor-uid" "$TOR_UID"
         return 0
     fi
 
     local resolved=""
     if resolved="$(id -u "$TOR_USER" 2>/dev/null)"; then
-        printf '%s\n' "$resolved"
+        validate_nonzero_uid "UID de '${TOR_USER}'" "$resolved"
         return 0
     fi
 
@@ -83,17 +102,13 @@ resolve_tor_uid() {
 
 resolve_unbound_uid() {
     if [ -n "$UNBOUND_UID" ]; then
-        if ! [[ "$UNBOUND_UID" =~ ^[0-9]+$ ]]; then
-            echo "ERROR: --unbound-uid debe ser un entero positivo (recibido: '${UNBOUND_UID}')." >&2
-            exit 2
-        fi
-        printf '%s\n' "$UNBOUND_UID"
+        validate_nonzero_uid "--unbound-uid" "$UNBOUND_UID"
         return 0
     fi
     if [ -n "$UNBOUND_USER" ]; then
         local resolved=""
         if resolved="$(id -u "$UNBOUND_USER" 2>/dev/null)"; then
-            printf '%s\n' "$resolved"
+            validate_nonzero_uid "UID de Unbound '${UNBOUND_USER}'" "$resolved"
             return 0
         fi
         echo "ERROR: el usuario Unbound '${UNBOUND_USER}' no existe en este sistema." >&2
@@ -150,10 +165,13 @@ check_rules() {
         echo "ERROR: nft no esta instalado (apt install nftables); no se puede ejecutar --check." >&2
         exit 2
     fi
+    assert_distinct_uids "$uid" "$ub_uid"
     tmp="$(mktemp)"
-    trap 'rm -f "$tmp"' RETURN
+    trap 'rm -f "$tmp"' EXIT
     build_ruleset "$uid" "$ub_uid" >"$tmp"
     if nft --check -f "$tmp"; then
+        rm -f "$tmp"
+        trap - EXIT
         echo "OK: ruleset validado con nft --check (UID Tor=${uid})."
     else
         echo "ERROR: nft --check rechazo el ruleset." >&2
@@ -171,25 +189,40 @@ apply_rules() {
         exit 1
     fi
 
-    local uid ub_uid tmp
+    local uid ub_uid tmp txn
     uid="$(resolve_tor_uid 0)"
     ub_uid="$(resolve_unbound_uid)"
+    assert_distinct_uids "$uid" "$ub_uid"
     tmp="$(mktemp)"
-    trap 'rm -f "$tmp"' RETURN
+    txn="$(mktemp)"
+    trap 'rm -f "$tmp" "$txn"' EXIT
     build_ruleset "$uid" "$ub_uid" >"$tmp"
 
-    # Validacion atomica antes de cargar: nft --check comprueba sintaxis.
-    if ! nft --check -f "$tmp"; then
-        echo "ERROR: el ruleset no valida; no se aplico nada." >&2
+    # Transaccion atomica unica: se declara/borra la tabla en el mismo lote y
+    # se recrea completa. nft procesa el fichero como un solo batch: si falla,
+    # la tabla activa anterior queda intacta (no hay ventana sin reglas).
+    {
+        printf 'table inet %s\ndelete table inet %s\n' "${TABLE}" "${TABLE}"
+        cat "$tmp"
+    } >"$txn"
+
+    if ! nft --check -f "$txn"; then
+        echo "ERROR: el ruleset transaccional no valida; no se aplico ningun cambio." >&2
         exit 1
     fi
 
     mkdir -p "$(dirname "$NFT_FILE")"
-    install -m 0644 "$tmp" "$NFT_FILE"
+    local persistTmp="${NFT_FILE}.tmp.$$"
+    install -m 0600 "$tmp" "$persistTmp"
+    mv -f "$persistTmp" "$NFT_FILE"
 
-    nft delete table inet "${TABLE}" 2>/dev/null || true
-    nft -f "$NFT_FILE"
-    echo "OK: tabla inet ${TABLE} cargada desde ${NFT_FILE} (UID Tor=${uid})."
+    if ! nft -f "$txn"; then
+        echo "ERROR: nft rechazo la transaccion atomica; la tabla activa anterior sigue vigente." >&2
+        exit 1
+    fi
+    rm -f "$tmp" "$txn"
+    trap - EXIT
+    echo "OK: tabla inet ${TABLE} actualizada atomicamente desde ${NFT_FILE} (UID Tor=${uid})."
     echo "Persistencia: anade manualmente 'include \"${NFT_FILE}\"' en /etc/nftables.conf"
     echo "y habilita el servicio con 'sudo systemctl enable --now nftables'."
 }
@@ -299,6 +332,7 @@ case "$ACTION" in
     --dry-run)
         uid="$(resolve_tor_uid 1)"
         ub_uid="$(resolve_unbound_uid)"
+        assert_distinct_uids "$uid" "$ub_uid"
         echo "# DRY-RUN: no se modifica el sistema (UID Tor=${uid})."
         build_ruleset "$uid" "$ub_uid"
         ;;

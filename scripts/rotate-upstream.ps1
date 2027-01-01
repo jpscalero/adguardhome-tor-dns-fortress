@@ -396,14 +396,14 @@ $rotationEnabled = $false
 $candidatesProvided = $PSBoundParameters.ContainsKey('Candidates')
 if (Test-Path $envPath) {
     $envText = [System.IO.File]::ReadAllText($envPath)
-    $profileMatch = [regex]::Match($envText, '(?m)^\s*DNS_PROFILE\s*=\s*(\w+)')
+    $profileMatch = [regex]::Match($envText, '(?m)^[ \t]*DNS_PROFILE[ \t]*=[ \t]*([A-Za-z0-9_-]+)')
     if ($profileMatch.Success) { $dnsProfile = $profileMatch.Groups[1].Value.ToLowerInvariant() }
-    $rotationMatch = [regex]::Match($envText, '(?m)^\s*UPSTREAM_ROTATION\s*=\s*(\w+)')
+    $rotationMatch = [regex]::Match($envText, '(?m)^[ \t]*UPSTREAM_ROTATION[ \t]*=[ \t]*([A-Za-z0-9_-]+)')
     if ($rotationMatch.Success) {
         $rotationEnabled = ($rotationMatch.Groups[1].Value -in @('1', 'true', 'yes'))
     }
     if (-not $candidatesProvided) {
-        $candMatch = [regex]::Match($envText, '(?m)^\s*UPSTREAM_CANDIDATES\s*=\s*(.+?)\s*$')
+        $candMatch = [regex]::Match($envText, '(?m)^[ \t]*UPSTREAM_CANDIDATES[ \t]*=[ \t]*([^\r\n]+)')
         if ($candMatch.Success) {
             $parsedCands = @($candMatch.Groups[1].Value.Trim().Trim('"').Trim("'") -split '[,\s]+' | Where-Object { $_ -and $_ -match ':\d+$' })
             if ($parsedCands.Count -gt 0) { $Candidates = $parsedCands }

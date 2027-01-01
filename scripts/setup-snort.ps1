@@ -100,35 +100,33 @@ function Resolve-SnortResource {
 }
 
 function Get-SnortTemplatePath {
+    # A-04: primero los recursos del propio script, despues el repo.
     return (Resolve-SnortResource -Candidates @(
-        (Join-Path $repoRoot 'config\snort.conf.template'),
         (Join-Path $PSScriptRoot 'config\snort.conf.template'),
-        (Join-Path $PSScriptRoot 'snort.conf.template')
+        (Join-Path $PSScriptRoot 'snort.conf.template'),
+        (Join-Path $repoRoot 'config\snort.conf.template')
     ))
 }
 function Get-SnortRulesSourcePath {
     return (Resolve-SnortResource -Candidates @(
-        (Join-Path $repoRoot 'config\local.rules'),
         (Join-Path $PSScriptRoot 'config\local.rules'),
-        (Join-Path $PSScriptRoot 'local.rules')
+        (Join-Path $PSScriptRoot 'local.rules'),
+        (Join-Path $repoRoot 'config\local.rules')
     ))
 }
 function Get-SnortThresholdSourcePath {
     return (Resolve-SnortResource -Candidates @(
-        (Join-Path $repoRoot 'extras\snort\threshold.append'),
         (Join-Path $PSScriptRoot 'extras\snort\threshold.append'),
-        (Join-Path $PSScriptRoot 'threshold.append')
+        (Join-Path $PSScriptRoot 'threshold.append'),
+        (Join-Path $repoRoot 'extras\snort\threshold.append')
     ))
 }
 function Get-SnortRevertPath {
     param([string]$FileName = 'revert_snort.ps1')
-    if ($TargetDir) {
-        $tp = Resolve-SnortResource -Candidates @((Join-Path $TargetDir $FileName))
-        if ($tp) { return $tp }
-    }
     return (Resolve-SnortResource -Candidates @(
+        (Join-Path $PSScriptRoot $FileName),
         (Join-Path $repoRoot $FileName),
-        (Join-Path $PSScriptRoot $FileName)
+        (Join-Path $TargetDir $FileName)
     ))
 }
 function Copy-SnortRevertIfNeeded {
@@ -306,7 +304,75 @@ if ($RefreshNetwork) {
         Write-Host ('  -> Red de Snort sin cambios ({0}, {1}); no se reinicia.' -f $lan.LocalIp, $lan.SubnetCidr) -ForegroundColor Green
         exit 0
     }
-    Write-Host ('  -> Cambio de red detectado: regenerando Snort para {0} ({1}, GW {2}, GUID {3}).' -f $lan.LocalIp, $lan.SubnetCidr, $lan.GatewayIp, $lan.Guid) -ForegroundColor Yellow
+    Write-Host ('  -> Cambio de red detectado: refresco aislado para {0} ({1}, GW {2}, GUID {3}).' -f $lan.LocalIp, $lan.SubnetCidr, $lan.GatewayIp, $lan.Guid) -ForegroundColor Yellow
+
+    # A-02: flujo -RefreshNetwork independiente y cerrado. Solo valida y
+    # sustituye config/rules/threshold/.npf-guid; no reinstala Snort/Npcap,
+    # no toca manifiesto/baseline/tareas/watchdog/verify y no ejecuta
+    # integrity-check.ps1 -Create. Si algo falla, la config activa no cambia.
+    $snortExeRefresh = Join-Path $SnortDir 'bin\snort.exe'
+    if (-not (Test-Path -LiteralPath $snortExeRefresh -PathType Leaf)) {
+        throw ('No existe {0}; -RefreshNetwork no instala Snort y aborta.' -f $snortExeRefresh)
+    }
+    $svcRefresh = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
+    if (-not $svcRefresh) {
+        throw 'No existe el servicio SnortIDS; -RefreshNetwork no lo registra y aborta.'
+    }
+    $etcRefresh = Join-Path $SnortDir 'etc'
+    if (-not (Test-Path -LiteralPath $etcRefresh)) { New-Item -ItemType Directory -Path $etcRefresh -Force | Out-Null }
+    $refreshId = [guid]::NewGuid().ToString('N')
+    $tmpConf = Join-Path $etcRefresh ('.refresh-' + $refreshId + '.conf')
+    $tmpRules = Join-Path $etcRefresh ('.refresh-' + $refreshId + '.rules')
+    $tmpThreshold = Join-Path $etcRefresh ('.refresh-' + $refreshId + '.threshold.conf')
+    $refreshOk = $false
+    $snortBinRefresh = Join-Path $SnortDir 'bin'
+    Push-Location $snortBinRefresh
+    try {
+        # La config temporal incluye reglas y threshold temporales por ruta
+        # absoluta: se validan los tres artefactos sin tocar los activos.
+        $validateConf = $expectedConf
+        $ruleInclude = 'include $RULE_PATH/local.rules'
+        $thresholdInclude = ('include ' + $SnortDir.TrimEnd('\') + '\etc\threshold.conf')
+        if ((-not $validateConf.Contains($ruleInclude)) -or (-not $validateConf.Contains($thresholdInclude))) {
+            throw 'La plantilla snort.conf.template no contiene los include esperados de local.rules/threshold.conf.'
+        }
+        $validateConf = $validateConf.Replace($ruleInclude, ('include ' + $tmpRules))
+        $validateConf = $validateConf.Replace($thresholdInclude, ('include ' + $tmpThreshold))
+        [System.IO.File]::WriteAllText($tmpConf, $validateConf, (New-Object System.Text.UTF8Encoding($false)))
+        [System.IO.File]::WriteAllText($tmpRules, $expectedRules, (New-Object System.Text.UTF8Encoding($false)))
+        [System.IO.File]::WriteAllText($tmpThreshold, $expectedThreshold, (New-Object System.Text.UTF8Encoding($false)))
+        $tOutRefresh = (& cmd /c "snort.exe -T -c `"$tmpConf`" 2>&1" | Out-String)
+        $tCodeRefresh = $LASTEXITCODE
+        if ($tCodeRefresh -ne 0) {
+            Write-Host $tOutRefresh -ForegroundColor Red
+            throw ("snort -T rechazo la configuracion temporal de refresco (codigo $tCodeRefresh); no se modifica nada.")
+        }
+        $refreshOk = $true
+    } finally {
+        Pop-Location
+        foreach ($tmpFile in @($tmpConf, $tmpRules, $tmpThreshold)) {
+            if ($tmpFile -and (Test-Path -LiteralPath $tmpFile)) { Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    if (-not $refreshOk) { throw 'La validacion temporal de Snort no termino correctamente.' }
+
+    $refreshChanged = $false
+    if (-not $confSame) { Write-SnortTextAtomic -Path $confDestCheck -Content $expectedConf; $refreshChanged = $true }
+    if (-not $rulesSame) { Write-SnortTextAtomic -Path $rulesDestCheck -Content $expectedRules; $refreshChanged = $true }
+    if (-not $thresholdSame) { Write-SnortTextAtomic -Path $thresholdDestCheck -Content $expectedThreshold; $refreshChanged = $true }
+    if ($guidChanged -or (-not (Test-Path -LiteralPath $guidFile))) {
+        Write-SnortTextAtomic -Path $guidFile -Content ([string]$lan.Guid)
+        $refreshChanged = $true
+    }
+    if ($refreshChanged) {
+        Restart-Service -Name 'SnortIDS' -Force -ErrorAction Stop
+        $svcAfterRefresh = Get-Service -Name 'SnortIDS' -ErrorAction SilentlyContinue
+        if (-not $svcAfterRefresh) { throw 'SnortIDS desaparecio tras el reinicio del refresco.' }
+        $svcAfterRefresh.WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+        Write-Host '  -> SnortIDS reiniciado tras aplicar la configuracion validada.' -ForegroundColor Green
+    }
+    Write-Host '[OK] Refresco de red de Snort completado (flujo cerrado).' -ForegroundColor Green
+    exit 0
 }
 $npcapSvc = Get-Service -Name 'npcap' -ErrorAction SilentlyContinue
 $winDivertDrv = Get-CimInstance Win32_SystemDriver -Filter "Name='WinDivert'" -ErrorAction SilentlyContinue
@@ -585,9 +651,48 @@ if (Test-Path $healthScript) {
     Start-ScheduledTask -TaskName 'Snort_Health' -ErrorAction SilentlyContinue
 }
 
+# A3: ACL restringida y por ambitos para C:\Snort, aplicada ANTES de registrar
+# la tarea de refresco y arrancar el watcher. SYSTEM/Admins Full en todo el
+# arbol; LOCAL SERVICE (Snort_Notify_Watcher) solo RX en bin, etc y su script,
+# R en notify.env/alert.ids, y Modify solo en log\notify y state.
+Write-Step 'Aplicando ACL restringida a la carpeta de Snort...'
+try {
+    [void](Set-FortressSnortAcl -SnortDir $SnortDir)
+    Write-Host '  -> ACL Snort verificada por ambitos (raiz, bin, etc, log, log\notify, state).' -ForegroundColor Green
+} catch {
+    throw ('No se pudo endurecer la ACL de ' + $SnortDir + ': ' + $_.Exception.Message)
+}
+
 # 8b. Tarea de refresco dinamico de red (IP/subred/puerta de enlace por DHCP).
-# A1: solo el script desplegado y protegido en TargetDir; nunca un clon de usuario.
-$refreshScript = Assert-SnortScriptNotUserWritable -Path (Join-Path $TargetDir 'setup-snort.ps1')
+# A1/A-05: script desplegado y protegido en TargetDir si The Fortress existe;
+# en modo standalone se usa una copia protegida dentro de SnortDir\tools.
+$refreshScript = ''
+if (Test-Path -LiteralPath $TargetDir) {
+    $deployedRefresh = Join-Path $TargetDir 'setup-snort.ps1'
+    if (-not (Test-Path -LiteralPath $deployedRefresh)) {
+        $localSetupSrc = Join-Path $PSScriptRoot 'setup-snort.ps1'
+        if (Test-Path -LiteralPath $localSetupSrc) {
+            Copy-SnortRevertIfNeeded -SourcePath $localSetupSrc -TargetDir $TargetDir -FileName 'setup-snort.ps1'
+        }
+    }
+    if (Test-Path -LiteralPath $deployedRefresh) {
+        $refreshScript = Assert-SnortScriptNotUserWritable -Path (Join-Path $TargetDir 'setup-snort.ps1')
+    }
+}
+if (-not $refreshScript) {
+    $standaloneTools = Join-Path $SnortDir 'tools'
+    if (-not (Test-Path -LiteralPath $standaloneTools)) { New-Item -ItemType Directory -Path $standaloneTools -Force | Out-Null }
+    $localSetupSrc = Join-Path $PSScriptRoot 'setup-snort.ps1'
+    if (-not (Test-Path -LiteralPath $localSetupSrc -PathType Leaf)) {
+        throw 'No se encontro setup-snort.ps1 junto al script para el refresco standalone.'
+    }
+    Copy-SnortRevertIfNeeded -SourcePath $localSetupSrc -TargetDir $standaloneTools -FileName 'setup-snort.ps1'
+    $revStandalone = Get-SnortRevertPath
+    if ($revStandalone) { Copy-SnortRevertIfNeeded -SourcePath $revStandalone -TargetDir $standaloneTools -FileName 'revert_snort.ps1' }
+    $verifyStandalone = Get-SnortRevertPath -FileName 'verify_snort.ps1'
+    if ($verifyStandalone) { Copy-SnortRevertIfNeeded -SourcePath $verifyStandalone -TargetDir $standaloneTools -FileName 'verify_snort.ps1' }
+    $refreshScript = Assert-SnortScriptNotUserWritable -Path (Join-Path $standaloneTools 'setup-snort.ps1')
+}
 $netAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "{0}" -RefreshNetwork -TargetDir "{1}" -SnortDir "{2}"' -f $refreshScript, $TargetDir, $SnortDir)
 $netTriggers = @(
     (New-ScheduledTaskTrigger -AtStartup),
@@ -633,18 +738,6 @@ if (Test-Path $TargetDir) {
             exit 1
         }
     }
-}
-
-# A3: ACL restringida y por ambitos para C:\Snort. SYSTEM/Admins Full en todo
-# el arbol; LOCAL SERVICE (Snort_Notify_Watcher) solo RX en bin, etc y su
-# script, R en notify.env/alert.ids, y Modify solo en log\notify y state.
-# Nunca Modify sobre bin\snort.exe ni sobre .ps1 ejecutados por SYSTEM.
-Write-Step 'Aplicando ACL restringida a la carpeta de Snort...'
-try {
-    [void](Set-FortressSnortAcl -SnortDir $SnortDir)
-    Write-Host '  -> ACL Snort verificada por ambitos (raiz, bin, etc, log, log\notify, state).' -ForegroundColor Green
-} catch {
-    throw ('No se pudo endurecer la ACL de ' + $SnortDir + ': ' + $_.Exception.Message)
 }
 
 # F-08 (4j): el watcher se arranca SOLO despues de aplicar la ACL completa.

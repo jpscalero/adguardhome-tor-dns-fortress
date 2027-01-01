@@ -416,6 +416,21 @@ if ($Undo) {
     exit 0
 }
 
+function Test-Obfs4BridgeLine {
+    param([string]$Line)
+    if ([string]::IsNullOrWhiteSpace($Line)) { return $false }
+    if ($Line.Length -gt 1024) { return $false }
+    # Rechaza caracteres de control (CR/LF, TAB, NUL, escape) sobre la linea
+    # original, antes de Trim, sin bloquear el alfabeto legitimo de obfs4
+    # (base64, '=', ':', '/', '+', '.', '-').
+    if ($Line -match '[\x00-\x1F\x7F]') { return $false }
+    $trimmed = $Line.Trim()
+    $body = if ($trimmed -match '^Bridge\s+') { $trimmed.Substring(7).Trim() } else { $trimmed }
+    if ($body -notmatch '^obfs4\s+\S+:\d+\s+[0-9A-Fa-f]{40}(?:\s|$)') { return $false }
+    if ($body -notmatch '(?:^|\s)cert=[^\s]+') { return $false }
+    return $true
+}
+
 # ---------------------------------------------------------------------------
 # Aplicar un transporte
 # ---------------------------------------------------------------------------
@@ -440,8 +455,8 @@ if ($Apply) {
                 Write-Error 'Se detecto una linea vacia en -BridgeLine.'
                 exit 2
             }
-            if (($trimmed -notmatch '\bobfs4\b') -or ($trimmed -notmatch '\bcert=\S+')) {
-                Write-Error ('Linea -BridgeLine invalida (debe incluir obfs4 y cert=...): ' + $trimmed)
+            if (-not (Test-Obfs4BridgeLine -Line $trimmed)) {
+                Write-Error ('Linea -BridgeLine invalida (obfs4 <ip>:<puerto> <huella40hex> cert=... sin caracteres de control): ' + ([regex]::Replace($trimmed, '[\x00-\x1F\x7F]', '?')))
                 exit 2
             }
             $normalized = if ($trimmed -match '^Bridge\s+') { $trimmed } else { 'Bridge ' + $trimmed }

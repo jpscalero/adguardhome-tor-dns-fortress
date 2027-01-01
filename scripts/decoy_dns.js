@@ -53,6 +53,11 @@ const LOG_PATH = String(opts.logFile || process.env.DECOY_LOG || path.join(BASE_
 const STATUS_PATH = String(opts.statusFile || process.env.DECOY_STATUS || path.join(BASE_DIR, 'data', 'decoy-status.json'));
 const MAX_LOG_SIZE = 1 * 1024 * 1024;
 const ONCE = Boolean(opts.once);
+// DECOY_MODE: 'classic' (defecto, comportamiento historico) o 'adaptive'
+// (Markov de 2 estados que alterna pools para romper correlacion temporal).
+const DECOY_MODE = String(opts.mode || process.env.DECOY_MODE || 'classic').trim().toLowerCase() === 'adaptive'
+    ? 'adaptive' : 'classic';
+let markovState = 0;
 
 // F-15 (4j): ENOTFOUND/ENODATA son respuestas DNS sin dato, no fallos de
 // transporte; no deben abrir el circuit breaker. Solo cuentan estos codigos.
@@ -105,6 +110,8 @@ let state = ONCE ? 'probe' : 'starting';
 let queryCount = 0;
 let successes = 0;
 let failures = 0;
+// NXDOMAIN/nombres sin dato son respuestas esperadas del senuelo, no fallos.
+let expectedNxdomain = 0;
 let consecutiveFailures = 0;
 let lastError = null;
 let lastQueryAt = null;
@@ -150,6 +157,8 @@ function writeStatus() {
         queries: queryCount,
         successes,
         failures,
+        expectedNxdomain,
+        mode: DECOY_MODE,
         consecutiveFailures,
         lastError,
         lastQueryAt,
@@ -260,10 +269,29 @@ function resolveWithTimeout(domain, timeoutMs) {
     });
 }
 
-function pickRandomDomain() {
+// Transicion Markov de 2 estados (0 = popular/classic, 1 = academico).
+// Probabilidad de permanecer en el estado actual 0.7; cambio 0.3.
+function nextMarkovState(current) {
+    const stay = crypto.randomInt(0, 100) < 70;
+    return stay ? (current ? 1 : 0) : (current ? 0 : 1);
+}
+
+function pickRandomDomain(useAdaptive) {
+    if (useAdaptive || (useAdaptive === undefined && DECOY_MODE === 'adaptive')) {
+        markovState = nextMarkovState(markovState);
+        const pool = markovState === 1 ? ACADEMIC_DOMAINS : POPULAR_DOMAINS;
+        return pool[crypto.randomInt(0, pool.length)];
+    }
     const useAcademic = crypto.randomInt(0, 100) < 70;
     const pool = useAcademic ? ACADEMIC_DOMAINS : POPULAR_DOMAINS;
     return pool[crypto.randomInt(0, pool.length)];
+}
+
+// Misma semantica que ai_dns_guard.isDecoyDomain: d<10 hex>.<base del pool>.
+function isDecoyQueryName(name) {
+    const lower = String(name || '').trim().toLowerCase().replace(/\.+$/, '');
+    const m = /^d[a-f0-9]{10}\.([a-z0-9.-]+)$/.exec(lower);
+    return Boolean(m && isKnownDecoyBase(m[1]));
 }
 
 // Cada consulta senuelo usa un subdominio aleatorio bajo un dominio conocido:
@@ -331,11 +359,20 @@ async function runOnce(domain) {
         lastError = null;
         log(`[DECOY #${queryCount}] ${target} -> ${result.address}`);
     } else {
-        failures++;
-        // F-15 (4j): solo los codigos de fallo de transporte abren el circuit breaker.
-        consecutiveFailures = nextConsecutiveFailures(consecutiveFailures, result.error);
-        lastError = result.error;
-        log(`[DECOY #${queryCount}] ${target} fallo: ${result.error}`);
+        const code = String(result.error || '').toUpperCase();
+        if (code === 'ENOTFOUND' || code === 'ENODATA') {
+            // Respuesta NXDOMAIN/NODATA esperada: se separa de failures.
+            expectedNxdomain++;
+            consecutiveFailures = nextConsecutiveFailures(consecutiveFailures, code);
+            lastError = null;
+            log(`[DECOY #${queryCount}] ${target} NXDOMAIN esperado (${code}); no cuenta como fallo.`);
+        } else {
+            failures++;
+            // F-15 (4j): solo los codigos de fallo de transporte abren el circuit breaker.
+            consecutiveFailures = nextConsecutiveFailures(consecutiveFailures, result.error);
+            lastError = result.error;
+            log(`[DECOY #${queryCount}] ${target} fallo: ${result.error}`);
+        }
     }
     writeStatus();
     return result;
@@ -390,6 +427,7 @@ function shutdown(signal) {
     setTimeout(() => process.exit(0), 100);
 }
 
+function installProcessHandlers() {
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGBREAK', () => shutdown('SIGBREAK'));
@@ -405,6 +443,7 @@ process.on('unhandledRejection', (err) => {
     writeStatus();
     log(`Unhandled Rejection: ${err && err.stack ? err.stack : err}`);
 });
+}
 
 async function main() {
     log(`Decoy DNS v3.1 iniciando (${AGH_HOST}:${AGH_PORT}, timeout ${DNS_TIMEOUT_MS}ms).`);
@@ -420,6 +459,7 @@ async function main() {
 }
 
 if (require.main === module) {
+    installProcessHandlers();
     main();
 }
 
@@ -429,7 +469,10 @@ module.exports = {
     pickRealisticDelayMs,
     buildDecoyQueryName,
     DECOY_BASE_DOMAINS,
+    DECOY_MODE,
     isKnownDecoyBase,
     isDecoyFailureCode,
-    nextConsecutiveFailures
+    nextConsecutiveFailures,
+    nextMarkovState,
+    isDecoyQueryName
 };

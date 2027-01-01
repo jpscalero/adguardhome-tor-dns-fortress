@@ -31,6 +31,8 @@ param(
 # Ensure script is running as Administrator
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
+$healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (Test-Path $healthHelper) { . $healthHelper }
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
@@ -204,6 +206,11 @@ $scriptsToCopy = @(
     "windows-edition.ps1",
     "apply-edition-hardening.ps1",
     "ai_dns_guard.js",
+    "ai_dns_features.js",
+    "ai_dns_baseline.js",
+    "ai_dns_feedback.js",
+    "ai_dns_llm.js",
+    "ai-fortress-triage.ps1",
     "decoy_dns.js",
     "doh-tor-bridge.js",
     "dns-probe.js",
@@ -263,14 +270,15 @@ if (Test-Path $launchersDir) {
     }
 }
 
-# 4. Set Windows DNS Client to 127.0.0.1 (and ::1 only when IPv6 is enabled)
-$ipv6Disabled = $false
+# 4. Set Windows DNS Client to 127.0.0.1 (and ::1 only if IPv6 is usable and AdGuard resolves on ::1)
+$ipv6Info = $null
 try {
-    $dc = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
-    if ($null -ne $dc -and [int]$dc -eq 255) { $ipv6Disabled = $true }
-} catch { }
+    if (Get-Command Get-FortressIpv6Status -ErrorAction SilentlyContinue) {
+        $ipv6Info = Get-FortressIpv6Status -AdGuardDir $TargetDir -DnsPort 53
+    }
+} catch { $ipv6Info = $null }
 $dnsServers = @("127.0.0.1")
-if (-not $ipv6Disabled) { $dnsServers += "::1" }
+if ($ipv6Info -and $ipv6Info.ShouldUseLoopback -and ($ipv6Info.Status -in @('Operational', 'Partial'))) { $dnsServers += "::1" }
 Write-Host ("[4/6] Configurando adaptadores de red de Windows hacia {0}..." -f ($dnsServers -join ' / ')) -ForegroundColor Yellow
 $adapters = Get-NetAdapter -IncludeHidden | Where-Object {
     $_.Status -ne 'Not Present' -and

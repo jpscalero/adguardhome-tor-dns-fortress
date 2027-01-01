@@ -1,0 +1,17 @@
+.venv/
+models/
+datasets/
+intel/
+data/
+logs/
+*.onnx
+*.gguf
+*.safetensors
+*.db
+*.jsonl
+*.env
+*.key
+*.token
+__pycache__/
+*.pyc
+.pytest_cache/

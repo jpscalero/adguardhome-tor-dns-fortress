@@ -319,12 +319,16 @@ function Invoke-AnalyzerCycle {
     if ($null -ne $ram -and $ram -ge 95) { [void]$warnings.Add('RAM alta: ' + $ram + '%') }
     if ($null -ne $disk -and $disk -le 5) { [void]$warnings.Add('Disco C bajo: ' + $disk + '% libre') }
 
-    $ipv6Disabled = $true
+    $ipv6Info = $null
     try {
-        $dc = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
-        if ($null -ne $dc -and $dc -ne 255) { $ipv6Disabled = $false }
-    } catch { }
-    if (-not $ipv6Disabled) {
+        if (Get-Command Get-FortressIpv6Status -ErrorAction SilentlyContinue) {
+            $ipv6Info = Get-FortressIpv6Status -AdGuardDir $AdGuardDir -DnsPort 53
+        }
+    } catch { $ipv6Info = $null }
+    $ipv6Status = if ($ipv6Info) { [string]$ipv6Info.Status } else { 'Unknown' }
+    # Solo se considera IPv6 deshabilitado con DisabledComponents=255/0xFFFFFFFF; null/Unknown -> false.
+    $ipv6Disabled = [bool]($ipv6Info -and ($ipv6Info.DisabledByPolicy -eq $true) -and ($ipv6Status -eq 'Disabled'))
+    if ($ipv6Status -in @('Operational', 'Partial', 'EnabledNoConnectivity')) {
         $v6External = @(Get-DnsClientServerAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue | Where-Object {
             $_.ServerAddresses -and ($_.ServerAddresses -notcontains '::1') -and ($_.InterfaceAlias -notlike 'Loopback*')
         })
@@ -336,94 +340,134 @@ function Invoke-AnalyzerCycle {
     # A5 (Fase 4b): el analyzer usa su propio mutex Global\FortressAnalyzer y
     # despues Global\FortressStateLock. Nunca el mutex del daemon watchdog, que
     # se retiene durante toda su vida (bloquearia toda reparacion).
-    $repairLockError = ''
-    $analyzerStateLockHeld = $false
-    if ($Repair) {
-        try {
-            $analyzerGot = $false
-            if (Get-Command Enter-FortressAnalyzerLock -ErrorAction SilentlyContinue) {
-                $analyzerGot = [bool](Enter-FortressAnalyzerLock -TimeoutMs 15000)
-            }
-            if (-not $analyzerGot) {
-                $repairLockError = 'analyzer-busy'
-            } elseif (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
-                $analyzerStateLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
-                if (-not $analyzerStateLockHeld) { $repairLockError = 'state-lock-busy' }
-            } else {
-                $repairLockError = 'state-lock-missing'
-            }
-        } catch { $repairLockError = 'lock-error' }
+    # Bootstrap Tor (solo lectura): si esta en progreso no se reinicia el puente.
+    $bootInfo = $null
+    if ($Repair -and (Get-Command Get-FortressTorBootstrapStatus -ErrorAction SilentlyContinue)) {
+        try { $bootInfo = Get-FortressTorBootstrapStatus -AdGuardDir $AdGuardDir -TimeoutMs 1500 } catch { $bootInfo = $null }
     }
+    $torBootstrapping = [bool]($bootInfo -and $bootInfo.Reachable -and $null -ne $bootInfo.Progress -and $bootInfo.Progress -gt 0 -and $bootInfo.Progress -lt 100)
+    # Antiguedad del puente: si arranco hace menos de 180 s se le da margen (warmup asincrono).
+    $bridgeStartedAt = $null
     try {
-    if ($Repair -and (-not $repairLockError)) {
-        if ($badDns.Count -gt 0) {
-            $n = Set-SystemDnsLoopback -Adapters $adapters
-            if ($n -gt 0) { [void]$repairs.Add('DNS 127.0.0.1 reaplicado en ' + $n + ' adaptador(es)') }
+        $bridgeStatus = Get-FortressBridgeStatus -AdGuardDir $AdGuardDir
+        if ($bridgeStatus -and $bridgeStatus.startedAt) {
+            $parsedStarted = [DateTime]::MinValue
+            if ([DateTime]::TryParse([string]$bridgeStatus.startedAt, [ref]$parsedStarted)) { $bridgeStartedAt = $parsedStarted.ToUniversalTime() }
         }
-        foreach ($svc in @('tor','GoodbyeDPI','AdGuardHome')) {
-            $s = Get-Service -Name $svc -ErrorAction SilentlyContinue
-            if ($s -and $s.Status -ne 'Running') {
-                try { Start-Service -Name $svc -ErrorAction Stop; [void]$repairs.Add('Servicio ' + $svc + ' arrancado') } catch { }
-            }
-        }
-        if ($disabledFw.Count -gt 0) {
-            foreach ($name in $disabledFw) { try { Enable-NetFirewallRule -Name $name -ErrorAction Stop; [void]$repairs.Add('Regla reactivada: ' + $name) } catch { } }
-        }
-        if ($bridgeRequired -and -not $bridgeHealthy) {
-            if (Test-AnalyzerCooldown -IsoTimestamp $lastBridgeRestartAt -Seconds 180) {
-                $lastBridgeRestartAt = $now.ToString('o')
-                $bridgeProcs = Get-FortressProcessList -Pattern '*doh-tor-bridge.js*'
-                foreach ($bp in $bridgeProcs) {
-                    try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
+    } catch { $bridgeStartedAt = $null }
+    $bridgeAgeSeconds = if ($bridgeStartedAt) { ([DateTime]::UtcNow - $bridgeStartedAt).TotalSeconds } else { 9999 }
+    $bridgeIsYoung = ($bridgeAgeSeconds -lt 180)
+
+    $repairLockError = ''
+    $repairsDone = New-Object System.Collections.Generic.List[string]
+    $bridgeRestartThisCycle = $false
+    $adguardRestartThisCycle = $false
+    $analyzerLockHeld = $false
+    if ($Repair) {
+        # Cerrojo propio del analyzer: Global\FortressAnalyzer con DACL (nunca el del watchdog).
+        if (Get-Command Enter-FortressAnalyzerLock -ErrorAction SilentlyContinue) {
+            $analyzerLockHeld = [bool](Enter-FortressAnalyzerLock -TimeoutMs 5000)
+            if (-not $analyzerLockHeld) { $repairLockError = 'analyzer-busy' }
+        } else { $repairLockError = 'analyzer-lock-missing' }
+        if ($analyzerLockHeld) {
+            # Fase 1: mutaciones rapidas sin sondas ni esperas bajo Global\FortressStateLock (<2 s).
+            $stateLockShort = $false
+            if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) {
+                $stateLockShort = [bool](Enter-FortressStateLock -TimeoutMs 3000)
+                if (-not $stateLockShort) { $repairLockError = 'state-lock-busy' }
+            } else { $repairLockError = 'state-lock-missing' }
+            if ($stateLockShort) {
+                try {
+                    if ($badDns.Count -gt 0) {
+                        $n = Set-SystemDnsLoopback -Adapters $adapters
+                        if ($n -gt 0) { [void]$repairsDone.Add('DNS 127.0.0.1 reaplicado en ' + $n + ' adaptador(es)') }
+                    }
+                    foreach ($svc in @('tor','GoodbyeDPI','AdGuardHome')) {
+                        $s = Get-Service -Name $svc -ErrorAction SilentlyContinue
+                        if ($s -and $s.Status -ne 'Running') {
+                            try { Start-Service -Name $svc -ErrorAction Stop; [void]$repairsDone.Add('Servicio ' + $svc + ' arrancado') } catch { }
+                        }
+                    }
+                    if ($disabledFw.Count -gt 0) {
+                        foreach ($name in $disabledFw) { try { Enable-NetFirewallRule -Name $name -ErrorAction Stop; [void]$repairsDone.Add('Regla reactivada: ' + $name) } catch { } }
+                    }
+                    if ($bridgeRequired -and (-not $bridgeHealthy)) {
+                        if ($torBootstrapping) {
+                            [void]$repairsDone.Add('Puente 5336 sin resolver con Tor en bootstrap (' + $bootInfo.Progress + '%): sin reinicio')
+                        } elseif ($bridgeIsYoung) {
+                            [void]$repairsDone.Add('Puente 5336 sin resolver pero arrancado hace ' + [Math]::Round($bridgeAgeSeconds) + ' s (<180 s): se espera al warmup')
+                        } elseif (Test-AnalyzerCooldown -IsoTimestamp $lastBridgeRestartAt -Seconds 180) {
+                            $lastBridgeRestartAt = $now.ToString('o')
+                            $bridgeProcs = Get-FortressProcessList -Pattern '*doh-tor-bridge.js*'
+                            foreach ($bp in $bridgeProcs) {
+                                try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
+                            }
+                            Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                            Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+                            $bridgeRestartThisCycle = $true
+                            [void]$repairsDone.Add('Puente DoH/Tor 5336 reiniciado (cooldown 180 s)')
+                        }
+                    }
+                } finally {
+                    if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
                 }
-                Stop-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 1
-                Start-ScheduledTask -TaskName 'AdGuardHome_Fortress_DoHBridge' -ErrorAction SilentlyContinue
+            }
+            # Fase 2 (fuera de todo cerrojo): esperas y sondas reales.
+            if ($bridgeRestartThisCycle) {
                 Start-Sleep -Seconds 4
                 $bridgePort = Test-FortressTcpPort -Server '127.0.0.1' -Port 5336 -TimeoutMs 2000
-                if ($bridgePort) {
-                    $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5336 -TimeoutMs 12000
-                }
+                $bridgeDns = $null
+                if ($bridgePort) { $bridgeDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5336 -TimeoutMs 12000 }
                 $bridgeHealthy = [bool]($bridgePort -and $bridgeDns -and $bridgeDns.Success)
-                if ($bridgeHealthy) {
-                    $bridgeFailures = 0
-                    [void]$repairs.Add('Puente DoH/Tor 5336 reiniciado y recuperado')
-                    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
-                    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
+            }
+            $upstreamHealthy = ($bridgeRequired -and $bridgeHealthy) -or ((-not $bridgeRequired) -and $torDns.Success)
+            if ((-not $dnsUdp.Success -or -not $dnsTcp.Success) -and $upstreamHealthy -and $Repair) {
+                $fails = $prevAghFailures + 1
+                if ($fails -ge 2 -and (Test-AnalyzerCooldown -IsoTimestamp $lastAdGuardRestartAt -Seconds 300)) {
+                    $stateLockShort2 = $false
+                    if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) { $stateLockShort2 = [bool](Enter-FortressStateLock -TimeoutMs 3000) }
+                    if ($stateLockShort2) {
+                        try {
+                            $lastAdGuardRestartAt = $now.ToString('o')
+                            Restart-Service -Name 'AdGuardHome' -Force -ErrorAction Stop
+                            $adguardRestartThisCycle = $true
+                            [void]$repairsDone.Add('AdGuardHome reiniciado tras ' + $fails + ' fallos (cooldown 5m)')
+                        } catch { } finally {
+                            if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock }
+                        }
+                    }
                 }
             }
-            if ($script:AllowUpstreamFallback -and -not $bridgeHealthy -and $bridgeFailures -ge 3) {
+            if ($adguardRestartThisCycle) {
+                Start-Sleep -Seconds 5
+                $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
+                $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
+                if ($dnsUdp.Success -and $dnsTcp.Success) { $bridgeFailures = 0 }
+            }
+            if ($bridgeRestartThisCycle -and $bridgeHealthy) {
+                $bridgeFailures = 0
+                $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
+                $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
+            }
+            if ($bridgeRequired -and (-not $bridgeHealthy) -and $script:AllowUpstreamFallback -and $bridgeFailures -ge 3) {
+                # Fallback 5350 solo opt-in explicito; nunca se activa por defecto.
                 $torExitDns = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 5350 -TimeoutMs 10000
-                if ($torExitDns.Success -and (Repair-UpstreamToTorDns -Reason ('Puente 5336 sin respuesta tras ' + $bridgeFailures + ' ciclos y 5350 operativo.'))) {
-                    $bridgeFailures = 0
-                    [void]$repairs.Add('Upstream cambiado a 127.0.0.1:5350')
-                    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
-                    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
+                if ($torExitDns.Success) {
+                    $fallbackLock = $false
+                    if (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue) { $fallbackLock = [bool](Enter-FortressStateLock -TimeoutMs 5000) }
+                    if ($fallbackLock) {
+                        try {
+                            if (Repair-UpstreamToTorDns -Reason ('Puente 5336 sin respuesta tras ' + $bridgeFailures + ' ciclos y 5350 operativo.')) {
+                                [void]$repairsDone.Add('Upstream cambiado a 127.0.0.1:5350')
+                            }
+                        } finally { if (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue) { Exit-FortressStateLock } }
+                    }
                 }
             }
-        }
-        $upstreamHealthy = ($bridgeRequired -and $bridgeHealthy) -or ((-not $bridgeRequired) -and $torDns.Success)
-        if ((-not $dnsUdp.Success -or -not $dnsTcp.Success) -and $upstreamHealthy) {
-            $fails = $prevAghFailures + 1
-            if ($fails -ge 2 -and (Test-AnalyzerCooldown -IsoTimestamp $lastAdGuardRestartAt -Seconds 300)) {
-                try {
-                    $lastAdGuardRestartAt = $now.ToString('o')
-                    Restart-Service -Name 'AdGuardHome' -Force -ErrorAction Stop
-                    [void]$repairs.Add('AdGuardHome reiniciado tras ' + $fails + ' fallos (cooldown 5m)')
-                    Start-Sleep -Seconds 5
-                    $dnsUdp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000
-                    $dnsTcp = Test-FortressDnsQuery -Name 'example.com' -Server '127.0.0.1' -Port 53 -TimeoutMs 12000 -Tcp
-                } catch { }
-            }
-        }
-        if ($repairs.Count -gt 0) {
-            Clear-DnsClientCache -ErrorAction SilentlyContinue
+            if ($analyzerLockHeld -and (Get-Command Exit-FortressAnalyzerLock -ErrorAction SilentlyContinue)) { Exit-FortressAnalyzerLock; $analyzerLockHeld = $false }
         }
     }
-    } finally {
-        if ($analyzerStateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
-        if ($Repair -and (Get-Command Exit-FortressAnalyzerLock -ErrorAction SilentlyContinue)) { Exit-FortressAnalyzerLock }
-    }
+    foreach ($r in $repairsDone) { [void]$repairs.Add($r) }
     if ($repairLockError) { Write-AnalyzerLog 'WARN' ('Reparacion omitida por concurrencia: ' + $repairLockError) }
 
     if ($repairs.Count -gt 0) {
@@ -465,7 +509,7 @@ function Invoke-AnalyzerCycle {
         badDnsAdapters = @($badDns)
         disabledFirewallRules = @($disabledFw)
         heartbeatAgeSeconds = $heartbeatAge
-        metrics = [ordered]@{ cpuPercent = $cpu; ramPercent = $ram; diskFreePercent = $disk; ipv6Disabled = $ipv6Disabled }
+        metrics = [ordered]@{ cpuPercent = $cpu; ramPercent = $ram; diskFreePercent = $disk; ipv6Disabled = $ipv6Disabled; ipv6Status = $ipv6Status }
         lastAlertAt = $(if ($shouldAlert) { $now.ToString('o') } else { $previousState.lastAlertAt })
     }
     try {
@@ -496,11 +540,12 @@ function Invoke-AnalyzerCycle {
     return $state
 }
 
-$mutex = New-Object System.Threading.Mutex($false, 'Local\FortressAnalyzer')
 $acquired = $false
+if (Get-Command Enter-FortressAnalyzerLock -ErrorAction SilentlyContinue) {
+    $acquired = [bool](Enter-FortressAnalyzerLock -TimeoutMs 0 -MutexName 'Global\FortressAnalyzer')
+}
+if (-not $acquired) { exit 0 }
 try {
-    $acquired = $mutex.WaitOne(0)
-    if (-not $acquired) { exit 0 }
     do {
         $result = Invoke-AnalyzerCycle -Repair:(-not $NoRepair)
         Write-Host ('[' + $result.lastRun + '] ' + $result.status + ' | issues=' + @($result.issues).Count + ' | repairs=' + @($result.repairs).Count)
@@ -508,7 +553,6 @@ try {
         Start-Sleep -Seconds ([math]::Max(15, $IntervalSeconds))
     } while ($true)
 } finally {
-    if ($acquired) { try { $mutex.ReleaseMutex() } catch { } }
-    $mutex.Dispose()
+    if (Get-Command Exit-FortressAnalyzerLock -ErrorAction SilentlyContinue) { Exit-FortressAnalyzerLock }
 }
 exit 0

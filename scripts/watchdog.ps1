@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# 🛡️ AdGuard Home + Tor + Centinela AI Self-Healing Watchdog v2.2
+# 🛡️ AdGuard Home + Tor + Centinela AI Self-Healing Watchdog v3.1
 # ==============================================================================
 # Monitors and auto-repairs:
 # 1. Tor Service ('tor') & Port 9050 SOCKS5 connectivity
@@ -73,43 +73,19 @@ function Test-PortOpen {
 }
 
 function Invoke-TorNewNym {
-    $authCmd = ''
-    if (Get-Command Get-FortressTorAuthCommand -ErrorAction SilentlyContinue) {
-        $authCmd = Get-FortressTorAuthCommand -AdGuardDir $AdGuardDir
-    } elseif ($env:TOR_CONTROL_PASSWORD) {
-        $authCmd = 'AUTHENTICATE "' + $env:TOR_CONTROL_PASSWORD + '"'
-    }
-    if (-not $authCmd) { return }
-    try {
-        $client = New-Object System.Net.Sockets.TcpClient
-        $async = $client.BeginConnect("127.0.0.1", 9051, $null, $null)
-        $wait = $async.AsyncWaitHandle.WaitOne(1500, $false)
-        if (-not ($wait -and $client.Connected)) {
-            if ($client) { $client.Close() }
-            return
-        }
-        $client.EndConnect($async)
-        $stream = $client.GetStream()
-        $reader = New-Object System.IO.StreamReader($stream)
-        $writer = New-Object System.IO.StreamWriter($stream)
-        $writer.AutoFlush = $true
-        $writer.WriteLine($authCmd)
-        $resp = $reader.ReadLine()
-        if ($resp -match "^250") {
-            $writer.WriteLine("SIGNAL NEWNYM")
-            $resp2 = $reader.ReadLine()
-            if ($resp2 -match "^250") {
-                Write-WatchdogLog "INFO" "[TOR CONTROL] Circuito rotado con exito (SIGNAL NEWNYM)."
-                if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
-                    [void](Send-FortressAlert -Code 'TOR_NEWNYM' -Level 'INFO' -Message 'Circuito Tor rotado (SIGNAL NEWNYM).' -AdGuardDir $AdGuardDir)
-                }
+    if (Get-Command Invoke-FortressTorNewNym -ErrorAction SilentlyContinue) {
+        $res = Invoke-FortressTorNewNym -AdGuardDir $AdGuardDir -CooldownSeconds 75 -LogFile $logFile
+        if ($res -and $res.Ok) {
+            Write-WatchdogLog "INFO" "[TOR CONTROL] Circuito rotado con exito (SIGNAL NEWNYM)."
+            if (Get-Command Send-FortressAlert -ErrorAction SilentlyContinue) {
+                [void](Send-FortressAlert -Code 'TOR_NEWNYM' -Level 'INFO' -Message 'Circuito Tor rotado (SIGNAL NEWNYM).' -AdGuardDir $AdGuardDir)
             }
+        } elseif ($res -and (-not $res.Skipped)) {
+            Write-WatchdogLog "WARN" ("[TOR CONTROL] NEWNYM no aplicado: " + $res.Error)
         }
-        $writer.WriteLine("QUIT")
-        $client.Close()
-    } catch {
-        Write-WatchdogLog "WARN" "Fallo al enviar SIGNAL NEWNYM a Tor: $($_.Exception.Message)"
+        return $res
     }
+    return [pscustomobject]@{ Ok = $false; Skipped = $false; Reason = 'helper-ausente'; Error = 'helper-ausente' }
 }
 
 function Test-TorExit {
@@ -121,6 +97,50 @@ function Test-RepairCooldown {
     param($Last, [int]$Seconds = 300)
     if (-not $Last) { return $true }
     return (((Get-Date) - $Last).TotalSeconds -ge $Seconds)
+}
+
+function Test-WatchdogPostNymGate {
+    param($LastNewNym, [int]$MinSeconds = 120)
+    return (Test-RepairCooldown -Last $LastNewNym -Seconds $MinSeconds)
+}
+
+function Get-WatchdogBridgeEscalation {
+    param([bool]$BridgeHealthy, [bool]$BridgeNewNymSent, $LastNewNym, $LastBridgeRestart, $LastTorRestart)
+    if ($BridgeHealthy) { return 'none' }
+    if ((-not $BridgeNewNymSent) -and (Test-RepairCooldown -Last $LastNewNym -Seconds 75)) { return '1' }
+    if ((Test-WatchdogPostNymGate -LastNewNym $lastNewNym) -and (Test-RepairCooldown -Last $lastBridgeRestart -Seconds 180)) { return '2' }
+    if ((Test-WatchdogPostNymGate -LastNewNym $lastNewNym) -and (Test-RepairCooldown -Last $lastTorRestart -Seconds 300)) { return '3' }
+    return 'none'
+}
+
+function Test-WatchdogTorPostBootGrace {
+    param($CompletedAt, [int]$Seconds = 75)
+    if (-not $CompletedAt) { return $false }
+    return (((Get-Date) - $CompletedAt).TotalSeconds -lt $Seconds)
+}
+
+function Wait-WatchdogBridgeRecovery {
+    param(
+        [int]$WindowSeconds = 20,
+        [int]$IntervalSeconds = 4,
+        [int]$DnsTimeoutMs = 14000
+    )
+    if ($IntervalSeconds -lt 3) { $IntervalSeconds = 3 }
+    if ($IntervalSeconds -gt 4) { $IntervalSeconds = 4 }
+    $started = Get-Date
+    $deadline = $started.AddSeconds($WindowSeconds)
+    while ($true) {
+        $remaining = ($deadline - (Get-Date)).TotalSeconds
+        if ($remaining -le 0) { break }
+        $sleepSeconds = [int][Math]::Min($IntervalSeconds, [Math]::Max(1, [Math]::Ceiling($remaining)))
+        Start-Sleep -Seconds $sleepSeconds
+        if (Test-PortOpen -IP "127.0.0.1" -Port 5336 -TimeoutMs 2000) {
+            $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs $DnsTimeoutMs
+            if ($bridgeProbe -and $bridgeProbe.Success) { return $true }
+        }
+        if ((Get-Date) -ge $deadline) { break }
+    }
+    return $false
 }
 
 function Invoke-WithWatchdogStateLock {
@@ -196,6 +216,12 @@ $lastAghRestart = $null
 $lastBridgeRestart = $null
 $lastDecoyStart = $null
 $lastGoodbyeRestart = $null
+$lastNewNym = $null
+$bridgeNewNymSent = $false
+$torBootstrapSince = $null
+$torBootstrapGraceActive = $false
+$torBootstrapLogged = $false
+$torBootCompletedAt = $null
 
 while ($true) {
     try {
@@ -215,15 +241,55 @@ while ($true) {
                 Write-WatchdogLog "WARN" "Tor Service no esta en ejecucion. Iniciando..."
                 [void](Invoke-WithWatchdogStateLock -Reason 'iniciar Tor' -Action {
                     Start-Service -Name "tor" -ErrorAction SilentlyContinue
-                    Start-Sleep -Seconds 3
                 })
+                Start-Sleep -Seconds 3
+                $torBootstrapSince = $null
+                $torBootstrapLogged = $false
+                $torBootCompletedAt = $null
             }
+
+            $torBootstrapGraceActive = $false
+            try {
+                $torSvcNow = Get-Service -Name "tor" -ErrorAction SilentlyContinue
+                if ($torSvcNow -and $torSvcNow.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running -and (Get-Command Get-FortressTorBootstrapStatus -ErrorAction SilentlyContinue)) {
+                    $torBoot = Get-FortressTorBootstrapStatus -AdGuardDir $AdGuardDir -TimeoutMs 1500
+                    if ($torBoot -and $torBoot.Reachable -and $null -ne $torBoot.Progress -and $torBoot.Progress -gt 0 -and $torBoot.Progress -lt 100) {
+                        $torBootCompletedAt = $null
+                        if (-not $torBootstrapSince) { $torBootstrapSince = Get-Date }
+                        $bootElapsed = ((Get-Date) - $torBootstrapSince).TotalSeconds
+                        if ($bootElapsed -lt 240) {
+                            $torBootstrapGraceActive = $true
+                            if ((-not $torBootstrapLogged) -or ($cycle % 10 -eq 0)) {
+                                Write-WatchdogLog "INFO" ("[BOOTSTRAP] Tor en bootstrap (" + $torBoot.Progress + "% " + $torBoot.Summary + "); gracia activa " + [Math]::Round(240 - $bootElapsed) + " s: no se reinicia puente ni Tor.")
+                                $torBootstrapLogged = $true
+                            }
+                        }
+                    } elseif ($torBoot -and $torBoot.Reachable -and $torBoot.Progress -eq 100) {
+                        if (-not $torBootCompletedAt) {
+                            $torBootCompletedAt = Get-Date
+                            if ($torBootstrapSince) { Write-WatchdogLog "INFO" "[BOOTSTRAP] Tor bootstrap completado (100%)." }
+                            $torBootstrapSince = $null
+                            $torBootstrapLogged = $false
+                        }
+                        if (Test-WatchdogTorPostBootGrace -CompletedAt $torBootCompletedAt -Seconds 75) {
+                            $torBootstrapGraceActive = $true
+                            $graceLeft = [Math]::Round(75 - ((Get-Date) - $torBootCompletedAt).TotalSeconds)
+                            if ((-not $torBootstrapLogged) -or ($cycle % 10 -eq 0)) {
+                                Write-WatchdogLog "INFO" ("[BOOTSTRAP] Gracia post-arranque de Tor activa (" + $graceLeft + " s): no NEWNYM ni reinicio de puente; FAIL-CLOSED.")
+                                $torBootstrapLogged = $true
+                            }
+                        }
+                    }
+                }
+            } catch { }
 
             $torPortOpen = Test-PortOpen -IP "127.0.0.1" -Port 9050 -TimeoutMs 2000
             if (-not $torPortOpen) {
                 $torFailCount++
                 Write-WatchdogLog "WARN" "Tor puerto SOCKS5 9050 no responde (Fallo $torFailCount de 2)."
-                if ($torFailCount -ge 2) {
+                if ($torFailCount -ge 2 -and $torBootstrapGraceActive) {
+                    if ($cycle % 10 -eq 0) { Write-WatchdogLog "INFO" "[BOOTSTRAP] Tor sigue en bootstrap; no se reinicia Tor durante la gracia de 240 s." }
+                } elseif ($torFailCount -ge 2) {
                     if ((-not $torDownReported) -or (Test-RepairCooldown -Last $lastTorDownEvent -Seconds 300)) {
                         Add-FortressEvent -Code 'TOR_PORT_DOWN' -Level 'WARN' -Message 'Puerto SOCKS5 9050 sin respuesta.' -AdGuardDir $AdGuardDir
                         $lastTorDownEvent = Get-Date
@@ -239,16 +305,18 @@ while ($true) {
                         [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar Tor' -Action {
                             if ($torSvc -and $torSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) {
                                 Stop-Service -Name "tor" -Force -ErrorAction SilentlyContinue
-                                Start-Sleep -Seconds 2
+                                try {
+                                    $torSvcStop = Get-Service -Name "tor" -ErrorAction SilentlyContinue
+                                    if ($torSvcStop) { $torSvcStop.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(5)) }
+                                } catch { }
                                 $torCheckStop = Get-Service -Name "tor" -ErrorAction SilentlyContinue
                                 if ($torCheckStop -and $torCheckStop.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped) {
                                     Get-Process -Name "tor" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-                                    Start-Sleep -Seconds 1
                                 }
                             }
                             Start-Service -Name "tor" -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 5
                         })
+                        Start-Sleep -Seconds 5
                         $torPortOpen = Test-PortOpen -IP "127.0.0.1" -Port 9050 -TimeoutMs 2000
                         $torFailCount = 0
                     } elseif ($cycle % 10 -eq 0) {
@@ -275,7 +343,7 @@ while ($true) {
         try {
             $bridgePortOpen = Test-PortOpen -IP "127.0.0.1" -Port 5336 -TimeoutMs 1500
             if ($bridgePortOpen) {
-                $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 12000
+                $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 14000
                 if ($bridgeProbe.Success) {
                     $bridgeHealthy = $true
                 } else {
@@ -285,8 +353,20 @@ while ($true) {
                 Write-WatchdogLog "WARN" "Puente DoH/Tor 5336 no escucha."
             }
 
-            if (-not $bridgeHealthy -and (Test-RepairCooldown -Last $lastBridgeRestart -Seconds 180)) {
-                Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Reiniciando puente DoH/Tor (tarea AdGuardHome_Fortress_DoHBridge)..."
+            if ($bridgeHealthy) {
+                $bridgeNewNymSent = $false
+            }
+            $bridgeEscalation = Get-WatchdogBridgeEscalation -BridgeHealthy $bridgeHealthy -BridgeNewNymSent $bridgeNewNymSent -LastNewNym $lastNewNym -LastBridgeRestart $lastBridgeRestart -LastTorRestart $lastTorRestart
+            if (-not $bridgeHealthy -and $torBootstrapGraceActive) {
+                if ($cycle % 10 -eq 0) { Write-WatchdogLog "INFO" "[BOOTSTRAP] Puente 5336 sin resolver con Tor en bootstrap; no se reinicia el puente durante la gracia de 240 s." }
+            } elseif ($bridgeEscalation -eq '1') {
+                $lastNewNym = Get-Date
+                $bridgeNewNymSent = $true
+                Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Escalon 1/3: rotando circuito Tor (NEWNYM, cooldown 75 s) por puente 5336 sin resolver..."
+                Add-FortressEvent -Code 'BRIDGE_NEWNYM' -Level 'WARN' -Message 'Puente 5336 no sano; rotacion NEWNYM (cooldown 75 s).' -AdGuardDir $AdGuardDir
+                [void](Invoke-TorNewNym)
+            } elseif ($bridgeEscalation -eq '2') {
+                Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Escalon 2/3: reiniciando puente DoH/Tor (tarea AdGuardHome_Fortress_DoHBridge)..."
                 Add-FortressEvent -Code 'BRIDGE_RESTART' -Level 'WARN' -Message 'Puente 5336 no sano; reinicio controlado.' -AdGuardDir $AdGuardDir
                 $lastBridgeRestart = Get-Date
                 [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar puente DoH/Tor' -Action {
@@ -295,19 +375,29 @@ while ($true) {
                         try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
                     }
                     Stop-ScheduledTask -TaskName "AdGuardHome_Fortress_DoHBridge" -ErrorAction SilentlyContinue
-                    Start-Sleep -Seconds 1
                     Start-ScheduledTask -TaskName "AdGuardHome_Fortress_DoHBridge" -ErrorAction SilentlyContinue
-                    Start-Sleep -Seconds 4
                 })
-                if (Test-PortOpen -IP "127.0.0.1" -Port 5336 -TimeoutMs 2000) {
-                    $bridgeProbe = Test-FortressDnsQuery -Name 'example.com' -Port 5336 -TimeoutMs 12000
-                    $bridgeHealthy = [bool]$bridgeProbe.Success
-                }
+                $bridgeHealthy = [bool](Wait-WatchdogBridgeRecovery -WindowSeconds 20 -IntervalSeconds 4 -DnsTimeoutMs 14000)
                 if ($bridgeHealthy) {
                     Write-WatchdogLog "INFO" "Puente DoH/Tor recuperado y resolviendo por HTTP/2."
                 } else {
-                    Write-WatchdogLog "ERROR" "El puente sigue sin resolver tras el reinicio; revisa doh-bridge.log."
+                    Write-WatchdogLog "ERROR" "El puente sigue sin resolver tras 20 s de sondeo; revisa doh-bridge.log."
                 }
+            } elseif ($bridgeEscalation -eq '3') {
+                Write-WatchdogLog "HEAL" "[AUTO-REPAIR] Escalon 3/3: reiniciando Tor como ultimo recurso (cooldown 300 s)..."
+                Add-FortressEvent -Code 'TOR_RESTART_BRIDGE' -Level 'WARN' -Message 'Puente 5336 sigue sin resolver; reinicio de Tor como ultimo recurso.' -AdGuardDir $AdGuardDir
+                $lastTorRestart = Get-Date
+                [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar Tor ultimo recurso' -Action {
+                    Stop-Service -Name "tor" -Force -ErrorAction SilentlyContinue
+                    try {
+                        $torSvcStop2 = Get-Service -Name "tor" -ErrorAction SilentlyContinue
+                        if ($torSvcStop2) { $torSvcStop2.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(5)) }
+                    } catch { }
+                    Start-Service -Name "tor" -ErrorAction SilentlyContinue
+                })
+                Start-Sleep -Seconds 5
+            } elseif (-not $bridgeHealthy -and ($cycle % 10 -eq 0)) {
+                Write-WatchdogLog "WARN" "Puente 5336 sin resolver; escalones en espera por cooldown (NEWNYM 75 s, post-NEWNYM 120 s, puente 180 s, Tor 300 s)."
             }
         } catch {
             Write-WatchdogLog "ERROR" "Error comprobando el puente DoH/Tor: $($_.Exception.Message)"
@@ -382,8 +472,8 @@ while ($true) {
                     }
                     [void](Invoke-WithWatchdogStateLock -Reason 'iniciar SnortIDS' -Action {
                         Start-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
-                        Start-Sleep -Seconds 3
                     })
+                    Start-Sleep -Seconds 3
                     $snortSvc = Get-Service -Name "SnortIDS" -ErrorAction SilentlyContinue
                 }
                 $snortProc = @(Get-Process -Name "snort" -ErrorAction SilentlyContinue)
@@ -477,13 +567,13 @@ while ($true) {
                 Write-WatchdogLog "WARN" "AdGuard Home Service detenido. Iniciando..."
                 [void](Invoke-WithWatchdogStateLock -Reason 'iniciar AdGuardHome' -Action {
                     Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
-                    Start-Sleep -Seconds 3
                 })
+                Start-Sleep -Seconds 3
             }
 
             $aghDnsHealthy = $false
             if ($aghSvc -and $aghSvc.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) {
-                $dnsProbe = Test-FortressDnsQuery -Name 'example.com' -Port 53 -TimeoutMs 12000
+                $dnsProbe = Test-FortressDnsQuery -Name 'example.com' -Port 53 -TimeoutMs 14000
                 $aghDnsHealthy = [bool]$dnsProbe.Success
                 if (-not $aghDnsHealthy) {
                     if (-not $bridgeHealthy) {
@@ -498,8 +588,8 @@ while ($true) {
                             $lastAghRestart = Get-Date
                             [void](Invoke-WithWatchdogStateLock -Reason 'reiniciar AdGuardHome sin DNS' -Action {
                                 Restart-Service -Name "AdGuardHome" -Force -ErrorAction SilentlyContinue
-                                Start-Sleep -Seconds 4
                             })
+                            Start-Sleep -Seconds 4
                             $aghFailCount = 0
                         } elseif ($aghFailCount -ge 2) {
                             Write-WatchdogLog "WARN" "AdGuard sigue sin resolver; reinicio en espera por cooldown de 5 minutos."
@@ -585,7 +675,7 @@ while ($true) {
                                 try {
                                     $aghWait = Get-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
                                     if ($aghWait) { $aghWait.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) }
-                                } catch { Start-Sleep -Seconds 2 }
+                                } catch { $null = $_ }
                                 [System.IO.File]::WriteAllText($cfgPath, $cfg, (New-Object System.Text.UTF8Encoding($false)))
                                 Start-Service -Name "AdGuardHome" -ErrorAction SilentlyContinue
                                 Write-WatchdogLog "HEAL" "[AUTO-REPAIR] AdGuard Home reconfigurado y reiniciado con la nueva IP activa ($activeIp)."
@@ -626,7 +716,10 @@ while ($true) {
 
                         # Try graceful stop of SharedAccess
                         Stop-Service SharedAccess -Force -ErrorAction SilentlyContinue
-                        Start-Sleep -Seconds 2
+                        try {
+                            $saSvc = Get-Service SharedAccess -ErrorAction SilentlyContinue
+                            if ($saSvc) { $saSvc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(3)) }
+                        } catch { }
 
                         # Verify if still holding port
                         $stillHolding = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue |
@@ -682,17 +775,17 @@ while ($true) {
                 if (Test-Path $envFile) {
                     try {
                         $envText = Get-Content -Path $envFile -Raw -ErrorAction Stop
-                        $aghMatch = [regex]::Match($envText, "(?m)^\s*ADGUARD_PASSWORD\s*=\s*(.+?)\s*$")
+                        $aghMatch = [regex]::Match($envText, "(?m)^[ \t]*ADGUARD_PASSWORD[ \t]*=[ \t]*([^\r\n]*)")
                         if ($aghMatch.Success) {
                             $aghVal = $aghMatch.Groups[1].Value.Trim().Trim('"').Trim("'")
                             $hasAghPass = ($aghVal.Length -gt 0) -and ($aghVal -notmatch '^(?i)(cambia_esto|your_.*|change_.*|placeholder|changeme|tu_contrasena|__.*__)$')
                         }
-                        $gemMatch = [regex]::Match($envText, "(?m)^\s*GEMINI_API_KEY\s*=\s*(.+?)\s*$")
+                        $gemMatch = [regex]::Match($envText, "(?m)^[ \t]*GEMINI_API_KEY[ \t]*=[ \t]*([^\r\n]*)")
                         if ($gemMatch.Success) {
                             $gemVal = $gemMatch.Groups[1].Value.Trim().Trim('"').Trim("'")
                             $hasGeminiKey = ($gemVal.Length -gt 0) -and ($gemVal -notmatch '^(?i)(cambia_esto|your_.*|change_.*|placeholder|changeme|tu_contrasena|__.*__)$')
                         }
-                        $modeMatch = [regex]::Match($envText, "(?m)^\s*AI_MODE\s*=\s*(\w+)")
+                        $modeMatch = [regex]::Match($envText, "(?m)^[ \t]*AI_MODE[ \t]*=[ \t]*([A-Za-z0-9_-]+)")
                         if ($modeMatch.Success) { $aiMode = $modeMatch.Groups[1].Value.ToLowerInvariant() }
                     } catch {
                         Write-WatchdogLog "WARN" "No se pudo leer config\.env: $($_.Exception.Message)"

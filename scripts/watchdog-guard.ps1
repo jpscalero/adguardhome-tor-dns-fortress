@@ -124,7 +124,7 @@ $aghYaml = Join-Path $TargetDir 'AdGuardHome.yaml'
 $envFile = Join-Path $TargetDir 'config\.env'
 if ((Test-Path $aghYaml) -and ((Get-Content -Path $aghYaml -Raw -ErrorAction SilentlyContinue) -match '127\.0\.0\.1:5335')) {
     $unboundNeeded = $true
-} elseif ((Test-Path $envFile) -and ((Get-Content -Path $envFile -Raw -ErrorAction SilentlyContinue) -match '(?m)^\s*DNS_PROFILE\s*=\s*privacy\b')) {
+} elseif ((Test-Path $envFile) -and ((Get-Content -Path $envFile -Raw -ErrorAction SilentlyContinue) -match '(?m)^[ \t]*DNS_PROFILE[ \t]*=[ \t]*privacy\b')) {
     $unboundNeeded = $true
 }
 if ($unboundNeeded) {

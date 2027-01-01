@@ -89,9 +89,9 @@ function Set-DnsProfileEnv {
         New-Item -ItemType Directory -Path (Split-Path -Parent $envPath) -Force | Out-Null
     }
     if (Test-Path $envPath) {
-        $envText = Get-Content -Path $envPath -Raw
-        if ($envText -match '(?m)^\s*DNS_PROFILE\s*=') {
-            $envText = [regex]::Replace($envText, '(?m)^\s*DNS_PROFILE\s*=.*$', ('DNS_PROFILE=' + $Value))
+        $envText = [System.IO.File]::ReadAllText($envPath)
+        if ($envText -match '(?m)^[ \t]*DNS_PROFILE[ \t]*=') {
+            $envText = [regex]::Replace($envText, '(?m)^[ \t]*DNS_PROFILE[ \t]*=[^\r\n]*', ('DNS_PROFILE=' + $Value))
         } else {
             $envText = $envText.TrimEnd() + [Environment]::NewLine + ('DNS_PROFILE=' + $Value) + [Environment]::NewLine
         }
@@ -128,7 +128,7 @@ function Add-FortressUpstreamBlock {
     for ($i = 0; $i -lt $lines.Count; $i++) {
         if ($i -eq $dnsEnd) {
             foreach ($line in $blockLines) { $output.Add($line) }
-            if (-not $blockHasTimeout) { $output.Add('  upstream_timeout: 5s') }
+            if (-not $blockHasTimeout) { $output.Add('  upstream_timeout: 10s') }
         }
 
         if ($i -gt $dnsIndex -and $i -lt $dnsEnd -and $lines[$i] -match ('^  (' + $targets + '):')) {
@@ -143,7 +143,7 @@ function Add-FortressUpstreamBlock {
 
     if ($dnsEnd -eq $lines.Count) {
         foreach ($line in $blockLines) { $output.Add($line) }
-        if (-not $blockHasTimeout) { $output.Add('  upstream_timeout: 5s') }
+        if (-not $blockHasTimeout) { $output.Add('  upstream_timeout: 10s') }
     }
 
     return ($output -join "`r`n")
@@ -220,10 +220,10 @@ $censorshipBlock = @'
 '@
 
 $block = $torBlock
-$timeout = '8s'
+$timeout = '10s'
 if ($DnsProfile -eq 'privacy') {
     $block = $privacyBlock
-    $timeout = '8s'
+    $timeout = '10s'
     if (-not (Test-TcpPort -Port $unboundPort)) {
         Write-Error ('El perfil privacy necesita Unbound en 127.0.0.1:{0}. Ejecuta scripts\setup-unbound.ps1.' -f $unboundPort)
         exit 3
@@ -236,7 +236,7 @@ if ($DnsProfile -eq 'privacy') {
         exit 3
     }
 } else {
-    if ($DnsProfile -eq 'speed') { $block = $speedBlock; $timeout = '8s' }
+    if ($DnsProfile -eq 'speed') { $block = $speedBlock; $timeout = '10s' }
     if (-not (Test-TcpPort -Port $bridgePort)) {
         Write-Error ('El perfil {0} necesita el puente DoH en 127.0.0.1:{1}. Inicia la tarea AdGuardHome_Fortress_DoHBridge.' -f $DnsProfile, $bridgePort)
         exit 3
@@ -266,8 +266,12 @@ $updated = [regex]::Replace(
     '(?s)# >>> FORTRESS-UPSTREAM >>>.*?# <<< FORTRESS-UPSTREAM <<<',
     $block.TrimEnd()
 )
-if ($updated -match '(?m)^(\s*upstream_timeout:\s*).*$') {
-    $updated = [regex]::Replace($updated, '(?m)^(\s*upstream_timeout:\s*).*$', ('${1}' + $timeout))
+if ($updated -match '(?m)^(\s*upstream_timeout:\s*)([^\r\n#]*)') {
+    # No se pisa upstream_timeout: 10s ya presente (auto-reparacion 2026-12-26).
+    $existingTimeout = $Matches[2].Trim()
+    if ($existingTimeout -ne '10s') {
+        $updated = [regex]::Replace($updated, '(?m)^(\s*upstream_timeout:\s*)([^\r\n#]*)', ('${1}' + $timeout))
+    }
 } else {
     $updated = $updated.TrimEnd() + [Environment]::NewLine + ('  upstream_timeout: ' + $timeout) + [Environment]::NewLine
 }

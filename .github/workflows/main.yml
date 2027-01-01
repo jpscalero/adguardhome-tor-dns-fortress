@@ -98,6 +98,51 @@ jobs:
           }
           Write-Host ("PSScriptAnalyzer: {0} aviso(s) informativos (PSAvoidUsingEmptyCatchBlock), 0 errores, 0 bloqueantes." -f $results.Count)
 
+  windows:
+    name: Windows (tests + PowerShell 5.1)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+
+      - name: PowerShell 5.1 (sintaxis, BOM, colisiones y PSScriptAnalyzer)
+        shell: powershell
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\check-ps-syntax.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'check-ps-syntax fallo en PowerShell 5.1.' }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\check-ps-param-collisions.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'check-ps-param-collisions fallo en PowerShell 5.1.' }
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $psFiles = @(Get-ChildItem -Path . -Recurse -Filter *.ps1 -File | Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|dist)[\\/]' })
+          $results = @($psFiles | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Settings ./PSScriptAnalyzerSettings.psd1 })
+          $errors = @($results | Where-Object { $_.Severity -eq 'Error' })
+          if ($errors.Count -gt 0) {
+            $errors | Format-Table RuleName, ScriptName, Line, Message -AutoSize | Out-String -Width 200 | Write-Host
+            throw ("PSScriptAnalyzer (PS 5.1): {0} error(es) bloqueantes." -f $errors.Count)
+          }
+          $blockingRules = @('PSAvoidUsingPlainTextForPassword', 'PSAvoidAssignmentToAutomaticVariable', 'PSPossibleIncorrectComparisonWithNull', 'PSReviewUnusedParameter')
+          $blocking = @($results | Where-Object { $_.RuleName -in $blockingRules })
+          if ($blocking.Count -gt 0) {
+            $blocking | Format-Table RuleName, ScriptName, Line, Message -AutoSize | Out-String -Width 200 | Write-Host
+            throw ("PSScriptAnalyzer (PS 5.1): {0} aviso(s) bloqueantes." -f $blocking.Count)
+          }
+          Write-Host ("PSScriptAnalyzer (PS 5.1): {0} aviso(s) informativos, 0 errores, 0 bloqueantes." -f $results.Count)
+
+      - name: Tests Windows (guard + ai + admin + Fortress XDR)
+        shell: powershell
+        run: |
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'npm test fallo en Windows.' }
+          npm run test:ai
+          if ($LASTEXITCODE -ne 0) { throw 'test:ai fallo en Windows.' }
+          npm run test:admin
+          if ($LASTEXITCODE -ne 0) { throw 'test:admin fallo en Windows.' }
+          python -m pip install --quiet pytest
+          python -m pytest fortress-xdr/tests -q
+          if ($LASTEXITCODE -ne 0) { throw 'pytest fortress-xdr fallo en Windows.' }
+
   node:
     name: Node (sintaxis + tests sin red)
     runs-on: ubuntu-latest
@@ -117,6 +162,9 @@ jobs:
 
       - name: Tests unitarios (sin red, sin admin)
         run: npm test
+
+      - name: Tests IA DNS (sin red)
+        run: npm run test:ai
 
       - name: Validar diagramas Mermaid
         run: node tools/check-mermaid.js

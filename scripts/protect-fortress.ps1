@@ -59,6 +59,7 @@ $inboundRules = @(
     'AdGuard_Block_Inbound_SOCKS_9050',
     'AdGuard_Block_Inbound_TorControl_9051',
     'AdGuard_Block_Inbound_DNSPort_5350',
+    'AdGuard_Block_Inbound_DNSPort_5350_UDP',
     'AdGuard_Block_Inbound_Unbound_5335',
     'AdGuard_Block_Inbound_Unbound_5335_UDP',
     'AdGuard_Block_Inbound_DoHBridge_5336',
@@ -213,8 +214,32 @@ if ($Undo) {
     }
 
     if ((Test-Path $backupFile) -and -not $DryRun) {
-        & icacls $TargetDir /restore $backupFile 2>&1 | ForEach-Object { Write-Host ('  ' + $_) -ForegroundColor DarkGray }
-        Write-Host '  ACL original restaurada.' -ForegroundColor Green
+        if ((Get-Item -LiteralPath $backupFile).Length -le 0) {
+            Write-Error ('El respaldo de ACL {0} esta vacio; no se restaura.' -f $backupFile)
+            exit 1
+        }
+        $restoreOut = @()
+        $restoreOut += @(& icacls $TargetDir /restore $backupFile 2>&1)
+        $restoreCode = $LASTEXITCODE
+        $restoreOut | ForEach-Object { Write-Host ('  ' + $_) -ForegroundColor DarkGray }
+        if ($restoreCode -ne 0) {
+            Write-Error ('icacls /restore fallo con codigo ' + $restoreCode + '; ACL original NO restaurada.')
+            exit 1
+        }
+        $restoreText = ($restoreOut | Out-String)
+        $mProcessed = [regex]::Match($restoreText, '(?i)(\d+)\s+(?:files?|archivos?|elementos?|entries?)')
+        $failedCount = 0
+        $mFailed = [regex]::Match($restoreText, '(?i)(?:failed processing|failed to process|no se pudieron procesar|no se pudo procesar|errores?)\D{0,20}(\d+)')
+        if ($mFailed.Success) { $failedCount = [int]$mFailed.Groups[1].Value }
+        if ((-not $mProcessed.Success) -or ([int]$mProcessed.Groups[1].Value -le 0)) {
+            Write-Error 'icacls /restore proceso 0 archivos o no es verificable; ACL original NO restaurada.'
+            exit 1
+        }
+        if ($failedCount -gt 0) {
+            Write-Error ('icacls /restore informo de ' + $failedCount + ' fallo(s) parciales; ACL original NO restaurada.')
+            exit 1
+        }
+        Write-Host '  ACL original restaurada y verificada.' -ForegroundColor Green
     }
 
     if ((Test-Path $stateFile) -and -not $DryRun) {
@@ -227,10 +252,19 @@ if ($Undo) {
 Write-Step 'Aplicando ACL restrictivas (SYSTEM/Administradores escriben, Usuarios leen)...'
 if (-not $DryRun) {
     if (-not (Test-Path $configDir)) { New-Item -ItemType Directory -Path $configDir -Force | Out-Null }
-    if (-not (Test-Path $backupFile)) {
+    if (Test-Path -LiteralPath $backupFile) {
+        if ((Get-Item -LiteralPath $backupFile).Length -le 0) {
+            Write-Error ('El respaldo de ACL existente {0} esta vacio; no se sobrescribe ni se modifican ACL.' -f $backupFile)
+            exit 1
+        }
+    } else {
         & icacls $TargetDir /save $backupFile /t /c 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) {
             Write-Error ('No se pudo guardar la ACL original de {0} (icacls codigo {1}).' -f $TargetDir, $LASTEXITCODE)
+            exit 1
+        }
+        if ((-not (Test-Path -LiteralPath $backupFile)) -or ((Get-Item -LiteralPath $backupFile).Length -le 0)) {
+            Write-Error ('El respaldo de ACL {0} no existe o esta vacio; no se modifican ACL.' -f $backupFile)
             exit 1
         }
     }
@@ -287,6 +321,7 @@ if (-not $DryRun) {
             New-NetFirewallRule -Name $r.Name -DisplayName $r.Display -Direction Inbound -Action Block -Protocol $r.Protocol -LocalPort $r.Port -Enabled True | Out-Null
         }
     }
+    New-NetFirewallRule -Name 'AdGuard_Block_Inbound_DNSPort_5350_UDP' -DisplayName 'AdGuard - Block inbound Tor DNSPort 5350 UDP' -Direction Inbound -Action Block -Protocol UDP -LocalPort 5350 -Enabled True -ErrorAction SilentlyContinue | Out-Null
     New-NetFirewallRule -Name 'AdGuard_Block_Inbound_Unbound_5335_UDP' -DisplayName 'AdGuard - Block inbound Unbound 5335 UDP' -Direction Inbound -Action Block -Protocol UDP -LocalPort 5335 -Enabled True -ErrorAction SilentlyContinue | Out-Null
     New-NetFirewallRule -Name 'AdGuard_Block_Inbound_DoHBridge_5336_UDP' -DisplayName 'AdGuard - Block inbound DoH bridge 5336 UDP' -Direction Inbound -Action Block -Protocol UDP -LocalPort 5336 -Enabled True -ErrorAction SilentlyContinue | Out-Null
 }

@@ -43,3 +43,24 @@ wiki/
 # pero las reglas de arriba las excluirian y el perfil quedaria roto.
 !docker/AdGuardHome.yaml
 !docker/torrc
+
+# Python & Fortress XDR runtime/models/secrets (nunca subir binarios ni tokens)
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.onnx
+*.gguf
+*.yarac
+*.bin
+api.token
+hmac.salt
+intel.env
+fortress-xdr/data/
+fortress-xdr/logs/
+fortress-xdr/models/
+fortress-xdr/intel/
+fortress-xdr/rules/
+fortress-xdr/sandbox/
+fortress-xdr/bin/
+fortress-xdr/tools/

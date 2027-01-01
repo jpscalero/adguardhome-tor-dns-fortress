@@ -50,6 +50,19 @@ param(
 $consoleHelper = Join-Path $PSScriptRoot 'console-utf8.ps1'
 if (Test-Path $consoleHelper) { . $consoleHelper }
 
+# A-23: la actualizacion del binario, manifest y baseline se serializa con el
+# StateLock compartido (Watchdog-Guard usa el mismo cerrojo).
+$healthHelper = Join-Path $PSScriptRoot 'fortress-health.ps1'
+if (-not (Test-Path -LiteralPath $healthHelper -PathType Leaf)) {
+    Write-Error 'Falta fortress-health.ps1 obligatorio para Global\FortressStateLock; no se modifica AdGuard Home.'
+    exit 1
+}
+. $healthHelper
+if ((-not (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) -or (-not (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue))) {
+    Write-Error 'fortress-health.ps1 no expone Enter/Exit-FortressStateLock; no se modifica AdGuard Home.'
+    exit 1
+}
+
 $ErrorActionPreference = 'Stop'
 
 if (-not $TargetDir) {
@@ -145,6 +158,125 @@ function Get-InstalledAdGuardVersion {
     return ConvertFrom-VersionString -Text $raw
 }
 
+function Assert-OfficialAssetSource {
+    param([string]$Tag, [string]$AssetName, [string]$Url)
+    $allowedAssets = @('AdGuardHome_windows_amd64.zip', 'AdGuardHome_windows_arm64.zip', 'AdGuardHome_windows_386.zip')
+    if ($Tag -notmatch '^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
+        throw ('Tag de version no valido para descarga oficial: ' + $Tag)
+    }
+    if ($allowedAssets -notcontains $AssetName) {
+        throw ('Asset de AdGuard Home no autorizado: ' + $AssetName)
+    }
+    $expectedUrl = 'https://github.com/AdguardTeam/AdGuardHome/releases/download/{0}/{1}' -f $Tag, $AssetName
+    if (-not [string]::Equals($Url, $expectedUrl, [System.StringComparison]::Ordinal)) {
+        throw ('Origen de paquete no oficial (se esperaba ' + $expectedUrl + '): ' + $Url)
+    }
+}
+
+function Get-VerifiedAdGuardSignature {
+    param([string]$FilePath)
+    if (-not (Test-Path -LiteralPath $FilePath -PathType Leaf)) {
+        throw ('No existe el binario para verificar firma: ' + $FilePath)
+    }
+    $sig = Get-AuthenticodeSignature -LiteralPath $FilePath -ErrorAction Stop
+    if (-not $sig -or $sig.Status -ne 'Valid') {
+        $statusText = if ($sig) { [string]$sig.Status } else { 'null' }
+        throw ("Firma Authenticode de AdGuardHome.exe no valida ({0}). Instalacion abortada." -f $statusText)
+    }
+    if (-not $sig.SignerCertificate) {
+        throw 'Firma Authenticode sin certificado de firmante. Instalacion abortada.'
+    }
+    $signerSubject = [string]$sig.SignerCertificate.Subject
+    if ($signerSubject -notmatch 'Adguard Software Limited') {
+        throw ("Firmante inesperado para AdGuardHome.exe: '{0}'. Instalacion abortada." -f $signerSubject)
+    }
+    $thumbprint = ([string]$sig.SignerCertificate.Thumbprint).ToUpperInvariant()
+    if (-not $thumbprint) {
+        throw 'Firmante Authenticode sin thumbprint. Instalacion abortada.'
+    }
+    return [pscustomobject]@{ Status = [string]$sig.Status; Subject = $signerSubject; Thumbprint = $thumbprint }
+}
+
+function Get-VerifiedAdGuardVersionInfo {
+    param([string]$ExePath, [string]$ExpectedTag)
+    $info = Get-InstalledAdGuardVersion -ExePath $ExePath
+    if (-not $info) {
+        throw ('El binario {0} no respondio correctamente a --version.' -f (Split-Path -Leaf $ExePath))
+    }
+    if ((Compare-AdGuardVersion -Left $info.Tag -Right $ExpectedTag) -ne 0) {
+        throw ('La version del binario ({0}) no coincide con la version objetivo ({1}).' -f $info.Tag, $ExpectedTag)
+    }
+    return $info
+}
+
+function Get-FortressManifestState {
+    param([string]$ManifestPath, [string]$TargetDir)
+    if (-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) {
+        return [pscustomobject]@{ Exists = $false; Manifest = $null; OtherEntries = @(); AdGuardEntry = $null }
+    }
+    $raw = [System.IO.File]::ReadAllText($ManifestPath, [System.Text.Encoding]::UTF8)
+    $manifest = $null
+    try { $manifest = $raw | ConvertFrom-Json } catch { $manifest = $null }
+    if (-not $manifest) { throw 'El manifest de integridad no es JSON valido; se aborta la actualizacion.' }
+    $propNames = @($manifest.PSObject.Properties | ForEach-Object { $_.Name })
+    if ($propNames -notcontains 'files') { throw 'El manifest de integridad no contiene la lista files; se aborta.' }
+    $otherEntries = @()
+    $aghEntry = $null
+    foreach ($entry in @($manifest.files)) {
+        if ($null -eq $entry) { continue }
+        $rel = ''
+        if (($entry.PSObject.Properties.Name -contains 'path') -and $entry.path) { $rel = [string]$entry.path }
+        if (-not $rel) { throw 'Entrada del manifest sin path; se aborta la actualizacion.' }
+        if ($rel -ieq 'AdGuardHome.exe') { $aghEntry = $entry; continue }
+        $full = Join-Path $TargetDir $rel
+        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
+            throw ('El manifest referencia un fichero ausente en disco ({0}); no se actualiza AdGuardHome.exe ni el manifest.' -f $rel)
+        }
+        $diskHash = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToUpperInvariant()
+        $manifestHash = ''
+        if (($entry.PSObject.Properties.Name -contains 'sha256') -and $entry.sha256) { $manifestHash = ([string]$entry.sha256).ToUpperInvariant() }
+        if ($manifestHash -ne $diskHash) {
+            throw ('Discrepancia de integridad en {0}: el resto del manifest no permanece integro; se aborta la actualizacion.' -f $rel)
+        }
+        $otherEntries += $entry
+    }
+    return [pscustomobject]@{ Exists = $true; Manifest = $manifest; OtherEntries = $otherEntries; AdGuardEntry = $aghEntry }
+}
+
+function New-FortressManifestWithUpdatedAdGuard {
+    param($Manifest, [string]$NewHash, [string]$AuthenticodeStatus, [string]$Thumbprint)
+    $newEntries = @()
+    $updatedAdGuard = $false
+    foreach ($entry in @($Manifest.files)) {
+        if ($null -eq $entry) { continue }
+        $rel = ''
+        if (($entry.PSObject.Properties.Name -contains 'path') -and $entry.path) { $rel = [string]$entry.path }
+        if ($rel -ieq 'AdGuardHome.exe') {
+            if ($updatedAdGuard) { throw 'El manifest contiene mas de una entrada AdGuardHome.exe; se aborta.' }
+            $updatedEntry = [ordered]@{}
+            foreach ($prop in $entry.PSObject.Properties) { $updatedEntry[$prop.Name] = $prop.Value }
+            $updatedEntry['path'] = 'AdGuardHome.exe'
+            $updatedEntry['sha256'] = $NewHash
+            $updatedEntry['authenticode'] = $AuthenticodeStatus
+            $updatedEntry['signer_thumbprint'] = $Thumbprint
+            $newEntries += $updatedEntry
+            $updatedAdGuard = $true
+        } else {
+            $newEntries += $entry
+        }
+    }
+    if (-not $updatedAdGuard) {
+        $newEntries += [ordered]@{ path = 'AdGuardHome.exe'; sha256 = $NewHash; authenticode = $AuthenticodeStatus; signer_thumbprint = $Thumbprint }
+    }
+    $outManifest = [ordered]@{}
+    foreach ($prop in $Manifest.PSObject.Properties) {
+        if ($prop.Name -eq 'files') { $outManifest['files'] = @($newEntries) }
+        else { $outManifest[$prop.Name] = $prop.Value }
+    }
+    if (-not ($outManifest.Keys -contains 'files')) { $outManifest['files'] = @($newEntries) }
+    return $outManifest
+}
+
 function Resolve-TargetTag {
     param([bool]$UseLatest, [string]$RequestedVersion)
     if ($UseLatest) {
@@ -184,6 +316,7 @@ function Get-ExpectedZipHash {
 $targetTag = Resolve-TargetTag -UseLatest ([bool]$Latest) -RequestedVersion $Version
 $assetName = Get-WindowsAssetName
 $zipUrl = 'https://github.com/AdguardTeam/AdGuardHome/releases/download/{0}/{1}' -f $targetTag, $assetName
+Assert-OfficialAssetSource -Tag $targetTag -AssetName $assetName -Url $zipUrl
 $aghExe = Join-Path $TargetDir 'AdGuardHome.exe'
 $yamlPath = Join-Path $TargetDir 'AdGuardHome.yaml'
 
@@ -237,6 +370,7 @@ if (-not (Test-Path $TargetDir)) {
 
 $tmp = Join-Path $env:TEMP ('adguardhome-bootstrap-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+$stateLockHeld = $false
 
 try {
     $expectedHash = Get-ExpectedZipHash -Tag $targetTag -AssetName $assetName
@@ -259,60 +393,78 @@ try {
         $foundExe = Get-ChildItem -Path $extractDir -Filter 'AdGuardHome.exe' -Recurse -File | Select-Object -First 1
         if ($foundExe) { $extractedExe = $foundExe.FullName }
     }
-    if (-not (Test-Path $extractedExe)) {
+    if (-not (Test-Path -LiteralPath $extractedExe -PathType Leaf)) {
         throw 'No se encontro AdGuardHome.exe dentro del archivo ZIP descargado.'
     }
 
-    $exeSig = Get-AuthenticodeSignature -LiteralPath $extractedExe
-    if ($exeSig.Status -ne 'Valid') {
-        throw ("Firma Authenticode de AdGuardHome.exe no valida ({0}). Instalacion abortada." -f $exeSig.Status)
-    }
-    $signerSubject = if ($exeSig.SignerCertificate) { [string]$exeSig.SignerCertificate.Subject } else { '' }
-    if ($signerSubject -notmatch 'Adguard Software Limited') {
-        throw ("Firmante inesperado para AdGuardHome.exe: '{0}'. Instalacion abortada." -f $signerSubject)
-    }
+    $extractedSig = Get-VerifiedAdGuardSignature -FilePath $extractedExe
     Write-Step 'Firma Authenticode de AdGuardHome.exe verificada (Adguard Software Limited).'
 
-    $stagedInfo = Get-InstalledAdGuardVersion -ExePath $extractedExe
-    if (-not $stagedInfo) {
-        throw 'El binario descargado no respondio correctamente a --version.'
-    }
+    $stagedInfo = Get-VerifiedAdGuardVersionInfo -ExePath $extractedExe -ExpectedTag $targetTag
+    $extractedSha256 = (Get-FileHash -LiteralPath $extractedExe -Algorithm SHA256).Hash.ToUpperInvariant()
+    if ($extractedSha256.Length -ne 64) { throw 'SHA-256 del binario extraido no es valido.' }
+    Write-Step ('Binario extraido verificado: version {0}, SHA-256 {1}.' -f $stagedInfo.Tag, $extractedSha256)
 
-    $wasServiceRunning = $svcTouchesTarget
+    # A-23: comprobar que el resto del manifest permanece integro ANTES de
+    # modificar binario, manifest o baseline.
+    $manifestPath = Join-Path $TargetDir 'fortress.manifest.json'
+    $baselineDir = Join-Path $TargetDir 'config\baseline'
+    $baselineExe = Join-Path $baselineDir 'AdGuardHome.exe'
+    $manifestState = Get-FortressManifestState -ManifestPath $manifestPath -TargetDir $TargetDir
+
+    if (-not (Enter-FortressStateLock -TimeoutMs 30000)) {
+        throw 'No se pudo adquirir Global\FortressStateLock; no se modifica AdGuard Home.'
+    }
+    $stateLockHeld = $true
+
+    $wasServiceRunning = [bool](Test-ServiceTargetsDir -ServiceName 'AdGuardHome' -DirPath $TargetDir)
     $backupExe = Join-Path $tmp 'AdGuardHome.exe.bak'
-    $hadExistingExe = Test-Path $aghExe
-
-    if ($wasServiceRunning) {
-        Write-Step 'Deteniendo temporalmente el servicio AdGuardHome para sustituir el binario...'
-        Stop-Service -Name 'AdGuardHome' -Force -ErrorAction Stop
-        for ($i = 0; $i -lt 20; $i++) {
-            $svcNow = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
-            if (-not $svcNow -or $svcNow.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Stopped) { break }
-            Start-Sleep -Milliseconds 500
-        }
-    }
-
-    if ($hadExistingExe) {
-        Get-Process -Name 'AdGuardHome' -ErrorAction SilentlyContinue | Where-Object {
-            try { $_.Path -eq $aghExe } catch { $false }
-        } | ForEach-Object {
-            Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
-        }
-        Start-Sleep -Milliseconds 400
-        Copy-Item -Path $aghExe -Destination $backupExe -Force
-    }
+    $hadExistingExe = Test-Path -LiteralPath $aghExe
+    $backupManifest = Join-Path $tmp 'fortress.manifest.json.bak'
+    $backupBaseline = Join-Path $tmp 'baseline-AdGuardHome.exe.bak'
+    $manifestIsTouched = $false
+    $baselineIsTouched = $false
+    $dataHashIsTouched = $false
+    $dataHashRestore = $null
+    $manifestTmp = ''
+    $baselineTmpExe = ''
 
     try {
-        $extractedRoot = Split-Path -Parent $extractedExe
-        Copy-Item -Path $extractedExe -Destination $aghExe -Force
-        foreach ($docFile in @('LICENSE.txt', 'CHANGELOG.md', 'README.md')) {
-            $docSrc = Join-Path $extractedRoot $docFile
-            if (Test-Path $docSrc) {
-                Copy-Item -Path $docSrc -Destination (Join-Path $TargetDir $docFile) -Force
+        if ($wasServiceRunning) {
+            Write-Step 'Deteniendo temporalmente el servicio AdGuardHome para sustituir el binario...'
+            Stop-Service -Name 'AdGuardHome' -Force -ErrorAction Stop
+            for ($i = 0; $i -lt 20; $i++) {
+                $svcNow = Get-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
+                if (-not $svcNow -or $svcNow.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Stopped) { break }
+                Start-Sleep -Milliseconds 500
             }
         }
 
-        if ((Test-Path $yamlPath) -and (-not $SkipConfigCheck)) {
+        if ($hadExistingExe) {
+            Get-Process -Name 'AdGuardHome' -ErrorAction SilentlyContinue | Where-Object {
+                try { $_.Path -eq $aghExe } catch { $false }
+            } | ForEach-Object {
+                Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+            }
+            Start-Sleep -Milliseconds 400
+            Copy-Item -LiteralPath $aghExe -Destination $backupExe -Force
+        }
+
+        # Copia del binario verificado y verificacion POST-copia (hash, firma,
+        # identidad del firmante, version y --check-config).
+        $extractedRoot = Split-Path -Parent $extractedExe
+        Copy-Item -LiteralPath $extractedExe -Destination $aghExe -Force
+        $copiedSha256 = (Get-FileHash -LiteralPath $aghExe -Algorithm SHA256).Hash.ToUpperInvariant()
+        if ($copiedSha256 -ne $extractedSha256) {
+            throw 'El SHA-256 del AdGuardHome.exe copiado no coincide con el binario extraido verificado.'
+        }
+        $copiedSig = Get-VerifiedAdGuardSignature -FilePath $aghExe
+        if ($copiedSig.Thumbprint -ne $extractedSig.Thumbprint) {
+            throw 'El thumbprint del firmante cambio tras copiar AdGuardHome.exe; actualizacion abortada.'
+        }
+        $copiedInfo = Get-VerifiedAdGuardVersionInfo -ExePath $aghExe -ExpectedTag $targetTag
+        Write-Step ('Binario copiado verificado: version {0}, firma {1}, SHA-256 {2}.' -f $copiedInfo.Tag, $copiedSig.Thumbprint, $copiedSha256)
+        if ((Test-Path -LiteralPath $yamlPath) -and (-not $SkipConfigCheck)) {
             Write-Step 'Validando configuracion actual con el nuevo binario (--check-config)...'
             $prevEap = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
@@ -325,17 +477,80 @@ try {
             }
         }
 
+        foreach ($docFile in @('LICENSE.txt', 'CHANGELOG.md', 'README.md')) {
+            $docSrc = Join-Path $extractedRoot $docFile
+            if (Test-Path -LiteralPath $docSrc) {
+                Copy-Item -LiteralPath $docSrc -Destination (Join-Path $TargetDir $docFile) -Force
+            }
+        }
+
+        if ($manifestState.Exists) {
+            # Revalidar el resto de entradas y releer el manifest bajo StateLock
+            # justo antes de escribir, para no pisar cambios de Watchdog-Guard.
+            $manifestState = Get-FortressManifestState -ManifestPath $manifestPath -TargetDir $TargetDir
+            Copy-Item -LiteralPath $manifestPath -Destination $backupManifest -Force
+            $newManifest = New-FortressManifestWithUpdatedAdGuard -Manifest $manifestState.Manifest -NewHash $copiedSha256 -AuthenticodeStatus $copiedSig.Status -Thumbprint $copiedSig.Thumbprint
+            $manifestJson = $newManifest | ConvertTo-Json -Depth 6
+            $manifestTmp = $manifestPath + '.tmp-' + [guid]::NewGuid().ToString('N')
+            [System.IO.File]::WriteAllText($manifestTmp, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
+            Move-Item -LiteralPath $manifestTmp -Destination $manifestPath -Force -ErrorAction Stop
+            $manifestTmp = ''
+            $manifestIsTouched = $true
+            Write-Step 'Manifest actualizado exclusivamente en la entrada AdGuardHome.exe.'
+        }
+
+        $updateBaseline = $manifestState.Exists -or (Test-Path -LiteralPath $baselineExe)
+        if ($updateBaseline) {
+            if (-not (Test-Path -LiteralPath $baselineDir)) { New-Item -ItemType Directory -Path $baselineDir -Force | Out-Null }
+            if (Test-Path -LiteralPath $baselineExe) { Copy-Item -LiteralPath $baselineExe -Destination $backupBaseline -Force }
+            $baselineTmpExe = $baselineExe + '.tmp-' + [guid]::NewGuid().ToString('N')
+            Copy-Item -LiteralPath $aghExe -Destination $baselineTmpExe -Force
+            $baselineHash = (Get-FileHash -LiteralPath $baselineTmpExe -Algorithm SHA256).Hash.ToUpperInvariant()
+            if ($baselineHash -ne $copiedSha256) { throw 'La copia baseline temporal no coincide con el binario verificado.' }
+            Move-Item -LiteralPath $baselineTmpExe -Destination $baselineExe -Force -ErrorAction Stop
+            $baselineTmpExe = ''
+            $baselineIsTouched = $true
+            Write-Step 'Referencia baseline config\baseline\AdGuardHome.exe actualizada.'
+        }
+
         $dataDir = Join-Path $TargetDir 'data'
         $hashFile = Join-Path $dataDir 'adguard-home.sha256'
-        if ((Test-Path $dataDir) -and (Test-Path $hashFile)) {
-            $newExeHash = (Get-FileHash -Path $aghExe -Algorithm SHA256).Hash
+        if ((Test-Path -LiteralPath $dataDir) -and (Test-Path -LiteralPath $hashFile)) {
+            $dataHashRestore = [System.IO.File]::ReadAllText($hashFile)
+            $newExeHash = (Get-FileHash -LiteralPath $aghExe -Algorithm SHA256).Hash
             Set-Content -Path $hashFile -Value $newExeHash -Encoding ASCII
+            $dataHashIsTouched = $true
             Write-Step 'Hash de integridad data\adguard-home.sha256 actualizado.'
         }
     } catch {
-        if ($hadExistingExe -and (Test-Path $backupExe)) {
-            Copy-Item -Path $backupExe -Destination $aghExe -Force -ErrorAction SilentlyContinue
-            Write-Step 'Rollback realizado al binario anterior de AdGuardHome.exe.'
+        $rollbackErrors = @()
+        if ($manifestIsTouched -and (Test-Path -LiteralPath $backupManifest)) {
+            try { Copy-Item -LiteralPath $backupManifest -Destination $manifestPath -Force -ErrorAction Stop }
+            catch { $rollbackErrors += ('manifest: ' + $_.Exception.Message) }
+        }
+        if ($baselineIsTouched) {
+            try {
+                if (Test-Path -LiteralPath $backupBaseline) { Copy-Item -LiteralPath $backupBaseline -Destination $baselineExe -Force -ErrorAction Stop }
+                elseif (Test-Path -LiteralPath $baselineExe) { Remove-Item -LiteralPath $baselineExe -Force -ErrorAction SilentlyContinue }
+            } catch { $rollbackErrors += ('baseline: ' + $_.Exception.Message) }
+        }
+        if ($dataHashIsTouched -and $null -ne $dataHashRestore) {
+            try { [System.IO.File]::WriteAllText($hashFile, $dataHashRestore, (New-Object System.Text.UTF8Encoding($false))) }
+            catch { $rollbackErrors += ('data hash: ' + $_.Exception.Message) }
+        }
+        if ($hadExistingExe -and (Test-Path -LiteralPath $backupExe)) {
+            try {
+                Copy-Item -LiteralPath $backupExe -Destination $aghExe -Force -ErrorAction Stop
+                Write-Step 'Rollback realizado al binario anterior de AdGuardHome.exe.'
+            } catch { $rollbackErrors += ('exe: ' + $_.Exception.Message) }
+        } elseif ((-not $hadExistingExe) -and (Test-Path -LiteralPath $aghExe)) {
+            try { Remove-Item -LiteralPath $aghExe -Force -ErrorAction SilentlyContinue }
+            catch { $rollbackErrors += ('exe nuevo: ' + $_.Exception.Message) }
+        }
+        if ($manifestTmp -and (Test-Path -LiteralPath $manifestTmp)) { Remove-Item -LiteralPath $manifestTmp -Force -ErrorAction SilentlyContinue }
+        if ($baselineTmpExe -and (Test-Path -LiteralPath $baselineTmpExe)) { Remove-Item -LiteralPath $baselineTmpExe -Force -ErrorAction SilentlyContinue }
+        if ($rollbackErrors.Count -gt 0) {
+            Write-Warning ('Errores durante el rollback: ' + ($rollbackErrors -join ' | '))
         }
         if ($wasServiceRunning) {
             Start-Service -Name 'AdGuardHome' -ErrorAction SilentlyContinue
@@ -348,10 +563,10 @@ try {
         Start-Service -Name 'AdGuardHome' -ErrorAction Stop
     }
 
-    $finalInfo = Get-InstalledAdGuardVersion -ExePath $aghExe
-    $finalTag = if ($finalInfo) { $finalInfo.Tag } else { $targetTag }
-    Write-Step ("AdGuard Home {0} listo en {1}" -f $finalTag, $aghExe)
+    $finalInfo = Get-VerifiedAdGuardVersionInfo -ExePath $aghExe -ExpectedTag $targetTag
+    Write-Step ("AdGuard Home {0} listo en {1}" -f $finalInfo.Tag, $aghExe)
 } finally {
+    if ($stateLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
     if (Test-Path $tmp) {
         Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }

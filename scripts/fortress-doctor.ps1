@@ -291,6 +291,17 @@ function Add-FixResult {
 }
 
 if ($Fix) {
+    $doctorLockHeld = $false
+    try {
+        if (-not (Get-Command Enter-FortressStateLock -ErrorAction SilentlyContinue)) {
+            Add-FixResult -Code 'FIX_STATE_LOCK' -Ok $false -Detail 'StateLock no disponible; no se ejecutan reparaciones.'
+        } else {
+            $doctorLockHeld = [bool](Enter-FortressStateLock -TimeoutMs 15000)
+            if (-not $doctorLockHeld) {
+                Add-FixResult -Code 'FIX_STATE_LOCK' -Ok $false -Detail 'No se obtuvo Global\FortressStateLock; no se ejecutan reparaciones.'
+            }
+        }
+        if ($doctorLockHeld) {
     if (-not $isAdmin) {
         Write-Host 'AVISO: -Fix requiere PowerShell como Administrador para servicios, firewall y tareas.' -ForegroundColor Yellow
     }
@@ -382,6 +393,10 @@ if ($Fix) {
         } catch {
             Add-FixResult -Code 'FIX_DNS_ADAPTER' -Ok $false -Detail $_.Exception.Message
         }
+    }
+        }
+    } finally {
+        if ($doctorLockHeld -and (Get-Command Exit-FortressStateLock -ErrorAction SilentlyContinue)) { Exit-FortressStateLock }
     }
 }
 

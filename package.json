@@ -12,6 +12,7 @@
     "start:bridge": "node scripts/doh-tor-bridge.js",
     "test": "node --test tests/guard.test.js",
     "test:unit": "node --test tests/guard.test.js",
+    "test:ai": "node --test tests/ai_suite.test.js",
     "test:admin": "node --test tests/admin.test.js",
     "test:all": "node --test tests/guard.test.js tests/admin.test.js",
     "test:health": "powershell.exe -ExecutionPolicy Bypass -File scripts/test_fortress.ps1",

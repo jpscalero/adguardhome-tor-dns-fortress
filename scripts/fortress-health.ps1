@@ -7,6 +7,7 @@
 
 $script:FortressDirDefault = if ($env:FORTRESS_DIR) { $env:FORTRESS_DIR } else { 'C:\AdGuardHome' }
 $script:FortressStateMutex = $null
+$script:FortressStateLockOwner = $null
 $script:FortressAnalyzerMutex = $null
 
 # Crea un mutex Global con DACL explicita: SYSTEM y Administradores con
@@ -41,12 +42,19 @@ function New-FortressSharedMutex {
 function Enter-FortressStateLock {
     param([int]$TimeoutMs = 15000)
     try {
-        if ($script:FortressStateMutex) { return $true }
+        $currentThread = [System.Threading.Thread]::CurrentThread.ManagedThreadId
+        if ($script:FortressStateMutex) {
+            # Reentrada solo si el mutex ya pertenece a este mismo hilo; otro hilo
+            # del proceso no puede apropiarse de un mutex que no libero.
+            if ($script:FortressStateLockOwner -eq $currentThread) { return $true }
+            return $false
+        }
         $mutex = New-FortressSharedMutex -Name 'Global\FortressStateLock'
         $acquired = $false
         try { $acquired = $mutex.WaitOne($TimeoutMs) } catch [System.Threading.AbandonedMutexException] { $acquired = $true } catch { $acquired = $false }
         if ($acquired) {
             $script:FortressStateMutex = $mutex
+            $script:FortressStateLockOwner = $currentThread
             return $true
         }
         $mutex.Dispose()
@@ -58,12 +66,178 @@ function Enter-FortressStateLock {
 
 function Exit-FortressStateLock {
     try {
-        if ($script:FortressStateMutex) {
-            try { $script:FortressStateMutex.ReleaseMutex() } catch { $null = $_ }
-            try { $script:FortressStateMutex.Dispose() } catch { $null = $_ }
-            $script:FortressStateMutex = $null
+        if (-not $script:FortressStateMutex) { return }
+        $currentThread = [System.Threading.Thread]::CurrentThread.ManagedThreadId
+        if (($null -ne $script:FortressStateLockOwner) -and ($script:FortressStateLockOwner -ne $currentThread)) {
+            # Solo el hilo propietario puede liberar; nunca se libera dos veces.
+            return
         }
+        try { $script:FortressStateMutex.ReleaseMutex() } catch { $null = $_ }
+        try { $script:FortressStateMutex.Dispose() } catch { $null = $_ }
+        $script:FortressStateMutex = $null
+        $script:FortressStateLockOwner = $null
     } catch { $null = $_ }
+}
+
+function ConvertTo-FortressIpv6Policy {
+    param(
+        $RawValue,
+        [bool]$HasValue = $true,
+        [bool]$ReadError = $false
+    )
+    if ($ReadError) {
+        return [pscustomobject]@{ Policy = 'Unknown'; Disabled = $false; Known = $false; Value = 'read-error' }
+    }
+    if (-not $HasValue) {
+        return [pscustomobject]@{ Policy = 'Enabled'; Disabled = $false; Known = $true; Value = 'absent' }
+    }
+    if ($null -eq $RawValue) {
+        # null significa valor ausente/por defecto: IPv6 habilitado.
+        return [pscustomobject]@{ Policy = 'Enabled'; Disabled = $false; Known = $true; Value = 'null' }
+    }
+    try {
+        $n = [int64]$RawValue
+    } catch {
+        return [pscustomobject]@{ Policy = 'Unknown'; Disabled = $false; Known = $false; Value = 'invalid' }
+    }
+    if ($n -lt 0) {
+        if ($n -lt -2147483648) {
+            return [pscustomobject]@{ Policy = 'Unknown'; Disabled = $false; Known = $false; Value = 'invalid' }
+        }
+        $n = $n + 4294967296
+    }
+    if ($n -gt [int64]4294967295) {
+        return [pscustomobject]@{ Policy = 'Unknown'; Disabled = $false; Known = $false; Value = 'invalid' }
+    }
+    $u = [uint32]$n
+    $label = ('0x{0:X8}' -f $u)
+    # 255 (0xFF) y -1/0xFFFFFFFF deshabilitan IPv6 por politica. 0 y 0x20
+    # (preferir IPv4) NO lo deshabilitan. Se compara con uint32 explicito
+    # porque 0xFFFFFFFF es Int32 -1 en PowerShell 5.1.
+    $disabled = (($u -eq [uint32]255) -or ($u -eq [uint32]::MaxValue))
+    return [pscustomobject]@{
+        Policy = $(if ($disabled) { 'Disabled' } else { 'Enabled' })
+        Disabled = $disabled
+        Known = $true
+        Value = $label
+    }
+}
+
+function Get-FortressIpv6Status {
+    param(
+        [string]$AdGuardDir = $script:FortressDirDefault,
+        [int]$DnsPort = 53,
+        [int]$ProbeTimeoutMs = 4000
+    )
+    $null = $AdGuardDir
+    $result = [ordered]@{
+        Status = 'Unknown'
+        Policy = 'Unknown'
+        DisabledByPolicy = $false
+        DisabledComponents = $null
+        HasIpv6Address = $false
+        HasGlobalIpv6 = $false
+        AdGuardListeningOnV6 = $false
+        DnsResolutionV6 = $false
+        ShouldUseLoopback = $false
+        Detail = ''
+    }
+    $raw = $null
+    $hasValue = $false
+    $readError = $false
+    try {
+        $reg = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -ErrorAction Stop
+        if ($null -ne $reg) {
+            $names = @($reg.PSObject.Properties | ForEach-Object { $_.Name })
+            if ($names -contains 'DisabledComponents') {
+                $hasValue = $true
+                $raw = $reg.DisabledComponents
+            }
+        }
+    } catch [System.Management.Automation.ItemNotFoundException] {
+        $hasValue = $false
+    } catch [System.Management.Automation.PSArgumentException] {
+        $hasValue = $false
+    } catch {
+        $readError = $true
+        $result.Detail = 'No se pudo leer DisabledComponents: ' + $_.Exception.Message
+    }
+    $policy = ConvertTo-FortressIpv6Policy -RawValue $raw -HasValue $hasValue -ReadError $readError
+    $result.Policy = $policy.Policy
+    $result.DisabledByPolicy = [bool]$policy.Disabled
+    $result.DisabledComponents = $policy.Value
+    if (-not $policy.Known) {
+        $result.Status = 'Unknown'
+        if (-not $result.Detail) { $result.Detail = 'Valor de DisabledComponents no reconocido.' }
+        return [pscustomobject]$result
+    }
+    if ($policy.Disabled) {
+        $result.Status = 'Disabled'
+        return [pscustomobject]$result
+    }
+
+    try {
+        $v6Addrs = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction Stop | Where-Object {
+            $_.IPAddress -and $_.IPAddress -ne '::1' -and $_.InterfaceAlias -notlike 'Loopback*' -and $_.AddressState -notin @('Tentative', 'Duplicate')
+        })
+    } catch {
+        $result.Status = 'Unknown'
+        $result.Detail = 'No se pudo consultar la pila IPv6: ' + $_.Exception.Message
+        return [pscustomobject]$result
+    }
+    $globalAddrs = @($v6Addrs | Where-Object { $_.IPAddress -notlike 'fe80:*' -and $_.IPAddress -notlike 'fc*' -and $_.IPAddress -notlike 'fd*' })
+    $result.HasIpv6Address = ($v6Addrs.Count -gt 0)
+    $result.HasGlobalIpv6 = ($globalAddrs.Count -gt 0)
+    if (-not $result.HasIpv6Address) {
+        $result.Status = 'EnabledNoConnectivity'
+        $result.Detail = 'IPv6 habilitado por politica pero sin direcciones IPv6 en adaptadores.'
+        return [pscustomobject]$result
+    }
+
+    $adguardListening = $false
+    try {
+        $aghPids = @(Get-Process -Name 'AdGuardHome' -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.Id })
+        $eps = @(Get-NetUDPEndpoint -LocalPort $DnsPort -ErrorAction Stop | Where-Object { $_.LocalAddress -in @('::1', '::') })
+        if ($aghPids.Count -gt 0) {
+            $eps = @($eps | Where-Object { $aghPids -contains [int]$_.OwningProcess })
+        } else {
+            $eps = @()
+        }
+        $adguardListening = ($eps.Count -gt 0)
+    } catch {
+        $adguardListening = $false
+        $result.Detail = 'No se pudo comprobar el socket IPv6 de AdGuard: ' + $_.Exception.Message
+    }
+    $result.AdGuardListeningOnV6 = $adguardListening
+
+    $dnsOk = $false
+    if ($adguardListening) {
+        try {
+            if (Get-Command Test-FortressDnsQuery -ErrorAction SilentlyContinue) {
+                $probe = Test-FortressDnsQuery -Name 'example.com' -Server '::1' -Port $DnsPort -TimeoutMs $ProbeTimeoutMs
+                $dnsOk = [bool]($probe -and $probe.Success)
+            }
+        } catch {
+            $dnsOk = $false
+        }
+    }
+    $result.DnsResolutionV6 = $dnsOk
+    $result.ShouldUseLoopback = [bool]($adguardListening -and $dnsOk)
+
+    if ($result.HasGlobalIpv6 -and $adguardListening -and $dnsOk) {
+        $result.Status = 'Operational'
+        $result.Detail = 'IPv6 operativo y AdGuard resuelve DNS por ::1.'
+    } else {
+        $result.Status = 'Partial'
+        if (-not $result.HasGlobalIpv6) {
+            $result.Detail = 'IPv6 parcial: solo direcciones link-local/ULA sin conectividad global.'
+        } elseif (-not $adguardListening) {
+            $result.Detail = 'IPv6 parcial: AdGuard Home no escucha en ::1 ni en ::.'
+        } else {
+            $result.Detail = 'IPv6 parcial: AdGuard escucha en IPv6 pero la resolucion DNS por ::1 fallo.'
+        }
+    }
+    return [pscustomobject]$result
 }
 
 function Get-FortressDir {
@@ -982,6 +1156,127 @@ function Get-FortressTorAuthCommand {
     }
 
     return 'AUTHENTICATE'
+}
+
+function Get-FortressTorBootstrapStatus {
+    param(
+        [string]$AdGuardDir = $script:FortressDirDefault,
+        [int]$TimeoutMs = 1500,
+        [int]$Port = 9051
+    )
+    $result = [pscustomobject]@{ Reachable = $false; Progress = $null; Tag = $null; Summary = $null; Error = $null }
+    $client = $null
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $async = $client.BeginConnect('127.0.0.1', $Port, $null, $null)
+        if (-not $async.AsyncWaitHandle.WaitOne($TimeoutMs, $false)) { throw 'timeout-control' }
+        $client.EndConnect($async)
+        $client.ReceiveTimeout = $TimeoutMs
+        $client.SendTimeout = $TimeoutMs
+        $stream = $client.GetStream()
+        $reader = New-Object System.IO.StreamReader($stream)
+        $writer = New-Object System.IO.StreamWriter($stream)
+        $writer.AutoFlush = $true
+        $authCmd = Get-FortressTorAuthCommand -AdGuardDir $AdGuardDir
+        $writer.WriteLine($authCmd)
+        $authLine = $reader.ReadLine()
+        if (-not ($authLine -and $authLine.StartsWith('250'))) { throw 'auth-rechazada' }
+        $writer.WriteLine('GETINFO status/bootstrap-phase')
+        $phaseLine = $null
+        for ($i = 0; $i -lt 16; $i++) {
+            $line = $reader.ReadLine()
+            if ($null -eq $line) { break }
+            if ($line -match 'status/bootstrap-phase=(.*)$') { $phaseLine = $Matches[1]; break }
+            if ($line -match '^250 ') { break }
+        }
+        try { $writer.WriteLine('QUIT') } catch { }
+        if (-not $phaseLine) { throw 'sin-respuesta-bootstrap' }
+        $progress = $null
+        $tag = $null
+        $summary = $null
+        if ($phaseLine -match 'PROGRESS=(\d+)') { $progress = [int]$Matches[1] }
+        if ($phaseLine -match 'TAG=([^\s]+)') { $tag = $Matches[1] }
+        if ($phaseLine -match 'SUMMARY="([^"]*)"') { $summary = $Matches[1] }
+        $result = [pscustomobject]@{ Reachable = $true; Progress = $progress; Tag = $tag; Summary = $summary; Error = $null }
+    } catch {
+        $result = [pscustomobject]@{ Reachable = $false; Progress = $null; Tag = $null; Summary = $null; Error = $_.Exception.Message }
+    } finally {
+        if ($client) { try { $client.Close() } catch { } }
+    }
+    return $result
+}
+
+function Invoke-FortressTorNewNym {
+    param(
+        [string]$AdGuardDir = $script:FortressDirDefault,
+        [int]$CooldownSeconds = 60,
+        [string]$LogFile = '',
+        [switch]$Force
+    )
+    # Cooldown explicito y compartido entre watchdog y analyzer (data\tor-new-nym.json).
+    $cooldownFile = Join-Path $AdGuardDir 'data\tor-new-nym.json'
+    $now = [DateTime]::UtcNow
+    if (-not $Force) {
+        $last = $null
+        if (Test-Path -LiteralPath $cooldownFile) {
+            try {
+                $state = Get-Content -LiteralPath $cooldownFile -Raw -ErrorAction Stop | ConvertFrom-Json
+                if ($state.lastNewNymAt) { $last = [DateTime]::Parse([string]$state.lastNewNymAt).ToUniversalTime() }
+            } catch { $last = $null }
+        }
+        if ($last) {
+            $age = ($now - $last).TotalSeconds
+            if ($age -lt $CooldownSeconds) {
+                return [pscustomobject]@{ Ok = $false; Skipped = $true; Reason = 'cooldown'; Error = $null }
+            }
+        }
+    }
+    $authCmd = Get-FortressTorAuthCommand -AdGuardDir $AdGuardDir
+    $ok = $false
+    $errText = $null
+    $client = $null
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $async = $client.BeginConnect('127.0.0.1', 9051, $null, $null)
+        if (-not $async.AsyncWaitHandle.WaitOne(1500, $false)) { throw 'timeout-control' }
+        $client.EndConnect($async)
+        $client.ReceiveTimeout = 2500
+        $client.SendTimeout = 2500
+        $stream = $client.GetStream()
+        $reader = New-Object System.IO.StreamReader($stream)
+        $writer = New-Object System.IO.StreamWriter($stream)
+        $writer.AutoFlush = $true
+        $writer.WriteLine($authCmd)
+        $resp = $reader.ReadLine()
+        if ($resp -and $resp.StartsWith('250')) {
+            $writer.WriteLine('SIGNAL NEWNYM')
+            $resp2 = $reader.ReadLine()
+            if ($resp2 -and $resp2.StartsWith('250')) { $ok = $true } else { $errText = 'newnym-rechazado' }
+        } else { $errText = 'auth-rechazada' }
+        try { $writer.WriteLine('QUIT') } catch { }
+    } catch {
+        $errText = $_.Exception.Message
+    } finally {
+        if ($client) { try { $client.Close() } catch { } }
+    }
+    if ($ok) {
+        try {
+            $dir = Split-Path -Parent $cooldownFile
+            if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            [System.IO.File]::WriteAllText($cooldownFile, ('{"lastNewNymAt":"' + $now.ToString('o') + '"}'), (New-Object System.Text.UTF8Encoding($false)))
+        } catch { }
+    } else {
+        $msg = 'NEWNYM fallo: ' + $errText
+        if ($LogFile) {
+            try {
+                $line = '[' + [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') + '] [WARN] ' + $msg
+                Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8
+            } catch { }
+        } elseif (Get-Command Write-WatchdogLog -ErrorAction SilentlyContinue) {
+            Write-WatchdogLog 'WARN' $msg
+        }
+    }
+    return [pscustomobject]@{ Ok = $ok; Skipped = $false; Reason = $(if ($ok) { 'sent' } else { 'failed' }); Error = $errText }
 }
 
 function Get-FortressEnvValue {

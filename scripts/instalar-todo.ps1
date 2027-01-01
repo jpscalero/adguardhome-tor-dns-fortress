@@ -52,6 +52,8 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $logFile = Join-Path $repoRoot 'instalar-todo.log'
+$previousFortressDir = $env:FORTRESS_DIR
+$env:FORTRESS_DIR = $TargetDir
 
 function Write-Step { param([string]$Message) Write-Host ''; Write-Host ('=== ' + $Message) -ForegroundColor Cyan }
 function Write-Ok { param([string]$Message) Write-Host ('    OK: ' + $Message) -ForegroundColor Green }
@@ -71,7 +73,9 @@ function Invoke-Child {
     $ruta = Join-Path $PSScriptRoot $Script
     if (-not (Test-Path $ruta)) { throw ("Falta el script {0}." -f $ruta) }
     $lista = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ruta) + $Argumentos
-    & powershell.exe @lista
+    # La salida del hijo va a consola/transcript; nunca debe mezclarse con el
+    # codigo de salida que devuelve esta funcion.
+    & powershell.exe @lista 2>&1 | ForEach-Object { Write-Host $_ }
     return $LASTEXITCODE
 }
 
@@ -135,7 +139,7 @@ try {
 
     Write-Step 'PASO 2 de 8: crear el usuario del panel (sin navegador)'
     $yaml = Join-Path $TargetDir 'AdGuardHome.yaml'
-    $envFile = Join-Path $repoRoot 'config\.env'
+    $envFile = Join-Path $TargetDir 'config\.env'
     $configurado = $false
     if (Test-Path $yaml) {
         $texto = Get-Content -Path $yaml -Raw
@@ -205,14 +209,15 @@ try {
         }
     }
     if ($quiereSnort) {
-        $rc = Invoke-Child -Script 'instalar-snort-opcional.ps1' -Argumentos @()
+        $rc = Invoke-Child -Script 'instalar-snort-opcional.ps1' -Argumentos @('-TargetDir', $TargetDir)
         if ($rc -ne 0) { Write-Warn2 'Snort no quedo integrado. Revisa el mensaje anterior; el DNS sigue funcionando.' } else { Write-Ok 'Snort revisado.' }
     } else {
         Write-Ok 'Snort omitido.'
     }
 
     Write-Step 'PASO 8 de 8: comprobacion final'
-    $null = Invoke-Child -Script 'failsafe-dns.ps1' -Argumentos @()
+    $rcFailsafe = Invoke-Child -Script 'failsafe-dns.ps1' -Argumentos @('-AdGuardDir', $TargetDir)
+    if ($rcFailsafe -ne 0) { Write-Warn2 ('failsafe-dns.ps1 devolvio codigo {0}; se continua con la comprobacion final.' -f $rcFailsafe) }
     Start-Sleep -Seconds 8
     $rc = Invoke-Child -Script 'test_fortress.ps1' -Argumentos @()
 
@@ -227,7 +232,7 @@ try {
     Write-Host '============================================================' -ForegroundColor Cyan
     Write-Host ('Panel:     http://127.0.0.1:3000')
     Write-Host ('Usuario:   admin')
-    Write-Host ('Contrasena: abre C:\AdGuardHome\PANEL-CREDENCIALES.txt')
+    Write-Host ('Contrasena: abre {0}' -f (Join-Path $TargetDir 'PANEL-CREDENCIALES.txt'))
     Write-Host ('Registro:  {0}' -f $logFile)
     Write-Host 'Secretos:  config\.env queda con ACL restringida; puedes cifrarlo con scripts\protect-env-secrets.ps1'
     Write-Host ''
@@ -239,6 +244,7 @@ try {
 } finally {
     foreach ($sf in $secretFiles) { Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue }
     $panelSecret = ''
+    if ($null -eq $previousFortressDir) { Remove-Item Env:\FORTRESS_DIR -ErrorAction SilentlyContinue } else { $env:FORTRESS_DIR = $previousFortressDir }
     try { Stop-Transcript | Out-Null } catch { $null = $_ }
 }
 
