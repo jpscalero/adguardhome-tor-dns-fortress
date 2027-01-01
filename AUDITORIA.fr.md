@@ -2,6 +2,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **Note de version v3.0.0 (2027-01-01) :** audit en direct de production + intégration complète de **Fortress XDR Local v4.5.2** (Sysmon natif `wevtapi.dll`, `<NetworkConnect onmatch="exclude">` opérationnel, JA4 streaming sans timeouts, nettoyage des orphelins `llama-server.exe` avec **0 MiB de VRAM au repos**, cache `Dnscache` dans DNS Bypass, filtre de persistance réelle et anti-FP dans le graphe), extension de **Snort IDS à 76 règles** validées par `snort -T`, purge des ACE résiduelles (`S-1-5-21-...`) dans `Grant-Acl` et `Set-FortressPathAcl`, **CodeQL v4 (JS + Python)** et **174 tests automatisés + 29/29 vérifications en direct**.
+
 > **Note de version v2.3.0 (2026-12-21) :** les constats F-01..F-31 des phases 3–4k sont regroupés dans la version 2.3.0 avec failsafe fail-closed par défaut, ACL Snort par portées, mutex globaux sans `Users`, DoH IPv6 dans nftables et PSSA à 0 bloquant.
 
 > Date: 30 / 09 / 2026 · Dernière révision: 18 / 12 / 2026 (v2.2.210) · Réviser: Buffy (Codebuff) · Retraite: Équipe d'Antigravity DevOps · Statut: **100% corrigé et vérifier**

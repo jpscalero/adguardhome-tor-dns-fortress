@@ -1,170 +1,113 @@
-# 🏛️ Flerlagerarkitektur för säkerhet och integritet
+# 🏛️ Säkerhets-, Integritets- och Flerskikts-XDR-arkitektur (v3.0.0)
 
 [English](ARCHITECTURE.en.md) · [Español](ARCHITECTURE.md) · [Français](ARCHITECTURE.fr.md) · [Deutsch](ARCHITECTURE.de.md) · [Português](ARCHITECTURE.pt.md) · [Italiano](ARCHITECTURE.it.md) · [Polski](ARCHITECTURE.pl.md) · [Русский](ARCHITECTURE.ru.md) · [中文](ARCHITECTURE.zh.md) · [العربية](ARCHITECTURE.ar.md) · [Ελληνικά](ARCHITECTURE.el.md) · [Svenska](ARCHITECTURE.sv.md)
 
-## Dataflödesdiagram
+## Arkitektur- och Dataflödesdiagram (6 Lager)
 
 ```mermaid
 flowchart TD
-    subgraph Host ["💻 Lokal värd (Windows 11)"]
-        Browser["🌐 Webbläsare (Brave / Chrome / Firefox)"]
-        Decoy["🎲 Lockbetes-DNS-brus (decoy_dns.js)"]
-        Apps["📦 Systemapplikationer"]
+    subgraph Host ["💻 Lokal Värd Windows 11 / 10"]
+        Apps["🌐 Webbläsare + Applikationer<br/>(Egen DoH och WebRTC inaktiverade)"]
+        Decoy["🎲 Decoy DNS (decoy_dns.js)<br/>CSPRNG + Dynamiskt Jitter"]
+        Apps -->|DNS UDP/TCP 53| AGH["🛡️ AdGuard Home (127.0.0.1:53)<br/>32 MB RAM-cache · DNSSEC · PSL"]
+        Decoy --> AGH
 
-        Browser -->|UDP/TCP-begäran 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Jitter för lockbetestrafik 20-55 s| AGH
-        Apps -->|UDP/TCP-begäran 0 ms| AGH
-
-        subgraph LocalDefense ["🧠 Lokala försvarsmoduler"]
-            Centinela["🤖 AI-väktare (ai_dns_guard.js)<br/>• Shannon DGA-entropi<br/>• C2-beacon-detektering<br/>• NXDOMAIN-regelinjektion"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap-, SSH-, RDP-skanningar<br/>• DNS/DoT-läckor, WPAD, mDNS"]
-            Watchdog["🐕 Självläkande watchdog (watchdog.ps1)<br/>• Tjänsteövervakning (Tor, AGH, GDPI, SnortIDS)<br/>• Port 53-arbitrage"]
-            Cache["⚡ Optimistisk RAM-cache<br/>• 32 MB RAM (~100k poster)<br/>• Optimistisk TTL 1 min - 24 h"]
+        subgraph LocalAI ["🧠 AI-försvar + Fortress XDR v4.5.2 (Loopback)"]
+            Sentinel["🤖 AI DNS Sentinel (ai_dns_guard.js)<br/>18 signaler · Baseline · HMAC-feedback"]
+            XDR["🧬 Fortress XDR (127.0.0.1:18443)<br/>4 ONNX · 400 Sigma · YARA lazy · SHA-256"]
+            Sysmon["📡 Sysmon wevtapi.dll + JA4 tshark<br/>+ DNS Bypass (3 vs 22) + Memscan RWX"]
+            Graph["🕸️ Temporalgraf 900s + 8B LLM<br/>Foundation-Sec-8B + Djävulens advokat"]
+            Sentinel <-->|Bearer 256-bit| XDR
+            Sysmon --> XDR
+            XDR --> Graph
         end
 
-        AGH <--> Centinela
-        AGH <--> Cache
-        Watchdog -.->|Övervakar och reparerar automatiskt| AGH
-        Watchdog -.->|Övervakar och reparerar automatiskt| TorProxy
-        Watchdog -.->|Övervakar och reparerar automatiskt| GDPI
-        Watchdog -.->|Övervakar och reparerar automatiskt| Snort
-        Snort -->|DPAPI-larm via SOCKS5| TorProxy
+        subgraph Ops ["🐕 Övervakning och NIDS"]
+            Watchdog["🐕 Watchdog v3.1 + Fail-Closed Failsafe<br/>+ Analysator 1 min + Väktare 10 min"]
+            Snort["🔎 Snort 2.9.20 IDS (Npcap · 76 regler)<br/>DoH Bypass · Tunneling · C2 · Lateral · LOLBins"]
+        end
+
+        AGH <--> Sentinel
+        Snort -->|alert.ids| XDR
+        Watchdog -.->|Övervakar och Reparerar| AGH
+        Watchdog -.->|Övervakar och Reparerar| Snort
     end
 
-    subgraph EvasionLayer ["🛡️ Anti-inspektionslager (kärnrymd)"]
-        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• TCP-segmentering av SNI-paket<br/>• Falsk Host-rubrik<br/>• SNI-obfuskering"]
+    subgraph Anon ["🧅 Anonymitet och Anti-DPI"]
+        Bridge["🔌 DoH/Tor-brygga (127.0.0.1:5336)<br/>EDNS0 Padding 128B · IsolateSOCKSAuth"]
+        Unbound["🌱 Rekursiv Unbound (127.0.0.1:5335)<br/>Profil privacy · Anti-Rebinding"]
+        Tor["🧅 Tor SOCKS5 (9050) + DNSPort (5350)<br/>ControlPort 9051 CookieAuth"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64)<br/>TCP-fragmentering · SNI-obfuskering"]
     end
 
-    subgraph AnonymityLayer ["🧅 Anonymiseringslager (Tor-nätverket)"]
-        DoHBridge["🔌 DoH/Tor-brygga (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor SOCKS5-gateway (127.0.0.1:9050)"]
-        OnionDNS["🧅 Inbyggd Tor DNS-resolver (127.0.0.1:5350)"]
+    subgraph Net ["🌍 Externt Nätverk"]
+        Upstreams["🔒 Quad9 + Cloudflare DoH via Tor<br/>eller DNSSEC-rotservrar"]
+        Onion["🧅 .onion-nätverket"]
     end
 
-    subgraph Internet ["🌍 Externt nätverk (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primär + Cloudflare-reserv via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + validerad DNSSEC"]
-        OnionNet["🧅 Tor-nätverket (.onion-dolda tjänster)"]
-    end
-
-    AGH -->|DNS-loopback 5336| DoHBridge
-    DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|.onion-frågor| OnionDNS
-    TorProxy -->|Krypterad 3-hops-tunnel| Resolvers
-    OnionDNS --> OnionNet
+    AGH -->|Profil tor| Bridge
+    AGH -->|Profil privacy| Unbound
+    AGH -->|.onion| Tor
+    Bridge -->|SOCKS5| Tor
+    Snort -->|DPAPI-larm via Tor| Tor
+    Tor --> Upstreams
+    Tor --> Onion
+    Unbound --> Upstreams
 ```
 
 ---
 
-## Grundläggande designprinciper
+## Grundläggande Designprinciper
 
-### 1. Läckagemotstånd (noll-läckage-policy)
-* **EDNS Client Subnet (ECS) avstängt**: varken din publika IP eller din ISP:s subnät skickas i DNS-rubrikerna till målservrarna.
-* **Påtvingad AAAA-blockering**: i miljöer där leverantören eller VPN:en inte har full IPv6-tunnel avbryts IPv6-förfrågningar direkt för att undvika kringgående av icke-routade DNS-frågor.
-* **Refuse ANY**: förfrågningar av typen `ANY` nekas automatiskt för att förhindra DNS-amplifiering och infrastrukturspaning.
+### 1. Zero-Leak- och Fail-Closed-policy
+- **EDNS Client Subnet (ECS) inaktiverat** och `Refuse ANY` aktiverat för att förhindra förstärkningsattacker och exponering av subnät.
+- **Ren hantering av port `53`:** `IcsDnsEnabled=0` neutraliserar kapning från `SharedAccess` utan att modifiera signerade Windows-DLL-filer.
+- **Perimetral WFP-blockering:** utgående blockering av UDP/TCP `53`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` samt kända publika DoH-IP på `443`. I `failsafe-dns.ps1` gäller *fail-closed* som standard (`FAILSAFE_ALLOW_FAILOPEN=1` endast om operatören uttryckligen väljer öppen nödfallslösning).
 
-### 2. Anonymisering över flera hopp
-* Ingen upstream-DNS-resolver känner användarens riktiga IP. Alla DoH-paket går genom Tor-kretsen (3 hopp: Entry Guard -> Middle Relay -> Exit Relay).
-* Förfrågningar till schweiziska och österrikiska servrar körs i läget **Tävlande parallellt** (`parallel`) och tar det snabbaste kryptografiskt verifierade svaret (DNSSEC).
+### 2. Flerhoppsanonymisering och Växlingsbara DNS-profiler
+- **Profil `tor` (standard):** `Applikation -> 127.0.0.1:53 (AdGuard) -> 127.0.0.1:5336 (doh-tor-bridge.js) -> 127.0.0.1:9050 (Tor SOCKS5) -> Quad9 huvud / Cloudflare reserv`. Bryggan validerar TLS, tar bort `User-Agent`, lägger till *EDNS0 Padding* enligt RFC 8467 i 128 B-block och roterar kretsar enligt RFC 1929 (`IsolateSOCKSAuth`) med reaktiv nedkylning. `.onion`-frågor går direkt till `127.0.0.1:5350`.
+- **Profil `privacy` (rekursiv Unbound):** `Applikation -> 127.0.0.1:53 -> 127.0.0.1:5335 (Unbound) -> DNS-rot -> TLD -> Auktoritativ`. Validerar DNSSEC lokalt, tillämpar *QNAME Minimisation*, filtrerar privata IP-adresser (`private-address:` anti-rebinding) och eliminerar alla mellanliggande tredjepartsresolvrar.
+- **Atomär växling:** `scripts/apply-dns-profile.ps1` skriver endast om blocket `FORTRESS-UPSTREAM`, validerar med `AdGuardHome.exe --check-config` och återställer automatiskt vid minsta fel.
 
-### 3. Kringgående av djupinspektion (anti-DPI)
-* **GoodbyeDPI** arbetar på paketnivå i Windows-kärnan via `WinDivert`. Det delar upp den första TLS-handskakningen och injicerar förskjutna SNI-paket för att neutralisera varje statlig, företags- eller ISP-brandvägg som försöker logga förfrågningar eller blockera webbplatser.
-
-### 4. AI-vakt och locktrafik
-* **`ai_dns_guard.js`**: granskar kontinuerligt frågeloggen i minnet. Beräknar Shannon-entropi för att hitta DGA-domäner (typiska för skadlig kod) och analyserar standardavvikelsen i tidsintervallen för att neutralisera periodiska C2-trojan-beacons.
-* **`decoy_dns.js`**: skickar med jämna mellanrum förfrågningar till akademiska, kulturella och open source-domäner med slumpmässig jitter för att försvåra profilanalys och tidskorrelation av trafiken.
+### 3. Anti-DPI-kringgående och Webbläsarintegritet
+- **GoodbyeDPI (`WinDivert64.sys`)** fragmenterar den initiala TLS-handskakningen och obfuskerar SNI mot statliga eller ISP-baserade brandväggar utan att störa Snorts Npcap-drivrutin.
+- **`harden-browser-privacy.ps1`** inaktiverar inbyggd DoH i Chrome, Edge, Brave och Firefox via systempolicy, isolerar cookies och blockerar direkta WebRTC-läckor.
+- **`harden-network-protocols.ps1`** stänger av LLMNR, NetBIOS över TCP/IP, WPAD och SMBv1 (reversibelt med `-Undo`).
 
 ---
 
-## Egen rekursiv profil (fas 5)
+## Lager för DNS-AI och Fortress XDR Local (v4.5.2)
 
-Standardprofilen (`tor`) använder en lokal brygga så att AdGuard Home inte öppnar
-direkta DNS-anslutningar:
+### 1. AI DNS Sentinel (`scripts/ai_dns_*.js`)
+- **`ai_dns_features.js`** extraherar 18 lokala signaler för varje domän, frågetyp (`TXT`/`NULL`/`ANY`), `NXDOMAIN`-kvot och svar: Shannon-entropi, ordlistebaserad DGA, nätfiske/IDN-homoglyfer, DNS-tunneling, Fast-Flux och tidsmässig beaconing.
+- **`ai_dns_baseline.js` och `ai_dns_feedback.js`** upprätthåller lokala normalitetsprofiler och en granskningsbar tillåtelselista som respekteras före eskalering till XDR.
+- **`ai_dns_guard.js`** anropar `POST http://127.0.0.1:18443/v1/analyze/dns` med 256-bitars Bearer-token, maskerar domäner utanför `AI_MODE=full` och lagrar cachen för utvärderade domäner uteslutande som lokalt saltade HMAC-hashvärden.
 
-```text
-Program -> 127.0.0.1:53 (AdGuard Home)
-        -> 127.0.0.1:5336 (doh-tor-bridge.js)
-        -> 127.0.0.1:9050 (Tor SOCKS5)
-        -> 9.9.9.9:443 (Quad9 DoH primär) / 1.1.1.1:443 (reserv)
-```
+### 2. Fortress XDR Local (`fortress-xdr/src/`)
+- **Snabba CPU-motorer (`xdr_engines.py`):** 4 ONNX-modeller (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`) med obligatorisk SHA-256-verifiering (`xdr_integrity.py`), 400 Sigma-regler med OR/`|all`/`filter`-utvärdering samt en fördröjt laddad (lazy) YARA-motor som frigör minne efter 120 s inaktivitet.
+- **Inbyggda live-sensorer:**
+  - `xdr_sysmon.py`: inbyggd inkrementell läsning via `wevtapi.dll` (`EvtQuery`/`EvtNext`/`EvtRender`) av Sysmon (ID 1, 3, 8, 10, 11, 12–14, 22), PowerShell 4104, Security och System med noll PowerShell-underprocesser.
+  - `xdr_ja4.py`: kontinuerligt strömmande TLS ClientHello-sensor (`tshark -l -n -Q`) med matning till grafen och detektion av skadliga fingeravtryck eller avsaknad av SNI.
+  - `xdr_dns_bypass.py`: korsrefererar Sysmon ID 3 (nätverk) mot Sysmon ID 22 (DNS) och värdens `Dnscache` i ett 300 s-fönster (60 s deduplicering) för att upptäcka direkta anslutningar till publika IP-adresser utan föregående namnuppslagning.
+  - `xdr_memscan.py`: passiv skrivskyddad skanning (`VirtualQueryEx`) kompatibel med HVCI/VBS som söker privata RWX/YARA-regioner i icke-JIT-processer.
+- **Korrelation och LLM-konsensus (`xdr_graph.py` + `xdr_llm_orchestrator.py`):** riktad temporalgraf på 900 s med anti-FP-deduplicering; endast vid högsignalhot startas `llama-server.exe` (`Foundation-Sec-8B-Instruct-Q4_K_M.gguf`) vid behov, ställer specialisten mot **Djävulens advokat**, städar kvarlämnade processer automatiskt vid start och avlastar GPU:n till **0 MiB VRAM** efter 60 s inaktivitet.
 
-* `http_proxy` täcker bara AdGuards HTTP-klient (listor, uppdateringar);
-  `dnsproxy` stöder inte `socks5://` i upstreams. Det är bryggan som talar med
-  Tor; AdGuard använder bara loopback.
-* Bryggan validerar TLS-certifikatet (`dns.quad9.net` / `cloudflare-dns.com`),
-  vidarebefordrar DO-biten, lägger till *EDNS0 Padding* RFC 8467 och löser inga
-  namn utanför Tor. `.onion` stannar på `127.0.0.1:5350`.
-* Ingen direkt reserv: faller bryggan misslyckas DNS stängt. Watchdog och
-  uppgiften `AdGuardHome_Fortress_DoHBridge` startar om den.
+---
 
-Profilen `privacy` stänger beroendet av Quad9:
+## Passiv Nätverks-IDS (Snort 2.9.20 Win64 — 76 Regler)
 
-```text
-Program -> 127.0.0.1:53 (AdGuard Home)
-        -> 127.0.0.1:5335 (rekursiv Unbound)
-        -> DNS-rot -> TLD -> auktoritativ
-```
+- **Icke-påträngande insamling (`scripts/setup-snort.ps1`):** Snort lyssnar i passivt läge på det fysiska nätverkskortet via **Npcap** (`AdminOnly=1`, `checksum_mode: none`) i samexistens med `WinDivert`.
+- **Täckning (`config/local.rules`, 76 regler `SID 1000001`–`1000133`):** övervakade HTTP/DNS/SNI-domäner, ICMP, Nmap (SYN/FIN/XMAS/NULL/Payload), SSH/RDP/SMB brute force, DNS-läckor `:53`, DoT `:853/TCP`, DoQ `:853/UDP`, **direkt DoH TCP/UDP `443` och SNI**, överstora DNS-frågor (tunneling), `.onion`-läckor, moderna C2-portar (Cobalt Strike/Sliver/IRC), lateral rörelse (WinRM/WMI/Kerberos/LDAP), LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`) och lokal nätverksupptäckt (mDNS/LLMNR/NBT-NS/WPAD).
+- **Fail-closed-aviseringar och matning till XDR:** `snort-notify.ps1` körs under `LOCAL SERVICE` (`S-1-5-19`), läser DPAPI-krypterade inloggningsuppgifter (`C:\Snort\etc\notify.env`), sanerar interna IP-adresser och skickar via Tor SOCKS5 utan tyst fallback; parallellt matar `xdr_snort.py` in `alert.ids` i Fortress XDR-grafen.
 
-* **Unbound** lyssnar bara på loopback, validerar DNSSEC från roten, använder
-  qname minimisation och skriver ingen frågelogg.
-* **Utan tredje parter**: ingen mellanresolver ser mönstret; bara de
-  auktoritativa servrarna för varje domän, vilket är en del av normal
-  Internetuppslagning.
-* **Kostnad**: högre latens vid kall cache (flera frågor per nytt namn) och
-  beroende av utgång 53/UDP. AdGuard Homes cache fångar fortfarande upp upprepade
-  frågor.
-* **Växling**: `scripts/apply-dns-profile.ps1` skriver bara om blocket
-  `FORTRESS-UPSTREAM`, validerar med `AdGuardHome.exe --check-config` och rullar
-  tillbaka vid fel. `-Profile tor` går tillbaka till DoH-bryggan; `-Profile
-  privacy` använder Unbound på 5335.
+---
 
-## Lager mot manipulation
+## Lager för Manipulationsskydd och Självläkning
 
-Fästningen utgår från att datorn kan komprometteras av opportunistisk skadlig kod,
-inte av en angripare med full kontroll över kärnan:
-
-| Kontroll | Skript | Effekt |
-|---|---|---|
-| Skrivskyddad ACL | `protect-fortress.ps1` | Användare skriver inte skript, startare eller konfiguration |
-| Återställning av tjänster | `protect-fortress.ps1` | `sc failure` startar om AdGuardHome, tor, GoodbyeDPI och unbound |
-| Watchdog med upprepning | `install_fortress.ps1` | Om den dödas startar Schemaläggaren den inom ≤ 5 min |
-| Väktare | `watchdog-guard.ps1` | Var 10:e min reparerar heartbeat, tjänster, regler och hashar |
-| Integritet | `integrity-check.ps1` | SHA256-manifest och återställbar baskopta |
-| Inkommande brandvägg | `protect-fortress.ps1` | Panel, SOCKS, control, DNSPort och Unbound stängda utåt |
-
-Ingen lokal kontroll stoppar en illvillig administratör med fysisk åtkomst; de tar
-bort enkla vägar och lämnar spår i `guard.log`.
-
-
-## Nätverks- och Tor-härdning (2.1.0)
-
-| Komponent | Skript | Funktion och skydd |
-|---|---|---|
-| Assisterade Tor-bryggor | `scripts/tor-bridges.ps1` | Läser `ControlPort 9051` (migrerbar med `-EnsureControl`) eller bestående utgångsfel (`firstFailureAt`); använder `snowflake`/`obfs4` först efter `tor.exe --verify-config` och kopia `.bak-bridges-*`. |
-| Verifierad rotation | `scripts/rotate-upstream.ps1` | Testar uppslagning och DNSSEC-biten `AD` på `5336`/`5350`/`5335` (begränsat till `5335` i `privacy`), validerar YAML-invarianter + `--check-config` och rullar tillbaka om port `53` misslyckas. Opt-in (`UPSTREAM_ROTATION=1`). |
-| Valfria externa larm | `scripts/fortress-alerts.ps1` | Skickar bara dator, nivå, kod, fast text och UTC-tid via `ntfy` (`https://` eller loopback) eller Telegram (TLS 1.2+), med rate-limit `ALERT_MIN_INTERVAL`. Inga DNS-frågor. |
-| Linux anti-läckage | `scripts/linux/nftables-fortress.sh` | Isolerad tabell `inet fortress` med Tors numeriska UID (`--tor-uid N`), `--dry-run` och `--check` (`nft --check -f`), utan att automatiskt ändra `/etc/nftables.conf`. |
-
-## Passivt nätverks-IDS (Snort 2.9.x Win64)
-
-Som valfritt lager för perifer synlighet i Windows 11
-(`scripts/setup-snort.ps1`) fångar **Snort 2.9.x Win64** passivt på det fysiska
-LAN-gränssnittet via **Npcap** (`LoopbackSupport=1`), utan konflikt med
-`WinDivert` (GoodbyeDPI) och utan att röra port `53`:
-
-- **Lokala regler (`config/local.rules`, 27 regler `SID 1000001`–`1000081`)**:
-  upptäcker åtkomst till övervakade domäner, ICMP-ping i LAN, Nmap-skanningar
-  (SYN/FIN/XMAS/NULL/Payload), SSH- (`:22`) och RDP-försök (`:3389`), DNS-
-  (`:53`) eller DoT-läckage (`:853`) utanför AdGuard/Tor, lokal
-  upptäcktstrafik (mDNS/LLMNR/NBT-NS) och WPAD-attacker.
-- **Persistens och rotation**: tjänsten `SnortIDS` via NSSM
-  (`AppDirectory=C:\Snort\bin`, beroende `npcap`), övervakad av `watchdog.ps1`
-  och automatiskt roterad med `scripts/snort-logrotate.ps1`.
-- **Privata push-aviseringar (`scripts/snort-notify.ps1`)**: övervakar
-  `C:\Snort\log\alert.ids` som konto med minsta behörighet (`S-1-5-19`), skyddar
-  `ntfy`-URL/token med hög entropi via Windows **DPAPI**
-  (`C:\Snort\etc\notify.env`), rensar interna IPv4/IPv6-adresser, använder
-  *rate-limit* med burstgruppering och skickar helst via Tor SOCKS5
-  (`127.0.0.1:9050`).
-- **Kontroll och återställning**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` och
-  `revert_snort.ps1` (detaljer i
-  [SNORT_WINDOWS_INTEGRATION.sv.md](../SNORT_WINDOWS_INTEGRATION.sv.md)).
+| Kontroll | Skript | Verifierad mekanism |
+| :--- | :--- | :--- |
+| **Strikt ACL med SID-rensning** | `protect-fortress.ps1`, `repair-system.ps1`, `fortress-health.ps1` | Inaktiverat arv (`icacls /inheritance:r`), minimala behörigheter per omfång och rensning av kvarvarande explicita ACE:er (`S-1-5-21-...`). |
+| **Globala lås utan `Users`** | `fortress-health.ps1` | Separata mutex `Global\FortressStateLock`, `Global\FortressAnalyzer` och `Global\FortressSnortService` med exklusiv DACL för `SYSTEM`/`Administrators`. |
+| **Övervakning i flera nivåer** | `watchdog.ps1`, `fortress-analyzer.ps1`, `watchdog-guard.ps1` | Stegvis Watchdog v3.1 (120 s efter NEWNYM, 75 s respittid för Tor), analysator var 60:e s, väktare var 10:e minut och återhämtning via `sc failure`. |
+| **Integritet SHA-256 + Authenticode** | `integrity-check.ps1`, `xdr_integrity.py` | Verifierbart manifest över skript och binärer (`AdGuardHome.exe`, `tor.exe`, `unbound.exe`, `snort.exe`) + ONNX/GGUF-modeller. |
+| **Inkommande Brandvägg och Linux `nftables`** | `protect-fortress.ps1`, `nftables-fortress.sh` | Interna portar (`3000`, `5335`, `5336`, `5350`, `9050`, `9051`, `18443`) stängda utifrån; atomär `inet fortress`-tabell med IPv4/IPv6-DoH-blockering i Linux. |

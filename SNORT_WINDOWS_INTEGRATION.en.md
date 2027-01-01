@@ -33,7 +33,7 @@
 
 - **Snort installer & integrator:** `scripts/setup-snort.ps1` (auto-detects active LAN adapter, subnet, local IP, gateway, and NPF path; supports `-DryRun` and `-Undo`).
 - **Configuration template:** `config/snort.conf.template` (generates `C:\Snort\etc\snort.conf`).
-- **Versioned local rules:** `config/local.rules` (27 active single-line rules, SID `1000001`–`1000081`, using `$HOME_NET`, `$LOCAL_IP`, and `$GATEWAY_IP` variables).
+- **Versioned local rules:** `config/local.rules` and `extras/snort/local.rules` (same set of **76 rules** in ASCII, SID `1000001`–`1000133`, using `$HOME_NET`, `$LOCAL_IP`, and `$GATEWAY_IP` variables; includes `1000072` for `/wpad.dat`, `1000113` for DoQ, and the 20 `v3.0.0` rules `1000114`–`1000133` covering DoH bypass, DNS tunneling, `.onion` leaks, modern C2, lateral movement, and LOLBins).
 - **Secure push watcher (`ntfy`):** `scripts/snort-notify.ps1` (deployed to `C:\Snort\snort-notify.ps1`).
 - **Log rotation:** `scripts/snort-logrotate.ps1` (deployed to `C:\Snort\snort-logrotate.ps1`).
 - **The Fortress Watchdog:** `scripts/watchdog.ps1` (deployed to `C:\AdGuardHome\watchdog.ps1`).
@@ -110,19 +110,29 @@ Relevant output from `snort -W` (requires `C:\Windows\System32\Npcap` and `C:\Sn
 
 ---
 
-## 5. Summary of Rules in `config/local.rules`
+## 5. Summary of Rules in `config/local.rules` (76 rules)
 
 | SID | Protocol / Flow | Description / Message |
 | :--- | :--- | :--- |
-| `1000001`–`1000005` | TCP/UDP (`any`, `53`, `80,443,8080`) | Access to `facebook` (HTTP/SNI/DNS) and monitored domains (`instagram`, `tiktok`, `pastebin.com`) |
+| `1000001`–`1000009` | TCP `[80,8080]` (`http_header`), UDP `53`, and TLS SNI `443` (`1000006`–`1000009`) | Access to `facebook` (HTTP/SNI/DNS) and monitored domains (`instagram`, `tiktok`, `pastebin.com`) |
 | `1000010`–`1000011` | ICMP (`itype:8`) | `"Haciendo ping entre equipos de la red"` (`$HOME_NET -> $HOME_NET`) and external pings |
 | `1000020`–`1000028` | TCP -> `[$LOCAL_IP,127.0.0.1] [53,80]` / `$HOME_NET` | `"Escaneo Nmap detectado contra el servidor DNS"` (SYN, FIN, XMAS, NULL, `Nmap` payload) and LAN sweeps |
 | `1000030` | TCP -> `[$LOCAL_IP,127.0.0.1] 22` | `"Intento de conexión SSH a máquina protegida"` |
-| `1000040` | TCP -> `$HOME_NET 3389` | `"Intento de conexión RDP"` |
+| `1000040` | TCP -> `$LOCAL_IP 3389` | `"Intento de conexión RDP"` (only toward the protected host) |
 | `1000050`–`1000051` | UDP/TCP `$HOME_NET -> ![127.0.0.1,$GATEWAY_IP,$LOCAL_IP] 53` | `"Posible fuga DNS fuera de AdGuard"` |
 | `1000060`–`1000062` | UDP `5353`, `5355`, `[137,138]` | `"Tráfico de descubrimiento local detectado"` (mDNS, LLMNR, NBT-NS) |
-| `1000070`–`1000071` | UDP `[53,5353,5355,137]` / TCP `[53,80,8080]` | `"Posible ataque WPAD"` (`content:"wpad"; nocase;`) |
+| `1000070`–`1000072` | UDP `[53,5353,5355,137]` / TCP `[80,8080]` | `"Posible ataque WPAD"`: `1000070` `content:"wpad"` (UDP), `1000071` `content:"wpad"; http_header` (TCP), and `1000072` `content:"/wpad.dat"; http_uri` (TCP) |
 | `1000080`–`1000081` | TCP | DoT (`853`) leaks outside Tor and external probes against Fortress internal ports (`3000,5335,5336,5350,9050,9051`) |
+| `1000090`–`1000094` | TCP/ICMP -> `$LOCAL_IP` | SSH (`22`) and RDP (`3389`) brute force at 6 SYN/60 s, common port scan (8/5 s), SYN sweep (25/10 s), and ICMP flood (20/5 s) with `detection_filter` |
+| `1000095`–`1000099`, `1000104` | TCP `!$HOME_NET -> $LOCAL_IP` and `$HOME_NET -> !$HOME_NET` | Remote access from outside the LAN (`21,22,23,445,3389`) and outbound Telnet (`23`), FTP (`21`), SMB (`445`), RDP (`3389`), and VNC (`5900`) to the Internet |
+| `1000100`–`1000103` | UDP `1900`, TCP backdoor, ICMP | SSDP/UPnP toward the Internet (excluding local multicast), connections to backdoor/C2 ports (`1337,4444,4445,6667,31337`), inbound traffic from the Internet to those ports, and ICMP exfiltration (`dsize:>100`) |
+| `1000105`–`1000112` | TCP `[80,8080]` (`http_header` / `http_uri`) | `curl`, `wget`, PowerShell, `python-requests`, and `Go-http-client` User-Agents; `.exe`, `.ps1`, and `.bat` downloads over HTTP |
+| `1000113` | UDP `$HOME_NET -> !$HOME_NET 853` | Potential DNS-over-QUIC (`853/UDP`) leak outside Tor |
+| `1000114`–`1000117` | TCP/UDP `443` to DoH IPs & TLS SNI | Direct TCP/UDP `443` DoH leak (Cloudflare/Google/Quad9/OpenDNS) and SNI-based DoH (`dns.google`, `cloudflare-dns.com`, NextDNS, AdGuard, OpenDNS) |
+| `1000118`–`1000120` | UDP/TCP `53` | Oversized UDP DNS query (`dsize:>200`, tunneling), external TCP DNS burst (10/30 s), and potential `.onion` leak outside Tor |
+| `1000121`–`1000123` | TCP C2 / IRC | Outbound/inbound connections to common C2 ports (`50050,50051,4443,8444,9999` — Cobalt Strike/Sliver) and IRC C2 channel (`NICK`/`JOIN`/`PRIVMSG`) |
+| `1000124`–`1000127` | TCP LAN/External | Lateral movement via WinRM (`5985/5986`), WMI/RPC (`135`), SMB sweep/brute force (`445`, 6/30 s), and external access to Kerberos/LDAP (`88,389,636`) |
+| `1000128`–`1000133` | TCP `[80,8080]` / UDP `123` | HTTP LOLBins (`CertUtil`, `Microsoft BITS`, `.hta`/`.vbs`/`.vbe`/`.jse`/`.wsf` stagers), `.dll`/`.msi` downloads over HTTP, and NTP burst (`15/60 s`) |
 
 ---
 
@@ -131,7 +141,7 @@ Relevant output from `snort -W` (requires `C:\Windows\System32\Npcap` and `C:\Sn
 | # | Mandatory Check | Result | Observed Evidence |
 | :-: | :--- | :---: | :--- |
 | 1 | `snort -V` and `snort -W` | **PASS** | `Version 2.9.20-WIN64 GRE (Build 82)` · 10 NPF interfaces listed (physical adapter + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `27 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `76 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3a | ICMP rule (`ping` to gateway) | **PASS** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` logged in `C:\Snort\log\alert.ids` |
 | 3b | Nmap rules (SYN, FIN, XMAS, NULL, Payload) & SSH `:22` | **PASS** | `SID 1000020`, `1000030` fired over TCP socket on `\Device\NPF_Loopback`; `SID 1000020`–`1000027`, `1000030`, `1000081` fired on physical adapter (`alert.ids`) via L2 `wpcap.dll` frames |
 | 3c | RDP rule (`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"` fired via TCP socket on physical adapter and Loopback |
@@ -187,7 +197,7 @@ powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
 | :---: | :--- | :--- |
 | 1 | General status | Services, `snort.exe` process (PID, uptime, CPU, memory), `alert.ids`, 24 h alerts, tasks, watchdog, notifications, rotation and configuration |
 | 2 | Alerts | Summary by SID (top 15) and latest N alerts with time, SID, protocol and source -> destination; `-Sid` and `-Lineas` filters |
-| 3 | Rules and filters | All 55 rules (SID, revision, protocol, message), the 41 `event_filter` entries and lookup of a rule by SID |
+| 3 | Rules and filters | All 76 rules (SID, revision, protocol, message), the `event_filter` entries in `threshold.conf`, and lookup of a rule by SID |
 | 4 | Configuration | Network variables, `checksum_mode`, `logdir`, `detection`, includes, 17 preprocessors, service and key files |
 | 5 | Verification | Runs `verify_snort.ps1` (full, without ntfy, without Loopback or with `-TestRecovery`) |
 | 6 | Service | View status, start, stop or restart `SnortIDS` |
@@ -222,3 +232,10 @@ powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 - **`VER_SNORT.exe`**: the unsigned WinForms viewer from `jpscalero/snort-fortress` v1.1.0 (`FileVersion 0.0.0.0`) is not deployed to `C:\Snort` in combined mode; it was removed and kept in the external backup. Use `COMPROBAR_SNORT.cmd` or `GESTOR_SNORT.cmd`; download the viewer from the `snort-fortress` release if needed.
 - **Legitimate alerts**: `1000060` (mDNS IPv4/IPv6 from neighbours such as `.93`, `.108`, `.115` or link-local `fe80::...`), `1000061`/`1000062`/`1000070` during `verify_snort.ps1` (test probes from `.247` to the gateway) and `1000105` (curl User-Agent during tests) are expected detections, not IDS failures. The host does not emit LLMNR/NBT-NS/mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` on active adapters and `Dnscache\Parameters\EnableMDNS=0`.
 - **Parity**: `.gitattributes` pins `*.ps1`, `*.cmd` and `*.rules` to CRLF; `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` and `rules\local.rules` have identical SHA-256 in the repo and `C:\Snort`.
+
+## v3.0.0 update — 76 Rules, XDR Correlation, and Snort 3 / Suricata Roadmap
+
+- **+20 new rules (`SID 1000114`–`1000133`) validated with `snort -T`:** passive detection of TCP/UDP `443` and SNI DoH bypass, UDP/TCP DNS tunneling, `.onion` leaks, modern C2 ports (Cobalt Strike/Sliver/IRC), WinRM/WMI/SMB/Kerberos lateral movement, LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`), and NTP bursts, with dedicated `event_filter` entries in `extras/snort/threshold.append`.
+- **Fortress XDR v4.5.2 integration:** `fortress-xdr/src/xdr_snort.py` ingests `C:\Snort\log\alert.ids` in real time and correlates NIDS alerts with Sysmon, JA4, and DNS events inside the Kill-Chain graph.
+- **Residual ACE purge in scoped ACL:** `Set-FortressPathAcl` in `scripts/fortress-health.ps1` also strips any residual explicit SID (`S-1-5-21-...`) before running `Assert-FortressSnortAcl`.
+- **Documented evolution (Issues `#20`–`#24`):** offline PCAP suite in CI, bidirectional Snort ↔ XDR ↔ AdGuard pipeline, community feed updater over Tor, **Snort 3 Win64 Npcap** coexistence, and **Suricata 7/8 (Linux/Gateway) with native JA4 + EVE JSON**.

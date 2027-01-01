@@ -173,6 +173,6 @@ test('ai_suite: despliegue plano incluye los modulos nuevos y triage PowerShell'
   assert.ok(tsrc.includes('audit-filter-lists.ps1'));
   assert.ok(tsrc.includes('supplyChain'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.3.0');
+  assert.strictEqual(pkg.version, '3.0.0');
   assert.strictEqual(pkg.scripts['test:ai'], 'node --test tests/ai_suite.test.js');
 });

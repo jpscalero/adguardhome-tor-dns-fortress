@@ -11,7 +11,7 @@ import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIP_DIRS = {'.git', 'node_modules', 'dist'}
+SKIP_DIRS = {'.git', 'node_modules', 'dist', '.pytest_cache'}
 FENCE_RE = re.compile(r'```.*?```', re.S)
 INLINE_RE = re.compile(r'`[^`\n]*`')
 LINK_RE = re.compile(r'!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')

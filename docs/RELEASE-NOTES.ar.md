@@ -7,9 +7,17 @@
 > s حسابات تدفق العمل `# Fortaleza DNS <tag>` ويضعها في وقت سابق، لذلك الإفراج
 > جديد لا يرث رقم السابق
 
-القاعدة `2.2.2` بالإضافة إلى رقائق **`2.2.3`**(الشخير الدهون)**`2.2.4`**(تركيب)**`2.2.5`**(Failsecure with actual DNS probe and Tor reset if its output fails),**`2.2.6`**(الشخير غير المصدق عليه)**`2.2.7`**(Snort expanded to 55 rules and manager of Snort) and**`2.2.8`**(البعثة) `test_fortress.ps1` وإنهاء الأحكام الكاذبة بدون مدير**`2.2.9`** (مراجعة كاملة للحسابات: خصوصية غير مغلقة، مُحقَّق منها غير ملئ، متسامح، غير آمن، 12 لغة): `INSTALAR-TODO.cmd` تحميل AdGuard Home و GoodbyeDPI أكمل المساعد AdGuard Home وتحقق من النتيجة لا يزال الشخير اختيارياً
+القاعدة `2.2.2` → `2.3.0` تطورت في **`3.0.0`** إلى منصة موحدة لـ **خصوصية DNS، وتجاوز الرقابة، والذكاء الاصطناعي/XDR المحلي بنسبة 100%، ونظام كشف التسلل المحيطي NIDS**: يقوم `INSTALAR-TODO.cmd` بتنزيل AdGuard Home وTor وGoodbyeDPI مع التحقق من SHA-256 + Authenticode، ويُعدّ لوحة التحكم عبر API دون كشف كلمات المرور في CLI، ويدمج Snort IDS (76 قاعدة) ومنصة Fortress XDR المحلية v4.5.2.
 
 > يشمل هذا الإصدار Tor 16.0.4 وSnort 2.9.x (مراجعة).
+
+## 3.0.0 — حصن DNS + Fortress XDR المحلي v4.5.2 + Snort 76 قاعدة + CI CodeQL v4
+
+- **Fortress XDR المحلي v4.5.2 (`fortress-xdr/`):** محرك XDR عبر الحلقة المحلية (`127.0.0.1:18443`، رمز Bearer 256 بت) مع 4 نماذج ONNX (`dga_cnn`، `tunnel_lgbm`، `pe_lgbm`، `behavior_iforest`)، وتحقق SHA-256 fail-closed، و400 قاعدة Sigma، ومحرك YARA كسول (TTL 120 ثانية)، وقارئ **Sysmon أصيل عبر `wevtapi.dll`**، و**بث JA4 (`tshark`)**، وكاشف **تجاوز DNS** (Sysmon 3 مقابل 22 + ذاكرة `Dnscache`)، و**فحص Memscan RWX** المتوافق مع HVCI، و**مخطط زمني** مقاوم للإنذارات الكاذبة، و**نموذج LLM 8B عند الطلب** (`Foundation-Sec-8B` + محامي الشيطان) مع تنظيف العمليات اليتيمة و**0 MiB VRAM في الخمول**.
+- **AI DNS Sentinel (`scripts/ai_dns_*.js`):** 18 إشارة محلية (`ai_dns_features.js`)، وخط أساس (`ai_dns_baseline.js`)، وقائمة بيضاء (`ai_dns_feedback.js`)، وأداة فرز (`ai-fortress-triage.ps1`)، وجسر نحو Fortress XDR بخصوصية HMAC افتراضيًا.
+- **توسيع Snort IDS إلى 76 قاعدة (`SID 1000001`–`1000133`):** إضافة 20 قاعدة ASCII مُتحققة عبر `snort -T` (تجاوز DoH عبر TCP/UDP/SNI، أنفاق DNS، تسريب `.onion`، خوادم C2 مثل Cobalt Strike/Sliver/IRC، الحركة الجانبية WinRM/WMI/SMB/Kerberos، أدوات LOLBins مثل CertUtil/BITS/HTA/DLL/MSI، واندفاعات NTP) مع مرشحات `event_filter` في `threshold.append`.
+- **تحصين ACL والمرونة:** إزالة معرّفات SID الصريحة المتبقية (`S-1-5-21-...`) في `Grant-Acl` و`Set-FortressPathAcl`، وWatchdog v3.1 المتدرج، والتدوير التفاعلي في `doh-tor-bridge.js`.
+- **الجودة وCI والتوثيق:** **174 اختبارًا** (`140` حارس + `11` ذكاء اصطناعي + `3` مشرف + `20` اختبار pytest لـ XDR)، وCI 7/7 على Windows + Ubuntu، و**CodeQL v4 (JavaScript + Python)**، وتوثيق محدّث بـ 12 لغة، وويكي v3.0.0 كامل، و**28 تذكرة RFC (`#6`–`#33`)** ضمن 5 معالم (`v3.1` → `v5.0`).
 
 ## 2.3.0 — التدقيق الشامل 3–4k: إصدار مُجمّع
 

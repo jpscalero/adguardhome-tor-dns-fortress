@@ -1,0 +1,43 @@
+name: "🔬 Propuesta de Investigación / RFC de Seguridad"
+description: "Proponer una mejora arquitectónica en IA/XDR, DNS/Tor, Snort/Suricata, Kernel WFP o Supply Chain"
+title: "[RFC] "
+labels: ["type:rfc", "type:research"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Usa esta plantilla para proponer mejoras técnicas profundas, nuevos sensores, modelos ONNX/QLoRA, reglas Snort/Suricata o endurecimiento criptográfico.
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Área técnica"
+      options:
+        - "IA / ML / Fortress XDR (ONNX, LLM, Grafo, Memscan)"
+        - "Servidor DNS / Tor / Unbound / Criptografía (ODoH, ECH, PQ)"
+        - "Snort IDS / Suricata / JA4 / NIDS"
+        - "Kernel / WFP / Anti-Forense / Hyper-V"
+        - "Supply Chain / Privilegios mínimos / CI"
+        - "Observabilidad Loopback / Linux / OpenWrt"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problema actual y evidencia"
+      description: "Qué brecha de seguridad, privacidad, detección o rendimiento existe hoy (con archivos o métricas concretas)."
+    validations:
+      required: true
+  - type: textarea
+    id: architecture
+    attributes:
+      label: "Diseño técnico propuesto"
+      description: "Arquitectura, protocolos/RFCs, impacto en RAM/CPU/VRAM y política fail-closed."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Criterios de aceptación y verificación"
+      description: "Tests unitarios/integración, validación en vivo y plan de rollback."
+    validations:
+      required: true

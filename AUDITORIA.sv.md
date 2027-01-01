@@ -2,6 +2,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **Releaseanteckning v3.0.0 (2027-01-01):** live-revision i produktion + full integration av **Fortress XDR Local v4.5.2** (inbyggd Sysmon `wevtapi.dll`, operativ `<NetworkConnect onmatch="exclude">`, JA4-strömning utan timeouts, städning av kvarlämnade `llama-server.exe` med **0 MiB VRAM i viloläge**, `Dnscache` i DNS Bypass, strikt persistensfilter och anti-FP i grafen), utökning av **Snort IDS till 76 regler** validerade med `snort -T`, rensning av kvarvarande ACE:er (`S-1-5-21-...`) i `Grant-Acl` och `Set-FortressPathAcl`, **CodeQL v4 (JS + Python)** samt **174 automatiserade tester + 29/29 live-kontroller**.
+
 > **Releaseanteckning v2.3.0 (2026-12-21):** fynden F-01..F-31 från faserna 3–4k ingår i utgåva 2.3.0 med fail-closed failsafe som standard, Snort-ACL per omfång, globala mutex utan `Users`, IPv6-DoH i nftables och PSSA med 0 blockerande regler.
 
 > Datum: 30/09/2026 · Senast reviderad: 18/12/2026 (v2.2.10) · Revisor: Buffy (Codebuff) · Pension: Antigravity DevOps Team · Status: **100% korrigerad och kontrollera**

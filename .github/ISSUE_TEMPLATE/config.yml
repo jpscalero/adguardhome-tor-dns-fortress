@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Cómo reportar una vulnerabilidad
+  - name: "🔐 Cómo reportar una vulnerabilidad (SECURITY.md)"
     url: https://github.com/jpscalero/adguardhome-tor-dns-fortress/blob/main/SECURITY.md
     about: No abras un issue público para fallos de seguridad. Sigue SECURITY.md.
-  - name: Documentación y arquitectura
-    url: https://github.com/jpscalero/adguardhome-tor-dns-fortress/tree/main/docs
-    about: Modelo de amenazas, límites y resolución de problemas.
+  - name: "📚 Wiki Oficial (12 idiomas)"
+    url: https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki
+    about: Arquitectura, Fortress XDR, Snort IDS, instalación 1-Click, benchmarks y runbooks.
+  - name: "🗺️ Roadmap Maestro e Investigación (v3.0 → v5.0)"
+    url: https://github.com/jpscalero/adguardhome-tor-dns-fortress/blob/main/docs/ROADMAP-5.0.0.md
+    about: Hoja de ruta técnica en IA/XDR, DNS, Snort/Suricata, Kernel WFP y Supply Chain.

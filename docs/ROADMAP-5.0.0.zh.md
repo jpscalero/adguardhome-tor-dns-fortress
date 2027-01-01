@@ -1,161 +1,102 @@
-# 路线图大师: DNS 2.2.10 → 5.0.
+# 🗺️ 主路线图与深度研究：DNS 堡垒 + XDR（`v3.0.0 → v5.0.0`）
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
-> **指导原则:**没有按日期或化妆品发布任何版本 每一个里程碑都只有**所有**的输出标准具有自动CI和实际的套件(`scripts/test_fortress.ps1`)检查,而不牺牲稳定性或承诺[docs/LIMITS.md](LIMITS.zh.md)的虚假保证.
+> **指导原则：** 任何版本都不会为了美观或空洞承诺而推进。每个里程碑只有在退出标准全部具备自动化 CI 校验、回归测试与真实环境实机验证（`scripts/test_fortress.ps1`）后才会交付，绝不在 [docs/LIMITS.zh.md](LIMITS.zh.md) 之外作出不实保证。
 
-## 现状(`2.2.10`生产基地)
+## 当前已交付状态（基于 `2.2.10 → 2.3.0 → 3.0.0` 演进的 `v3.0.0`）
 
-目前的核心解决了DNS平面,并有经过核实的保证:
+在继承自 `2.2.10` 与 `2.3.0` 的加固基线之上，**`v3.0.0`** 发行版整合了一套已在生产环境稳定运行并经过充分验证的 6 层统一架构：
 
--  **装甲DNS(`tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1小时内存, `statistics` 24(h) 连接桥梁 `doh-tor-bridge.js` (`User-Agent` 退休 *EDNS0 铺设* RFC 8467 at 128 B, RFC 1929 旋转 `IsolateSOCKSAuth`,初级四极管+云层备份)或 a **Unbound 退休** (`127.0.0.1:5335`,反否认 `private-address:`, `deny-any: yes` 自动防火墙和 Linux 支持 `--unbound-uid`).
--  **Harden监测和秘密**: `CookieAuthentication 1` 在托尔要求(`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`),加密 DPAPI `LocalMachine` 输入 `config/.env` (`protect-env-secrets.ps1`),反通道封锁. DoT `853/TCP` 编辑 `853/UDP`, mDNS `5353` 和 IPS 软件 DoH 输入 `443`, Chrome / 边缘 / 勇敢 / Firefox 无 DoH 或直接WebRTC,投手 不不安全的抬头看 `PATH` 和加硬的容器(`USER tor`, `cap_drop: ALL`, `read_only`).
-- **A和一个私人标志**: 由Tor SOCKS5(`AI_USE_TOR=1`, Fault-closed),HMAC(`data/checked_domains.json`),TTL(`data/ai_quarantine.json`,`--list-blocked`,`--unblock`),外部列表治疗器(`audit-filter-lists.ps1`)和诱导生成器与CSPRNG(`crypto.randomInt`)和三角分布进行暂时隔离.
-- **来自宿主和无摩擦的IDS** 显示: 2.9.x 鼻涕虫 Win64 被动模式(N)`2.2.3`27条规则 `SnortIDS` 服务, `ntfy` 通过 Tor 、 旋转和重置提醒) 和安装, 单双点击`2.2.10`, `INSTALAR-TODO.cmd`,官方下载和API AdGuard协助).
-- **核实供应链**数字: 全部 GitHub Actions 由不可改变的SHA、SLSA在站台改造时的验证密码所建立,**CodeQL**联合来文,AST发现 `[switch]` 碰撞、美人鱼验证器和**28号套房** 检查。
+- **DNS 核心、Tor、Unbound 与防泄漏：** AdGuard Home（`hostsfile_enabled: false`、`handle_ddr: false`、1 小时内存 `querylog`、真实 PSL）、`doh-tor-bridge.js` 桥接器（RFC 8467 128 字节 *EDNS0 Padding*、`IsolateSOCKSAuth`、自适应轮换）、**递归 Unbound**（`privacy`、防重绑定）、默认 *fail-closed* 故障保护、分级 Watchdog v3.1、启用 `CookieAuthentication 1` 的 `ControlPort`、`.env` 的 DPAPI 加密以及自动清除残留 ACE（`S-1-5-21-...`）。
+- **AI DNS Sentinel + 本地 Fortress XDR v4.5.2：** 18 项本地 DNS 特征（`ai_dns_features.js`、基线、白名单）、带 256 位 Bearer 认证的回环 API `127.0.0.1:18443`、**4 个 ONNX 模型**、**400 条 Sigma 规则**、**惰性 YARA**、**原生 `wevtapi.dll` Sysmon**、**流式 JA4（`tshark`）**、**DNS 绕过检测（Sysmon 3 对比 22 + `Dnscache` 缓存）**、**HVCI RWX 内存扫描**、**抗误报时序图谱**以及**按需 8B LLM**（`Foundation-Sec-8B` + **魔鬼代言人**、孤儿进程清理与**空闲 0 MiB 显存**）。
+- **Snort 2.9.20 Win64 IDS 扩充至 76 条规则：** 与 WinDivert 共存的 Npcap 被动检测体系，全面覆盖 DNS/DoT/DoQ/DoH 泄漏、DNS 隧道、`.onion` 泄漏、现代 C2（Cobalt Strike/Sliver/IRC）、横向移动（WinRM/WMI/SMB/Kerberos/LDAP）、LOLBins（`CertUtil`、`BITS`、`HTA`/`VBS`、`.dll`/`.msi`）、经由 Tor 的 fail-closed DPAPI `ntfy` 告警，以及直连 XDR 的事件采集。
+- **质量与供应链：** **174 项自动化测试**（`140` 项守护测试 + `11` 项 AI 测试 + `3` 项管理员测试 + `20` 项 XDR pytest 测试）、Windows + Ubuntu 7/7 CI、**CodeQL v4（JavaScript + Python）**、全历史 `gitleaks` 扫描、12 种语言完整文档以及发行版 SLSA Provenance 证明。
 
 ---
 
-## 进化结构约 5.0.0
+## 演进架构图（`v3.0.0 → v5.0.0`）
 
 ```mermaid
 flowchart LR
-    V22["v2.2.10<br/>DNS+Tor+DPAPI+Snort<br/>（当前）"] --> V23["v2.3.0<br/>Windows 端点 +<br/>回环可观测性"]
-    V23 --> V24["v2.4.0<br/>SBOM + 可复现构建 +<br/>CI 沙箱 + 模糊测试"]
-    V24 --> V30["v3.0.0<br/>Linux systemd 对等 +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>多 DoH 分片 +<br/>ODoH + 后量子"]
-    V35 --> V40["v4.0.0<br/>WFP 内核终止开关 +<br/>Tor 时间 + 反取证"]
-    V40 --> V50["v5.0.0<br/>Rust Arti + Vanguards +<br/>Hyper-V Whonix 网关"]
+    V30["v3.0.0 当前版本<br/>DNS+Tor+Unbound<br/>XDR v4.5.2 + Snort 76"] --> V31["v3.1.0<br/>GNN ONNX + 4 QLoRA<br/>Snort-XDR + SMHNR + 仪表盘"]
+    V31 --> V35["v3.5.0<br/>多 DoH 分片<br/>ODoH + SPKI + PQ + ECH"]
+    V35 --> V40["v4.0.0<br/>WFP 断网开关 + Snort 3<br/>Suricata JA4 + 反取证"]
+    V40 --> V45["v4.5.0<br/>AllSigned + HMAC-DPAPI<br/>SBOM + 模糊测试 + Linux/VLAN"]
+    V45 --> V50["v5.0.0<br/>Arti Rust + Vanguards<br/>Hyper-V Whonix + 本地 SOC"]
 ```
 
 ---
 
-## 5.0.0以下版本摘要
+## GitHub 里程碑与 28 项 RFC Issue 全景图
 
-| 版本 | 主要支柱 | 关键目标 |
-|---|---|---|
-| **2.3.0** | 终点 Windows 和可见度,没有遥视墓 | SMHNR, 监控 `hosts` / 代理, causing Portal, Loopback 面板, Pester |
-| **2.4.0** | 控制下的供应链和极端试验 | SBOM旋风DX、Scherecard、GPG / SHA 二进制、模糊、沙盒 CI |
-| **3.0.0** | Linux / Ruster 均等和最低特权 | `systemd`, VLAN / OpenWrt 单元, `NT SERVICE`, `AllSigned` 账户, HMAC 倍数 |
-| **3.5.0** | 重新分配 DNS 和 量子后加密 | 多功能断裂、ODOH RFC 9230、SPKI Pinning、 `X25519MLKEM768`  |
-| **4.0.0** | 来自内核(WFP)的杀手和完整的反法医学宿主 | `default-deny`切成内核,小时由Tor / NTS,没有`hiberfil.sys` / NCSI,MAC随机化 |
-| **5.0.0**| 最大自动隔间堡垒 |**Arti**(Rust) + `vanguards` 电动机,隔热超V载体型 Whonix, 仅RAM, eBPF Linux, A 100%本地 |
+所有深度研究方向均已在 GitHub 上登记为 **28 项 RFC Issue（`#6`–`#33`）**，归属 **5 个里程碑（Milestones）**，并可通过 `tools/sync-github-project.ps1` 同步至 GitHub Projects v2：
 
----
-
-## 2.3.0 - 端点 Windows和可见度不包含遥测(小)
-
-关闭Windows本身带给DNS的原生泄漏,并在不发送外遥测的情况下100%地给予本地能见度.
-
-- [ ] ***智能多主机名称解析(SMHNR)*和DNS** 回到`scripts/harden-network-protocols.ps1`: 设置 `DisableSmartNameResolution = 1` 和 `UseDomainNameDevolution = 0` 通过 `-Undo` 实现完全回归,避免在主路径之外静默平行协商,因为它们与Wi-Fi,以太网,VPN或Hyper-V共存.
-- [ ] **实时监视反`hosts`劫持,系统代理和防火墙事件**:
-  - 检测`%SystemRoot%\System32\drivers\etc\hosts`,`ProxyEnable`,`AutoConfigURL`(PAC)和`WinHttpSettings`的未经授权的修改.
-  - 事件日志灯光下标(IDs `4946` / `4947` / `4948` 和服务状态变化),以秒计恢复反逃逸规则,而不是等待守护者10分钟.
-- [ ] **临时原因模式(`scripts/captive-portal.ps1 -Minutes 5`)**: 安全暂停,可认证为酒店、机场或列车网络,并按规定时间自动恢复(不可能忘记开放的要塞)和关闭时清除插座/缓存。
-- [ ] **无遥测循环监测(`127.0.0.1`独家)**:
-  - `scripts/fortress-status.ps1`(`npm run status`): (中文(简体)). 即时摘要 `53` / `5336` / `9050` 秘密状态 DPAPI 配置规则 AI Sentinel最后状态和过滤审计.
-  - 本地静态面板 HTML + JSON 和 Prometheus Meter Exporter 可选循环`METRICS_PORT` 时间 `127.0.0.1`从不接触局域网。
-- [ ] **Pester套房+监测** 电源: 自动测试 `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor` / `privacy`), `-DryRun` 和双轨运行 `install_fortress.ps1` 不重复任务和规则。
-
-**输出标准(2.3.0):**SMHNR和`test_fortress.ps1`(**32 / 32**)监测的代理主机/主机,`captive-portal.ps1`通过自动实际关闭测试,小组/Prometheus只在`127.0.0.1`核实,Premer Suite Green在CI(`windows-latest`).
+| 里程碑 | 核心目标 | 包含的 RFC Issue |
+| :--- | :--- | :--- |
+| **`v3.1.0`** | 下一代 AI/XDR、Snort↔XDR 管线、SMHNR 加固与回环可观测性 | `#6`–`#9`、`#16`–`#17`、`#20`、`#23`–`#24`、`#32` |
+| **`v3.5.0`** | 分布式 DNS 匿名化、ODoH RFC 9230、后量子密码学与 ECH | `#12`–`#15`、`#18`–`#19` |
+| **`v4.0.0`** | 内核态 WFP 断网开关、Snort 3 / Suricata 7–8 JA4 与反取证 | `#21`–`#22`、`#25`、`#27` |
+| **`v4.5.0`** | 最小权限（`AllSigned` / `NT SERVICE`）、SLSA/SBOM 供应链与 Linux/VLAN | `#29`–`#31`、`#33` |
+| **`v5.0.0`** | Arti Rust + Vanguards、Hyper-V Whonix、失忆模式、ETW-TI 与自动响应 | `#10`–`#11`、`#26`、`#28` |
 
 ---
 
-## 2.4.0 - 报告的供应链、模糊和实际整合(小)
+## 1. 人工智能、机器学习与本地 Fortress XDR 方向（`area:ai-xdr`）
 
-将原产地的信心从外部二进制扩展至复制和持续的不良测试.
-
-- [ ] **统一密码二进制(`scripts/bootstrap-binaries.ps1`)**下载并检查: 在Tor Project**(Tor Expert Bundle),`SHASUMS256.txt.sig`官方**Node.js**正式进行**GPG标志检查,并为AdGuard Home,Unbound和GoodbyeDPI签署多幅散列/签名(如果任何标志失败,则以失败关闭模式终止).
-- [ ] **SBOM 气旋DX + 可还原性**: 生成`fortress-vX.Y.Z.sbom.json` at `release.yml`,将ZIP装入顺序和犬形日期(`SOURCE_DATE_EPOCH`),用于位元`SHA256`监测,并在站点发布SLSA检测器的两种文物.
-- [ ] **OpenSSF Scherecard + 承诺并签名** 标签: 将 Scherecard 集成到 CI 中 `>= 8.5` 目标,文档 SSH / GPG 签名流程,维护和保护规则 `main`.
-- [ ] **引信 DNS 解析器和击打 RFC 8467**: 自动电池(`fuzz-dns.js`)通过释放数千个变形的DNS包,循环片指针,边框长度和腐败的SOCKS5循环到`doh-tor-bridge.js`.
-- [ ] **孤立整合到 Windows Sandbox (`.wsb`) / VM 从 CI + STRIDE 正规** 中:
-  - 环境 `.wsb` 整个周期可减少 *安装 → `test_fortress.ps1` → 卸载 → 检查清晰状态*.
-  - 更新 [docs/THREAT-MODEL.md](THREAT-MODEL.zh.md) 正规 **硬质/ 林登** 通过将每个威胁直接与套件测试ID连接到矩阵.
-
-**输出标准(2.4.0):**零下载不进行密码检查,DIY可压缩建筑(`zip1.sha256 == zip2.sha256`),`npm run test:fuzz`的Fusing Without Crashes和SBOM在发行版上签名.
+- [ ] **（`#6` · v3.1.0）基于时序图谱的图神经网络（GraphSAGE ONNX）：** 在 CPU 上（< 8 ms、< 15 MB）对 `Process -> Domain -> IP -> ASN -> JA4 -> Registry` 异构子图评分，在武器化前识别慢速攻击活动与协同 DGA。
+- [ ] **（`#7` · v3.1.0）编译并签名 4 个真实 QLoRA GGUF 适配器：** `lora-dns-net`、`lora-win-dfir`、`lora-malware-re` 与 `lora-devil-advocate`，支持通过 `POST /lora-adapters` 热切换，空闲保持 0 MiB 显存且 JSON 确定性 >= 99%。
+- [ ] **（`#8` · v3.1.0）对抗训练与保形校准（Conformal Calibration）：** 针对字典型/马尔可夫对抗 DGA 强化 4 个 ONNX 模型，并仅在经过校准的不确定区间（ECE < 0.03）升级至 LLM。
+- [ ] **（`#9` · v3.1.0）闭环主动学习 + 混合 RAG（BM25 + ONNX 向量嵌入）：** 结合人工分诊（`ai-fortress-triage.ps1`）的加盐 HMAC 反馈与 `rag.db` 本地语义检索（< 15 ms）。
+- [ ] **（`#10` · v5.0.0）ETW-TI / AMSI 关联与隐蔽注入检测：** 在不破坏 HVCI 的前提下，识别无磁盘镜像支持的 `MEM_PRIVATE` RX 内存（*Sleep Mask*）、只读校验 `ntdll.dll` 并关联 Sysmon ID 7 事件。
+- [ ] **（`#11` · v5.0.0）可逆分级自动响应引擎（`XDR_RESPONSE_LEVEL=0..3`）：** 支持 AdGuard 临时 DNS 隔离、WFP IP 封禁及可逆进程挂起，内置不可触碰的关键进程白名单与 `xdr-unblock-all` 一键解除机制。
 
 ---
 
-## 3.0.0 - Linux 实际平等、最低特权和签署守则(主要)
+## 2. DNS 服务器安全与隐私方向（`area:dns-privacy`）
 
-将要塞改造为多系统平台,严格分离特权和本土性能监测.
-
-- [ ] **Linux本土对等(没有多克的`systemd`)**:
-  - 哈登服务(`DynamicUser=yes`,`ProtectSystem=strict`,`ProtectHome=yes`,`PrivateTmp=yes`,`NoNewPrivileges=yes`,`SystemCallFilter=@system-service`)为`fortress-doh-bridge`,`fortress-watchdog`,`fortress-failsafe`,`fortress-ai-guard`和`fortress-decoy`.
-  - `systemd-resolved`(`DNSStubListener=no`)本土支持和与`scripts/linux/nftables-fortress.sh`(`--tor-uid`和`--unbound-uid`)的自动融合.
-- [ ] **配置网关 LAN / OpenWrit / Raspberry Pi**:
-  - 作为本地 DNS 周边网络防火墙的退休: 透明捕获(`DNAT`端口`53`到网关的AdGuard Home)由VLAN(主,客,Iot / Smart TV)阻止闭合设备使用自己的DNS.
-- [ ] **Windows中的虚拟服务账户 (`NT SERVICE\...`)**数字: 删除 DoH暗算和警戒AI桥 `SYSTEM` 或交互式用户使用最小特权服务账户,且ACL只能访问 `data\` / `logs\`.
-- [ ] **执行 `AllSigned` + 签署 HMAC-DPAP**:
-  - 安全本地签名证书(`New-FortressSigningCert`)生成器使用受DPAPI /TPM非出口保护的私钥,在显示中签下所有`.ps1`,并在所有预定任务中用`-ExecutionPolicy AllSigned`取代`-ExecutionPolicy Bypass`.
-  - 用**HMAC-SHA256**的经认证的倍数取代平坦的`fortress.manifest.json`,该倍数在本地仓库DPAPI / LSA的保护下,防止恶意软件在更改脚本后重现倍数.
-- [ ] **统一V3合同**: `fortress.config.json` 可报告计划/延长版本之间的自动迁移计划,不失去规则和秘密。
-
-**输出标准(3.0.0):** 没有辅助进程作为`SYSTEM`运行,不需要,Windows计划任务下的零未签名脚本,功能等同在Ubuntu / Debian / OpenWrit中验证,并测试从`2.x`自动迁移.
+- [ ] **（`#16` · v3.1.0）禁用 SMHNR、DNS 退化与监控事件日志 4946–4948：** 设置 `DisableSmartNameResolution=1`、`UseDomainNameDevolution=0`（支持 `-Undo` 回滚），并在 < 5 秒内自动修复对 `hosts`、Proxy/PAC 或防火墙的篡改。
+- [ ] **（`#17` · v3.1.0）强制门户临时模式（`captive-portal.ps1`）：** 向 DHCP 网关受控放行并附带强制硬超时自动关闭定时器及缓存/套接字清理。
+- [ ] **（`#12` · v3.5.0）确定性多解析器分片（HMAC + 互不相交的 Tor 电路）：** 将 `eTLD+1` 域名经由独立 Tor 电路分散路由至 Quad9、Mullvad、DNS.SB、Wikimedia 与 LibreDNS，消除单点观测风险。
+- [ ] **（`#13` · v3.5.0）基于 Tor 的 Oblivious DoH（ODoH — RFC 9230）与 ODoQ 评估：** 通过 HPKE 加密分离中继（Relay）与目标（Target），并引入自适应填充抵御*网站指纹识别*。
+- [ ] **（`#14` · v3.5.0）SPKI 固定 + 后量子 TLS 协商（`X25519MLKEM768` / RFC 10024）：** 对未固定的 CA 证书采取 fail-closed 拒绝，并启用 ML-KEM-768 混合密钥交换抵御*"先收集、后解密"*威胁。
+- [ ] **（`#15` · v3.5.0）`doh-tor-bridge.js` 防 DNS 重绑定与平滑缓存：** 在 `tor` 配置下阻断公共域名返回私有 IP 的二进制响应，并平滑 TTL 刷新节奏。
+- [ ] **（`#18` · v3.5.0）端到端加密客户端问候（ECH）与动态 DoH/DoQ 封禁列表：** 完整透传 `HTTPS/SVCB` 记录，并经校验更新 IPv4/IPv6 DoH 阻断列表。
+- [ ] **（`#19` · v3.5.0）第二代诱饵 DNS：** 模拟关联的网页 + CDN 会话、昼夜节律分布以及每台主机独立的 CSPRNG 随机种子。
 
 ---
 
-## 3.5.0 - 重新分配的DNS 异氮化物、ODOH和量子后加密(小型)
+## 3. Snort IDS 与下一代 NIDS 方向（`area:snort-ids`）
 
-从上游消除独特的观测点,保护DoH会话免受未来量子捕捉和破解的影响.
-
-- [ ] **共享多决定论多解析**数字: 通过使用按供应商细分的Tor电路,将每个域一致地重新使用含盐的HMAC到独立管辖区(Quad9、Mullvad、DNS.SB、Wikimedia、AdGuard和LibreDNS)的旋转解析剂组中,以便**将没有唯一的** 解析以构建您的所有协商。
-- [ ] **关闭的DoH(OdoH - RFC 9230)以上Tor**: `doh-tor-bridge.js`支持端到端的HpKE加密通过不同OdoH中继器的目标(放轻松看到输出的Tor电路但不咨询它们) 目标表示咨询,但不知道入口中继器和您的电路.
-- [ ] **Pinning SPKI 密码学 + 量子后 TLS(`X25519MLKEM768`)** 谈判:
-  - 填充每张的SPKI SHA-256(主+备份)指纹 DoH / ODOH 上游以中和故障的 CA 和节点.
-  - 要求当节点/OpenSSL版本支持它以击败*模式"现在的harvel,稍后的解密"*时,立即进行量子后混合交换.
-- [ ] **在 DoH + 缓存桥上重新绑定保护,并预设了** 吉特:
-  - 分析`tor`剖面下对`doh-tor-bridge.js`的每一个二进制响应,排除私人图片(`RFC1918`,`127.0.0.0/8`,`169.254.0.0/16`,`::1`,`fc00::/7`)返回公共领域.
-  - 在桥面上添加软化的光缓存层,以避免过滤到上游分辨率,即乐观缓存的精确TTL cardency.
-- [ ] 第2代的**Realist DNS DIY 来自**: 按时间范围划分的活动模型(Night Rest vs. Day Farms),相关序列(*网站+实际CDN+*子资源)和持续机器加密种子,以去除堡垒用户共享的指纹.
-
-**输出标准(3.5.0):**单元测试 RFC 9230 (OdoH) + SPKI pinning 负(更改的证明拒绝),在DoH桥和多供应商进行验证的反螺旋,没有独特的置信点.
+- [ ] **（`#20` · v3.1.0）规则扩充 + CI 离线 PCAP 回归套件：** 提供 `strict`/`balanced`/`soc-hunt` 配置档案、ARP/DHCP 欺骗检测，并在不接触真实网络的情况下通过测试 PCAP 实现 100% 自动化触发验证。
+- [ ] **（`#23` · v3.1.0）Snort ↔ Fortress XDR ↔ AdGuard 双向联动管线：** 通过 Sysmon ID 3 将每条 `alert.ids` 告警归因至具体 `PID` + 进程 + DNS 历史记录，并在 `ntfy` 推送中附带 XDR 研判结论。
+- [ ] **（`#24` · v3.1.0）经由 Tor 的社区规则更新器（ET Open / Community）：** 通过 SOCKS5 下载校验，在临时副本强制执行 `snort.exe -T` 校验，出现异常立即自动回滚。
+- [ ] **（`#21` · v4.0.0）向 Snort 3（Win64 Npcap）迁移与共存：** 多线程检测引擎、现代 DNS/TLS 检查器、Lua 脚本支持以及直连 XDR 的 `alert_json` 输出。
+- [ ] **（`#22` · v4.0.0）Suricata 7/8（Linux / 网关 / Hyper-V）原生 JA4 与 EVE JSON → XDR：** `AF_PACKET` 抓包、`ja4-fingerprints: yes`、无 SNI TLS 检测规则及 `xdr_suricata_eve.py` 连接器。
 
 ---
 
-## 4.0.0 - 由Kernel(粮食计划署)隔离网络,安全时间和防法时间(主要)
+## 4. 内核加固、反取证与极致隔离方向（`area:kernel-hardening`）
 
-在Windows内核内保护整个环绕DNS的网络平面,并移除二次泄漏和法证轨道通道.
-
-- [ ] **Killswitch 本地到Kernel Windows过滤平台(WFP)**:
-  - 可选和可逆的内核/粮食计划署模块,配有政策**`default-deny` Retiring**: 屏蔽所有回路的流量,但 `tor.exe`(或 `Unbound` 明文 `privacy`), 端口回路 `53` 和严格的签名或授权应用程序列表。
-  - 它防止浏览器,遥测或恶意软件使用文字图片,嵌入式代理或 DoH 在非标准港口,不经过允许的隧道。
-- [ ] **未知未拆卸小时(`sdwdate` / NTS 以上 Tor)**:
-  - 恢复与`time.windows.com`的清晰协商,并使用具有独立Tor电路的中式`Date` HTTPS头码或使用**NTS(网络时间安全)**通过授权的路由同步时钟(Tor和TLS / DNSSEC的关键).
-- [ ] **网络音效清除(`NCSI`)和完全反法紧凑的**:
-  - 过 **视窗 NCSI** (`msftconnecttest.com` / `dns.msftncsi.com`)到被动或本地验证器,以使Windows在上传浏览器前不会过滤每条Wi-Fi / 有线连接.
-  - 解除休眠(`powercfg /hibernate off` - >移除带有查询日志的内存变为RAM的`hiberfil.sys`),激活`ClearPageFileAtShutdown = 1`,BitLocker加密与TPM + pIN保护器进行验证,并通过网络Wi-Fi**在套件中检查**Mac随机化.
-- [ ] **Granular Control WebRTC / QUIC / HTTP3和可选本地TLS**:
-  - STUN / TURN 快捷键和 QUIC UDP / 443 可以通过浏览器/进程配置,不中断授权的视频通话以及端点 DNS-upper-TLS(`853`) / DNS-upper HTTPS (英语:`443`),具有移动应用程序或局域网浏览器的可选本地CA.
-
-**输出标准(4.0.0):**在物理适配器(`pcap` / 网络监视器)中捕获的软件包显示,与活跃的WFP一起,零清晰的DNS,NTP和NCSI外舱. 反法医学审计,不将`hiberfil.sys`和RAM泄露到盘片上。
+- [ ] **（`#25` · v4.0.0）Windows 过滤平台（WFP `default-deny`）原生内核断网开关：** 可逆子层策略，仅放行回环 `:53`/`:18443`、`tor.exe`/`unbound.exe` 及经过签名的进程白名单。
+- [ ] **（`#27` · v4.0.0）匿名授时（经由 Tor 的 NTS / `sdwdate`）、被动 NCSI 与反取证：** 消除明文 NTP（`time.windows.com`）与 NCSI 探测、关闭 `hiberfil.sys`、启用 `ClearPageFileAtShutdown` 并审计 Wi-Fi MAC 随机化。
+- [ ] **（`#26` · v5.0.0）Rust Tor 引擎（`Arti` 2.x）+ 原生 `Vanguards` + CGO 加密：** 内存安全后端 `-TorEngine arti`，内置针对入口守卫（Entry Guards）探测的防护。
+- [ ] **（`#28` · v5.0.0）类 Whonix Hyper-V 隔离网关 + 纯内存失忆模式（RAM-Only）：** 独立微型网关虚拟机切断 Windows 的物理网络直通路径，并配合加密内存盘实现 SSD/NVMe 零写入。
 
 ---
 
-## 5.0.0 - 最大自主堡垒: 阿尔蒂(Rust)、先锋和超V通道
+## 5. 供应链、最小权限与可观测性方向（`area:supply-chain`、`area:observability`）
 
-建筑制作旨在抵制甚至主机系统用户空间中包含内存安全,物理/虚拟分割和完全无云自主的约定.
-
-- [ ] **Rust(`Arti`)的现代测试引擎+`vanguards`**保护:
-  - 从`tor.exe`(C)到**Arti**的模块化迁移(在Rust内存安全从Tor项目中正式实施),对流/应用电路进行本土隔离,`vanguards`层保护不受监控和Sybil临时攻击.
-- [ ] **比较通过超V / WSL2 样式 Whonix (`Fortress-Gateway VM`)**:
-  - 自动显示带有 Tor / Arti + `nftables` + AdGuard Home 和 DoH / OdoH 桥的专用 Linux 桨.
-  - Windows工作机只连接一个内部虚拟开关,没有直接链接门到物理路由器: 尽管一个承诺攻击者或浏览器在Windows上会错过本地规则, **物理上没有VM Tor以外的互联网路径** 网关.
-- [ ] **忘恩负义的RAM-仅(`Amnesic Profile`)**简介:
-  - (cachés, `checked_domains`, `ai_quarantine`,活配置,ephemer日志)进入临时加密的内存体积 **SSD / NVMe 的零纹理** 关闭电脑时 密码学会破坏电源
-- [ ] **在Linux和当地的A Rye(零云)隔离 eBPF / LSM**:
-  - 在Linux语中, `eBPF` 过滤器通过 *c 组/ UID* 预防 dNS / DoH / ICMP的隐蔽渗透,即使是被操纵的二进制.
-  - DGA和C2信标检测引擎基于量化的局部推论(ONNX / Olama roback, < 300 MB RAM)和entropy / n-gms 比率,不向机外发送任何元数据或散列.
-- [ ] **全面认证v 5.0(60+检查和独立审计)**:
-  - 全面现场监测套件,涵盖超V隔离、粮食署内核政策、Arti / vangardes、OdoH、SPKI pinning、MAC旋转、匿名时间、光盘和HMAC-全签名完整性。
-
-**产出标准(5.0.0):**从非特权用户流程和Hyper-V + WFP隔间cero-disc内存下专用浏览器中以失忆测试模式进行的可减少旁路阻力演示; 0 明确支出和所需的云依赖套房**60 / 60** 绿色与Windows和Linux。
+- [ ] **（`#32` · v3.1.0）零遥测本地 Web 仪表盘（`127.0.0.1`）+ Prometheus + `fortress-status.ps1`：** 采用 Bearer 认证的统一可视化控制台（DNS/Tor 延迟、ONNX/LLM/显存指标、杀伤链图谱与 Snort 告警），0 个外部连接。
+- [ ] **（`#29` · v4.5.0）`NT SERVICE` 虚拟账号、`AllSigned` 脚本签名（TPM/DPAPI）与 HMAC-SHA256 清单：** 从计划任务中彻底移除 `-ExecutionPolicy Bypass`，防止清单遭恶意重新生成。
+- [ ] **（`#30` · v4.5.0）Tor GPG 校验 + Node SHASUMS + CycloneDX SBOM + 可复现构建 + OpenSSF Scorecard ≥ 9.0：** 按位确定性打包，每次发布均附带 SLSA 证明与 SBOM 文件。
+- [ ] **（`#31` · v4.5.0）持续模糊测试（DNS / SOCKS5 / XDR API）与 Windows Sandbox（`.wsb`）端到端 CI：** 10,000+ 畸形数据包测试，以及干净的“安装 → 验证 → 卸载”全流程回归。
+- [ ] **（`#33` · v4.5.0）Linux 原生对等实现（加固 `systemd` + eBPF/LSM）与 OpenWrt/VLAN 网关：** 按 VLAN（主网、访客、IoT/智能电视）透明劫持 `DNAT :53` 并按 `cgroup`/`UID` 实施隔离。
 
 ---
 
-## 评价并拒绝(或按设计列出)
+## 出于设计原则明确否决或受限的方案
 
-- **将QUIC(`443/UDP`)封锁在全球,不分过程/IP**: 贬低YouTube,HTTP / 3和合法视频通话. 在`2.2.x`中,我们封锁了**`443/UDP`,只拍到DoH公共信息**和`853/UDP`(DOQ)通过申请选择的监控到达`4.0.0`.
-- **双商用VPN在Tor上没有**车厢: 在三叶Tor电路上增加耐久性和中心置信度表面,而不提高匿名性.
-- **系统保护的处理 DLL(`ServiceDll` / `ipnathlp.dll.disabled`)**数字: 它违反 [SECURITY.md](../SECURITY.zh.md)'原理和导致Windows Update后断裂. 该 `53` 港口仲裁完全通过本土配置进行(`IcsDnsEnabled = 0`)或WFP/Hyper-V区划。
+- **全局盲目封锁 QUIC `443/UDP`：** 会破坏正常的 HTTP/3 与视频通话；目前仅针对已知公共 DoH IP 封锁 `443/UDP` 并封锁 `853/UDP`（DoQ），按进程粒度的精细控制留待 WFP（`#25`）实现。
+- **未做隔离即在 Tor 上叠加商用双层 VPN：** 引入中心化第三方与额外延迟，安全性并不优于 3 跳 Tor 电路 + 分片/ODoH。
+- **篡改已签名的 Windows 系统 DLL（`ServiceDll` / `ipnathlp.dll.disabled`）：** 出于安全性及 Windows Update 后的稳定性考虑，永久否决。

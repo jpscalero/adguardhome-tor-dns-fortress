@@ -3,6 +3,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **Release note v3.0.0 (2027-01-01):** live production audit + full integration of **Local Fortress XDR v4.5.2** (native `wevtapi.dll` Sysmon, working `<NetworkConnect onmatch="exclude">`, timeout-free streaming JA4, orphan `llama-server.exe` cleanup with **0 MiB idle VRAM**, `Dnscache` in DNS Bypass, real registry persistence filtering, and anti-FP graph correlation), expansion of **Snort IDS to 76 rules** validated with `snort -T`, purge of residual ACEs (`S-1-5-21-...`) in `Grant-Acl` and `Set-FortressPathAcl`, **CodeQL v4 (JS + Python)**, and **174 automated tests + 29/29 live checks**.
+
 > **Release note v2.3.0 (2026-12-21):** findings F-01..F-31 from phases 3–4k are packaged in release 2.3.0 with fail-closed failsafe by default, scope-based Snort ACL, global mutexes without `Users`, IPv6 DoH in nftables and PSSA with 0 blocking rules.
 
 ## Overall verdict

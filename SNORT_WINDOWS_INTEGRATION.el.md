@@ -33,7 +33,7 @@
 
 - **Snort εγκαταστάτης και ολοκληρωτής:** `scripts/setup-snort.ps1` (αυτόματη ανίχνευση ενεργού προσαρμογέα LAN, υποδίκτυο, τοπική IP, πύλη NPF και διαδρομή) υποστηρίζει `-DryRun` και `-Undo`).
 - **Πρότυπο ρύθμισης:** `config/snort.conf.template` (δημιουργεί `C:\Snort\etc\snort.conf`).
-- **Τοπικοί κανόνες**`config/local.rules` και `extras/snort/local.rules` (ίδιο σύνολο με**55 κανόνες** σε ASCII, SID `1000001` - `1000112` με `$HOME_NET`, `$LOCAL_IP` και `$GATEWAY_IP` μεταβλητές) περιλαμβάνει `1000072` για `/wpad.dat` και τους 23 νέους κανόνες της 2.2.7).
+- **Τοπικοί κανόνες με έλεγχο έκδοσης:** `config/local.rules` και `extras/snort/local.rules` (το ίδιο σύνολο **76 κανόνων** σε ASCII, SID `1000001`–`1000133`, με μεταβλητές `$HOME_NET`, `$LOCAL_IP` και `$GATEWAY_IP`· περιλαμβάνει `1000072` για `/wpad.dat`, `1000113` για DoQ και τους 20 κανόνες `v3.0.0` `1000114`–`1000133` κατά DoH bypass, DNS tunneling, διαρροής `.onion`, σύγχρονου C2, πλευρικής μετακίνησης και LOLBins).
 - **Παρατηρητής ώθηση ασφαλή (`ntfy`):** `scripts/snort-notify.ps1` (αναπτύσσεται στο `C:\Snort\snort-notify.ps1`).
 - **Περιστροφή καταγραφής:** `scripts/snort-logrotate.ps1` (αναπτύσσεται στο `C:\Snort\snort-logrotate.ps1`).
 - **Watchdog από το φρούριο:** `scripts/watchdog.ps1` (αναπτύσσεται στο `C:\AdGuardHome\watchdog.ps1`).
@@ -112,7 +112,7 @@
 
 ---
 
-## 5. Περίληψη των κανόνων στο `config/local.rules` (55 κανόνες)
+## 5. Περίληψη των κανόνων στο `config/local.rules` (76 κανόνες)
 
 | SID | Πρωτόκολλο / Ροή | Περιγραφή / μήνυμα |
 | :--- | :--- | :--- |
@@ -129,6 +129,12 @@
 | `1000095`–`1000099`, `1000104` | TCP `!$HOME_NET -> $LOCAL_IP` και `$HOME_NET ->!$HOME_NET` | Απομακρυσμένη πρόσβαση εκτός του LAN (`21,22,23,445,3389`) και του Telnet (`23`), του FTP (`21`), του SMB (`445`), του RDP (`3389`) και του VNC (`5900`) στο Διαδίκτυο |
 | `1000100`–`1000103` | UDP `1900`, TCP πίσω πόρτα, ICMP | SSDP / UPnP στο Διαδίκτυο (εξαιρουμένων των τοπικών multicast), συνδέσεις με backdoor / C2 θύρες (`1337,4444,4445,6667,31337`), πρόσβαση στο Internet σε αυτές τις θύρες και ICMP exbirlation (`dsize:>100`) |
 | `1000105`–`1000112` | TCP `[80,8080]` (`http_header` / `http_uri`) | `curl`, `wget`, PowerShell, `python-requests` και `Go-http-client` `.exe`, `.ps1` και `.bat` λήψεις από HTTP |
+| `1000113` | UDP `$HOME_NET -> !$HOME_NET 853` | Πιθανή διαρροή DNS-over-QUIC (`853/UDP`) εκτός Tor |
+| `1000114`–`1000117` | TCP/UDP `443` προς IP DoH και TLS SNI | Άμεση διαρροή DoH TCP/UDP `443` (Cloudflare/Google/Quad9/OpenDNS) και μέσω SNI (`dns.google`, `cloudflare-dns.com`, NextDNS, AdGuard, OpenDNS) |
+| `1000118`–`1000120` | UDP/TCP `53` | Υπερμεγέθες ερώτημα DNS UDP (`dsize:>200`, tunneling), εξωτερική ριπή DNS TCP (10/30 s) και πιθανή διαρροή `.onion` εκτός Tor |
+| `1000121`–`1000123` | TCP C2 / IRC | Εξερχόμενες/εισερχόμενες συνδέσεις σε συνήθεις θύρες C2 (`50050,50051,4443,8444,9999` — Cobalt Strike/Sliver) και κανάλι IRC C2 (`NICK`/`JOIN`/`PRIVMSG`) |
+| `1000124`–`1000127` | TCP LAN/Εξωτερικό | Πλευρική μετακίνηση WinRM (`5985/5986`), WMI/RPC (`135`), σάρωση/brute force SMB (`445`, 6/30 s) και εξωτερική πρόσβαση σε Kerberos/LDAP (`88,389,636`) |
+| `1000128`–`1000133` | TCP `[80,8080]` / UDP `123` | HTTP LOLBins (`CertUtil`, `Microsoft BITS`, stagers `.hta`/`.vbs`/`.vbe`/`.jse`/`.wsf`), λήψεις `.dll`/`.msi` μέσω HTTP και ριπή NTP (`15/60 s`) |
 
 ---
 
@@ -137,7 +143,7 @@
 | # | Υποχρεωτική δοκιμή | Αποτέλεσμα | Στοιχεία |
 | :-: | :--- | :---: | :--- |
 | 1 | `snort -V` και `snort -W` | **ΔΙΑΒΑΣΗ** | `Version 2.9.20-WIN64 GRE (Build 82)` · 10 καταχωρημένες διεπαφές NPF (φυσικός προσαρμοστής + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **ΔΙΑΒΑΣΗ** | `55 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **ΔΙΑΒΑΣΗ** | `76 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3α | Κανόνας ICMP (`ping` στην πόρτα) | **ΔΙΑΒΑΣΗ** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` καταχωρηθεί με `C:\Snort\log\alert.ids` |
 | 3β | Κανόνες Nmap (SYN, FIN, XMAS, NULL, Payload) και SSH `:22` | **ΔΙΑΒΑΣΗ** | `SID 1000020`, `1000030` που εκτοξεύεται από την υποδοχή TCP στο `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081` που εκτοξεύεται στο φυσικό προσαρμογέα (`alert.ids`) χρησιμοποιώντας L2 με `wpcap.dll` |
 | 3γ | Κανόνας RDP (`:3389`) | **ΔΙΑΒΑΣΗ** | `SID 1000040`: `"Intento de conexión RDP"` που εκτοξεύεται από την υποδοχή TCP στο `$LOCAL_IP:3389` που αιχμαλωτίζεται στο `\Device\NPF_Loopback` (συνδέσεις με τον ίδιο τον ξενιστή δεν διασχίζουν φυσική NIC) |
@@ -195,7 +201,7 @@ powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
 | :---: | :--- | :--- |
 | 1 | Γενικά | Υπηρεσίες, `snort.exe` διαδικασία (pID, uptime, CPU, μνήμη), `alert.ids`, 24 ώρες ειδοποιήσεις, εργασίες, σκύλος ρολόι, ειδοποιήσεις, περιστροφή και διαμόρφωση |
 | 2 | καταχωρίσεις | SID (top 15) και τις τελικές ειδοποιήσεις N με ώρα, SID, πρωτόκολλο και προέλευση → φίλτρο προορισμού `-Sid` και `-Lineas` |
-| 3 | Κανόνες και φίλτρα | Οι 55 κανόνες (SID, αναθεώρηση, πρωτόκολλο, μήνυμα), το 41 `event_filter` και αναζήτηση ενός κανόνα SID |
+| 3 | Κανόνες και φίλτρα | Οι 76 κανόνες (SID, αναθεώρηση, πρωτόκολλο, μήνυμα), τα `event_filter` στο `threshold.conf` και αναζήτηση ενός κανόνα ανά SID |
 | 4 | Configure | Οι μεταβλητές δικτύου, `checksum_mode`, `logdir`, `detection`, περιλαμβάνουν, 17 προεπεξεργαστές, υπηρεσίες και βασικά αρχεία |
 | 5 | Επαλήθευση | Εκτέλεση `verify_snort.ps1` (πλήρης, χωρίς ntfy, χωρίς Loopback ή με `-TestRecovery`) |
 | 6 | Υπηρεσία | Βλέπε κατάσταση, έναρξη, διακοπή ή επαναφορά `SnortIDS` |
@@ -230,3 +236,10 @@ powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 - **`VER_SNORT.exe`**: Το WINforms Visor του `jpscalero/snort-fortress` v1.1.0 (χωρίς Authenticode και με `FileVersion 0.0.0.0`) δεν χρησιμοποιείται από κοινού στο `C:\Snort`. Συνταξιοδότηση και διατήρηση με εξωτερική πλάτη. Χρησιμοποιήστε `COMPROBAR_SNORT.cmd` ή `GESTOR_SNORT.cmd` Εάν επιθυμείτε να πάρετε το Visor, πάρτε το από την έκδοση `snort-fortress`.
 -  **Δικαιολογημένες καταχωρίσεις**: `1000060` (mDNS Irev4 / Irev6 από γείτονες ως `.93`, `.108`, `.115` ή τοπικά `fe80::...`), `1000061` / `1000062` / `1000070` κατά τη διάρκεια `verify_snort.ps1` (διερευνητές δοκιμών από `.247`) και `1000105` (Πράκτορας χρήστη) `curl` στις δοκιμές) αναμένονται ανιχνεύσεις και μη δυσλειτουργίες του IRS. Ο ξενιστής δεν εκπέμπει. LLMNR / NBT-NS / mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` εν ενεργεία και `Dnscache\Parameters\EnableMDNS=0`.
 - **ισοτιμία**: `.gitattributes` Σταθερά `*.ps1`, `*.cmd` και `*.rules` σε CRLF, `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` και `rules\local.rules` έχουν SHA-256 πανομοιότυπα με το αποθετήριο.
+
+## Ενημέρωση v3.0.0 — 76 Κανόνες, Συσχέτιση XDR και Οδικός Χάρτης Snort 3 / Suricata
+
+- **+20 νέοι κανόνες (`SID 1000114`–`1000133`) επικυρωμένοι με `snort -T`:** παθητική ανίχνευση παράκαμψης DoH TCP/UDP `443` και SNI, DNS tunneling UDP/TCP, διαρροής `.onion`, σύγχρονων θυρών C2 (Cobalt Strike/Sliver/IRC), πλευρικής μετακίνησης WinRM/WMI/SMB/Kerberos, LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`) και ριπών NTP, με ειδικά `event_filter` στο `extras/snort/threshold.append`.
+- **Ενσωμάτωση με το Fortress XDR v4.5.2:** το `fortress-xdr/src/xdr_snort.py` εισάγει το `C:\Snort\log\alert.ids` σε πραγματικό χρόνο και συσχετίζει τις ειδοποιήσεις NIDS με συμβάντα Sysmon, JA4 και DNS στο γράφημα Kill Chains.
+- **Εκκαθάριση υπολειμματικών ACE σε ACL ανά πεδίο:** το `Set-FortressPathAcl` στο `scripts/fortress-health.ps1` αφαιρεί επίσης κάθε υπολειμματικό ρητό SID (`S-1-5-21-...`) πριν εκτελέσει το `Assert-FortressSnortAcl`.
+- **Τεκμηριωμένη εξέλιξη (Issues `#20`–`#24`):** offline σουίτα PCAP στο CI, αμφίδρομο pipeline Snort ↔ XDR ↔ AdGuard, ενημερωτής κοινοτικών κανόνων μέσω Tor, συνύπαρξη **Snort 3 Win64 Npcap** και **Suricata 7/8 (Linux/Gateway) με εγγενές JA4 + EVE JSON**.

@@ -2,6 +2,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **Примечание к релизу v3.0.0 (2027-01-01):** живой аудит в эксплуатации + полная интеграция **локального Fortress XDR v4.5.2** (нативный Sysmon `wevtapi.dll`, рабочий `<NetworkConnect onmatch="exclude">`, потоковый JA4 без таймаутов, очистка осиротевших `llama-server.exe` с **0 MiB VRAM в простое**, кэш `Dnscache` в DNS Bypass, реальный фильтр персистентности и защита от ложных срабатываний в графе), расширение **Snort IDS до 76 правил**, проверенных `snort -T`, очистка остаточных ACE (`S-1-5-21-...`) в `Grant-Acl` и `Set-FortressPathAcl`, **CodeQL v4 (JS + Python)** и **174 автоматических теста + 29/29 живых проверок**.
+
 > **Примечание к релизу v2.3.0 (2026-12-21):** находки F-01..F-31 фаз 3–4k включены в релиз 2.3.0 с failsafe fail-closed по умолчанию, ACL Snort по областям, глобальными mutex без `Users`, DoH IPv6 в nftables и PSSA с 0 блокирующими правилами.
 
 > Дата: 30/09/2026 · Последние изменения: 18/12/2026 (v2.2.10) · Ревизор: Buffy (Codebuff) — выход на пенсию Антигравитационная команда DevOps · Статус: **100% исправьте и проверьте**

@@ -33,7 +33,7 @@
 
 - Instalator i integrator **Snort:** `scripts/setup-snort.ps1` (autodetect active LAN adapter, podsieć, lokalny IP, brama i ścieżka NPF) obsługuje `-DryRun` i `-Undo`).
 - **Konfiguracja szablonu:** `config/snort.conf.template` (generuje `C:\Snort\etc\snort.conf`).
-- **Zasady lokalne**`config/local.rules` oraz `extras/snort/local.rules` (taki sam zestaw jak**55 zasad** w języku ASCII, SID `1000001` - `1000112` z `$HOME_NET`, `$LOCAL_IP` oraz `$GATEWAY_IP` zmienne) zawiera `1000072` zamiast `/wpad.dat` oraz 23 nowe przepisy z 2.2.7).
+- **Wersjonowane reguły lokalne:** `config/local.rules` oraz `extras/snort/local.rules` (ten sam zestaw **76 reguł** w ASCII, SID `1000001`–`1000133`, ze zmiennymi `$HOME_NET`, `$LOCAL_IP` i `$GATEWAY_IP`; zawiera `1000072` dla `/wpad.dat`, `1000113` dla DoQ oraz 20 reguł `v3.0.0` `1000114`–`1000133` przeciw obejściu DoH, DNS tunnelingowi, wyciekowi `.onion`, współczesnemu C2, ruchowi bocznemu i LOLBins).
 - **Watcher push bezpieczne (`ntfy`):** `scripts/snort-notify.ps1` (rozmieszczona w `C:\Snort\snort-notify.ps1`).
 - **Rotacja dziennika:** `scripts/snort-logrotate.ps1` (rozmieszczona w `C:\Snort\snort-logrotate.ps1`).
 - **Watchdog z Fortecy:** `scripts/watchdog.ps1` (rozmieszczona w `C:\AdGuardHome\watchdog.ps1`).
@@ -112,7 +112,7 @@ Ważna lista `snort -W` (wymaga `C:\Windows\System32\Npcap` i `C:\Snort\bin` w s
 
 ---
 
-## 5. Abstrakt zasad w `config/local.rules` (55 zasad)
+## 5. Podsumowanie Reguł w `config/local.rules` (76 reguł)
 
 | SID | Protokół / Przepływ | Opis / komunikat |
 | :--- | :--- | :--- |
@@ -129,6 +129,12 @@ Ważna lista `snort -W` (wymaga `C:\Windows\System32\Npcap` i `C:\Snort\bin` w s
 | `1000095`–`1000099`, `1000104` | TCP `!$HOME_NET -> $LOCAL_IP` i `$HOME_NET ->!$HOME_NET` | Zdalny dostęp z zewnątrz sieci LAN (`21,22,23,445,3389`) i Telnet (`23`), FTP (`21`), SMB (`445`), RDP (`3389`) i VNC (`5900`) do Internetu |
 | `1000100`–`1000103` | UDP `1900`, TCP back door, ICMP | SSDP / UPnP do Internetu (wyłączając lokalny multicast), połączenia do portów typu back-door / C2 (`1337,4444,4445,6667,31337`), dostęp do Internetu do tych portów oraz eksfiltrację ICMP (`dsize:>100`) |
 | `1000105`–`1000112` | TCP `[80,8080]` (`http_header` / `http_uri`) | Agenci User- `curl`, `wget`, PowerShell, `python-requests` i `Go-http-client` `.exe`, `.ps1` i `.bat` pobierają pliki HTTP |
+| `1000113` | UDP `$HOME_NET -> !$HOME_NET 853` | Możliwy wyciek DNS-over-QUIC (`853/UDP`) poza siecią Tor |
+| `1000114`–`1000117` | TCP/UDP `443` do adresów IP DoH i SNI TLS | Bezpośredni wyciek DoH TCP/UDP `443` (Cloudflare/Google/Quad9/OpenDNS) oraz przez SNI (`dns.google`, `cloudflare-dns.com`, NextDNS, AdGuard, OpenDNS) |
+| `1000118`–`1000120` | UDP/TCP `53` | Ponadwymiarowe zapytanie DNS UDP (`dsize:>200`, tunneling), zewnętrzna seria DNS TCP (10/30 s) oraz możliwy wyciek `.onion` poza siecią Tor |
+| `1000121`–`1000123` | TCP C2 / IRC | Połączenia wychodzące/przychodzące na typowe porty C2 (`50050,50051,4443,8444,9999` — Cobalt Strike/Sliver) oraz kanał IRC C2 (`NICK`/`JOIN`/`PRIVMSG`) |
+| `1000124`–`1000127` | TCP LAN/Zewnętrzne | Ruch boczny WinRM (`5985/5986`), WMI/RPC (`135`), skanowanie/brute-force SMB (`445`, 6/30 s) oraz zewnętrzny dostęp do Kerberos/LDAP (`88,389,636`) |
+| `1000128`–`1000133` | TCP `[80,8080]` / UDP `123` | LOLBins HTTP (`CertUtil`, `Microsoft BITS`, stagery `.hta`/`.vbs`/`.vbe`/`.jse`/`.wsf`), pobieranie `.dll`/`.msi` przez HTTP oraz seria NTP (`15/60 s`) |
 
 ---
 
@@ -137,7 +143,7 @@ Ważna lista `snort -W` (wymaga `C:\Windows\System32\Npcap` i `C:\Snort\bin` w s
 | # | Badanie obowiązkowe | Wynik | Dowody |
 | :-: | :--- | :---: | :--- |
 | 1 | `snort -V` i `snort -W` | **PASS** | `Version 2.9.20-WIN64 GRE (Build 82)` · 10 wymienione interfejsy NPF (adapter fizyczny + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `55 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `76 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3a | Zasada ICMP (`ping` przy drzwiach) | **PASS** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` zarejestrowany w `C:\Snort\log\alert.ids` |
 | 3b | Zasady Nmap (SYN, FIN, XMAS, NULL, Payload) i SSH `:22` | **PASS** | `SID 1000020`, `1000030` zwolniony przez gniazdo TCP przy `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081` wystrzelony do adaptera fizycznego (`alert.ids`) przy użyciu L2 z `wpcap.dll` |
 | 3c | Zasada PROW (`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"` zwolniony przez gniazdo TCP do `$LOCAL_IP:3389` przechwytywane w `\Device\NPF_Loopback` (połączenia z samym gospodarzem nie przekraczają fizycznego NIC) |
@@ -195,7 +201,7 @@ powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
 | :---: | :--- | :--- |
 | 1 | Ogólne | Usługi, proces `snort.exe` (PID, uptime, CPU, pamięć), `alert.ids`, 24-godzinne alarmy, zadania, zegarek, powiadomienia, rotacja i konfiguracja |
 | 2 | wpisy | SID (top 15) i ostatnie ostrzeżenia N z godziną, SID, protokołem i pochodzeniem → filtr docelowy `-Sid` i `-Lineas` |
-| 3 | Zasady i filtry | 55 zasad (SID, przegląd, protokół, wiadomość), 41 `event_filter` i szukać zasady SID |
+| 3 | Reguły i filtry | 76 reguł (SID, rewizja, protokół, komunikat), filtry `event_filter` w `threshold.conf` oraz wyszukiwanie reguły po SID |
 | 4 | Konfiguracja | Zmienne sieciowe, `checksum_mode`, `logdir`, `detection`, zawiera, 17 preprocesorów, pliki serwisowe i kluczowe |
 | 5 | Weryfikacja | Uruchom `verify_snort.ps1` (kompletny, bez ntfy, bez Loopbacka lub z `-TestRecovery`) |
 | 6 | Usługa | Zobacz status, start, stop lub reset `SnortIDS` |
@@ -230,3 +236,10 @@ powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 - **`VER_SNORT.exe`**: Wizor WINforms `jpscalero/snort-fortress` v1.1.0 (bez Authenticode oraz `FileVersion 0.0.0.0`) nie są wspólnie rozmieszczane w `C:\Snort`. Emerytura i retencja z zewnętrznym oparciem. Stosowanie `COMPROBAR_SNORT.cmd` lub `GESTOR_SNORT.cmd` Jeśli chcesz dostać Visor, dostać go od `snort-fortress` Wypuścić.
 - **Legitymacyjne ostrzeżenia**: `1000060` (mDNS Irev4 / Irev6 od sąsiadów, takich jak `.93`, `.108`, `.115` lub miejscowe `fe80::...`), `1000061` / `1000062` / `1000070` podczas `verify_snort.ps1` (sondy testowe `.247`) i `1000105` (User- Agent) `curl` w testach) są oczekiwanymi wykrywaniami i nieprawidłowościami IRS. Host nie emituje LLMNR / NBT-NS / mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` in active i `Dnscache\Parameters\EnableMDNS=0`.
 -  **Parity**: `.gitattributes` Naprawiono `*.ps1`, `*.cmd` oraz `*.rules` w CRLF, `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` oraz `rules\local.rules` mają SHA- 256 identyczne z repozytorium.
+
+## Aktualizacja v3.0.0 — 76 Reguł, Korelacja XDR i Plan Rozwoju Snort 3 / Suricata
+
+- **+20 nowych reguł (`SID 1000114`–`1000133`) zwalidowanych przez `snort -T`:** pasywne wykrywanie obejścia DoH TCP/UDP `443` i SNI, DNS tunnelingu UDP/TCP, wycieku `.onion`, współczesnych portów C2 (Cobalt Strike/Sliver/IRC), ruchu bocznego WinRM/WMI/SMB/Kerberos, LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`) oraz serii NTP z dedykowanymi wpisami `event_filter` w `extras/snort/threshold.append`.
+- **Integracja z Fortress XDR v4.5.2:** `fortress-xdr/src/xdr_snort.py` pobiera `C:\Snort\log\alert.ids` w czasie rzeczywistym i koreluje alerty NIDS ze zdarzeniami Sysmon, JA4 oraz DNS w grafie łańcuchów Kill Chain.
+- **Czyszczenie rezydualnych ACE w ACL według zakresów:** `Set-FortressPathAcl` w `scripts/fortress-health.ps1` usuwa również każdy rezydualny jawny SID (`S-1-5-21-...`) przed wywołaniem `Assert-FortressSnortAcl`.
+- **Udokumentowana ewolucja (Zgłoszenia `#20`–`#24`):** zestaw PCAP offline w CI, dwukierunkowy pipeline Snort ↔ XDR ↔ AdGuard, aktualizator reguł społecznościowych przez Tor, współistnienie **Snort 3 Win64 Npcap** oraz **Suricata 7/8 (Linux/Gateway) z natywnym JA4 + EVE JSON**.

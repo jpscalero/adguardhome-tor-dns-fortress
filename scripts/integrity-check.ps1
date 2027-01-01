@@ -100,7 +100,7 @@ function New-Manifest {
     }
     $manifest = [ordered]@{
         created_at = (Get-Date).ToUniversalTime().ToString('o')
-        version = '2.3.0'
+        version = '3.0.0'
         files = $entries
     }
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $ManifestPath -Encoding UTF8

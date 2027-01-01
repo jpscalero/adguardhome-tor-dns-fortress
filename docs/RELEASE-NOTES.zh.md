@@ -9,7 +9,15 @@
 > 工作流程计算 `# Fortaleza DNS <tag>` 并将其放得更早, 所以发布
 > 新建永远不会继承上一个的编号。
 
-基础 `2.2.2` 加补丁 **`2.2.3`**(鼻音标识),**`2.2.4`**(1级安装),**`2.2.5`**(如果输出失败,则使用实际的 DNS 探测器和 Tor 重置失败),**`2.2.6`**(统一的鼻音检查和规则),**`2.2.7`**(Snort扩展为55条规则和Snort的经理)和**`2.2.8`**(自动操作 `test_fortress.ps1` 和结束没有署长的虚假判决)和**`2.2.9`** (完成审计:未关闭的隐私、经核实的安装器、宽容的无保障语和12种语言): `INSTALAR-TODO.cmd` 下载 AdGuard Home 和 GoodbyeDPI,填写助理 AdGuard Home 由 API 检查结果。 Snort 仍然是可选的 。
+基础 `2.2.2` → `2.3.0` 在 **`3.0.0`** 中演进为一体化**DNS 隐私保护、反审查规避、100% 本地 AI/XDR 与边界 NIDS**平台：`INSTALAR-TODO.cmd` 经 SHA-256 + Authenticode 校验下载 AdGuard Home、Tor 与 GoodbyeDPI，通过 API 配置管理面板且不向 CLI 暴露密码，并集成 Snort IDS（76 条规则）与本地 Fortress XDR v4.5.2。
+
+## 3.0.0 — DNS 堡垒 + 本地 Fortress XDR v4.5.2 + Snort 76 条规则 + CI CodeQL v4
+
+- **本地 Fortress XDR v4.5.2（`fortress-xdr/`）：** 回环 XDR 引擎（`127.0.0.1:18443`，256 位 Bearer 令牌），包含 4 个 ONNX 模型（`dga_cnn`、`tunnel_lgbm`、`pe_lgbm`、`behavior_iforest`）、fail-closed SHA-256 校验、400 条 Sigma 规则、惰性 YARA（TTL 120 秒）、**原生 `wevtapi.dll` Sysmon 读取器**、**流式 JA4（`tshark`）**、**DNS 绕过检测器**（Sysmon 3 对比 22 + `Dnscache` 缓存）、HVCI **RWX 内存扫描**、抗误报**时序图谱**，以及带孤儿进程清理与**空闲 0 MiB 显存**的**按需 8B LLM**（`Foundation-Sec-8B` + 魔鬼代言人）。
+- **AI DNS Sentinel（`scripts/ai_dns_*.js`）：** 18 项本地特征（`ai_dns_features.js`）、基线（`ai_dns_baseline.js`）、白名单（`ai_dns_feedback.js`）、分诊工具（`ai-fortress-triage.ps1`）及默认采用 HMAC 隐私保护的 Fortress XDR 桥接。
+- **Snort IDS 扩充至 76 条规则（`SID 1000001`–`1000133`）：** 新增 20 条经 `snort -T` 校验的 ASCII 规则（TCP/UDP/SNI DoH 绕过、DNS 隧道、`.onion` 泄漏、Cobalt Strike/Sliver/IRC C2、WinRM/WMI/SMB/Kerberos 横向移动、CertUtil/BITS/HTA/DLL/MSI LOLBins 与 NTP 突发），并在 `threshold.append` 中配置对应 `event_filter`。
+- **ACL 加固与系统韧性：** `Grant-Acl` 与 `Set-FortressPathAcl` 自动清除残留显式 SID（`S-1-5-21-...`），配备分级 Watchdog v3.1 与 `doh-tor-bridge.js` 自适应电路轮换。
+- **质量、CI 与文档：** **174 项测试**（`140` 项守护测试 + `11` 项 AI 测试 + `3` 项管理员测试 + `20` 项 XDR pytest 测试）、Windows + Ubuntu 7/7 CI、**CodeQL v4（JavaScript + Python）**、12 种语言全新文档、完整 v3.0.0 Wiki，以及归属 5 个里程碑（`v3.1` → `v5.0`）的 **28 项 RFC Issue（`#6`–`#33`）**。
 
 ## 2.3.0 — 综合审计 3–4k：整合发布
 

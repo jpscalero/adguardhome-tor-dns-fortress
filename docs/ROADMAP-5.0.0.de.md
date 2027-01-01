@@ -1,161 +1,102 @@
-# Roadmap Master: DNS 2.2.10 → 5.0.0
+# 🗺️ Master-Roadmap & Tiefenforschung: DNS-Festung + XDR (`v3.0.0 → v5.0.0`)
 
 [English](ROADMAP-5.0.0.en.md) · [Español](ROADMAP-5.0.0.md) · [Français](ROADMAP-5.0.0.fr.md) · [Deutsch](ROADMAP-5.0.0.de.md) · [Português](ROADMAP-5.0.0.pt.md) · [Italiano](ROADMAP-5.0.0.it.md) · [Polski](ROADMAP-5.0.0.pl.md) · [Русский](ROADMAP-5.0.0.ru.md) · [中文](ROADMAP-5.0.0.zh.md) · [العربية](ROADMAP-5.0.0.ar.md) · [Ελληνικά](ROADMAP-5.0.0.el.md) · [Svenska](ROADMAP-5.0.0.sv.md)
 
-> **Leitprinzip:**Keine Version wird nach Datum oder von Kosmetik veröffentlicht Jeder Meilenstein rückt nur als**alle** seine Ausgabekriterien automatisiert CI und tatsächliche Suite (`scripts/test_fortress.ps1`) überprüfen, ohne die Stabilität zu opfern oder falsche Garantien bei [docs/LIMITS.md](LIMITS.de.md) zu versprechen.
+> **Leitprinzip:** Keine Version rückt aus Kosmetik oder wegen leerer Versprechungen vor. Jeder Meilenstein wird erst ausgeliefert, wenn seine Abnahmekriterien durch automatisierte CI-Prüfungen, Regressionstests und reale Live-Validierung (`scripts/test_fortress.ps1`) belegt sind — ohne falsche Garantien außerhalb von [docs/LIMITS.de.md](LIMITS.de.md).
 
-## Aktueller Stand (`2.2.10` Produktionsbasis)
+## Aktuell ausgelieferter Stand (`v3.0.0` auf der Entwicklung `2.2.10 → 2.3.0 → 3.0.0`)
 
-Der aktuelle Kern löst derzeit das DNS-Flugzeug mit verifizierten Garantien auf:
+Aufbauend auf der gehärteten Grundlage von `2.2.10` und `2.3.0` konsolidiert Release **`v3.0.0`** eine einheitliche 6-Schichten-Architektur, die im Produktivbetrieb läuft und verifiziert ist:
 
--  **gepanzertes DNS () `tor` / `speed` / `censorship` / `privacy`)**: AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, `querylog` 1 Stunde RAM, `statistics` 24 (h) mit der Brücke verbunden `doh-tor-bridge.js` (`User-Agent` Ruhestand *EDNS0 Pflasterung* RFC 8467 bei 128 B, RFC 1929 Rotation `IsolateSOCKSAuth` Primäres Quad9 + Cloudflare-Backup oder **Unbound Ruhestand** (`127.0.0.1:5335`, Anti-Denying `private-address:`, `deny-any: yes` Automatische Firewall und Linux-Unterstützung `--unbound-uid`).
-- **Harden Überwachung und Geheimnisse**: `CookieAuthentication 1` erforderlich bei Tor (`ControlPort 9051`, `NumEntryGuards 1`, `MaxCircuitDirtiness 600`), Verschlüsselung DPAPI `LocalMachine` in `config/.env` (`protect-env-secrets.ps1`), Anti-Bypass-Blockade DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` und IPS DoH in `443`, Chrome / Edge / Brave / Firefox ohne DoH oder direkte WebRTC, Pitcher ohne unsicheren Blick auf `PATH` und gehärtete Docker Container (`USER tor`, `cap_drop: ALL`, `read_only`).
-- **A und eine private Beschilderung**: Konsultationen mit Gemini tunelized by Tor SOCKS5 (`AI_USE_TOR=1`, Fail-closed), HMAC (`data/checked_domains.json`), temporäre Quarantäne mit TTL (`data/ai_quarantine.json`, `--list-blocked`, `--unblock`), externer Listenheiler (`audit-filter-lists.ps1`) und Ködergenerator mit CSPRNG (`crypto.randomInt`) und Dreiecksverteilung.
-- **IDS vom Host und reibungsloses** Display: Snort 2.9.x Win64 im passiven Modus (`2.2.3`, 27 Rules, `SnortIDS` service, `ntfy` alerts via Tor, rotation and reversion) und Installation mit einem einzigen Doppelklick (`2.2.10`, `INSTALAR-TODO.cmd`, offizielle Downloads und API AdGuard-Unterstützung).
-- **Supply Chain verifiziert**: alle GitHub Actions, die durch unveränderliche SHA, SLSA Provenance cryptographic atstation Reforms,**CodeQL**JS, AST-Erkennung von `[switch]`-Kollisionen, Mermaid-Validator und**Suite 28**-Prüfungen erstellt wurden.
+- **DNS-Kern, Tor, Unbound & Leckschutz:** AdGuard Home (`hostsfile_enabled: false`, `handle_ddr: false`, 1 h RAM-`querylog`, echte PSL), Brücke `doh-tor-bridge.js` (*EDNS0 Padding* 128 B RFC 8467, `IsolateSOCKSAuth`, reaktive Rotation), **rekursiver Unbound** (`privacy`, Anti-Rebinding), standardmäßig *Fail-Closed*-Failsafe, gestufter Watchdog v3.1, `ControlPort` mit `CookieAuthentication 1`, DPAPI-geschützte `.env` und automatische Bereinigung verbliebener ACEs (`S-1-5-21-...`).
+- **AI DNS Sentinel + Lokales Fortress XDR v4.5.2:** 18 lokale DNS-Signale (`ai_dns_features.js`, Baseline, Allowlist), Loopback-API `127.0.0.1:18443` mit 256-Bit-Bearer-Token, **4 ONNX-Modelle**, **400 Sigma-Regeln**, **Lazy-YARA**, **natives `wevtapi.dll`-Sysmon**, **Streaming-JA4 (`tshark`)**, **DNS-Bypass (Sysmon 3 vs 22 + `Dnscache`)**, **HVCI-RWX-Memscan**, **Anti-FP-Temporal-Graph** und **On-Demand-8B-LLM** (`Foundation-Sec-8B` + **Advocatus Diaboli**, Bereinigung verwaister Prozesse und **0 MiB VRAM im Leerlauf**).
+- **Snort 2.9.20 Win64 IDS auf 76 Regeln erweitert:** passive Npcap-Erkennung in Koexistenz mit WinDivert für DNS/DoT/DoQ/DoH-Lecks, DNS-Tunneling, `.onion`-Lecks, modernes C2 (Cobalt Strike/Sliver/IRC), Lateral Movement (WinRM/WMI/SMB/Kerberos/LDAP), LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`), Fail-Closed-DPAPI-`ntfy`-Meldungen über Tor und direkte Anbindung ans XDR.
+- **Qualität & Supply Chain:** **174 automatisierte Tests** (`140` Guard + `11` KI + `3` Admin + `20` XDR-pytest), 7/7 CI unter Windows + Ubuntu, **CodeQL v4 (JavaScript + Python)**, `gitleaks` über die komplette Historie, Dokumentation in 12 Sprachen und SLSA Provenance in Releases.
 
 ---
 
-## Evolutionäre Architektur etwa 5.0.0
+## Evolutionäre Architektur (`v3.0.0 → v5.0.0`)
 
 ```mermaid
 flowchart LR
-    V22["v2.2.10<br/>DNS+Tor+DPAPI+Snort<br/>(Aktuell)"] --> V23["v2.3.0<br/>Windows-Endpoint +<br/>Loopback-Observability"]
-    V23 --> V24["v2.4.0<br/>SBOM + reproduzierbare Builds +<br/>CI-Sandbox + Fuzzing"]
-    V24 --> V30["v3.0.0<br/>Linux-systemd-Parität +<br/>AllSigned + HMAC"]
-    V30 --> V35["v3.5.0<br/>Multi-DoH-Sharding +<br/>ODoH + Post-Quanten"]
-    V35 --> V40["v4.0.0<br/>WFP-Kernel-Killswitch +<br/>Tor-Zeit + Anti-Forensik"]
-    V40 --> V50["v5.0.0<br/>Rust-Arti + Vanguards +<br/>Hyper-V-Whonix-Gateway"]
+    V30["v3.0.0 Aktuell<br/>DNS+Tor+Unbound<br/>XDR v4.5.2 + Snort 76"] --> V31["v3.1.0<br/>GNN ONNX + 4 QLoRA<br/>Snort-XDR + SMHNR + Panel"]
+    V31 --> V35["v3.5.0<br/>Multi-DoH-Sharding<br/>ODoH + SPKI + PQ + ECH"]
+    V35 --> V40["v4.0.0<br/>WFP-Killswitch + Snort 3<br/>Suricata JA4 + Anti-Forensik"]
+    V40 --> V45["v4.5.0<br/>AllSigned + HMAC-DPAPI<br/>SBOM + Fuzzing + Linux/VLAN"]
+    V45 --> V50["v5.0.0<br/>Arti Rust + Vanguards<br/>Hyper-V Whonix + Lokales SOC"]
 ```
 
 ---
 
-## Zusammenfassung der Versionen bis 5.0.0
+## Übersicht der Milestones und 28 GitHub-RFC-Issues
 
-| Fassung | Hauptsäule | Wichtigstes Ziel |
-|---|---|---|
-| **2.3.0** | Endpunkt Windows und Sichtbarkeit ohne Telemeter | SMHNR, Monitoring `hosts` / Proxy, Causing Portal, Loopback Panel, Pester |
-| **2.4.0** | Kontrollierte Lieferkette und Extremtests | SBOM CycloneDX, Scherecard, GPG / SHA Binärdateien, Fuzzy, Sandbox CI |
-| **3.0.0** | Linux / Ruster Parity und Minimalprivileg | `systemd`, VLAN / OpenWrt Units, `NT SERVICE`, `AllSigned`-Konten, HMAC-Verteiler |
-| **3.5.0** | Redistributed DNS und Post-Quanten-Kryptographie | Multioperatives Scharting, ODOH RFC 9230, SPKI Pinning, `X25519MLKEM768` |
-| **4.0.0** | Killswitch vom Kernel (WFP) und kompletter anti-forensischer Host | `default-deny` in Kernel geschnitten, Stunde von Tor / NTS, ohne `hiberfil.sys` / NCSI, MAC randomisiert |
-| **5.0.0**| Maximale autonome Fächer Festung |**Arti** (Rust) + `vanguards`-Motor, isolierter Hyper-V-Träger Typ Whonix, RAM-only, eBPF Linux, A 100% lokal |
+Alle Forschungspfade sind als **28 RFC-Issues (`#6`–`#33`)** in **5 Milestones** erfasst und über `tools/sync-github-project.ps1` mit GitHub Projects v2 synchronisierbar:
 
----
-
-## 2.3.0 - Endpunkt Windows und Sichtbarkeit ohne Telemetrie (klein)
-
-Schließen Sie die nativen Lecks, die Windows selbst über DNS bringt, und geben Sie lokale Sichtbarkeit 100%, ohne Telemetrie von außen zu senden.
-
-- [ ] ***Smart Multi-Homed Name Resolution (SMHNR)* und DNS** zurück bei `scripts/harden-network-protocols.ps1`: `DisableSmartNameResolution = 1` und `UseDomainNameDevolution = 0` mit vollständiger Reversion über `-Undo` zu setzen, um stille parallele Konsultationen außerhalb des primären Pfades zu vermeiden, da sie mit Wi-Fi, Ethernet, VPN oder Hyper-V koexistieren.
-- [ ] **Surveillance Anti-`hosts` Hijacking, System-Proxy und Firewall-Ereignisse in Echtzeit**:
-  - Um nicht autorisierte Änderungen in `%SystemRoot%\System32\drivers\etc\hosts`, `ProxyEnable`, `AutoConfigURL` (PAC) und `WinHttpSettings` zu erkennen.
-  - Ereignisprotokoll-Licht-Subskriptor (IDs `4946` / `4947` / `4948` und Service-Statusänderungen), um Anti-Escape-Regeln in Sekunden wiederherzustellen, anstatt 10 Minuten auf den Guardian zu warten.
-- [ ] **Temporärer Modus für Ursachen (`scripts/captive-portal.ps1 -Minutes 5`)**: sichere Pause, um in Netzwerken von Hotels, Flughäfen oder Zügen mit den erforderlichen Zeitpunkten der AutoReaktivierung (unmöglich, die offene Festung zu vergessen) und Purga frei von Steckdosen / Cache zum Abschluss authentifiziert zu werden.
-- [ ] **Loopback-Überwachung ohne Telemetrie`127.0.0.1` ausschließlich**:
-  - `scripts/fortress-status.ps1` (`npm run status`): Sofortige Zusammenfassung der Latenz `53` / `5336` / `9050`, geheimer Status DPAPI, Profilregeln, letzter Status des AI Sentinel und Filter-Audits.
-  - Local Static Panel HTML + JSON und Prometheus Meter Exporter Optional Loopback (`METRICS_PORT` bei `127.0.0.1`, niemals LAN ausgesetzt).
-- [ ] **Suite Pester + Überwachung der**-Leistung: Automatische Tests von `failsafe-dns.ps1`, `protect-env-secrets.ps1`, `apply-dns-profile.ps1` (`tor` / `privacy`), `-DryRun` und Dual-Run von `install_fortress.ps1` ohne Duplizierung von Aufgaben und Regeln.
-
-**Outputkriterien (2.3.0):**SMHNR und Proxy / Hosts überwacht bei `test_fortress.ps1` (**32 / 32**), `captive-portal.ps1` getestet mit Auto-Aktual-Schließung, Panel / Prometheus verifiziert nur bei `127.0.0.1` und pester Suite Green in CI (`windows-latest`).
+| Milestone | Hauptfokus | Enthaltene RFC-Issues |
+| :--- | :--- | :--- |
+| **`v3.1.0`** | Next-Gen-KI/XDR, Snort↔XDR-Pipeline, SMHNR und Loopback-Observability | `#6`–`#9`, `#16`–`#17`, `#20`, `#23`–`#24`, `#32` |
+| **`v3.5.0`** | Verteilte DNS-Anonymität, ODoH RFC 9230, Post-Quanten-TLS und ECH | `#12`–`#15`, `#18`–`#19` |
+| **`v4.0.0`** | Kernel-WFP-Killswitch, Snort 3 / Suricata 7–8 JA4 und Anti-Forensik | `#21`–`#22`, `#25`, `#27` |
+| **`v4.5.0`** | Minimalrechte (`AllSigned` / `NT SERVICE`), SLSA/SBOM-Supply-Chain und Linux/VLAN | `#29`–`#31`, `#33` |
+| **`v5.0.0`** | Arti Rust + Vanguards, Hyper-V Whonix, Amnesie-Modus, ETW-TI und Auto-Response | `#10`–`#11`, `#26`, `#28` |
 
 ---
 
-## 2.4.0 - Gemeldete Lieferkette, Fuzzy und tatsächliche Integration (geringfügig)
+## 1. Track KI, Machine Learning & Lokales Fortress XDR (`area:ai-xdr`)
 
-Erweitern Sie das Herkunftsvertrauen von externen Binärdateien auf Reproduktion und kontinuierliche nachteilige Tests.
-
-- [ ] **Unified cryptographic binary (`scripts/bootstrap-binaries.ps1`)**herunterladen und überprüfen: eine offizielle**GPG-Signierungsprüfung bei Tor Project**(Tor Expert Bundle), `SHASUMS256.txt.sig` offizielle**Node.js** und signierte mehrfache Hashes / Signaturen für AdGuard Home, Unbound und GoodbyeDPI (ein Abbruch im Fail-closed-Modus, wenn ein Zeichen fehlschlägt).
-- [ ] **SBOM CycloneDX + Reduzierbare Reduzierbare**: `fortress-vX.Y.Z.sbom.json` bei `release.yml` erzeugen, ZIP mit Bestellung und kanonischen Daten (`SOURCE_DATE_EPOCH`) für die Bit-a-Bit-`SHA256`-Überwachung packen und beide Artefakte mit SLSA Provenance Atstation veröffentlichen.
-- [ ] **OpenSSF Scherecard + Verpflichtungen und unterzeichnete**-Tags: Integrieren von Scherecard in CI mit `>= 8.5`-Ziel, Dokumentieren von SSH / GPG-Signaturfluss, der für Wartungs- und Schutzregeln bei `main` erforderlich ist.
-- [ ] **Fuzing des DNS-Parsers und Pounding RFC 8467**: Automatisierte Batterie (`fuzz-dns.js`) durch die Freigabe von Tausenden von fehlerhaften DNS-Paketen, zyklischen Tablets, Randlängen und beschädigten SOCKS5-Schleifen auf `doh-tor-bridge.js`.
-- [ ] **Isolierte Integration in Windows Sandbox (`.wsb`) / VM von CI + STRIDE formal**:
-  - Umgebung `.wsb` Reduzierbar, die den vollen Zyklus *installieren → `test_fortress.ps1` → Deinstallieren → Überprüfen Sie den Status*.
-  - Aktualisieren von [docs/THREAT-MODEL.md](THREAT-MODEL.de.md) mit der formalen **STRIDE / LINDDUN**-Matrix, indem jede Bedrohung direkt mit der Suite Test ID verknüpft wird.
-
-**Outputkriterien (2.4.0):** Zero Downloads ohne kryptografische Überprüfungen, DIY Reducible Building (`zip1.sha256 == zip2.sha256`), Fusing Without Crashes bei `npm run test:fuzz` und SBOM, die an das Release angehängt sind.
+- [ ] **(`#6` · v3.1.0) Graph Neural Network (GraphSAGE ONNX) auf dem temporalen Graphen:** heterogene Teilgraphen `Process -> Domain -> IP -> ASN -> JA4 -> Registry` auf der CPU bewerten (< 8 ms, < 15 MB), um langsame Kampagnen und koordinierte DGAs vor ihrer Ausnutzung zu erkennen.
+- [ ] **(`#7` · v3.1.0) Bau und Signatur von 4 echten QLoRA-GGUF-Adaptern:** `lora-dns-net`, `lora-win-dfir`, `lora-malware-re` und `lora-devil-advocate`, im laufenden Betrieb umschaltbar über `POST /lora-adapters` bei 0 MiB Idle-VRAM und >= 99 % JSON-Determinismus.
+- [ ] **(`#8` · v3.1.0) Adversarial Training & Conformal Calibration:** alle 4 ONNX-Modelle gegen adversarielle Wörterbuch-/Markov-DGAs härten und nur innerhalb des kalibrierten Unsicherheitsbands ans LLM eskalieren (ECE < 0.03).
+- [ ] **(`#9` · v3.1.0) Geschlossenes Active Learning + Hybrides RAG (BM25 + ONNX-Embeddings):** menschliche Triage (`ai-fortress-triage.ps1`) mit HMAC-Salt und lokaler semantischer Suche in `rag.db` nutzen (< 15 ms).
+- [ ] **(`#10` · v5.0.0) ETW-TI-/AMSI-Korrelation & Erkennung evasiver Injektionen:** ungesicherten `MEM_PRIVATE`-RX-Speicher (*Sleep Mask*) aufspüren, lesende Integritätsprüfung von `ntdll.dll` und Sysmon-ID-7-Ereignisse ohne Bruch von HVCI.
+- [ ] **(`#11` · v5.0.0) Reversible gestufte Auto-Response-Engine (`XDR_RESPONSE_LEVEL=0..3`):** temporäre AdGuard-DNS-Quarantäne, WFP-IP-Sperre und reversible Prozess-Suspendierung mit unantastbarer Allowlist kritischer Systemprozesse und Notfallbefehl `xdr-unblock-all`.
 
 ---
 
-## 3.0.0 - Linux reale Parität, Mindestprivileg und Code signiert (major)
+## 2. Track Sicherheit & Datenschutz des DNS-Servers (`area:dns-privacy`)
 
-Verwandelt die Festung in eine Multi-System-Plattform mit strikter Trennung von Privilegien und nativer Leistungsüberwachung.
-
-- [ ] **Linux native Parität (`systemd` ohne Docker)**:
-  - Harden Services (`DynamicUser=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `SystemCallFilter=@system-service`) für `fortress-doh-bridge`, `fortress-watchdog`, `fortress-failsafe`, `fortress-ai-guard` und `fortress-decoy`.
-  - `systemd-resolved` (`DNSStubListener=no`) native Unterstützung und automatische Integration mit `scripts/linux/nftables-fortress.sh` (`--tor-uid` und `--unbound-uid`).
-- [ ] **Profile Gateway LAN / OpenWrit / Raspberry Pi**:
-  - Ruhestand als lokale DNS perimetrale Netzwerk-Firewalls: Transparente Erfassung (`DNAT`-Port `53` zu AdGuard Home am Gateway) durch VLAN (Haupt-, Gast-, IoT / Smart TV) verhindert, dass geschlossene Geräte ihr eigenes DNS verwenden.
-- [ ] **Virtual Service Accounts in Windows (`NT SERVICE\...`)**: Entfernen von DoH, Decoy und Sentinel AI Bridge vom `SYSTEM` oder interaktiven Benutzer zu Mindestprivileg-Servicekonten mit exklusivem ACL-Zugriff auf `data\` / `logs\`.
-- [ ] **Ausführung `AllSigned` + unterzeichnet HMAC-DPAP**:
-  - Sichere lokale Signaturzertifikate (`New-FortressSigningCert`) mit privatem Schlüssel, der durch DPAPI / TPM-Nichtexport geschützt ist, um alle `.ps1` im Display zu signieren und `-ExecutionPolicy Bypass` durch `-ExecutionPolicy AllSigned` für alle geplanten Aufgaben zu ersetzen.
-  - Ersetzen Sie flache `fortress.manifest.json` durch eine authentifizierte Mannigfaltigkeit mit **HMAC-SHA256**, deren Schlüssel im lokalen Lagerhaus DPAPI / LSA geschützt ist, um zu verhindern, dass eine Malware die Mannigfaltigkeit nach dem Ändern eines Skripts wieder verkörpert.
-- [ ] **Unified V3 Vertrag**: `fortress.config.json` Reportable Scheme / Stretched Automatic Migration Scheme zwischen Versionen ohne Verlust von Regeln und Geheimnissen.
-
-**Outputkriterien (3.0.0):** Kein Hilfsprozess läuft als `SYSTEM` ohne Notwendigkeit, null nicht signierte Skripte unter Windows geplante Aufgaben, Funktionsparität verifiziert bei Ubuntu / Debian / OpenWrit und getestete automatische Migration von `2.x`.
+- [ ] **(`#16` · v3.1.0) SMHNR-Sperre, DNS-Devolution & Event-Log-Überwachung 4946–4948:** `DisableSmartNameResolution=1` und `UseDomainNameDevolution=0` setzen (reversibel per `-Undo`) sowie Manipulationen an `hosts`, Proxy/PAC oder Firewall in < 5 s reparieren.
+- [ ] **(`#17` · v3.1.0) Temporärer Captive-Portal-Modus (`captive-portal.ps1`):** kontrollierte Öffnung zum DHCP-Gateway mit verpflichtendem hartem Auto-Close-Timer und Cache-/Socket-Bereinigung.
+- [ ] **(`#12` · v3.5.0) Deterministisches Multi-Resolver-Sharding (HMAC + Disjunkte Tor-Circuits):** `eTLD+1`-Domains über unabhängige Tor-Circuits auf Quad9, Mullvad, DNS.SB, Wikimedia und LibreDNS verteilen, um jeden zentralen Beobachtungspunkt zu eliminieren.
+- [ ] **(`#13` · v3.5.0) Oblivious DoH (ODoH — RFC 9230) & ODoQ-Evaluation über Tor:** HPKE-Verschlüsselung mit strikter Trennung von Relay und Target plus adaptives Padding gegen *Website Fingerprinting*.
+- [ ] **(`#14` · v3.5.0) SPKI-Pinning + Post-Quanten-TLS-Aushandlung (`X25519MLKEM768` / RFC 10024):** Fail-Closed-Ablehnung nicht gepinnter CA-Zertifikate und hybrider ML-KEM-768-Schlüsselaustausch gegen *„harvest now, decrypt later“*.
+- [ ] **(`#15` · v3.5.0) DNS-Anti-Rebinding & geglätteter Cache in `doh-tor-bridge.js`:** binäre Antworten mit privaten IPs für öffentliche Domains im Profil `tor` blockieren und TTL-Kadenzen glätten.
+- [ ] **(`#18` · v3.5.0) End-to-End Encrypted Client Hello (ECH) & dynamische DoH/DoQ-Liste:** vollständige Weitergabe von `HTTPS/SVCB`-Records und verifizierte Aktualisierung gesperrter IPv4/IPv6-DoH-Endpunkte.
+- [ ] **(`#19` · v3.5.0) Decoy-DNS der 2. Generation:** korrelierte Web- + CDN-Sitzungen, zirkadianes Tag/Nacht-Profil und eindeutiger CSPRNG-Seed pro Host.
 
 ---
 
-## 3.5.0 - Redistributed DNS anonimate, ODOH und Post-Quanten-Kryptographie (klein)
+## 3. Track Snort IDS & NIDS der nächsten Generation (`area:snort-ids`)
 
-Eliminiert den einzigartigen Beobachtungspunkt von stromaufwärts und schützt DoH-Sitzungen vor zukünftiger Quantenerfassung und -entschlüsselung.
-
-- [ ] **Sharing Multideterminist Multi-Resolution**: Jede Domain konsequent durch die Verwendung von HMAC mit Salt in einen Rotationssatz von Abwicklungsagenten in unabhängigen Jurisdiktionen (Quad9, Mullvad, DNS.SB, Wikimedia, AdGuard und LibreDNS) mit Tor-Schaltungen, die nach Lieferanten aufgegliedert sind, so dass**keine eindeutige**-Auflösung hat, um alle Ihre Konsultationen zu gestalten.
-- [ ] **Geschlossen DoH (OdoH - RFC 9230) über Tor**: `doh-tor-bridge.js`-Unterstützung für die Ende-zu-Ende-HpKE-Verschlüsselung für das Ziel, das durch ein anderes OdoH-Relais geht (die Relaxe sieht die Ausgangs-Tor-Schaltung, konsultiert sie jedoch nicht) Das Ziel bezeichnet die Konsultation, kennt jedoch das Eingangsrelais und Ihre Schaltung nicht.
-- [ ] **Pinning SPKI cryptographic + Post-Quantum TLS (`X25519MLKEM768`)** Verhandlungen:
-  - Füllen der SPKI SHA-256 (Primär- und Sicherungsdrucke) jedes DoH / ODOH vorgeschaltet, um fehlerhafte CAs und Knoten zu neutralisieren.
-  - Erfordern Sie einen Post-Quanten-Hybrid-Austausch, sobald die Node / OpenSSL-Version ihn unterstützt, um das *-Modell "Jetzt abholen, später entschlüsseln"* zu besiegen.
-- [ ] **Rebinding Protection an der DoH + Cache Bridge mit einer Voreinstellung mit** Jitter:
-  - Analysieren Sie jede binäre Antwort auf `doh-tor-bridge.js` unter dem `tor`-Profil und schließen Sie private Bilder (`RFC1918`, `127.0.0.0/8`, `169.254.0.0/16`, `::1`, `fc00::/7`) aus, die in öffentliche Domains zurückgegeben werden.
-  - Fügen Sie Licht-Cache-Schicht erweicht auf die Brücke, um zu vermeiden, Filterung auf die Upstream-Auflösung die genaue TTL-Kadenz des optimistischen Cache.
-- [ ] **Realist DNS DIY der 2. Generation**: Aktivitätsmodelle nach Zeitbereich (Nachtruhe vs.) Day Farms), korrelierte Sequenzen (*-Website + aktuelle CDN +*-Subressourcen) und persistenter kryptographischer Seed zur Entfernung von Drucken, die von Fort-Benutzern geteilt werden.
-
-**Outputkriterien (3.5.0):** Unit Test RFC 9230 (OdoH) + SPKI Pinning Negativ (veränderte Bestätigung Ablehnung), Anti-Reeling verifiziert bei DoH Bridge und Multi-Lieferant ohne eindeutigen Vertrauenspunkt.
+- [ ] **(`#20` · v3.1.0) Regelerweiterung + Offline-PCAP-Suite in CI:** Profile (`strict`/`balanced`/`soc-hunt`), ARP/DHCP-Spoofing-Erkennung und 100 % automatisierte Auslöseprüfung per Test-PCAPs ohne Berührung des Live-Netzes.
+- [ ] **(`#23` · v3.1.0) Bidirektionale Pipeline Snort ↔ Fortress XDR ↔ AdGuard:** jeden `alert.ids`-Eintrag über Sysmon ID 3 seinem `PID` + Prozess + DNS-Verlauf zuordnen und das XDR-Urteil direkt an `ntfy`-Meldungen anhängen.
+- [ ] **(`#24` · v3.1.0) Updater für Community-Regeln (ET Open / Community) über Tor:** SOCKS5-verifizierter Download, verbindliche `snort.exe -T`-Prüfung auf einer Arbeitskopie und automatisches Rollback bei jeder Anomalie.
+- [ ] **(`#21` · v4.0.0) Migration/Koexistenz mit Snort 3 (Win64 Npcap):** Multi-Thread-Engine, moderne DNS/TLS-Inspektoren, Lua-Scripting und direkte `alert_json`-Ausgabe ins XDR.
+- [ ] **(`#22` · v4.0.0) Suricata 7/8 (Linux / Gateway / Hyper-V) mit nativem JA4 & EVE JSON → XDR:** `AF_PACKET`-Capture, `ja4-fingerprints: yes`, SNI-lose TLS-Regeln und Konnektor `xdr_suricata_eve.py`.
 
 ---
 
-## 4.0.0 - Isolierung des Netzwerks durch Kernel (WFP), sichere und anti-forensische Stunde (major)
+## 4. Track Kernel, Anti-Forensik & Maximale Kompartimentierung (`area:kernel-hardening`)
 
-Sichern Sie die gesamte Netzwerkebene um das DNS im Windows-Kernel und entfernen Sie sekundäre undichte und forensische Track-Kanäle.
-
-- [ ] **Killswitch native auf Kernel Windows Filtering Platform (WFP)**:
-  - Optionales und reversibles Kernel/WFP-Modul mit Policy **`default-deny` Ausscheiden**: Blockiert den gesamten Datenverkehr aus dem Loopback, aber `tor.exe` (oder `Unbound` explizites `privacy`), Port Loopback `53` und eine strenge Liste von signierten oder autorisierten Anwendungen.
-  - Es verhindert, dass Browser, Telemetrie oder Malware buchstäbliche Bilder, eingebettete Proxys oder DoH an nicht standardmäßigen Ports verwenden, ohne den erlaubten Tunnel zu passieren.
-- [ ] **Unbekannt Unleaked Stunden (`sdwdate` / NTS über Tor)**:
-  - Zurückziehen klarer Konsultationen mit `time.windows.com` und Synchronisieren der Uhr (kritisch für Tor und TLS / DNSSEC) mit Medium `Date` HTTPS-Header-Kryptographie mit unabhängigen Tor-Schaltungen oder mit **NTS (Network Time Security)** durch autorisierte Route.
-- [ ] **Network Sound Removal (`NCSI`) und vollständige anti-forensische Straffung**:
-  - Übergeben Sie **Windows NCSI** (`msftconnecttest.com` / `dns.msftncsi.com`) an einen passiven oder lokalen Verifier, damit Windows nicht jede Wi-Fi / Kabelverbindung filtert, bevor Sie den Browser hochladen.
-  - Deaktivieren Sie den Ruhezustand (`powercfg /hibernate off` -> entfernt `hiberfil.sys`, wo der Speicher mit Abfragelog in RAM umgewandelt wird), aktivieren Sie `ClearPageFileAtShutdown = 1`, die BitLocker-Verschlüsselung, die mit TPM + pIN-Schutz verifiziert wurde, und prüfen Sie die **Mac-Randomisierung durch das Netzwerk Wi-Fi** in Suite.
-- [ ] **Granular Control WebRTC / QUIC / HTTp3 und optionale lokale TLS**:
-  - STUN / TURN Shortcut und QUIC UDP / 443 können durch Browser / Prozess konfiguriert werden, ohne autorisierte Videoanrufe zu unterbrechen, sowie Endpoint DNS-upper-TLS (`853`) / DNS-upper HTTPS (`443`) mit optionaler lokaler CA für mobile Apps oder LAN-Browser.
-
-**Outputkriterien (4.0.0):**-Erfassung von Paketen im physischen Adapter (`pcap` / Network Monitor) zeigt null klare DNS-, NTP- und NCSI-Outpits mit aktivem WFP. Anti-Forensic-Audit, ohne dass `hiberfil.sys` und RAM auf die Festplatte gelangen.
+- [ ] **(`#25` · v4.0.0) Nativer Kernel-Killswitch über Windows Filtering Platform (WFP `default-deny`):** reversibler Sublayer, der ausschließlich Loopback `:53`/`:18443`, `tor.exe`/`unbound.exe` und eine signierte Prozess-Allowlist zulässt.
+- [ ] **(`#27` · v4.0.0) Anonyme Zeit (NTS / `sdwdate` über Tor), passives NCSI & Anti-Forensik:** Klartext-NTP (`time.windows.com`) und NCSI-Probes abschalten, `hiberfil.sys` deaktivieren, `ClearPageFileAtShutdown` aktivieren und WLAN-MAC-Randomisierung prüfen.
+- [ ] **(`#26` · v5.0.0) Tor-Engine in Rust (`Arti` 2.x) + natives `Vanguards` + CGO-Verschlüsselung:** speichersicheres Backend `-TorEngine arti` mit nativem Schutz gegen Entry-Guard-Discovery-Angriffe.
+- [ ] **(`#28` · v5.0.0) Kompartimentiertes Hyper-V-Gateway im Whonix-Stil + Amnesisches RAM-Only-Profil:** isolierte Gateway-Micro-VM ohne direkte physische Route aus Windows sowie verschlüsseltes RAM-Volume ohne Schreibvorgänge auf SSD/NVMe.
 
 ---
 
-## 5.0.0 - Maximale autonome Festung: Arti (Rust), Vanguards und Hyper-V Passage
+## 5. Track Supply Chain, Minimalrechte & Observability (`area:supply-chain`, `area:observability`)
 
-Die architektonische Produktion zielte darauf ab, selbst Verpflichtungen im Hostsystem-Benutzerraum mit Speichersicherheit, physischer / virtueller Kompartimentierung und vollständiger Cloud-freier Autonomie zu widerstehen.
-
-- [ ] **Modern Test Engine bei Rust (`Arti`) + `vanguards`** Schutz:
-  - Modulare Migration von `tor.exe` (C) zu **Arti** (offizielle Implementierung bei Rust speichersicher aus dem Tor-Projekt) mit nativer Isolation von Fluss- / Anwendungsschaltungen und Schutz der `vanguards`-Schicht vor Überwachung und temporären Sybil-Angriffen.
-- [ ] **Compartmentalized Passage Hyper-V / WSL2 Style Whonix (Deutsche Übersetzung)`Fortress-Gateway VM`)**:
-  - Automatische Anzeige eines dedizierten Linux-Paddels mit Tor / Arti + `nftables` + AdGuard Home und DoH / OdoH Bridge.
-  - Die Windows-Arbeitsmaschine verbindet sich nur mit einem internen virtuellen Switch ohne direkte Linktür zum physischen Router: Obwohl ein engagierter angreifer oder browser lokale regeln bei windows verpassen kann,. **physisch keinen Internetpfad außerhalb des VM Tors hat** Gateway.
-- [ ] **Amnesic RAM-Only (`Amnesic Profile`)**-Profil:
-  - Möglichkeit, alle Zustandskomponenten (Cachés, `checked_domains`, `ai_quarantine`, lebende Konfiguration, Ephemer-Protokolle) in ein temporäres verschlüsseltes RAM-Volume mit **-Null-Texturen bei SSD / NVMe** und kryptographischer Zerstörung von ephemeren Schlüsseln beim Herunterfahren des Computers zu starten.
-- [ ] **Isolation eBPF / LSM bei Linux und lokalen A Rye (Zero-Cloud)**:
-  - In Linux verhindert `eBPF` Filter von *cgroup / UID* die verdeckte Exfiltration von dNS / DoH / ICMP auch für manipulierte Binärdateien.
-  - DGA und C2 Beacon Detection Engine basierend auf quantifizierter lokaler Inferenz (ONNX / Olama Loopback, < 300 MB RAM) und Entropie / n-Gramm-Verhältnis, ohne Metadaten oder Hashes außerhalb der Maschine zu senden.
-- [ ] **Comprehensive Certification v5.0 (60 + Kontrollen und unabhängiges Audit)**:
-  - Full Live Monitoring Suite deckt Hyper-V-Isolation, WFP-Richtlinien im Kernel, Arti / Vangardes, OdoH, SPKI-Pinning, MAC-Rotation, anonyme Zeit, Disc und HMAC-AllSigned-Integrität ab.
-
-**Outputkriterien (5.0.0):**Reduzierbare Bypass-Widerstandsdemonstration von nicht-privilegierten Benutzerprozessen und von dediziertem Browser unter Hyper-V + WFP-Fächern Cero-Disc-Speicher im amnesisch getesteten Modus; 0 klare Ausgaben und erforderliche Cloud-Abhängigkeiten Suite**60 / 60** grün mit Windows und Linux.
+- [ ] **(`#32` · v3.1.0) Lokales Zero-Telemetry-Web-Dashboard (`127.0.0.1`) + Prometheus + `fortress-status.ps1`:** Bearer-authentifizierte visuelle Konsole (DNS/Tor-Latenzen, ONNX/LLM/VRAM, Kill-Chain-Graph und Snort-Meldungen) mit 0 externen Verbindungen.
+- [ ] **(`#29` · v4.5.0) Virtuelle `NT SERVICE`-Konten, `AllSigned`-Skripte (TPM/DPAPI) & HMAC-SHA256-Manifest:** `-ExecutionPolicy Bypass` aus geplanten Aufgaben entfernen und das Manifest gegen böswillige Neuerzeugung absichern.
+- [ ] **(`#30` · v4.5.0) Tor-GPG-Prüfung + Node SHASUMS + CycloneDX-SBOM + Reproduzierbare Builds + OpenSSF Scorecard ≥ 9.0:** bitgenau deterministische Pakete mit SLSA-Attestierung und angehängter SBOM in jedem Release.
+- [ ] **(`#31` · v4.5.0) Kontinuierliches Fuzzing (DNS / SOCKS5 / XDR-API) & End-to-End-CI in Windows Sandbox (`.wsb`):** 10.000+ fehlgeformte Pakete und sauberer Zyklus Installieren → Verifizieren → Deinstallieren.
+- [ ] **(`#33` · v4.5.0) Native Linux-Parität (gehärtetes `systemd` + eBPF/LSM) & OpenWrt/VLAN-Gateway:** transparente `DNAT :53`-Erfassung pro VLAN (Hauptnetz, Gäste, IoT/Smart TV) und Isolation per `cgroup`/`UID`.
 
 ---
 
-## Ideen bewertet und abgelehnt (oder nach Design aufgelistet)
+## Bewusst verworfene oder eingegrenzte Designentscheidungen
 
-- **Um QUIC (`443/UDP`) global ohne Unterscheidung von Prozess / IP**zu blockieren: Degradieren Sie YouTube, HTTP / 3 und legitime Videoanrufe. In `2.2.x` Wir blockieren**`443/UDP` nur zu pics DoH öffentliche Informationen** und `853/UDP` (DOQ) wählen Überwachung durch Anwendung kommt bei `4.0.0`.
-- **Doppeltes kommerzielles VPN auf Tor ohne**-Abteile: fügt Latenz und zentrale Vertrauensfläche hinzu, ohne die Anonymität der Tor-Schaltung zu verbessern.
-- **Griff DLL vom System geschützt ()`ServiceDll` / `ipnathlp.dll.disabled`)**: Es verletzt [SECURITY.md](../SECURITY.de.md)Prinzipien und führt zu Brüchen nach Windows Update. Die `53` Port Arbitrierung erfolgt ausschließlich über native Konfiguration ()`IcsDnsEnabled = 0`) oder WFP / Hyper-V Kompartimentierung.
+- **Pauschales blindes Blockieren von QUIC `443/UDP`:** stört HTTP/3 und legitime Videokonferenzen; blockiert werden gezielt `443/UDP` zu bekannten öffentlichen DoH-IPs und `853/UDP` (DoQ), während granulare Prozesskontrolle WFP (`#25`) vorbehalten bleibt.
+- **Kommerzielles Doppel-VPN über Tor ohne Kompartimentierung:** führt einen zentralisierten Drittanbieter und zusätzliche Latenz ein, ohne einen 3-Hop-Tor-Circuit + Sharding/ODoH zu übertreffen.
+- **Manipulation signierter Windows-DLLs (`ServiceDll` / `ipnathlp.dll.disabled`):** dauerhaft aus Sicherheits- und Stabilitätsgründen nach Windows Updates verworfen.

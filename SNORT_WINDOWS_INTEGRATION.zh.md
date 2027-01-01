@@ -35,7 +35,7 @@
 
 - **Snort 安装器和集成器:** `scripts/setup-snort.ps1`(自发活动局域网适配器,子网络,本地IP,NPF网关和路径)支持`-DryRun`和`-Undo`.
 - **配置模板:** `config/snort.conf.template` (基因组) `C:\Snort\etc\snort.conf`).
-- **当地规则**`config/local.rules` 和 `extras/snort/local.rules` (设置为**55条** 在ASCII中,电离层 `1000001` - `1000112` 与 `$HOME_NET`, `$LOCAL_IP` 和 `$GATEWAY_IP` 变量)包括 `1000072` (单位:千美元) `/wpad.dat` 以及第2.2.7条的23条新规则。
+- **版本化本地规则：** `config/local.rules` 与 `extras/snort/local.rules`（同一套 **76 条 ASCII 规则**，SID `1000001`–`1000133`，使用 `$HOME_NET`、`$LOCAL_IP` 与 `$GATEWAY_IP` 变量；包含用于 `/wpad.dat` 的 `1000072`、用于 DoQ 的 `1000113`，以及 `v3.0.0` 新增的 20 条规则 `1000114`–`1000133`，覆盖 DoH 绕过、DNS 隧道、`.onion` 泄漏、现代 C2、横向移动与 LOLBins）。
 - **监视器推进安全性(O)`ntfy`):** `scripts/snort-notify.ps1` (部署在 `C:\Snort\snort-notify.ps1`).
 - **日志旋转:** `scripts/snort-logrotate.ps1` (部署在 `C:\Snort\snort-logrotate.ps1`).
 - **堡垒的守望者:** `scripts/watchdog.ps1` (部署在 `C:\AdGuardHome\watchdog.ps1`).
@@ -114,7 +114,7 @@
 
 ---
 
-## 5个 `config/local.rules`规则摘要(55条规则)
+## 5. `config/local.rules` 规则摘要（76 条规则）
 
 | 小岛屿发展中国家 | 议定书/流量 | 描述/ 信件 |
 | :--- | :--- | :--- |
@@ -131,6 +131,12 @@
 | `1000095`–`1000099`, `1000104` | TCP `!$HOME_NET -> $LOCAL_IP`和`$HOME_NET ->!$HOME_NET` | 从局域网(`21,22,23,445,3389`)和Telnet(`23`)、FTP(`21`)、SMB(`445`)、RDP(`3389`)和VNC(`5900`)以外远程接入互联网 |
 | `1000100`–`1000103` | UDP 服务器 `1900`, TCP 后门, ICMP | SSDP/UPnP到互联网(不包括本地多播),连接到后门/C2端口(`1337,4444,4445,6667,31337`),这些端口的互联网进入和ICMP过滤(`dsize:>100`) |
 | `1000105`–`1000112` | TCP `[80,8080]` (`http_header` / `http_uri`) (中文(简体)). | 用户代理 `curl`, `wget`, PowerShell, `python-requests` 和 `Go-http-client` `.exe`, `.ps1` 和 `.bat` HTTP 下载 |
+| `1000113` | UDP `$HOME_NET -> !$HOME_NET 853` | Tor 之外的疑似 DNS-over-QUIC（`853/UDP`）泄漏 |
+| `1000114`–`1000117` | 指向 DoH IP 的 TCP/UDP `443` 及 TLS SNI | TCP/UDP `443` 直连 DoH 泄漏（Cloudflare/Google/Quad9/OpenDNS）及 SNI 泄漏（`dns.google`、`cloudflare-dns.com`、NextDNS、AdGuard、OpenDNS） |
+| `1000118`–`1000120` | UDP/TCP `53` | 超大 UDP DNS 查询（`dsize:>200`，隧道）、外部 TCP DNS 突发（10/30 秒）及 Tor 之外的疑似 `.onion` 泄漏 |
+| `1000121`–`1000123` | TCP C2 / IRC | 常见 C2 端口出站/入站连接（`50050,50051,4443,8444,9999` — Cobalt Strike/Sliver）及 IRC C2 信道（`NICK`/`JOIN`/`PRIVMSG`） |
+| `1000124`–`1000127` | 局域网/外部 TCP | WinRM（`5985/5986`）与 WMI/RPC（`135`）横向移动、SMB（`445`，6/30 秒）扫描/爆破及外部访问 Kerberos/LDAP（`88,389,636`） |
+| `1000128`–`1000133` | TCP `[80,8080]` / UDP `123` | HTTP LOLBins（`CertUtil`、`Microsoft BITS`、`.hta`/`.vbs`/`.vbe`/`.jse`/`.wsf` 载荷）、HTTP 下载 `.dll`/`.msi` 及 NTP 突发（`15/60 秒`） |
 
 ---
 
@@ -139,7 +145,7 @@
 | # | 强制性测试 | 结果 | 证据 |
 | :-: | :--- | :---: | :--- |
 | 1 | `snort -V`和`snort -W` | **辅助人员** | `Version 2.9.20-WIN64 GRE (Build 82)` → 10个列出的NPF接口(物理适配器 + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **辅助人员** | `55 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **辅助人员** | `76 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3个a | 审委会规则`ping` (在门口) | **辅助人员** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` 注册于 `C:\Snort\log\alert.ids` |
 | 3b | Nmap 规则(SYN、FIN、XMAS、NULL、有效载荷)和SSH `:22` | **辅助人员** | `SID 1000020`, `1000030` TCP 套接字发射 `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081` 射入物理适配器(`alert.ids`)使用L2为 `wpcap.dll` |
 | 联合国 | RDP规则(`:3389`) | **辅助人员** | `SID 1000040`: `"Intento de conexión RDP"` TCP 套接字发射到 `$LOCAL_IP:3389` 被俘地点: `\Device\NPF_Loopback` (连接主机本身不会跨越物理NIC). |
@@ -197,7 +203,7 @@ powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
 | :---: | :--- | :--- |
 | 1 | 常规 | 服务, `snort.exe` 进程(pID, uptime, CPU, 内存), `alert.ids`, 24小时提醒, 任务, 监视狗, 通知, 旋转和配置 |
 | 2 | 提示 | SID(Top 15)和带有小时,SID,协议和原产地→目的地过滤器`-Sid`和`-Lineas`的最终N提示 |
-| 3 | 规则和过滤器 | 55规则(SID,审查,协议,消息),41 `event_filter`和搜索一个SID规则 |
+| 3 | 规则和过滤器 | 全部 76 条规则（SID、版本、协议、消息）、`threshold.conf` 中的 `event_filter` 过滤器以及按 SID 检索单条规则 |
 | 4 | 配置 | 网络变量, `checksum_mode`, `logdir`, `detection` 包括17个预处理器, 服务和关键文件 |
 | 5 | 核查 | 运行 `verify_snort.ps1`(完成, 没有 ntfy, 没有循环或带 `-TestRecovery`) |
 | 6 | 服务 | 查看状态、 开始、 停止或重设 `SnortIDS` |
@@ -232,3 +238,10 @@ powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 - **`VER_SNORT.exe`**: Q: `jpscalero/snort-fortress` v1.1.0的WINforms Visor(不含Authenticode并与`FileVersion 0.0.0.0`)不联合部署到`C:\Snort`. 退休和留职 与外部后卫。 使用`COMPROBAR_SNORT.cmd`或`GESTOR_SNORT.cmd` 如果想要获得Visor,请从`snort-fortress`发布中获取.
 -  **合法警报**: `1000060` (mDNS 邻居Irev4 / Irev6 `.93`, `.108`, `.115` 或当地 `fe80::...`), `1000061` / `1000062` / `1000070` 期间 `verify_snort.ps1` (测试探测器来自 `.247` 和 `1000105` (用户代理) `curl` (d) 预测IRS的检测和无功能。 主机不会发射 LLMNR / NBT-NS / mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` 正在和 `Dnscache\Parameters\EnableMDNS=0`.
 -  **均等**: `.gitattributes` 固定 `*.ps1`, `*.cmd` 和 `*.rules` 在CRLF中, `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` 和 `rules\local.rules` 把SHA-256与寄存器完全相同
+
+## 更新 v3.0.0 — 76 条规则、XDR 关联分析与 Snort 3 / Suricata 路线图
+
+- **新增 20 条经 `snort -T` 校验的规则（`SID 1000114`–`1000133`）：** 被动检测 TCP/UDP `443` 及 SNI DoH 绕过、UDP/TCP DNS 隧道、`.onion` 泄漏、现代 C2 端口（Cobalt Strike/Sliver/IRC）、WinRM/WMI/SMB/Kerberos 横向移动、LOLBins（`CertUtil`、`BITS`、`HTA`/`VBS`、`.dll`/`.msi`）以及 NTP 突发，并在 `extras/snort/threshold.append` 中配备专用 `event_filter`。
+- **与 Fortress XDR v4.5.2 集成：** `fortress-xdr/src/xdr_snort.py` 实时采集 `C:\Snort\log\alert.ids`，并在杀伤链图谱中将 NIDS 告警与 Sysmon、JA4 和 DNS 事件进行关联分析。
+- **按作用域 ACL 清除残留 ACE：** `scripts/fortress-health.ps1` 中的 `Set-FortressPathAcl` 在执行 `Assert-FortressSnortAcl` 前会自动移除任何残留的显式 SID（`S-1-5-21-...`）。
+- **已规划演进方向（Issues `#20`–`#24`）：** CI 离线 PCAP 回归测试集、Snort ↔ XDR ↔ AdGuard 双向联动管线、经由 Tor 的社区规则更新器、**Snort 3 Win64 Npcap** 共存支持，以及带原生 JA4 + EVE JSON 的 **Suricata 7/8（Linux/网关）**。

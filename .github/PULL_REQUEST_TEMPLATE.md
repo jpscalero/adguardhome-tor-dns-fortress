@@ -1,28 +1,28 @@
 ## Qué cambia / What changes
 
-<!-- Resumen en una o dos frases. / Summary in one or two sentences. -->
+<!-- Resumen técnico concreto en 2–4 líneas. / Concrete technical summary in 2–4 lines. -->
 
-## Fase / Phase
+## Área / Area
 
-- [ ] Fase 1 — Profesionalización (CI, plantillas, docs) / Phase 1 — Professionalization (CI, templates, docs)
-- [ ] Fase 2 — Correcciones probadas en producción / Phase 2 — Fixes proven in production
-- [ ] Fase 3 — Privacidad y endurecimiento / Phase 3 — Privacy and hardening
-- [ ] Fase 4 — Operación (desinstalador, tests, Docker) / Phase 4 — Operations (uninstaller, tests, Docker)
+- [ ] **DNS / Tor / Unbound / GoodbyeDPI** (`scripts/`, `config/`)
+- [ ] **IA DNS y Fortress XDR Local** (`scripts/ai_dns_*.js`, `fortress-xdr/`)
+- [ ] **Snort IDS / Reglas / Notificaciones** (`config/local.rules`, `scripts/snort-*.ps1`)
+- [ ] **CI / Seguridad / Supply Chain** (`.github/workflows/`, `tools/`)
+- [ ] **Documentación y Wiki (12 idiomas)** (`README*.md`, `docs/`, `AUDITORIA*.md`, `CHANGELOG*.md`)
 
-## Comprobaciones ejecutadas / Checks run
+## Comprobaciones ejecutadas / Verification checklist
 
-<!-- Marca solo lo que hayas ejecutado de verdad. / Tick only what you actually ran. -->
+<!-- Marca solo lo que hayas ejecutado y verificado realmente. -->
 
-- [ ] `powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1` (como administrador / as administrator)
-- [ ] `node --check scripts\ai_dns_guard.js`
-- [ ] `node --test tests/`
-- [ ] `python tools/validate_fortress_config.py`
-- [ ] Prueba manual en un equipo real (describe qué se probó) / Manual test on a real machine (describe what was tested)
+- [ ] `npm test` (140+ tests Node)
+- [ ] `npm run test:ai` (suite IA DNS sin red)
+- [ ] `npm run test:admin` (simulaciones ACL/health elevadas en Windows)
+- [ ] `python -m pytest fortress-xdr/tests -q` (suite Fortress XDR)
+- [ ] `npm run lint:ps` + `PSScriptAnalyzer` (BOM UTF-8, sintaxis, 0 bloqueantes)
+- [ ] `python tools/check-version.py` + `check-i18n.py` + `check-links.py` + `check-md-quality.py` + `node tools/check-mermaid.js`
+- [ ] `powershell -ExecutionPolicy Bypass -File scripts\test_fortress.ps1` (en vivo, 29/29)
+- [ ] Cero binarios, modelos `.onnx`/`.gguf`, secretos ni rutas personales incluidos
 
-## Riesgo y vuelta atrás / Risk and rollback
+## Riesgo y rollback / Risk and rollback
 
-<!-- ¿Puede dejar el equipo sin DNS? ¿Cómo se revierte? / Can it leave the machine without DNS? How is it reverted? -->
-
-## Notas / Notes
-
-<!-- No eliminar funcionalidad existente sin justificarlo aquí. / Do not remove existing functionality without justifying it here. -->
+<!-- ¿Puede afectar a la resolución DNS, ACLs o VRAM? ¿Cómo se revierte? -->

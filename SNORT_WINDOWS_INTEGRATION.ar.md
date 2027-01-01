@@ -39,7 +39,7 @@
 
 - **شخير غير مكتمل ومتكامل:** `scripts/setup-snort.ps1` (مكيف نشط للشبكة المحلية، وشبكة فرعية، وشبكة الإنترنت المحلية، وبوابة ومسار الجبهة الوطنية القومية الليبرية) `-DryRun` و `-Undo`).
 - **نموذج الثقة:** `config/snort.conf.template` (generates `C:\Snort\etc\snort.conf`).
-- **القواعد المحلية**`config/local.rules` و `extras/snort/local.rules` (صفارة جاهزة)**55 قاعدة** in ASCII, SID `1000001` - `1000112` مع `$HOME_NET`, `$LOCAL_IP` و `$GATEWAY_IP` المتغيرات) تشمل `1000072` for `/wpad.dat` والقواعد الجديدة الـ 23 الواردة في 2-2-7.
+- **القواعد المحلية المُصنَّفة بالإصدارات:** `config/local.rules` و`extras/snort/local.rules` (المجموعة نفسها من **76 قاعدة** بترميز ASCII، المعرّفات SID `1000001`–`1000133`، مع المتغيرات `$HOME_NET` و`$LOCAL_IP` و`$GATEWAY_IP`؛ تشمل `1000072` لمسار `/wpad.dat`، و`1000113` لـ DoQ، والقواعد الـ 20 الجديدة في `v3.0.0` من `1000114`–`1000133` ضد تجاوز DoH وأنفاق DNS وتسريب `.onion` وخوادم C2 الحديثة والحركة الجانبية وأدوات LOLBins).
 - **Watcher push secure (`ntfy`):** `scripts/snort-notify.ps1` (منشور في `C:\Snort\snort-notify.ps1`).
 - **التناوب:** `scripts/snort-logrotate.ps1` (نُشر في) `C:\Snort\snort-logrotate.ps1`).
 - **شاهد من الحصن** `scripts/watchdog.ps1` (نُشر في) `C:\AdGuardHome\watchdog.ps1`).
@@ -118,7 +118,7 @@
 
 ---
 
-## 5- خلاصة القواعد في `config/local.rules` (55 قاعدة)
+## 5. ملخص القواعد في `config/local.rules` (76 قاعدة)
 
 | SID | البروتوكول/التدفق | الوصف/الرسالة |
 | :--- | :--- | :--- |
@@ -135,6 +135,12 @@
 | `1000095`–`1000099`, `1000104` | TCP `!$HOME_NET -> $LOCAL_IP` و `$HOME_NET ->!$HOME_NET` | Remote access from outside the LAN (`21,22,23,445,3389`والهاتف ((`23`FTP`21`(SMB)`445`(RDP)`3389`and VNC ()`5900`إلى الإنترنت |
 | `1000100`–`1000103` | UDP `1900`TCP backdoor, ICMP | SSDP / UPnP to the Internet (excludes local multicast), connections to backdoor / C2 ports (`1337,4444,4445,6667,31337`), Internet entry to these ports and ICMP exfiltration (`dsize:>100`) |
 | `1000105`–`1000112` | TCP `[80,8080]` (`http_header` / `http_uri`) | المستعملون - العملاء `curl`, `wget`, PowerShell, `python-requests` و `Go-http-client` `.exe`, `.ps1` و `.bat` عمليات تنزيل من قبل شركة HTTP |
+| `1000113` | UDP `$HOME_NET -> !$HOME_NET 853` | تسريب محتمل لـ DNS-over-QUIC (`853/UDP`) خارج Tor |
+| `1000114`–`1000117` | TCP/UDP `443` نحو عناوين DoH وTLS SNI | تسريب DoH مباشر عبر TCP/UDP `443` (Cloudflare/Google/Quad9/OpenDNS) وعبر SNI (`dns.google`، `cloudflare-dns.com`، NextDNS، AdGuard، OpenDNS) |
+| `1000118`–`1000120` | UDP/TCP `53` | استعلام DNS ضخم عبر UDP (`dsize:>200`، أنفاق)، واندفاع DNS خارجي عبر TCP (10/30 ثانية)، وتسريب محتمل لـ `.onion` خارج Tor |
+| `1000121`–`1000123` | TCP C2 / IRC | اتصالات صادرة/واردة نحو منافذ C2 الشائعة (`50050,50051,4443,8444,9999` — Cobalt Strike/Sliver) وقناة IRC C2 (`NICK`/`JOIN`/`PRIVMSG`) |
+| `1000124`–`1000127` | TCP محلي/خارجي | حركة جانبية عبر WinRM (`5985/5986`) وWMI/RPC (`135`)، ومسح/قوة غاشمة على SMB (`445`، 6/30 ثانية)، ووصول خارجي إلى Kerberos/LDAP (`88,389,636`) |
+| `1000128`–`1000133` | TCP `[80,8080]` / UDP `123` | أدوات LOLBins عبر HTTP (`CertUtil`، `Microsoft BITS`، مُحمّلات `.hta`/`.vbs`/`.vbe`/`.jse`/`.wsf`)، وتنزيلات `.dll`/`.msi` عبر HTTP، واندفاع NTP (`15/60 ثانية`) |
 
 ---
 
@@ -143,7 +149,7 @@
 | # | الاختبار الإلزامي | النتيجة | الأدلة |
 | :-: | :--- | :---: | :--- |
 | 1 | `snort -V` and `snort -W` | **PASS** | `Version 2.9.20-WIN64 GRE (Build 82)` · 10 listed NPF interfaces (physical adapter + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `55 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `76 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3(أ) | ICMP rule (ICMP rule)`ping` عند الباب | **PASS** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` registered with `C:\Snort\log\alert.ids` |
 | 3(ب) | قواعد نموذجية (SYN, FIN, XMAS, NUL, Payload) و SSH `:22` | **PASS** | `SID 1000020`, `1000030` طُردت من قِبل قذيفة TCP `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081` أُطلق النار على المكيّف المادي (المتطوّر)`alert.ids`استخدام L2 مع `wpcap.dll` |
 | 3 ج | قاعدة خطة التنمية الإقليمية`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"` fired by TCP socket to `$LOCAL_IP:3389` captured at `\Device\NPF_Loopback` (connections to the host itself do not cross physical NIC) |
@@ -201,7 +207,7 @@ powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
 | :---: | :--- | :--- |
 | 1 | معلومات عامة | الخدمات، عملية `snort.exe` (PID، العمل الإضافي، وحدة البرامج القطرية، الذاكرة)، `alert.ids`، 24 ساعة تنبيهات، مهام، مراقبة الكلاب، الإخطارات، التناوب والتكوين |
 | 2 | الإنذارات | SID (top 15) and final N alerts with hour, SID, protocol and origin → مرشح الوجهة `-Sid` و `-Lineas`  |
-| 3 | القواعد والمرشحات | The 55 rules (SID, review, protocol, message), the 41 `event_filter` and search for an SID rule |
+| 3 | القواعد والمرشحات | جميع القواعد الـ 76 (SID، المراجعة، البروتوكول، الرسالة)، ومرشحات `event_filter` في `threshold.conf`، والبحث عن قاعدة عبر SID |
 | 4 | الثقة | تشمل متغيرات الشبكة، `checksum_mode`، `logdir`، `detection`، 17 مجهزا مسبقا، وخدمة وملفات رئيسية |
 | 5 | التحقق | اركض `verify_snort.ps1` (مكتملة، بدون ntfyبدون (لوبباك) أو `-TestRecovery`) |
 | 6 | الخدمات | انظر الحالة، والبدء، والتوقف، وإعادة التوطين `SnortIDS` |
@@ -236,3 +242,10 @@ powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 - **`VER_SNORT.exe`**: The WINforms Visor of `jpscalero/snort-fortress` v1.1.0 (without Authenticode and with `FileVersion 0.0.0.0`) does not be deployed jointly into `C:\Snort`. التقاعد والاستبقاء مع خلفية خارجية. إستعملْ `COMPROBAR_SNORT.cmd` أَو `GESTOR_SNORT.cmd` إذا تُريدُ أَنْ تَحْصلَ على Visor، يَحْصلُ عليه مِنْ إطلاق `snort-fortress`.
 -  **إنذارات مشروعة**: `1000060` (mDNS Irev4 / Irev6 from neighbours as `.93`, `.108`, `.115` المحلية `fe80::...`), `1000061` / `1000062` / `1000070` خلال الفترة `verify_snort.ps1` (اختبارات من) `.247` و `1000105` (User-Agent) `curl` في الفحوصات يتوقع كشفها و عدم اختلالها LLMNR / NBT-NS / mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` in active and `Dnscache\Parameters\EnableMDNS=0`.
 -  **التكافؤ**: `.gitattributes` الوظائف الثابتة `*.ps1`, `*.cmd` و `*.rules` في CRLF، `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` و `rules\local.rules` SHA-256 مطابق للمستودع
+
+## تحديث v3.0.0 — 76 قاعدة، وربط XDR، وخارطة طريق Snort 3 / Suricata
+
+- **+20 قاعدة جديدة (`SID 1000114`–`1000133`) مُتحققة عبر `snort -T`:** كشف سلبي لتجاوز DoH عبر TCP/UDP `443` وSNI، وأنفاق DNS عبر UDP/TCP، وتسريب `.onion`، ومنافذ C2 الحديثة (Cobalt Strike/Sliver/IRC)، والحركة الجانبية WinRM/WMI/SMB/Kerberos، وأدوات LOLBins (`CertUtil`، `BITS`، `HTA`/`VBS`، `.dll`/`.msi`)، واندفاعات NTP مع مرشحات `event_filter` مخصصة في `extras/snort/threshold.append`.
+- **التكامل مع Fortress XDR v4.5.2:** يقرأ `fortress-xdr/src/xdr_snort.py` ملف `C:\Snort\log\alert.ids` في الوقت الحقيقي ويربط تنبيهات NIDS بأحداث Sysmon وJA4 وDNS داخل مخطط سلاسل القتل Kill Chains.
+- **إزالة إدخالات ACE المتبقية في ACL حسب النطاقات:** تحذف الدالة `Set-FortressPathAcl` في `scripts/fortress-health.ps1` أيضًا أي معرّف SID صريح متبقٍ (`S-1-5-21-...`) قبل تنفيذ `Assert-FortressSnortAcl`.
+- **التطور الموثّق (التذاكر `#20`–`#24`):** حزمة اختبارات PCAP غير متصلة في CI، وخط ربط ثنائي الاتجاه Snort ↔ XDR ↔ AdGuard، ومُحدّث قواعد المجتمع عبر Tor، والتعايش مع **Snort 3 Win64 Npcap** و**Suricata 7/8 (Linux/بوابة) مع JA4 أصيل + EVE JSON**.

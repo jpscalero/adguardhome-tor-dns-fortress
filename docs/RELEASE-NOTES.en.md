@@ -7,7 +7,15 @@
 > workflow computes `# Fortress DNS <tag>` and prepends it, so a new release
 > never inherits the previous number.
 
-Base `2.2.2` plus patches **`2.2.3`**(Snort IDS),**`2.2.4`**(one-step install),**`2.2.5`**(failsafe with real DNS probe and Tor restart on failed exit),**`2.2.6`**(unified Snort verification and rules),**`2.2.7`**(Snort expanded to 55 rules and Snort manager) and**`2.2.8`** (`test_fortress.ps1` self-elevation and no more false failures without Administrator): `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor and GoodbyeDPI, completes the AdGuard Home wizard through the API and checks the result. Snort stays optional.
+Base `2.2.2` → `2.3.0` evolved in **`3.0.0`** into a unified platform for **DNS Privacy, Anti-Censorship Evasion, 100% Local AI/XDR, and Perimeter NIDS**: `INSTALAR-TODO.cmd` downloads AdGuard Home, Tor, and GoodbyeDPI with SHA-256 + Authenticode verification, configures the panel via API without exposing CLI passwords, and integrates Snort IDS (76 rules) and Local Fortress XDR v4.5.2.
+
+## 3.0.0 — DNS Fortress + Local Fortress XDR v4.5.2 + Snort 76 Rules + CI CodeQL v4
+
+- **Local Fortress XDR v4.5.2 (`fortress-xdr/`):** loopback XDR engine (`127.0.0.1:18443`, 256-bit Bearer) with 4 ONNX models (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`), fail-closed SHA-256 verification, 400 Sigma rules, lazy YARA (120 s TTL), **native `wevtapi.dll` Sysmon reader**, **streaming JA4 (`tshark`)**, **DNS Bypass detector** (Sysmon 3 vs 22 + `Dnscache`), HVCI **RWX Memscan**, anti-FP **Temporal Graph**, and **on-demand 8B LLM** (`Foundation-Sec-8B` + Devil's Advocate) with orphan cleanup and **0 MiB idle VRAM**.
+- **AI DNS Sentinel (`scripts/ai_dns_*.js`):** 18 local signals (`ai_dns_features.js`), baseline (`ai_dns_baseline.js`), allowlist (`ai_dns_feedback.js`), triage (`ai-fortress-triage.ps1`), and bridge to Fortress XDR with HMAC privacy by default.
+- **Snort IDS expanded to 76 rules (`SID 1000001`–`1000133`):** +20 ASCII rules validated with `snort -T` (TCP/UDP/SNI DoH bypass, DNS tunneling, `.onion` leak, Cobalt Strike/Sliver/IRC C2, WinRM/WMI/SMB/Kerberos lateral movement, CertUtil/BITS/HTA/DLL/MSI LOLBins, and NTP bursts) with `event_filter` entries in `threshold.append`.
+- **ACL hardening and resilience:** purge of residual explicit SIDs (`S-1-5-21-...`) in `Grant-Acl` and `Set-FortressPathAcl`, escalating Watchdog v3.1, and reactive rotation in `doh-tor-bridge.js`.
+- **Quality, CI, and documentation:** **174 tests** (`140` guard + `11` AI + `3` admin + `20` XDR pytest), 7/7 CI on Windows + Ubuntu, **CodeQL v4 (JavaScript + Python)**, refreshed documentation across 12 languages, complete v3.0.0 Wiki, and **28 RFC Issues (`#6`–`#33`)** across 5 Milestones (`v3.1` → `v5.0`).
 
 ## 2.3.0 — integral audit 3–4k: consolidated release
 

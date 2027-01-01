@@ -8,6 +8,16 @@
 
 该格式基于[Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0/),本项目坚持[语义版](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2027-01-01
+
+### 3.0.0 版本 — DNS 堡垒 + 本地 Fortress XDR v4.5.2 + Snort 76 条规则 + 全面革新
+
+- **集成离线本地 Fortress XDR（`fortress-xdr/`，v4.5.2）：** 完整源代码入库且不含大体积二进制/模型文件：带 256 位 Bearer 认证的回环 API `127.0.0.1:18443`、4 个 ONNX 引擎（`dga_cnn`、`tunnel_lgbm`、`pe_lgbm`、`behavior_iforest`）及 fail-closed SHA-256 校验（`xdr_integrity.py`）、400 条 Sigma 规则、惰性 YARA（TTL 120 秒）、无 PowerShell 子进程的**原生 `wevtapi.dll` Sysmon 读取器**（`xdr_sysmon.py`）、`sysmon-fortress.xml` 中生效的 `<NetworkConnect onmatch="exclude">`、**流式 JA4 传感器**（`tshark`）、**DNS 绕过检测器**（Sysmon 3 对比 22 + `Dnscache` 缓存 + 60 秒去重）、兼容 HVCI 的 **RWX 内存扫描**、抗误报**时序图谱**、严格的注册表持久化过滤器，以及带 `_start_lock` 锁、自动清理孤儿 `llama-server.exe` 进程且**空闲 0 MiB 显存**的**按需 8B LLM**（`Foundation-Sec-8B` + 魔鬼代言人）。
+- **增强型 AI DNS Sentinel（`scripts/ai_dns_*.js`）：** 新增 `ai_dns_features.js`（18 项特征：DGA、钓鱼/同形异义字符、隧道、Fast-Flux、信标行为）、`ai_dns_baseline.js`、`ai_dns_feedback.js`（尊重白名单）、`ai_dns_llm.js` 与 `ai-fortress-triage.ps1`，对接 Fortress XDR `:18443` 并在非 `AI_MODE=full` 模式下严格脱敏。
+- **Snort IDS 从 56 条扩充至 76 条规则（`config/local.rules`、`extras/snort/local.rules` 与 `threshold.append`）：** 新增 20 条经 `snort.exe -T` 校验的规则（`SID 1000114`–`1000133`），覆盖 TCP/UDP `443` 与 SNI DoH 泄漏、超大 UDP DNS 查询（隧道）、TCP DNS 突发、`.onion` 泄漏、现代 C2 端口（Cobalt Strike/Sliver/IRC）、横向移动（WinRM `5985/5986`、WMI/RPC `135`、SMB `445`、Kerberos/LDAP）、LOLBins（`CertUtil`、`BITS`、`HTA`/`VBS`、`.dll`/`.msi`）与 NTP 突发。
+- **ACL 加固与网络稳定性：** `Grant-Acl`（`scripts/repair-system.ps1`）与 `Set-FortressPathAcl`（`scripts/fortress-health.ps1`）自动清除本地账户的残留显式 ACE（`S-1-5-21-...`）；整合阶段 4l 改进、分级 Watchdog v3.1 与 `doh-tor-bridge.js` 自适应轮换。
+- **CI/CD、CodeQL v4、文档与路线图：** 工作流升级至按 SHA 锁定的 Node 24 Actions + **CodeQL v4（JavaScript + Python）**、**174 项自动化测试**（`140` 项守护测试 + `11` 项 AI 测试 + `3` 项管理员测试 + `20` 项 XDR pytest 测试）、12 种语言全面更新 `README`、`ARCHITECTURE`、`THREAT-MODEL`、`ROADMAP-5.0.0`、`SNORT_WINDOWS_INTEGRATION`、`AUDITORIA`、`RELEASE-NOTES` 与 GitHub Wiki，并建立 **28 项 RFC Issue（`#6`–`#33`）**、**5 个里程碑**及 `tools/sync-github-project.ps1`。
+
 ## [2.3.0] - 2026-12-21
 
 ### 2.3.0 版本 — 综合审计 3–4k

@@ -6,6 +6,16 @@
 
 Η μορφή βασίζεται σε [Κρατήστε σε Changelog](https://keepachangelog.com/es-ES/1.0.0/), και αυτό το έργο τηρεί [Semantic Version](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2027-01-01
+
+### Έκδοση 3.0.0 — Φρούριο DNS + Fortress XDR Local v4.5.2 + Snort 76 κανόνες + Ολοκληρωμένη Ανανέωση
+
+- **Ενσωματωμένο Fortress XDR Local (`fortress-xdr/`, v4.5.2):** πλήρης πηγαίος κώδικας χωρίς βαριά δυαδικά/μοντέλα στο Git: loopback API `127.0.0.1:18443` με 256-bit Bearer, 4 μηχανές ONNX (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`) με fail-closed επαλήθευση SHA-256 (`xdr_integrity.py`), 400 κανόνες Sigma, YARA lazy (TTL 120 s), εγγενής αναγνώστης **Sysmon `wevtapi.dll`** χωρίς υποδιεργασίες PowerShell (`xdr_sysmon.py`), επιχειρησιακό `<NetworkConnect onmatch="exclude">` στο `sysmon-fortress.xml`, αισθητήρας **JA4 σε streaming** (`tshark`), ανιχνευτής **DNS Bypass** (Sysmon 3 έναντι 22 + cache `Dnscache` + αποδιπλοποίηση 60 s), **Memscan RWX** συμβατό με HVCI, **Χρονικό Γράφημα** anti-FP, αυστηρό φίλτρο επιμονής στο μητρώο και **LLM 8B κατ' απαίτηση** (`Foundation-Sec-8B` + Συνήγορος του Διαβόλου) με κλείδωμα `_start_lock`, καθαρισμό ορφανών `llama-server.exe` και **0 MiB VRAM σε αδράνεια**.
+- **Επεκταμένο AI DNS Sentinel (`scripts/ai_dns_*.js`):** νέες μονάδες `ai_dns_features.js` (18 σήματα: DGA, phishing/ομόγλυφα, tunneling, Fast-Flux, beaconing), `ai_dns_baseline.js`, `ai_dns_feedback.js` (σεβαστή allowlist), `ai_dns_llm.js` και `ai-fortress-triage.ps1`, με γέφυρα προς το Fortress XDR `:18443` και αυστηρή απόκρυψη εκτός `AI_MODE=full`.
+- **Snort IDS επεκταμένο από 56 σε 76 κανόνες (`config/local.rules`, `extras/snort/local.rules` και `threshold.append`):** 20 νέοι κανόνες (`SID 1000114`–`1000133`) επικυρωμένοι με `snort.exe -T` που καλύπτουν διαρροές DoH TCP/UDP `443` και SNI, υπερμεγέθη ερωτήματα DNS UDP (tunneling), ριπές DNS TCP, διαρροή `.onion`, σύγχρονες θύρες C2 (Cobalt Strike/Sliver/IRC), πλευρική μετακίνηση (WinRM `5985/5986`, WMI/RPC `135`, SMB `445`, Kerberos/LDAP), LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`) και ριπές NTP.
+- **Θωράκιση ACL και σταθερότητα δικτύου:** τα `Grant-Acl` (`scripts/repair-system.ps1`) και `Set-FortressPathAcl` (`scripts/fortress-health.ps1`) εκκαθαρίζουν αυτόματα υπολειμματικές ρητές ACE τοπικών λογαριασμών (`S-1-5-21-...`)· βελτιώσεις Φάσης 4l, κλιμακωτός Watchdog v3.1 και αντιδραστική εναλλαγή στο `doh-tor-bridge.js`.
+- **CI/CD, CodeQL v4, τεκμηρίωση και Οδικός Χάρτης:** workflows ενημερωμένα σε ενέργειες Node 24 καρφιτσωμένες κατά SHA + **CodeQL v4 (JavaScript + Python)**, **174 αυτοματοποιημένες δοκιμές** (`140` guard + `11` ΤΝ + `3` admin + `20` XDR pytest), πλήρης ανανέωση σε 12 γλώσσες των `README`, `ARCHITECTURE`, `THREAT-MODEL`, `ROADMAP-5.0.0`, `SNORT_WINDOWS_INTEGRATION`, `AUDITORIA`, `RELEASE-NOTES` και του GitHub Wiki, συν **28 RFC Issues (`#6`–`#33`)**, **5 Milestones** και `tools/sync-github-project.ps1`.
+
 ## [2.3.0] - 2026-12-21
 
 ### Έκδοση 2.3.0 — ολοκληρωμένος έλεγχος 3–4k

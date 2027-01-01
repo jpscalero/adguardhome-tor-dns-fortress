@@ -7,7 +7,15 @@
 > flusso di lavoro calcola `# Fortaleza DNS <tag>` e lo mette prima, quindi un rilascio
 > nuovo non eredita mai il numero del precedente.
 
-Base `2.2.2` più patch **`2.2.3`**(Snort ids),**`2.2.4`**(1 fase di installazione),**`2.2.5`**(Failsecure con sonda DNS reale e reset Tor se la sua uscita non riesce),**`2.2.6`**(Snort unificato controlli e regole),**`2.2.7`**(Snort ampliato a 55 regole e manager di Snort) e**`2.2.8`**(autoelezione) `test_fortress.ps1` e fine dei falsi giudizi senza amministratore) e**`2.2.9`** (audit completo: Privacy chiusa, installatore verificato, fallo tollerante e 12 lingue): `INSTALAR-TODO.cmd` scaricare AdGuard Home e GoodbyeDPI, completare l'Assistente AdGuard Home da API e controlla il risultato. Snort rimane facoltativo.
+Base `2.2.2` → `2.3.0` evoluta nella **`3.0.0`** verso una piattaforma unificata di **Privacy DNS, Evasione Anticensura, IA/XDR 100% Locale e NIDS Perimetrale**: `INSTALAR-TODO.cmd` scarica AdGuard Home, Tor e GoodbyeDPI con SHA-256 + Authenticode, configura il pannello via API senza esporre password nella CLI e integra Snort IDS (76 regole) e Fortress XDR Locale v4.5.2.
+
+## 3.0.0 — Fortezza DNS + Fortress XDR Locale v4.5.2 + Snort 76 regole + CI CodeQL v4
+
+- **Fortress XDR Locale v4.5.2 (`fortress-xdr/`):** motore XDR loopback (`127.0.0.1:18443`, Bearer 256-bit) con 4 modelli ONNX (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`), verifica SHA-256 fail-closed, 400 regole Sigma, YARA lazy (TTL 120 s), lettore **Sysmon nativo `wevtapi.dll`**, **JA4 in streaming (`tshark`)**, rilevatore **DNS Bypass** (Sysmon 3 vs 22 + cache `Dnscache`), **Memscan RWX** HVCI, **Grafo Temporale** anti-FP e **LLM 8B su richiesta** (`Foundation-Sec-8B` + Avvocato del Diavolo) con pulizia orfani e **0 MiB VRAM a riposo**.
+- **AI DNS Sentinel (`scripts/ai_dns_*.js`):** 18 segnali locali (`ai_dns_features.js`), baseline (`ai_dns_baseline.js`), allowlist (`ai_dns_feedback.js`), triage (`ai-fortress-triage.ps1`) e ponte verso Fortress XDR con privacy HMAC predefinita.
+- **Snort IDS ampliato a 76 regole (`SID 1000001`–`1000133`):** +20 regole ASCII validate con `snort -T` (DoH bypass TCP/UDP/SNI, DNS tunneling, fuga `.onion`, C2 Cobalt Strike/Sliver/IRC, movimento laterale WinRM/WMI/SMB/Kerberos, LOLBins CertUtil/BITS/HTA/DLL/MSI e raffiche NTP) con filtri `event_filter` in `threshold.append`.
+- **Hardening ACL e resilienza:** rimozione dei SID espliciti residui (`S-1-5-21-...`) in `Grant-Acl` e `Set-FortressPathAcl`, Watchdog v3.1 scaglionato e rotazione reattiva in `doh-tor-bridge.js`.
+- **Qualità, CI e documentazione:** **174 test** (`140` guard + `11` IA + `3` admin + `20` XDR pytest), CI 7/7 su Windows + Ubuntu, **CodeQL v4 (JavaScript + Python)**, documentazione rinnovata in 12 lingue, Wiki v3.0.0 completa e **28 RFC Issue (`#6`–`#33`)** in 5 Milestone (`v3.1` → `v5.0`).
 
 ## 2.3.0 — audit integrale 3–4k: release consolidata
 

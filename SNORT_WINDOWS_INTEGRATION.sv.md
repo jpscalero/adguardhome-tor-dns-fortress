@@ -33,7 +33,7 @@
 
 - **Snort installer och integrator:** `scripts/setup-snort.ps1` (autodetect aktiv LAN adapter, subnetwork, lokal IP, NPF gateway och path) stöder `-DryRun` och `-Undo`).
 - **Konfigurera mall:** `config/snort.conf.template` (genererar `C:\Snort\etc\snort.conf`).
-- **Lokala regler**`config/local.rules` och `extras/snort/local.rules` (samma som**55 regler** I ASCII, SID `1000001` - `1000112` med `$HOME_NET`, `$LOCAL_IP` och `$GATEWAY_IP` variabler) inkluderar `1000072` För `/wpad.dat` och de 23 nya reglerna för 2.2.7.
+- **Versionshanterade lokala regler:** `config/local.rules` och `extras/snort/local.rules` (samma uppsättning om **76 regler** i ASCII, SID `1000001`–`1000133`, med variablerna `$HOME_NET`, `$LOCAL_IP` och `$GATEWAY_IP`; inkluderar `1000072` för `/wpad.dat`, `1000113` för DoQ samt de 20 `v3.0.0`-reglerna `1000114`–`1000133` mot DoH-bypass, DNS-tunneling, `.onion`-läckor, modern C2, lateral rörelse och LOLBins).
 - **Watcher tryck säkert (`ntfy`):** `scripts/snort-notify.ps1` (utplacerad på `C:\Snort\snort-notify.ps1`).
 - **Log Rotation:** `scripts/snort-logrotate.ps1` (utplacerad på `C:\Snort\snort-logrotate.ps1`).
 - **Watchdog från fästningen:** `scripts/watchdog.ps1` (utplacerad på `C:\AdGuardHome\watchdog.ps1`).
@@ -112,7 +112,7 @@ Viktig lista över `snort -W` (kräver `C:\Windows\System32\Npcap` och `C:\Snort
 
 ---
 
-## 5. Abstrakt av regler i `config/local.rules` (55 regler)
+## 5. Sammanfattning av regler i `config/local.rules` (76 regler)
 
 | SID | Protokoll/flöde | Beskrivning / meddelande |
 | :--- | :--- | :--- |
@@ -129,6 +129,12 @@ Viktig lista över `snort -W` (kräver `C:\Windows\System32\Npcap` och `C:\Snort
 | `1000095`–`1000099`, `1000104` | TCP `!$HOME_NET -> $LOCAL_IP` och `$HOME_NET ->!$HOME_NET` | Fjärråtkomst från utanför LAN (`21,22,23,445,3389`) och Telnet (`23`), FTP (`21`), SMB (`445`), RDP (`3389`) och VNC (`5900`) till Internet |
 | `1000100`–`1000103` | UDP `1900`, TCP bakdörr, ICMP | SSDP / UPnP till Internet (exklusive lokal multicast), anslutningar till bakdörr / C2-portar (`1337,4444,4445,6667,31337`), Internetinmatning till dessa portar och ICMP-exfiltration (`dsize:>100`) |
 | `1000105`–`1000112` | TCP `[80,8080]` (`http_header` / `http_uri`) | Användaragenter `curl`, `wget`, PowerShell, `python-requests` och `Go-http-client` `.exe`, `.ps1` och `.bat` nedladdningar av HTTP |
+| `1000113` | UDP `$HOME_NET -> !$HOME_NET 853` | Möjlig DNS-over-QUIC-läcka (`853/UDP`) utanför Tor |
+| `1000114`–`1000117` | TCP/UDP `443` mot DoH-IP och TLS SNI | Direkt DoH-läcka TCP/UDP `443` (Cloudflare/Google/Quad9/OpenDNS) och via SNI (`dns.google`, `cloudflare-dns.com`, NextDNS, AdGuard, OpenDNS) |
+| `1000118`–`1000120` | UDP/TCP `53` | Överstor UDP DNS-fråga (`dsize:>200`, tunneling), extern TCP DNS-skur (10/30 s) och möjlig `.onion`-läcka utanför Tor |
+| `1000121`–`1000123` | TCP C2 / IRC | Utgående/inkommande anslutningar till vanliga C2-portar (`50050,50051,4443,8444,9999` — Cobalt Strike/Sliver) och IRC C2-kanal (`NICK`/`JOIN`/`PRIVMSG`) |
+| `1000124`–`1000127` | TCP LAN/Externt | Lateral rörelse via WinRM (`5985/5986`), WMI/RPC (`135`), SMB-skanning/brute force (`445`, 6/30 s) och extern åtkomst till Kerberos/LDAP (`88,389,636`) |
+| `1000128`–`1000133` | TCP `[80,8080]` / UDP `123` | HTTP LOLBins (`CertUtil`, `Microsoft BITS`, stagers `.hta`/`.vbs`/`.vbe`/`.jse`/`.wsf`), nedladdningar av `.dll`/`.msi` över HTTP och NTP-skur (`15/60 s`) |
 
 ---
 
@@ -137,7 +143,7 @@ Viktig lista över `snort -W` (kräver `C:\Windows\System32\Npcap` och `C:\Snort
 | # | Obligatoriskt test | Outcome | Bevis |
 | :-: | :--- | :---: | :--- |
 | 1 | `snort -V` och `snort -W` | **PASS** | `Version 2.9.20-WIN64 GRE (Build 82)` · 10 listade NPF-gränssnitt (fysisk adapter + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `55 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `76 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3a | ICMP regel (`ping` vid dörr) | **PASS** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` registrerad hos `C:\Snort\log\alert.ids` |
 | 3b | Nmap regler (SYN, FIN, XMAS, NULL, Payload) och SSH `:22` | **PASS** | `SID 1000020`, `1000030` avfyrades av TCP-uttag på `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081` avfyrades i den fysiska adaptern (`alert.ids`) med hjälp av L2 med `wpcap.dll` |
 | 3c | RDP regel (`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"` avfyrades av TCP-uttag till `$LOCAL_IP:3389` fångad på `\Device\NPF_Loopback` (anslutningar till värden själv inte korsar fysisk NIC) |
@@ -195,7 +201,7 @@ powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
 | :---: | :--- | :--- |
 | 1 | General general | Tjänster, `snort.exe` process (pID, uptime, CPU, minne), `alert.ids`, 24 timmars varningar, uppgifter, titta på hund, meddelanden, rotation och konfiguration |
 | 2 | Varningar | SID (topp 15) och slutliga N-varningar med timme, SID, protokoll och ursprung → destination filter `-Sid` och `-Lineas` |
-| 3 | Regler och filter | De 55 reglerna (SID, granskning, protokoll, meddelande), 41 `event_filter` och söka efter en SID-regel |
+| 3 | Regler och filter | De 76 reglerna (SID, granskning, protokoll, meddelande), `event_filter` i `threshold.conf` och sökning efter en regel per SID |
 | 4 | Konfigurera | Nätverksvariabler, `checksum_mode`, `logdir`, `detection`, inkluderar, 17 preprocessorer, service och nyckelfiler |
 | 5 | Verifiering | Kör `verify_snort.ps1` (fullständig, utan ntfy, utan Loopback eller med `-TestRecovery`) |
 | 6 | Serviceservice | Se status, starta, stoppa eller återställa `SnortIDS` |
@@ -230,3 +236,10 @@ powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 - **`VER_SNORT.exe`**: WINforms Visor från `jpscalero/snort-fortress` v1.1.0 (utan Authenticode och `FileVersion 0.0.0.0`) används inte gemensamt i `C:\Snort`. Pension och retention med en extern ryggstöd. Använd `COMPROBAR_SNORT.cmd` eller `GESTOR_SNORT.cmd` Om du vill få Visor, få det från `snort-fortress` release.
 -  **Legitima varningar**: `1000060` (mDNS Irev4 / Irev6 från grannar `.93`, `.108`, `.115` eller lokal `fe80::...`), `1000061` / `1000062` / `1000070` under `verify_snort.ps1` (testsonder från `.247`) och `1000105` (User-Agent) `curl` i tester) förväntas detektioner och icke-missbruk av IRS. Värden avger inte LLMNR / NBT-NS / mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` i aktiv och `Dnscache\Parameters\EnableMDNS=0`.
 -  **Paritet**: `.gitattributes` Fast `*.ps1`, `*.cmd` och `*.rules` i CRLF, `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` och `rules\local.rules` ha SHA-256 identisk med förvaret.
+
+## Uppdatering v3.0.0 — 76 Regler, XDR-korrelation och Roadmap för Snort 3 / Suricata
+
+- **+20 nya regler (`SID 1000114`–`1000133`) validerade med `snort -T`:** passiv detektion av DoH-bypass TCP/UDP `443` och SNI, DNS-tunneling över UDP/TCP, `.onion`-läckor, moderna C2-portar (Cobalt Strike/Sliver/IRC), lateral rörelse via WinRM/WMI/SMB/Kerberos, LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`) samt NTP-skurar, med dedikerade `event_filter` i `extras/snort/threshold.append`.
+- **Integration med Fortress XDR v4.5.2:** `fortress-xdr/src/xdr_snort.py` läser in `C:\Snort\log\alert.ids` i realtid och korrelerar NIDS-larm med Sysmon-, JA4- och DNS-händelser i Kill-Chain-grafen.
+- **Rensning av kvarvarande ACE:er i omfångsbaserad ACL:** `Set-FortressPathAcl` i `scripts/fortress-health.ps1` tar även bort eventuella kvarvarande explicita SID:er (`S-1-5-21-...`) innan `Assert-FortressSnortAcl` körs.
+- **Dokumenterad vidareutveckling (Issues `#20`–`#24`):** offline PCAP-testsvit i CI, dubbelriktad pipeline Snort ↔ XDR ↔ AdGuard, uppdaterare för community-regler via Tor, samexistens med **Snort 3 Win64 Npcap** samt **Suricata 7/8 (Linux/Gateway) med inbyggd JA4 + EVE JSON**.

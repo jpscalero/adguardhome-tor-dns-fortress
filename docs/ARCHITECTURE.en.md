@@ -1,153 +1,113 @@
-# 🏛️ Multi-layer Security and Privacy Architecture
+# 🏛️ Multi-Layer Security, Privacy, and XDR Architecture (v3.0.0)
 
 [English](ARCHITECTURE.en.md) · [Español](ARCHITECTURE.md) · [Français](ARCHITECTURE.fr.md) · [Deutsch](ARCHITECTURE.de.md) · [Português](ARCHITECTURE.pt.md) · [Italiano](ARCHITECTURE.it.md) · [Polski](ARCHITECTURE.pl.md) · [Русский](ARCHITECTURE.ru.md) · [中文](ARCHITECTURE.zh.md) · [العربية](ARCHITECTURE.ar.md) · [Ελληνικά](ARCHITECTURE.el.md) · [Svenska](ARCHITECTURE.sv.md)
 
-## Data Flow Diagram
+## Architecture and Data Flow Diagram (6 Layers)
 
 ```mermaid
 flowchart TD
-    subgraph Host ["💻 Local host (Windows 11)"]
-        Browser["🌐 Browser (Brave / Chrome / Firefox)"]
-        Decoy["🎲 Decoy DNS Noise (decoy_dns.js)"]
-        Apps["📦 System applications"]
+    subgraph Host ["💻 Local Windows 11 / 10 Host"]
+        Apps["🌐 Browsers + Applications<br/>(Native DoH and WebRTC disabled)"]
+        Decoy["🎲 Decoy DNS (decoy_dns.js)<br/>CSPRNG + Dynamic Jitter"]
+        Apps -->|DNS UDP/TCP 53| AGH["🛡️ AdGuard Home (127.0.0.1:53)<br/>32 MB RAM Cache · DNSSEC · PSL"]
+        Decoy --> AGH
 
-        Browser -->|UDP/TCP request 0 ms| AGH["🛡️ AdGuard Home (127.0.0.1:53)"]
-        Decoy -->|Decoy traffic jitter 20-55 s| AGH
-        Apps -->|UDP/TCP request 0 ms| AGH
-
-        subgraph LocalDefense ["🧠 Local defense modules"]
-            Centinela["🤖 AI Sentinel (ai_dns_guard.js)<br/>• Shannon DGA entropy<br/>• C2 beacon detection<br/>• NXDOMAIN rule injection"]
-            Snort["🔎 Snort 2.9.x IDS (Npcap)<br/>• Nmap, SSH, RDP scans<br/>• DNS/DoT leaks, WPAD, mDNS"]
-            Watchdog["🐕 Self-Healing Watchdog (watchdog.ps1)<br/>• Service monitor (Tor, AGH, GDPI, SnortIDS)<br/>• Port 53 arbitration"]
-            Cache["⚡ RAM Optimistic Cache<br/>• 32 MB RAM (~100k records)<br/>• Optimistic TTL 1m-24h"]
+        subgraph LocalAI ["🧠 AI Defense + Fortress XDR v4.5.2 (Loopback)"]
+            Sentinel["🤖 AI DNS Sentinel (ai_dns_guard.js)<br/>18 features · Baseline · HMAC Feedback"]
+            XDR["🧬 Fortress XDR (127.0.0.1:18443)<br/>4 ONNX · 400 Sigma · Lazy YARA · SHA-256"]
+            Sysmon["📡 Sysmon wevtapi.dll + JA4 tshark<br/>+ DNS Bypass (3 vs 22) + RWX Memscan"]
+            Graph["🕸️ 900s Temporal Graph + 8B LLM<br/>Foundation-Sec-8B + Devil's Advocate"]
+            Sentinel <-->|256-bit Bearer| XDR
+            Sysmon --> XDR
+            XDR --> Graph
         end
 
-        AGH <--> Centinela
-        AGH <--> Cache
-        Watchdog -.->|Monitors and auto-repairs| AGH
-        Watchdog -.->|Monitors and auto-repairs| TorProxy
-        Watchdog -.->|Monitors and auto-repairs| GDPI
-        Watchdog -.->|Monitors and auto-repairs| Snort
-        Snort -->|DPAPI alerts via SOCKS5| TorProxy
+        subgraph Ops ["🐕 Supervision & NIDS"]
+            Watchdog["🐕 Watchdog v3.1 + Fail-Closed Failsafe<br/>+ 1-min Analyzer + 10-min Guardian"]
+            Snort["🔎 Snort 2.9.20 IDS (Npcap · 76 rules)<br/>DoH Bypass · Tunneling · C2 · Lateral · LOLBins"]
+        end
+
+        AGH <--> Sentinel
+        Snort -->|alert.ids| XDR
+        Watchdog -.->|Monitors & Repairs| AGH
+        Watchdog -.->|Monitors & Repairs| Snort
     end
 
-    subgraph EvasionLayer ["🛡️ Anti-inspection layer (Kernel Space)"]
-        GDPI["⚡ GoodbyeDPI (WinDivert64.sys)<br/>• TCP segmentation of SNI packets<br/>• Fake Host header<br/>• SNI obfuscation"]
+    subgraph Anon ["🧅 Anonymity & Anti-DPI"]
+        Bridge["🔌 DoH/Tor Bridge (127.0.0.1:5336)<br/>EDNS0 Padding 128B · IsolateSOCKSAuth"]
+        Unbound["🌱 Recursive Unbound (127.0.0.1:5335)<br/>privacy profile · Anti-Rebinding"]
+        Tor["🧅 Tor SOCKS5 (9050) + DNSPort (5350)<br/>ControlPort 9051 CookieAuth"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64)<br/>TCP Fragmentation · SNI Obfuscation"]
     end
 
-    subgraph AnonymityLayer ["🧅 Anonymization layer (Tor network)"]
-        DoHBridge["🔌 DoH/Tor bridge (127.0.0.1:5336)"]
-        TorProxy["🧅 Tor SOCKS5 gateway (127.0.0.1:9050)"]
-        OnionDNS["🧅 Tor native DNS resolver (127.0.0.1:5350)"]
+    subgraph Net ["🌍 External Network"]
+        Upstreams["🔒 Quad9 + Cloudflare DoH via Tor<br/>or DNSSEC Root Nameservers"]
+        Onion["🧅 .onion Network"]
     end
 
-    subgraph Internet ["🌍 External network (DNS-over-HTTPS)"]
-        Resolvers["🔒 Quad9 primary + Cloudflare backup via Tor<br/>• 9.9.9.9 / 149.112.112.112 (Quad9)<br/>• 1.1.1.1 / 1.0.0.1 (Cloudflare)<br/>• EDNS0 Padding + validated DNSSEC"]
-        OnionNet["🧅 Tor network (.onion hidden services)"]
-    end
-
-    AGH -->|DNS loopback 5336| DoHBridge
-    DoHBridge -->|SOCKS5 9050| TorProxy
-    AGH -->|Queries .onion| OnionDNS
-    TorProxy -->|Encrypted 3-hop tunnel| Resolvers
-    OnionDNS --> OnionNet
+    AGH -->|tor profile| Bridge
+    AGH -->|privacy profile| Unbound
+    AGH -->|.onion| Tor
+    Bridge -->|SOCKS5| Tor
+    Snort -->|DPAPI alerts via Tor| Tor
+    Tor --> Upstreams
+    Tor --> Onion
+    Unbound --> Upstreams
 ```
 
 ---
 
-## Fundamental Design Principles
+## Core Design Principles
 
-### 1. Leak Resistance (Zero-Leak Policy)
-* **EDNS Client Subnet (ECS) Disabled**: neither your public IP nor your ISP's subnet is transmitted in the DNS headers to the destination servers.
-* **Forced AAAA Blocking**: in environments where the provider or the VPN has no full IPv6 tunnel, IPv6 requests are cancelled immediately to avoid bypass of unrouted DNS queries.
-* **Refuse ANY**: `ANY` queries are automatically denied to prevent DNS amplification and infrastructure reconnaissance.
+### 1. Zero-Leak and Fail-Closed Policy
+- **EDNS Client Subnet (ECS) disabled** and `Refuse ANY` enabled to prevent amplification and subnet exposure.
+- **Clean port `53` arbitration:** `IcsDnsEnabled=0` neutralizes `SharedAccess` hijacking without tampering with signed Windows DLLs.
+- **Perimeter WFP blocking:** outbound lockdown of UDP/TCP `53`, DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353`, and known public DoH IPs on `443`. In `failsafe-dns.ps1`, behavior is *fail-closed* by default (`FAILSAFE_ALLOW_FAILOPEN=1` only if the operator explicitly opts in to open fallback).
 
-### 2. Multi-Hop Anonymization
-* No upstream DNS resolver knows the user's real IP. All DoH packets are transmitted through the Tor circuit (3 hops: Entry Guard -> Middle Relay -> Exit Relay).
-* Queries to Swiss and Austrian servers run in **competitive parallel** mode (`parallel`), accepting the fastest cryptographically verified (DNSSEC) answer.
+### 2. Multi-Hop Anonymization and Switchable DNS Profiles
+- **`tor` profile (default):** `Application -> 127.0.0.1:53 (AdGuard) -> 127.0.0.1:5336 (doh-tor-bridge.js) -> 127.0.0.1:9050 (Tor SOCKS5) -> Quad9 primary / Cloudflare backup`. The bridge validates TLS, strips `User-Agent`, applies RFC 8467 *EDNS0 Padding* in 128 B blocks, and rotates RFC 1929 (`IsolateSOCKSAuth`) circuits with reactive cooldown. `.onion` lookups go directly to `127.0.0.1:5350`.
+- **`privacy` profile (recursive Unbound):** `Application -> 127.0.0.1:53 -> 127.0.0.1:5335 (Unbound) -> DNS Root -> TLD -> Authoritative`. Validates DNSSEC locally, enforces *QNAME Minimisation*, filters private IPs (`private-address:` anti-rebinding), and eliminates every third-party intermediary resolver.
+- **Atomic switching:** `scripts/apply-dns-profile.ps1` rewrites only the `FORTRESS-UPSTREAM` block, validates with `AdGuardHome.exe --check-config`, and rolls back automatically on any failure.
 
-### 3. Deep Inspection Evasion (Anti-DPI)
-* **GoodbyeDPI** operates at packet level in the Windows kernel through `WinDivert`. It fragments the initial TLS handshake and injects offset SNI packets to neutralize any state, corporate or ISP firewall that tries to record queries or block websites.
-
-### 4. Sentinel Artificial Intelligence and Decoy Traffic
-* **`ai_dns_guard.js`**: continuously inspects the in-memory query log. It computes Shannon entropy to detect DGA domains (typical of malware) and analyses the standard deviation of time intervals to neutralize periodic C2 trojan beacons.
-* **`decoy_dns.js`**: periodically issues queries to academic, cultural and open-source domains with random jitter to frustrate browsing-profile analysis and temporal traffic correlation.
+### 3. Anti-DPI Evasion and Browser Privacy
+- **GoodbyeDPI (`WinDivert64.sys`)** fragments the initial TLS handshake and obfuscates SNI against state or ISP firewalls without interfering with Snort's Npcap driver.
+- **`harden-browser-privacy.ps1`** disables built-in DoH in Chrome, Edge, Brave, and Firefox via system policy, isolates cookies, and disables direct WebRTC IP leaks.
+- **`harden-network-protocols.ps1`** disables LLMNR, NetBIOS over TCP/IP, WPAD, and SMBv1 (reversible via `-Undo`).
 
 ---
 
-## Own recursive profile (Phase 5)
+## DNS Artificial Intelligence Layer and Local Fortress XDR (v4.5.2)
 
-The default profile (`tor`) uses a local bridge so that AdGuard Home opens no
-direct DNS connections:
+### 1. AI DNS Sentinel (`scripts/ai_dns_*.js`)
+- **`ai_dns_features.js`** extracts 18 local signals for each domain, query type (`TXT`/`NULL`/`ANY`), `NXDOMAIN` ratio, and responses: Shannon entropy, dictionary DGA, phishing/IDN homoglyphs, DNS tunneling, Fast-Flux, and temporal beaconing.
+- **`ai_dns_baseline.js` and `ai_dns_feedback.js`** maintain local normality baselines and an auditable allowlist respected before escalating to XDR.
+- **`ai_dns_guard.js`** queries `POST http://127.0.0.1:18443/v1/analyze/dns` with a 256-bit Bearer token, redacts domains outside `AI_MODE=full`, and stores the evaluated domain cache strictly as locally salted HMAC hashes.
 
-```text
-Application -> 127.0.0.1:53 (AdGuard Home)
-            -> 127.0.0.1:5336 (doh-tor-bridge.js)
-            -> 127.0.0.1:9050 (Tor SOCKS5)
-            -> 9.9.9.9:443 (Quad9 DoH primary) / 1.1.1.1:443 (fallback)
-```
+### 2. Local Fortress XDR (`fortress-xdr/src/`)
+- **Fast CPU engines (`xdr_engines.py`):** 4 ONNX models (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`) with mandatory SHA-256 verification (`xdr_integrity.py`), 400 Sigma rules supporting OR/`|all`/`filter` evaluation, and a lazy-loaded YARA engine that frees memory after 120 s of inactivity.
+- **Live native sensors:**
+  - `xdr_sysmon.py`: native incremental event reader via `wevtapi.dll` (`EvtQuery`/`EvtNext`/`EvtRender`) across Sysmon (IDs 1, 3, 8, 10, 11, 12–14, 22), PowerShell 4104, Security, and System with zero PowerShell subprocesses.
+  - `xdr_ja4.py`: continuous streaming TLS ClientHello sensor (`tshark -l -n -Q`) feeding the graph and detecting malicious or SNI-less fingerprints.
+  - `xdr_dns_bypass.py`: correlates Sysmon ID 3 (network) against Sysmon ID 22 (DNS) and the host `Dnscache` over a 300 s window (60 s deduplication) to detect direct connections to public IPs without prior DNS resolution.
+  - `xdr_memscan.py`: passive read-only scanner (`VirtualQueryEx`) compatible with HVCI/VBS hunting private RWX/YARA memory regions in non-JIT processes.
+- **Correlation and LLM consensus (`xdr_graph.py` + `xdr_llm_orchestrator.py`):** 900 s temporal directed graph with anti-FP deduplication; only on high-signal threats does it launch `llama-server.exe` (`Foundation-Sec-8B-Instruct-Q4_K_M.gguf`) on demand, pits the specialist verdict against **Devil's Advocate**, automatically cleans up orphan processes on startup, and releases GPU memory back to **0 MiB VRAM** after 60 s idle.
 
-* `http_proxy` only covers AdGuard's HTTP client (lists, updates); `dnsproxy`
-  does not support `socks5://` in upstreams. The bridge is what talks to Tor;
-  AdGuard only uses loopback.
-* The bridge validates the TLS certificate (`dns.quad9.net` / `cloudflare-dns.com`),
-  forwards the DO bit, applies RFC 8467 EDNS0 Padding and resolves no names
-  outside Tor. `.onion` stays on `127.0.0.1:5350`.
-* No direct fallback: if the bridge falls, DNS fails closed. The watchdog and the
-  `AdGuardHome_Fortress_DoHBridge` task relaunch it.
+---
 
-The `privacy` profile closes the dependence on Quad9:
+## Passive Network IDS (Snort 2.9.20 Win64 — 76 Rules)
 
-```text
-Application -> 127.0.0.1:53 (AdGuard Home)
-            -> 127.0.0.1:5335 (recursive Unbound)
-            -> DNS root -> TLD -> authoritative
-```
+- **Non-intrusive capture (`scripts/setup-snort.ps1`):** Snort listens passively on the physical NIC through **Npcap** (`AdminOnly=1`, `checksum_mode: none`), coexisting cleanly with `WinDivert`.
+- **Coverage (`config/local.rules`, 76 rules `SID 1000001`–`1000133`):** monitored HTTP/DNS/SNI domains, ICMP, Nmap (SYN/FIN/XMAS/NULL/Payload), SSH/RDP/SMB brute force, DNS `:53`, DoT `:853/TCP`, DoQ `:853/UDP`, **direct TCP/UDP `443` DoH and SNI**, oversized DNS queries (tunneling), `.onion` leaks, modern C2 ports (Cobalt Strike/Sliver/IRC), lateral movement (WinRM/WMI/Kerberos/LDAP), LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`), and LAN discovery (mDNS/LLMNR/NBT-NS/WPAD).
+- **Fail-closed notifications and XDR ingestion:** `snort-notify.ps1` runs under `LOCAL SERVICE` (`S-1-5-19`), reads DPAPI-encrypted credentials (`C:\Snort\etc\notify.env`), sanitizes internal IPs, and delivers alerts via Tor SOCKS5 without silent fallback; in parallel, `xdr_snort.py` ingests `alert.ids` into the Fortress XDR graph.
 
-* **Unbound** listens on loopback only, validates DNSSEC from the root, applies
-  qname minimisation and writes no query log.
-* **No third parties**: no intermediate resolver sees the pattern; only the
-  authoritative servers of each domain, which are already part of normal Internet
-  resolution.
-* **Cost**: more latency on a cold cache (several queries per new name) and
-  dependence on outbound 53/UDP. AdGuard Home's cache still absorbs repeated
-  queries.
-* **Switching**: `scripts/apply-dns-profile.ps1` rewrites only the
-  `FORTRESS-UPSTREAM` block, validates with `AdGuardHome.exe --check-config` and
-  rolls back on failure. `-Profile tor` goes back to the DoH bridge;
-  `-Profile privacy` uses Unbound on 5335.
+---
 
-## Anti-tampering layer
+## Anti-Tampering and Self-Healing Layer
 
-The fortress assumes the machine may be compromised by opportunistic malware,
-not by an attacker with full kernel control:
-
-| Control | Script | Effect |
-|---|---|---|
-| Read-only ACL | `protect-fortress.ps1` | Users cannot write scripts, launchers or configuration |
-| Service recovery | `protect-fortress.ps1` | `sc failure` restarts AdGuardHome, tor, GoodbyeDPI and unbound |
-| Watchdog with repeat | `install_fortress.ps1` | If killed, the Scheduler relaunches it within ≤ 5 min |
-| Guard | `watchdog-guard.ps1` | Every 10 min it repairs heartbeat, services, rules and hashes |
-| Integrity | `integrity-check.ps1` | SHA256 manifest and restorable baseline copy |
-| Inbound firewall | `protect-fortress.ps1` | Panel, SOCKS, control, DNSPort and Unbound closed to the outside |
-
-No local control stops a malicious administrator with physical access; what they
-do is remove the trivial paths and leave a trail in `guard.log`.
-
-## Network and Tor hardening (2.1.0)
-
-| Component | Script | Role and safeguards |
-|---|---|---|
-| Assisted Tor bridges | `scripts/tor-bridges.ps1` | Reads `ControlPort 9051` (migratable via `-EnsureControl`) or persistent exit failures (`firstFailureAt`); applies `snowflake`/`obfs4` only after `tor.exe --verify-config` and `.bak-bridges-*` backup. |
-| Verified rotation | `scripts/rotate-upstream.ps1` | Probes resolution and DNSSEC `AD` bit on `5336`/`5350`/`5335` (restricted to `5335` in `privacy`), enforces YAML invariants + `--check-config` and rolls back if port `53` fails. Opt-in (`UPSTREAM_ROTATION=1`). |
-| Opt-in external alerts | `scripts/fortress-alerts.ps1` | Sends only host, level, code, fixed message and UTC timestamp via `ntfy` (`https://` or loopback) or Telegram (TLS 1.2+), rate-limited by `ALERT_MIN_INTERVAL`. Never sends DNS queries. |
-| Linux anti-leak | `scripts/linux/nftables-fortress.sh` | Isolated `inet fortress` table using Tor's numeric UID (`--tor-uid N`), `--dry-run` and `--check` (`nft --check -f`), without editing `/etc/nftables.conf` automatically. |
-
-## Passive Network IDS (Snort 2.9.x Win64)
-
-As an optional perimeter visibility layer on Windows 11 (`scripts/setup-snort.ps1`), **Snort 2.9.x Win64**runs in passive IDS mode on the physical LAN adapter via**Npcap** (`LoopbackSupport=1`), coexisting with `WinDivert` (GoodbyeDPI) without touching port `53`:
-
-- **Local rules (`config/local.rules`, 27 rules `SID 1000001`–`1000081`)**: detect monitored domains, LAN ICMP pings, Nmap scans (SYN/FIN/XMAS/NULL/Payload), SSH (`:22`) and RDP (`:3389`) attempts, DNS (`:53`) / DoT (`:853`) leaks outside AdGuard/Tor, local discovery traffic (mDNS/LLMNR/NBT-NS), and WPAD attacks.
-- **Persistence and rotation**: `SnortIDS` NSSM Windows service (`AppDirectory=C:\Snort\bin`, dependent on `npcap`), supervised by `watchdog.ps1` and rotated automatically via `scripts/snort-logrotate.ps1`.
-- **Private push notifications (`scripts/snort-notify.ps1`)**: watches `C:\Snort\log\alert.ids` under least-privilege account `S-1-5-19`, protects the high-entropy `ntfy` topic/token with Windows**DPAPI** (`C:\Snort\etc\notify.env`), sanitizes internal IPv4/IPv6 endpoints, applies per-SID rate-limiting/burst grouping, and routes pushes preferentially over Tor SOCKS5 (`127.0.0.1:9050`).
-- **Verification and rollback**: `COMPROBAR_SNORT.cmd` / `verify_snort.ps1` and `revert_snort.ps1` (full details in [SNORT_WINDOWS_INTEGRATION.en.md](../SNORT_WINDOWS_INTEGRATION.en.md)).
+| Control | Script | Verified Mechanism |
+| :--- | :--- | :--- |
+| **Strict ACL with SID purge** | `protect-fortress.ps1`, `repair-system.ps1`, `fortress-health.ps1` | Inheritance disabled (`icacls /inheritance:r`), least-privilege scoped grants, and automatic purge of residual explicit ACEs (`S-1-5-21-...`). |
+| **Global locks without `Users`** | `fortress-health.ps1` | Dedicated mutexes `Global\FortressStateLock`, `Global\FortressAnalyzer`, and `Global\FortressSnortService` with exclusive `SYSTEM`/`Administrators` DACL. |
+| **Multi-level supervision** | `watchdog.ps1`, `fortress-analyzer.ps1`, `watchdog-guard.ps1` | Escalating Watchdog v3.1 (120 s post-NEWNYM, 75 s Tor grace period), 60 s analyzer, 10-minute guardian, and `sc failure` recovery. |
+| **SHA-256 + Authenticode integrity** | `integrity-check.ps1`, `xdr_integrity.py` | Verifiable manifest for scripts and binaries (`AdGuardHome.exe`, `tor.exe`, `unbound.exe`, `snort.exe`) + ONNX/GGUF models. |
+| **Inbound firewall & Linux `nftables`** | `protect-fortress.ps1`, `nftables-fortress.sh` | Internal ports (`3000`, `5335`, `5336`, `5350`, `9050`, `9051`, `18443`) closed externally; atomic `inet fortress` table with IPv4/IPv6 DoH blocking on Linux. |

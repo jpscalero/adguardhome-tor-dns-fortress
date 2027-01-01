@@ -2,6 +2,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **v3.0.0 发布说明（2027-01-01）：** 生产环境实机审计 + 完整集成**本地 Fortress XDR v4.5.2**（原生 `wevtapi.dll` Sysmon、生效的 `<NetworkConnect onmatch="exclude">`、无超时流式 JA4、清理孤儿 `llama-server.exe` 实现**空闲 0 MiB 显存**、DNS 绕过检测集成 `Dnscache` 缓存、严格持久化过滤器与图谱抗误报）、**Snort IDS 扩充至 76 条**经 `snort -T` 校验的规则、`Grant-Acl` 与 `Set-FortressPathAcl` 清除残留 ACE（`S-1-5-21-...`）、**CodeQL v4（JS + Python）**以及 **174 项自动化测试 + 29/29 项实机校验**。
+
 > **v2.3.0 发布说明（2026-12-21）：** 阶段 3–4k 的发现 F-01..F-31 已打包进 2.3.0 版本：默认 fail-closed 故障保护、按作用域设置的 Snort ACL、无 `Users` 的全局互斥锁、nftables 中的 IPv6 DoH，以及 PSSA 0 个阻塞项。
 
 > 历史版本：0.2.2, 2.2.6, 2.2.7, 2.2.8, 2.9.20, v2.2.9 与 v2.2.10。

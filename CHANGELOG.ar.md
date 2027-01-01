@@ -6,6 +6,16 @@
 
 ويستند الشكل إلى [استمر في التغيير](https://keepachangelog.com/es-ES/1.0.0/)وهذا المشروع يلتزم [Smantic Version](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2027-01-01
+
+### الإصدار 3.0.0 — حصن DNS + Fortress XDR المحلي v4.5.2 + Snort بـ 76 قاعدة + تجديد شامل
+
+- **دمج منصة Fortress XDR المحلية (`fortress-xdr/`، v4.5.2):** شيفرة مصدرية كاملة دون ملفات ثنائية أو نماذج ثقيلة في Git: واجهة loopback `127.0.0.1:18443` برمز Bearer 256 بت، 4 محركات ONNX (`dga_cnn`، `tunnel_lgbm`، `pe_lgbm`، `behavior_iforest`) مع تحقق SHA-256 fail-closed (`xdr_integrity.py`)، 400 قاعدة Sigma، محرك YARA كسول (TTL 120 ثانية)، قارئ **Sysmon أصيل عبر `wevtapi.dll`** دون عمليات فرعية لـ PowerShell (`xdr_sysmon.py`)، وتفعيل `<NetworkConnect onmatch="exclude">` في `sysmon-fortress.xml`، ومستشعر **بث JA4** (`tshark`)، وكاشف **تجاوز DNS** (Sysmon 3 مقابل 22 + ذاكرة `Dnscache` + إزالة تكرار 60 ثانية)، و**فحص الذاكرة Memscan RWX** المتوافق مع HVCI، و**مخطط زمني** مقاوم للإنذارات الكاذبة، ومرشح صارم للثبات في السجل، و**نموذج LLM 8B عند الطلب** (`Foundation-Sec-8B` + محامي الشيطان) مع قفل `_start_lock` وتنظيف عمليات `llama-server.exe` اليتيمة و**0 MiB VRAM في الخمول**.
+- **توسيع AI DNS Sentinel (`scripts/ai_dns_*.js`):** وحدات جديدة تشمل `ai_dns_features.js` (18 إشارة: DGA، التصيد/الحروف المتشابهة، الأنفاق، Fast-Flux، الاتصالات الدورية)، `ai_dns_baseline.js`، `ai_dns_feedback.js` (مع احترام القائمة البيضاء)، `ai_dns_llm.js` و`ai-fortress-triage.ps1` مع جسر نحو Fortress XDR `:18443` وتنقيح صارم خارج `AI_MODE=full`.
+- **توسيع Snort IDS من 56 إلى 76 قاعدة (`config/local.rules` و`extras/snort/local.rules` و`threshold.append`):** 20 قاعدة جديدة (`SID 1000114`–`1000133`) مُتحققة عبر `snort.exe -T` تغطي تسريب DoH عبر TCP/UDP `443` وSNI، واستعلامات DNS الضخمة عبر UDP (الأنفاق)، واندفاعات DNS عبر TCP، وتسريب `.onion`، ومنافذ C2 الحديثة (Cobalt Strike/Sliver/IRC)، والحركة الجانبية (WinRM `5985/5986`، WMI/RPC `135`، SMB `445`، Kerberos/LDAP)، وأدوات LOLBins (`CertUtil`، `BITS`، `HTA`/`VBS`، `.dll`/`.msi`)، واندفاعات NTP.
+- **تحصين ACL واستقرار الشبكة:** تزيل الدالتان `Grant-Acl` (`scripts/repair-system.ps1`) و`Set-FortressPathAcl` (`scripts/fortress-health.ps1`) تلقائيًا إدخالات ACE الصريحة المتبقية للحسابات المحلية (`S-1-5-21-...`)؛ إضافةً إلى تحسينات المرحلة 4l وWatchdog v3.1 المتدرج والتدوير التفاعلي في `doh-tor-bridge.js`.
+- **CI/CD وCodeQL v4 والتوثيق وخارطة الطريق:** ترقية سير العمل إلى إجراءات Node 24 المثبّتة بـ SHA + **CodeQL v4 (JavaScript + Python)**، و**174 اختبارًا مؤتمتًا** (`140` حارس + `11` ذكاء اصطناعي + `3` مشرف + `20` اختبار pytest لـ XDR)، وتجديد شامل بـ 12 لغة لملفات `README` و`ARCHITECTURE` و`THREAT-MODEL` و`ROADMAP-5.0.0` و`SNORT_WINDOWS_INTEGRATION` و`AUDITORIA` و`RELEASE-NOTES` وويكي GitHub، إضافة إلى **28 تذكرة RFC (`#6`–`#33`)** و**5 معالم (Milestones)** و`tools/sync-github-project.ps1`.
+
 ## [2.3.0] - 2026-12-21
 
 ### الإصدار 2.3.0 — التدقيق الشامل 3–4k

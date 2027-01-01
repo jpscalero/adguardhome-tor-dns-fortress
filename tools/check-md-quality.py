@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 LANGS = ('en', 'fr', 'de', 'pt', 'it', 'pl', 'ru', 'zh', 'ar', 'el', 'sv')
-SKIP_DIRS = {'.git', 'node_modules', 'dist'}
+SKIP_DIRS = {'.git', 'node_modules', 'dist', '.pytest_cache'}
 LANG_ALT = '|'.join(LANGS)
 REPO_LANG_RE = re.compile(r'^(?P<base>.+?)\.(?P<lang>' + LANG_ALT + r')\.md$')
 WIKI_LANG_RE = re.compile(r'^(?P<base>.+?)-(?P<lang>' + LANG_ALT + r')\.md$')

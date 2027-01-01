@@ -59,3 +59,24 @@ event_filter gen_id 1, sig_id 1000028, type limit, track by_src, count 1, second
 event_filter gen_id 1, sig_id 1000030, type limit, track by_src, count 1, seconds 60
 event_filter gen_id 1, sig_id 1000080, type limit, track by_src, count 1, seconds 120
 event_filter gen_id 1, sig_id 1000081, type limit, track by_src, count 1, seconds 120
+# --- The Fortress: filtros anti-ruido 3.0.0 (DoH bypass, tunneling, C2, lateral y LOLBins) ---
+event_filter gen_id 1, sig_id 1000114, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000115, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000116, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000117, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000118, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000119, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000120, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000121, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000122, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000123, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000124, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000125, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000126, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000127, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000128, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000129, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000130, type limit, track by_src, count 1, seconds 60
+event_filter gen_id 1, sig_id 1000131, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000132, type limit, track by_src, count 1, seconds 120
+event_filter gen_id 1, sig_id 1000133, type limit, track by_src, count 1, seconds 120

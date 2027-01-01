@@ -2,12 +2,20 @@
 
 [English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md) · [Français](RELEASE-NOTES.fr.md) · [Deutsch](RELEASE-NOTES.de.md) · [Português](RELEASE-NOTES.pt.md) · [Italiano](RELEASE-NOTES.it.md) · [Polski](RELEASE-NOTES.pl.md) · [Русский](RELEASE-NOTES.ru.md) · [中文](RELEASE-NOTES.zh.md) · [العربية](RELEASE-NOTES.ar.md) · [Ελληνικά](RELEASE-NOTES.el.md) · [Svenska](RELEASE-NOTES.sv.md)
 
-> Den här filen matar kroppen av utgåvan (`body_path` vid
-> `.github/workflows/release.yml`). **förblir utan** versionsnummer: och
-> arbetsflödet beräknar `# Fortaleza DNS <tag>` och sätter det tidigare, så en release
-> Nya ärver aldrig antalet tidigare.
+> Den här filen matar utgåvans brödtext (`body_path` i
+> `.github/workflows/release.yml`). Den hålls **utan versionsnummer**:
+> arbetsflödet beräknar `# Fortaleza DNS <tag>` och lägger till det överst, så
+> att en ny utgåva aldrig ärver föregående versionsnummer.
 
-Base `2.2.2` plus patches **`2.2.3`**(Snort ids),**`2.2.4`**(1 steg installation),**`2.2.5`**(Failsecure med faktisk DNS-sond och Tor återställs om dess utgång misslyckas),**`2.2.6`**(Unified Snort checkar och regler)**`2.2.7`**(Snort expanderade till 55 regler och chef för Snort) och**`2.2.8`**(autoelevation av `test_fortress.ps1` slut på falska domar utan administratör) och**`2.2.9`** (fullständig revision: Misslyckad integritet, verifierad installatör, tolerant Failsecure och 12 språk): `INSTALAR-TODO.cmd` nedladdning AdGuard Home och GoodbyeDPI Slutför assistenten AdGuard Home av API och kontrollera resultatet. Snort är fortfarande valfritt.
+Bas `2.2.2` → `2.3.0` vidareutvecklad i **`3.0.0`** till en enhetlig plattform för **DNS-integritet, Censurkringgående, 100 % Lokal AI/XDR och Perimetral NIDS**: `INSTALAR-TODO.cmd` laddar ner AdGuard Home, Tor och GoodbyeDPI med SHA-256 + Authenticode, konfigurerar panelen via API utan att exponera lösenord i CLI och integrerar Snort IDS (76 regler) samt Fortress XDR Local v4.5.2.
+
+## 3.0.0 — DNS-fästning + Fortress XDR Local v4.5.2 + Snort 76 regler + CI CodeQL v4
+
+- **Fortress XDR Local v4.5.2 (`fortress-xdr/`):** lokal loopback-XDR-motor (`127.0.0.1:18443`, 256-bitars Bearer) med 4 ONNX-modeller (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`), fail-closed SHA-256-verifiering, 400 Sigma-regler, YARA lazy (TTL 120 s), inbyggd **Sysmon-läsare `wevtapi.dll`**, **JA4-strömning (`tshark`)**, **DNS Bypass**-detektor (Sysmon 3 mot 22 + `Dnscache`), HVCI-kompatibel **Memscan RWX**, anti-FP **Temporalgraf** och **8B LLM vid behov** (`Foundation-Sec-8B` + Djävulens advokat) med städning av kvarlämnade processer och **0 MiB VRAM i viloläge**.
+- **AI DNS Sentinel (`scripts/ai_dns_*.js`):** 18 lokala signaler (`ai_dns_features.js`), baseline (`ai_dns_baseline.js`), tillåtelselista (`ai_dns_feedback.js`), triage (`ai-fortress-triage.ps1`) och brygga till Fortress XDR med HMAC-integritet som standard.
+- **Snort IDS utökad till 76 regler (`SID 1000001`–`1000133`):** +20 ASCII-regler validerade med `snort -T` (DoH-bypass TCP/UDP/SNI, DNS-tunneling, `.onion`-läckor, C2 Cobalt Strike/Sliver/IRC, lateral rörelse WinRM/WMI/SMB/Kerberos, LOLBins CertUtil/BITS/HTA/DLL/MSI och NTP-skurar) med `event_filter` i `threshold.append`.
+- **ACL-härdning och motståndskraft:** rensning av kvarvarande explicita SID:er (`S-1-5-21-...`) i `Grant-Acl` och `Set-FortressPathAcl`, stegvis Watchdog v3.1 samt reaktiv rotation i `doh-tor-bridge.js`.
+- **Kvalitet, CI och dokumentation:** **174 tester** (`140` guard + `11` AI + `3` admin + `20` XDR pytest), CI 7/7 på Windows + Ubuntu, **CodeQL v4 (JavaScript + Python)**, uppdaterad dokumentation på 12 språk, komplett v3.0.0-Wiki och **28 RFC-ärenden (`#6`–`#33`)** i 5 Milestones (`v3.1` → `v5.0`).
 
 ## 2.3.0 — integrerad revision 3–4k: konsoliderad utgåva
 

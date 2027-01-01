@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LANGS = ['es', 'en', 'fr', 'zh', 'ru', 'pt', 'pl', 'it', 'ar', 'el', 'sv', 'de']
 NON_ES = [l for l in LANGS if l != 'es']
-SKIP_DIRS = {'.git', 'node_modules', 'dist'}
+SKIP_DIRS = {'.git', 'node_modules', 'dist', '.pytest_cache'}
 LANG_FILE_RE = re.compile(r'^(.*?)(?:\.(en|fr|zh|ru|pt|pl|it|ar|el|sv|de))?\.md$')
 FENCE_RE = re.compile(r'```.*?```', re.S)
 INLINE_RE = re.compile(r'`[^`\n]*`')

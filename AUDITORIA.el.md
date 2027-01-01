@@ -2,6 +2,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **Σημείωση έκδοσης v3.0.0 (2027-01-01):** ζωντανός έλεγχος παραγωγής + πλήρης ενσωμάτωση του **Fortress XDR Local v4.5.2** (εγγενές Sysmon `wevtapi.dll`, επιχειρησιακό `<NetworkConnect onmatch="exclude">`, JA4 streaming χωρίς timeouts, καθαρισμός ορφανών `llama-server.exe` με **0 MiB VRAM σε αδράνεια**, cache `Dnscache` στο DNS Bypass, φίλτρο πραγματικής επιμονής και anti-FP στο γράφημα), επέκταση του **Snort IDS σε 76 κανόνες** επικυρωμένους με `snort -T`, εκκαθάριση υπολειμματικών ACE (`S-1-5-21-...`) στα `Grant-Acl` και `Set-FortressPathAcl`, **CodeQL v4 (JS + Python)** και **174 αυτοματοποιημένες δοκιμές + 29/29 ζωντανοί έλεγχοι**.
+
 > **Σημείωση έκδοσης v2.3.0 (2026-12-21):** τα ευρήματα F-01..F-31 των φάσεων 3–4k συμπεριλαμβάνονται στην έκδοση 2.3.0 με failsafe fail-closed εξ ορισμού, ACL του Snort ανά πεδία, καθολικά mutex χωρίς `Users`, DoH IPv6 στο nftables και PSSA με 0 μπλοκαρίσματα.
 
 > Ημερομηνία: 30 / 09 / 2026 · Τελευταία αναθεώρηση: 18 / 12 / 2026 (v2.10) · Αναθεωρητής: Μπάφυ (Codebuff) · Συνταξιοδότηση: Ομάδα DevOps κατά της βαρύτητας · Κατάσταση: **100% διορθώθηκε και ελέγξτε**

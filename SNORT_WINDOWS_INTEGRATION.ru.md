@@ -33,7 +33,7 @@
 
 - Установщик и интегратор **Snort:** `scripts/setup-snort.ps1` (автодетектный активный адаптер LAN, подсеть, локальный IP, шлюз NPF и путь) поддерживает `-DryRun` и `-Undo`.
 - **Шаблон настройки:** `config/snort.conf.template` (генерирует `C:\Snort\etc\snort.conf`).
-- **Местные правила**`config/local.rules` и `extras/snort/local.rules` (тот же набор, что и**55 Правила** ASCII, SID `1000001` - `1000112` с `$HOME_NET`, `$LOCAL_IP` и `$GATEWAY_IP` переменные) включает `1000072` для `/wpad.dat` и 23 новых правила 2.2.7.
+- **Версионированные локальные правила:** `config/local.rules` и `extras/snort/local.rules` (единый набор из **76 правил** в ASCII, SID `1000001`–`1000133`, с переменными `$HOME_NET`, `$LOCAL_IP` и `$GATEWAY_IP`; включает `1000072` для `/wpad.dat`, `1000113` для DoQ и 20 правил `v3.0.0` `1000114`–`1000133` против обхода DoH, DNS-туннелирования, утечки `.onion`, современных C2, латерального движения и LOLBins).
 - **Watcher push secure (`ntfy`):** `scripts/snort-notify.ps1` (развернут в `C:\Snort\snort-notify.ps1`).
 - **Log Rotation:** `scripts/snort-logrotate.ps1` (развернут в `C:\Snort\snort-logrotate.ps1`).
 - **Watchdog из крепости** `scripts/watchdog.ps1` (развернут в `C:\AdGuardHome\watchdog.ps1`).
@@ -112,7 +112,7 @@
 
 ---
 
-## 5. Абстракт правил в `config/local.rules` (55 правил)
+## 5. Сводка правил в `config/local.rules` (76 правил)
 
 | СИД | Протокол / Поток | Описание / сообщение |
 | :--- | :--- | :--- |
@@ -129,6 +129,12 @@
 | `1000095`–`1000099`, `1000104` | TCP `!$HOME_NET -> $LOCAL_IP` и `$HOME_NET ->!$HOME_NET` | Удаленный доступ извне LAN (`21,22,23,445,3389`) и Telnet (`23`), FTP (`21`), SMB (`445`), RDP (`3389`) и VNC (`5900`) в Интернет |
 | `1000100`–`1000103` | UDP `1900`, TCP backdoor, ICMP | SSDP / UPnP в Интернет (исключает локальную многоадресную передачу), соединения с портами бэкдор / C2 (`1337,4444,4445,6667,31337`), вход в Интернет в эти порты и эксфильтрация ICMP (`dsize:>100`) |
 | `1000105`–`1000112` | TCP `[80,8080]` (`http_header` / `http_uri`) | Пользовательские агенты `curl`, `wget`, PowerShell, `python-requests` и `Go-http-client` `.exe`, `.ps1` и `.bat` загружаются по HTTP |
+| `1000113` | UDP `$HOME_NET -> !$HOME_NET 853` | Возможная утечка DNS-over-QUIC (`853/UDP`) вне Tor |
+| `1000114`–`1000117` | TCP/UDP `443` к DoH-IP и TLS SNI | Прямая утечка DoH TCP/UDP `443` (Cloudflare/Google/Quad9/OpenDNS) и по SNI (`dns.google`, `cloudflare-dns.com`, NextDNS, AdGuard, OpenDNS) |
+| `1000118`–`1000120` | UDP/TCP `53` | Увеличенный UDP-запрос DNS (`dsize:>200`, туннелирование), всплеск внешнего TCP DNS (10/30 с) и возможная утечка `.onion` вне Tor |
+| `1000121`–`1000123` | TCP C2 / IRC | Исходящие/входящие подключения к типичным портам C2 (`50050,50051,4443,8444,9999` — Cobalt Strike/Sliver) и канал IRC C2 (`NICK`/`JOIN`/`PRIVMSG`) |
+| `1000124`–`1000127` | TCP LAN/внешние | Латеральное движение WinRM (`5985/5986`), WMI/RPC (`135`), сканирование/перебор SMB (`445`, 6/30 с) и внешний доступ к Kerberos/LDAP (`88,389,636`) |
+| `1000128`–`1000133` | TCP `[80,8080]` / UDP `123` | HTTP LOLBins (`CertUtil`, `Microsoft BITS`, загрузчики `.hta`/`.vbs`/`.vbe`/`.jse`/`.wsf`), загрузки `.dll`/`.msi` по HTTP и всплеск NTP (`15/60 с`) |
 
 ---
 
@@ -137,7 +143,7 @@
 | # | Обязательное испытание | Результаты | Доказательства |
 | :-: | :--- | :---: | :--- |
 | 1 | `snort -V` и `snort -W` | **PASS** | `Version 2.9.20-WIN64 GRE (Build 82)` · 10 перечисленных интерфейсов NPF (физический адаптер + `NPF_Loopback`) |
-| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `55 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
+| 2 | `snort -T -c C:\Snort\etc\snort.conf` | **PASS** | `76 Snort rules read` · `Snort successfully validated the configuration!` (`ExitCode: 0`) |
 | 3а | Правило ICMP (`ping` у двери) | **PASS** | `SID 1000010`: `"Haciendo ping entre equipos de la red"` зарегистрирован на `C:\Snort\log\alert.ids` |
 | 3b | Правила Nmap (SYN, FIN, XMAS, NULL, Payload) и SSH `:22` | **PASS** | `SID 1000020`, `1000030`, запущенный сокетом TCP в `\Device\NPF_Loopback` `SID 1000020` - `1000027`, `1000030`, `1000081`, запущен в физический адаптер (`alert.ids`) с использованием L2 с `wpcap.dll` |
 | 3c | Правило RDP (`:3389`) | **PASS** | `SID 1000040`: `"Intento de conexión RDP"`, запущенный сокетом TCP в `$LOCAL_IP:3389`, захваченный в `\Device\NPF_Loopback` (соединения с самим хостом не пересекают физический NIC) |
@@ -195,7 +201,7 @@ powershell -ExecutionPolicy Bypass -File .\snort-manager.ps1 -Opcion 10
 | :---: | :--- | :--- |
 | 1 | Генерал | Сервисы, процесс `snort.exe` (pID, uptime, CPU, память), `alert.ids`, 24-часовые оповещения, задачи, сторожевая собака, уведомления, вращение и конфигурация |
 | 2 | предупреждения | SID (топ-15) и последние N-оповещения с часами, SID, протоколом и происхождением → Фильтр назначения `-Sid` и `-Lineas`  |
-| 3 | Правила и фильтры | 55 правил (SID, обзор, протокол, сообщение), 41 `event_filter` и поиск правила SID |
+| 3 | Правила и фильтры | Все 76 правил (SID, ревизия, протокол, сообщение), фильтры `event_filter` в `threshold.conf` и поиск правила по SID |
 | 4 | конфигурировать | Сетевые переменные, `checksum_mode`, `logdir`, `detection`, включают в себя 17 препроцессоров, сервис и ключевые файлы. |
 | 5 | проверка | Запуск `verify_snort.ps1` (полный, без ntfy, без Loopback или с `-TestRecovery`) |
 | 6 | Сервис | Статус, запуск, остановка или сброс `SnortIDS` |
@@ -230,3 +236,10 @@ powershell.exe -ExecutionPolicy Bypass -File .\revert_snort.ps1
 - **`VER_SNORT.exe`**: Визор WINforms `jpscalero/snort-fortress` v1.1.0 (без Authenticode и с `FileVersion 0.0.0.0`) не развертывается совместно в `C:\Snort`. Выход на пенсию и удержание с внешней спинкой. Используйте `COMPROBAR_SNORT.cmd` или `GESTOR_SNORT.cmd` Если вы хотите получить Visor, получите его из выпуска `snort-fortress`.
 - **Легитимные предупреждения**: `1000060` (mDNS Irev4 / Irev6 от соседей, таких как `.93`, `.108`, `.115` или местный `fe80::...`), `1000061` / `1000062` / `1000070` во время `verify_snort.ps1` (испытательные зонды от `.247`) и `1000105` (User-Agent) `curl` в тестах) являются ожидаемыми обнаружениями и не-неисправностями IRS. Хост не издает LLMNR / NBT-NS / mDNS: `EnableMulticast=0`, `AutoDetect=0`, `NetbiosOptions=2` in active и `Dnscache\Parameters\EnableMDNS=0`.
 -  **Паритет**: `.gitattributes` фиксированный `*.ps1`, `*.cmd` и `*.rules` в CRLF, `snort-notify.ps1`, `snort-health.ps1`, `snort-logrotate.ps1`, `snort-manager.ps1`, `verify_snort.ps1`, `revert_snort.ps1`, `COMPROBAR_SNORT.cmd`, `GESTOR_SNORT.cmd` и `rules\local.rules` SHA-256 идентичен репозиторию.
+
+## Обновление v3.0.0 — 76 правил, корреляция XDR и дорожная карта Snort 3 / Suricata
+
+- **+20 новых правил (`SID 1000114`–`1000133`), проверенных `snort -T`:** пассивное обнаружение обхода DoH TCP/UDP `443` и SNI, DNS-туннелирования UDP/TCP, утечки `.onion`, современных портов C2 (Cobalt Strike/Sliver/IRC), латерального движения WinRM/WMI/SMB/Kerberos, LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`) и всплесков NTP с выделенными фильтрами `event_filter` в `extras/snort/threshold.append`.
+- **Интеграция с Fortress XDR v4.5.2:** `fortress-xdr/src/xdr_snort.py` в реальном времени считывает `C:\Snort\log\alert.ids` и коррелирует оповещения NIDS с событиями Sysmon, JA4 и DNS в графе Kill Chains.
+- **Очистка остаточных ACE в ACL по областям:** `Set-FortressPathAcl` в `scripts/fortress-health.ps1` также удаляет любые остаточные явные SID (`S-1-5-21-...`) перед запуском `Assert-FortressSnortAcl`.
+- **Задокументированное развитие (Issues `#20`–`#24`):** офлайн-батарея PCAP в CI, двусторонний конвейер Snort ↔ XDR ↔ AdGuard, обновлятор правил сообщества через Tor, сосуществование **Snort 3 Win64 Npcap** и **Suricata 7/8 (Linux/шлюз) с нативным JA4 + EVE JSON**.

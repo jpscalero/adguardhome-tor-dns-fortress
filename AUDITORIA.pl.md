@@ -2,6 +2,8 @@
 
 [English](AUDITORIA.en.md) · [Español](AUDITORIA.md) · [Français](AUDITORIA.fr.md) · [Deutsch](AUDITORIA.de.md) · [Português](AUDITORIA.pt.md) · [Italiano](AUDITORIA.it.md) · [Polski](AUDITORIA.pl.md) · [Русский](AUDITORIA.ru.md) · [中文](AUDITORIA.zh.md) · [العربية](AUDITORIA.ar.md) · [Ελληνικά](AUDITORIA.el.md) · [Svenska](AUDITORIA.sv.md)
 
+> **Nota wydania v3.0.0 (2027-01-01):** audyt produkcyjny na żywo + pełna integracja **Fortress XDR Local v4.5.2** (natywny Sysmon `wevtapi.dll`, działające `<NetworkConnect onmatch="exclude">`, strumieniowy JA4 bez przekroczeń czasu, czyszczenie osieroconych procesów `llama-server.exe` przy **0 MiB VRAM w spoczynku**, pamięć podręczna `Dnscache` w DNS Bypass, filtr rzeczywistej trwałości i ochrona anty-FP w grafie), rozszerzenie **Snort IDS do 76 reguł** zwalidowanych przez `snort -T`, czyszczenie rezydualnych wpisów ACE (`S-1-5-21-...`) w `Grant-Acl` i `Set-FortressPathAcl`, **CodeQL v4 (JS + Python)** oraz **174 testy automatyczne + 29/29 sprawdzeń na żywo**.
+
 > **Nota wydania v2.3.0 (2026-12-21):** ustalenia F-01..F-31 z faz 3–4k są ujęte w wydaniu 2.3.0 z failsafe fail-closed domyślnie, ACL Snorta według zakresów, globalnymi mutexami bez `Users`, DoH IPv6 w nftables i PSSA z 0 blokerami.
 
 > Data: 30 / 09 / 2026 · Ostatnia zmiana: 18 / 12 / 2026 (v2.2.10) · Reviser: Buffy (Codebuff) · Emerytura: Zespół Antygrawitacyjny Devops · Status: **100% Poprawiono i sprawdzono**

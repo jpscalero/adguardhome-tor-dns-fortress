@@ -2,14 +2,20 @@
 
 [English](RELEASE-NOTES.en.md) · [Español](RELEASE-NOTES.md) · [Français](RELEASE-NOTES.fr.md) · [Deutsch](RELEASE-NOTES.de.md) · [Português](RELEASE-NOTES.pt.md) · [Italiano](RELEASE-NOTES.it.md) · [Polski](RELEASE-NOTES.pl.md) · [Русский](RELEASE-NOTES.ru.md) · [中文](RELEASE-NOTES.zh.md) · [العربية](RELEASE-NOTES.ar.md) · [Ελληνικά](RELEASE-NOTES.el.md) · [Svenska](RELEASE-NOTES.sv.md)
 
-> Αυτή η έκδοση βασίζεται στο AdGuard Home v1.0.2 και το Tor 16.0.4.
+> Αυτό το αρχείο τροφοδοτεί το σώμα της έκδοσης (`body_path` στο
+> `.github/workflows/release.yml`). Διατηρείται **χωρίς αριθμό έκδοσης**: το
+> workflow υπολογίζει το `# Fortaleza DNS <tag>` και το προτάσσει, ώστε μια νέα
+> έκδοση να μην κληρονομεί ποτέ τον αριθμό της προηγούμενης.
 
-> Αυτό το αρχείο τροφοδοτεί το σώμα της απελευθέρωσης (`body_path` στο
-> `.github/workflows/release.yml`). **παραμένει χωρίς** αριθμό έκδοσης: και
-> ροή εργασίας υπολογίζει `# Fortaleza DNS <tag>` και το θέτει νωρίτερα, έτσι ώστε μια απελευθέρωση
-> νέα δεν κληρονομεί ποτέ τον αριθμό των προηγούμενων.
+Βάση `2.2.2` → `2.3.0` που εξελίχθηκε στην **`3.0.0`** σε μια ενιαία πλατφόρμα **Ιδιωτικότητας DNS, Παράκαμψης Λογοκρισίας, 100 % Τοπικής ΤΝ/XDR και Περιμετρικού NIDS**: το `INSTALAR-TODO.cmd` κατεβάζει AdGuard Home, Tor και GoodbyeDPI με SHA-256 + Authenticode, ρυθμίζει τον πίνακα μέσω API χωρίς έκθεση κωδικών στο CLI και ενσωματώνει Snort IDS (76 κανόνες) και Fortress XDR Local v4.5.2.
 
-Βάση `2.2.2` συν μπαλώματα **`2.2.3`**(Σνορτ-ιντς),**`2.2.4`**(1 βήμα εγκατάστασης),**`2.2.5`**(Failsecure με πραγματικό ανιχνευτή DNS και Tor επαναφορά εάν η έξοδος του αποτύχει),**`2.2.6`**(Ενοποιημένοι έλεγχοι και κανόνες Snort),**`2.2.7`**(Η Snort επεκτάθηκε σε 55 κανόνες και διευθυντής της Snort) και**`2.2.8`**(αυτόματη ανάpiτυξη `test_fortress.ps1` και τέλος των ψευδών αποφάσεων χωρίς διαχειριστή) και**`2.2.9`** (πλήρης έλεγχος: Αποτυχία-κλειστή ιδιωτικότητα, επαληθευμένος εγκαταστάτης, ανεκτική αποτυχίες και 12 γλώσσες: `INSTALAR-TODO.cmd` λήψη AdGuard Home και GoodbyeDPI, ολοκληρώστε τον βοηθό AdGuard Home με API και ελέγξτε το αποτέλεσμα. Το σνορτ παραμένει προαιρετικό.
+## 3.0.0 — Φρούριο DNS + Fortress XDR Local v4.5.2 + Snort 76 κανόνες + CI CodeQL v4
+
+- **Fortress XDR Local v4.5.2 (`fortress-xdr/`):** τοπική μηχανή XDR loopback (`127.0.0.1:18443`, 256-bit Bearer) με 4 μοντέλα ONNX (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`), fail-closed επαλήθευση SHA-256, 400 κανόνες Sigma, YARA lazy (TTL 120 s), εγγενή αναγνώστη **Sysmon `wevtapi.dll`**, **JA4 σε streaming (`tshark`)**, ανιχνευτή **DNS Bypass** (Sysmon 3 έναντι 22 + cache `Dnscache`), **Memscan RWX** HVCI, **Χρονικό Γράφημα** anti-FP και **LLM 8B κατ' απαίτηση** (`Foundation-Sec-8B` + Συνήγορος του Διαβόλου) με καθαρισμό ορφανών διεργασιών και **0 MiB VRAM σε αδράνεια**.
+- **AI DNS Sentinel (`scripts/ai_dns_*.js`):** 18 τοπικά σήματα (`ai_dns_features.js`), baseline (`ai_dns_baseline.js`), allowlist (`ai_dns_feedback.js`), triage (`ai-fortress-triage.ps1`) και γέφυρα προς το Fortress XDR με ιδιωτικότητα HMAC εξ ορισμού.
+- **Snort IDS επεκταμένο σε 76 κανόνες (`SID 1000001`–`1000133`):** +20 κανόνες ASCII επικυρωμένοι με `snort -T` (DoH bypass TCP/UDP/SNI, DNS tunneling, διαρροή `.onion`, C2 Cobalt Strike/Sliver/IRC, πλευρική μετακίνηση WinRM/WMI/SMB/Kerberos, LOLBins CertUtil/BITS/HTA/DLL/MSI και ριπές NTP) με φίλτρα `event_filter` στο `threshold.append`.
+- **Θωράκιση ACL και ανθεκτικότητα:** εκκαθάριση υπολειμματικών ρητών SID (`S-1-5-21-...`) στα `Grant-Acl` και `Set-FortressPathAcl`, κλιμακωτός Watchdog v3.1 και αντιδραστική εναλλαγή στο `doh-tor-bridge.js`.
+- **Ποιότητα, CI και τεκμηρίωση:** **174 δοκιμές** (`140` guard + `11` ΤΝ + `3` admin + `20` XDR pytest), CI 7/7 σε Windows + Ubuntu, **CodeQL v4 (JavaScript + Python)**, ανανεωμένη τεκμηρίωση σε 12 γλώσσες, πλήρες Wiki v3.0.0 και **28 RFC Issues (`#6`–`#33`)** σε 5 Milestones (`v3.1` → `v5.0`).
 
 ## 2.3.0 — ολοκληρωμένος έλεγχος 3–4k: ενοποιημένη έκδοση
 

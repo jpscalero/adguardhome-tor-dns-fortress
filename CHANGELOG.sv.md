@@ -6,6 +6,16 @@ Alla anmärkningsvärda ändringar av detta projekt kommer att dokumenteras i de
 
 Formatet är baserat på [Keep to Changelog](https://keepachangelog.com/es-ES/1.0.0/), och detta projekt följer [Semantic Version](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2027-01-01
+
+### Utgåva 3.0.0 — DNS-fästning + Fortress XDR Local v4.5.2 + Snort 76 regler + Helhetsuppdatering
+
+- **Integrerad Fortress XDR Local (`fortress-xdr/`, v4.5.2):** fullständig källkod utan tunga binärer/modeller i Git: loopback-API `127.0.0.1:18443` med 256-bitars Bearer, 4 ONNX-motorer (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`) med fail-closed SHA-256-verifiering (`xdr_integrity.py`), 400 Sigma-regler, YARA lazy (TTL 120 s), inbyggd **Sysmon-läsare `wevtapi.dll`** utan PowerShell-underprocesser (`xdr_sysmon.py`), operativ `<NetworkConnect onmatch="exclude">` i `sysmon-fortress.xml`, **JA4-strömningssensor** (`tshark`), **DNS Bypass**-detektor (Sysmon 3 mot 22 + `Dnscache` + 60 s deduplicering), HVCI-kompatibel **Memscan RWX**, anti-FP **Temporalgraf**, strikt filter för registerpersistens samt **8B LLM vid behov** (`Foundation-Sec-8B` + Djävulens advokat) med `_start_lock`-lås, städning av kvarlämnade `llama-server.exe` och **0 MiB VRAM i viloläge**.
+- **Utökad AI DNS Sentinel (`scripts/ai_dns_*.js`):** nya moduler `ai_dns_features.js` (18 signaler: DGA, nätfiske/homoglyfer, tunneling, Fast-Flux, beaconing), `ai_dns_baseline.js`, `ai_dns_feedback.js` (respekterad tillåtelselista), `ai_dns_llm.js` och `ai-fortress-triage.ps1`, med brygga till Fortress XDR `:18443` och strikt maskering utanför `AI_MODE=full`.
+- **Snort IDS utökad från 56 till 76 regler (`config/local.rules`, `extras/snort/local.rules` och `threshold.append`):** 20 nya regler (`SID 1000114`–`1000133`) validerade med `snort.exe -T` som täcker DoH-läckor TCP/UDP `443` och SNI, överstora UDP DNS-frågor (tunneling), TCP DNS-skurar, `.onion`-läckor, moderna C2-portar (Cobalt Strike/Sliver/IRC), lateral rörelse (WinRM `5985/5986`, WMI/RPC `135`, SMB `445`, Kerberos/LDAP), LOLBins (`CertUtil`, `BITS`, `HTA`/`VBS`, `.dll`/`.msi`) och NTP-skurar.
+- **ACL-härdning och nätverksstabilitet:** `Grant-Acl` (`scripts/repair-system.ps1`) och `Set-FortressPathAcl` (`scripts/fortress-health.ps1`) rensar automatiskt kvarvarande explicita ACE:er för lokala konton (`S-1-5-21-...`); förbättringar från Fas 4l, stegvis Watchdog v3.1 och reaktiv rotation i `doh-tor-bridge.js`.
+- **CI/CD, CodeQL v4, dokumentation och Roadmap:** arbetsflöden uppdaterade till SHA-pinnade Node 24-actions + **CodeQL v4 (JavaScript + Python)**, **174 automatiserade tester** (`140` guard + `11` AI + `3` admin + `20` XDR pytest), fullständig uppdatering på 12 språk av `README`, `ARCHITECTURE`, `THREAT-MODEL`, `ROADMAP-5.0.0`, `SNORT_WINDOWS_INTEGRATION`, `AUDITORIA`, `RELEASE-NOTES` och GitHub Wiki, samt **28 RFC-ärenden (`#6`–`#33`)**, **5 Milestones** och `tools/sync-github-project.ps1`.
+
 ## [2.3.0] - 2026-12-21
 
 ### Utgåva 2.3.0 — integrerad revision 3–4k
