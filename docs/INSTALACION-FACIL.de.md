@@ -1,9 +1,23 @@
-# Einfache Installation (für Anfänger)
+# 🟢 Kinderleichte Installation (Für Einsteiger — 3 Klicks)
 
 [English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md) · [Français](INSTALACION-FACIL.fr.md) · [Deutsch](INSTALACION-FACIL.de.md) · [Português](INSTALACION-FACIL.pt.md) · [Italiano](INSTALACION-FACIL.it.md) · [Polski](INSTALACION-FACIL.pl.md) · [Русский](INSTALACION-FACIL.ru.md) · [中文](INSTALACION-FACIL.zh.md) · [العربية](INSTALACION-FACIL.ar.md) · [Ελληνικά](INSTALACION-FACIL.el.md) · [Svenska](INSTALACION-FACIL.sv.md)
 
-Dieser Leitfaden ist für jemanden, den **noch nie GitHub, PowerShell und Tor** verwendet hat.
-Keine Notwendigkeit zu wissen, wie man programmiert: Einfach herunterladen, dekomprimieren und doppelt klicken.
+Diese Anleitung richtet sich an Personen, die **noch nie GitHub, PowerShell oder Tor verwendet** haben.
+Sie müssen keinen einzigen Befehl eintippen und nicht programmieren können: einfach **herunterladen, entpacken und doppelklicken**.
+
+> [!TIP]
+> **Ultraschnelle 3-Klick-Zusammenfassung (v3.0.0):**
+> 1. Laden Sie `fortress-v3.0.0.zip` unter [Releases](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases) herunter (oder klicken Sie auf die grüne Schaltfläche **`Code` → `Download ZIP`**).
+> 2. Rechtsklick auf die ZIP-Datei → **`Alle extrahieren...`** → **`Extrahieren`**.
+> 3. Öffnen Sie den Ordner und **doppelklicken Sie auf `INSTALAR-TODO.cmd`** → bestätigen Sie die Windows-Meldung mit **`Ja`** und warten Sie, bis der Vorgang abgeschlossen ist.
+>
+> **Wie prüfe ich das Ergebnis?** Doppelklicken Sie auf `COMPROBAR.cmd` (es sollte `29/29 OK` erscheinen).  
+> **Wie entferne ich alles wieder rückstandslos?** Doppelklicken Sie auf `DESINSTALAR.cmd` – Windows wird exakt in den vorherigen Zustand zurückversetzt.
+
+> **Schnelle Einsteiger-FAQ:**
+> - **Macht das Internet, YouTube oder Spiele langsamer?** Nein. Ihr normaler Webverkehr und Ihre Videos laufen NICHT über Tor, sondern nur DNS-Abfragen (die zudem im RAM-Cache mit **0 ms** zwischengespeichert werden).
+> - **Ist es normal, dass Windows eine blaue Warnung „Der Computer wurde durch Windows geschützt“ anzeigt?** Ja, das passiert bei jedem kostenlosen GitHub-Projekt ohne kostenpflichtige kommerzielle Signatur. Klicken Sie auf **Weitere Informationen → Trotzdem ausführen**. Alle heruntergeladenen Programme werden automatisch per kryptografischem **SHA-256**-Fingerabdruck geprüft.
+> - **Muss ich Snort oder die erweiterte KI Fortress XDR installieren?** Nein, beide sind **100 % optional**. Am Ende fragt der Installer, ob Sie Snort möchten; drücken Sie `N`, wenn Sie nur den grundlegenden DNS-Schutz wünschen.
 
 > Laden Sie immer die Dateien aus diesem offiziellen Repository oder von
 > offizielle Seiten von AdGuard, Tor und GoodbyeDPI unten aufgeführt. Nicht verwenden

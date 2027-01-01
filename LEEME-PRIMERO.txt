@@ -1,50 +1,59 @@
-FORTALEZA DNS - LEE ESTO PRIMERO
-================================
+====================================================================
+  FORTALEZA DNS v3.0.0 — INSTALACION SUPER SENCILLA (3 CLICS)
+====================================================================
 
-1. Descomprime este paquete donde quieras (por ejemplo C:\fortaleza).
-2. Haz doble clic en INSTALAR-TODO.cmd.
-3. Acepta el aviso de Windows y espera.
-4. Al final veras la direccion del panel, el usuario "admin" y una
-   contrasena generada. Tambien quedan en:
-   C:\AdGuardHome\PANEL-CREDENCIALES.txt
+¿Nunca has usado GitHub ni comandos? No pasa nada. Solo sigue estos
+3 pasos con el raton (tarda unos minutos y lo hace todo solo):
 
-El instalador descarga solo, desde las paginas oficiales, con versiones
-fijadas y verificacion criptografica (SHA-256 y firma Authenticode cuando el
-binario esta firmado):
-  - AdGuard Home v1.0.2 (filtro DNS; firma de Adguard Software Limited)
-  - Tor Expert Bundle 16.0.4 (privacidad de las consultas)
-  - GoodbyeDPI 0.2.2 (evasion de bloqueos, opcional)
-  - Node portable (centinela, opcional; SHASUMS256.txt oficial)
-Si un hash o una firma no coincide, la instalacion se detiene.
+  PASO 1. Descomprime este archivo ZIP en cualquier carpeta
+          (ejemplo: clic derecho -> "Extraer todo..." -> C:\fortaleza).
 
-El centinela AI queda en AI_MODE=off: no necesita Gemini ni Ollama y no envia
-datos fuera del equipo. Solo se activa si tu lo configuras en config\.env.
+  PASO 2. Abre la carpeta y haz DOBLE CLIC en:
+              INSTALAR-TODO.cmd
 
-Las credenciales del panel se guardan en C:\AdGuardHome\PANEL-CREDENCIALES.txt
-con permisos restringidos (SYSTEM y Administradores). config\.env tambien
-queda con ACL restringida; puedes cifrar sus secretos con DPAPI ejecutando
-scripts\protect-env-secrets.ps1.
+  PASO 3. Cuando Windows pregunte "¿Quieres permitir que esta
+          aplicacion haga cambios?", pulsa SI y espera a que acabe.
 
-Snort es opcional. El instalador te preguntara al final.
+¡LISTO! Al terminar veras:
+  - La direccion de tu panel de control: http://127.0.0.1:3000
+  - Tu usuario ("admin") y tu contrasena privada, guardada en:
+      C:\AdGuardHome\PANEL-CREDENCIALES.txt
 
-Para comprobar el estado cuando quieras: doble clic en COMPROBAR.cmd
-Para deshacer los cambios:              doble clic en DESINSTALAR.cmd
+--------------------------------------------------------------------
+BOTONES DE 1 CLIC (DOBLE CLIC CUANDO LOS NECESITES)
+--------------------------------------------------------------------
+  INSTALAR-TODO.cmd   -> Instala todo automaticamente desde cero.
+  COMPROBAR.cmd       -> Verifica que todo funciona (29/29 OK).
+  DESINSTALAR.cmd     -> Deja Windows exactamente como estaba antes.
+  COMPROBAR_SNORT.cmd -> Comprueba el detector Snort IDS (si lo activas).
+  GESTOR_SNORT.cmd    -> Menu sencillo para ver alertas de Snort.
 
-Guia completa: docs\INSTALACION-FACIL.md
+--------------------------------------------------------------------
+¿QUE HACE EXACTAMENTE?
+--------------------------------------------------------------------
+  - Bloquea publicidad, rastreadores y webs peligrosas en todo Windows.
+  - Oculta a tu operadora (ISP) que paginas visitas pasando el DNS
+    por Tor cifrado (sin ralentizar tus videos ni descargas).
+  - Descarga cada programa solo desde su web oficial comprobando su
+    firma digital y huella SHA-256 (si algo no cuadra, se detiene).
+  - Snort IDS (76 reglas) y Fortress XDR Local (IA 100% en tu PC)
+    son opcionales: el instalador pregunta al final y puedes decir NO.
 
-------------------------------------------------------------
+¿TE QUEDAS SIN INTERNET O QUIERES QUITARLO?
+  -> Haz doble clic en DESINSTALAR.cmd y todo vuelve a la normalidad.
 
-FORTALEZA DNS - READ THIS FIRST
+Guia visual paso a paso: docs\INSTALACION-FACIL.md
 
-1. Unpack this package anywhere (for example C:\fortaleza).
-2. Double-click INSTALAR-TODO.cmd.
-3. Accept the Windows prompt and wait.
-4. At the end you will see the panel address, the user "admin" and a
-   generated password. They are also saved in:
-   C:\AdGuardHome\PANEL-CREDENCIALES.txt
+====================================================================
+  FORTALEZA DNS v3.0.0 — SUPER SIMPLE INSTALLATION (3 CLICKS)
+====================================================================
 
-Snort is optional. The installer asks you at the end.
+New to GitHub or terminals? Just follow 3 clicks:
+  1. Right-click the ZIP -> "Extract All..." (e.g. C:\fortaleza).
+  2. Double-click INSTALAR-TODO.cmd.
+  3. Click YES on the Windows prompt and wait until it finishes.
 
-Downloads are pinned and verified (SHA-256 and Authenticode when signed). AI
-mode defaults to off (no Gemini/Ollama needed, no data leaves the machine).
-Credentials are stored with restricted ACLs.
+Panel credentials are saved safely to C:\AdGuardHome\PANEL-CREDENCIALES.txt.
+Check status anytime: double-click COMPROBAR.cmd.
+Undo everything anytime: double-click DESINSTALAR.cmd.
+Full beginner guide: docs\INSTALACION-FACIL.en.md

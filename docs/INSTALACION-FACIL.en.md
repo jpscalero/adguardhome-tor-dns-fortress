@@ -1,9 +1,23 @@
-# Easy installation (for beginners)
+# 🟢 Super Easy Installation (For Beginners — 3 Clicks)
 
 [English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md) · [Français](INSTALACION-FACIL.fr.md) · [Deutsch](INSTALACION-FACIL.de.md) · [Português](INSTALACION-FACIL.pt.md) · [Italiano](INSTALACION-FACIL.it.md) · [Polski](INSTALACION-FACIL.pl.md) · [Русский](INSTALACION-FACIL.ru.md) · [中文](INSTALACION-FACIL.zh.md) · [العربية](INSTALACION-FACIL.ar.md) · [Ελληνικά](INSTALACION-FACIL.el.md) · [Svenska](INSTALACION-FACIL.sv.md)
 
-This guide is for someone who has **never used GitHub, PowerShell or Tor**.
-You do not need to know how to program: just download, unpack and double-click.
+This guide is designed for people who have **never used GitHub, PowerShell, or Tor**.
+You do not need to type a single command or know how to program: just **download, extract, and double-click**.
+
+> [!TIP]
+> **Ultra-fast 3-click summary (v3.0.0):**
+> 1. Download `fortress-v3.0.0.zip` from [Releases](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases) (or click the green **`Code` → `Download ZIP`** button).
+> 2. Right-click the ZIP file → **`Extract All...`** → **`Extract`**.
+> 3. Open the folder and **double-click `INSTALAR-TODO.cmd`** → click **`Yes`** on the Windows prompt and wait for it to finish.
+>
+> **How do I check it?** Double-click `COMPROBAR.cmd` (it should show `29/29 OK`).  
+> **How do I remove everything if you change your mind?** Double-click `DESINSTALAR.cmd` and Windows goes back to how it was before.
+
+> **Quick beginner FAQ:**
+> - **Will this slow down my Internet, YouTube, or games?** No. Your browsing and videos do NOT go through Tor; only DNS queries do (and they are also cached in RAM at **0 ms**).
+> - **Is it normal for Windows to show a blue "Windows protected your PC" prompt?** Yes, this happens with any free GitHub project without a paid commercial signature. Click **More info → Run anyway**. Every downloaded program is automatically verified by **SHA-256** cryptographic fingerprint.
+> - **Do I have to install Snort or the advanced Fortress XDR AI?** No, they are **100% optional**. At the end, the installer asks if you want Snort; press `N` if you only want basic DNS protection.
 
 > Always download the files from this official repository or from the official
 > AdGuard, Tor and GoodbyeDPI pages listed below. Do not use third-party copies.

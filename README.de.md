@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md) · [Ελληνικά](README.el.md) · [Svenska](README.sv.md)
 
-> **Aktuelle Version: 3.0.0** — Einheitliche Plattform für **DNS-Datenschutz, Anti-Zensur-Umgehung, 100 % lokale KI/XDR-Erkennung und Perimeter-NIDS** für Windows 11/10 (mit Linux/Docker-Profil): AdGuard Home + Tor SOCKS5/DNSPort + Rekursiver Unbound + GoodbyeDPI + **AI DNS Sentinel (18 Signale + Baseline + Feedback)** + **Lokales Fortress XDR v4.5.2 (4 ONNX-Modelle + On-Demand-8B-LLM + natives `wevtapi.dll`-Sysmon + Streaming-JA4 + DNS-Bypass + HVCI-Memscan + Kill-Chain-Graph)** + **Snort IDS (76 Regeln)** + Selbstheilender Watchdog v3.1. **174 automatisierte Tests** (`140` Guard + `11` KI + `3` Admin + `20` XDR-pytest) und **29/29 Live-Prüfungen**.
+> **Aktuelle Version: 3.0.0** — Geordnet **vom Einfachsten (3 Klicks, ohne IT-Kenntnisse) bis ins tiefste Detail** (6-Schichten-Architektur, Snort IDS mit 76 Regeln, Lokales Fortress XDR v4.5.2 mit 4 ONNX + 8B LLM sowie Roadmap mit 5 Projekten / 28 RFC-Issues). **174 automatisierte Tests** und **29/29 Live-Prüfungen**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release: v3.0.0](https://img.shields.io/badge/Release-v3.0.0-0EA5E9.svg)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases)
@@ -13,93 +13,57 @@
 [![CI / Security Audit](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/main.yml/badge.svg)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/main.yml)
 [![CodeQL JS + Python](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/codeql.yml/badge.svg)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/actions/workflows/codeql.yml)
 
+---
+
+## 🟢 Stufe 1 — Einstieg: In 3 Klicks starten (Ohne IT-Kenntnisse)
+
+### Was macht dieses Projekt einfach erklärt?
+1. **Blockiert Werbung, Tracker und bösartige Websites** auf Ihrem gesamten Computer (in Browsern und Programmen).
+2. **Verbirgt vor Ihrem Internetanbieter, welche Websites Sie aufrufen**, indem DNS-Abfragen verschlüsselt über Tor gesendet werden – ohne Ihre Videos, Spiele oder Downloads auszubremsen.
+3. **Überwacht und repariert sich selbst**, und Sie können alles jederzeit mit einem Doppelklick prüfen oder deinstallieren.
+
+### Kinderleichte Installation (3 Mausschritte, null Befehle)
+
+1. **Paket herunterladen:** Öffnen Sie **[Releases (Neueste Version v3.0.0)](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases)** und klicken Sie auf `fortress-v3.0.0.zip` (oder klicken Sie oben auf die grüne Schaltfläche **`Code` → `Download ZIP`**).
+2. **Ordner entpacken:** Rechtsklick auf die ZIP-Datei → **`Alle extrahieren...`** → **`Extrahieren`**.
+3. **Doppelklick auf [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd):** Wenn Windows fragt, ob Änderungen zugelassen werden sollen, klicken Sie auf **`Ja`** und warten Sie einige Minuten.
+
 > [!TIP]
-> 🔰 **Zum ersten Mal hier?** Folgen Sie der **[Anleitung zur einfachen Installation](docs/INSTALACION-FACIL.de.md)** oder doppelklicken Sie auf [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd): Sie lädt AdGuard Home, Tor Expert Bundle und GoodbyeDPI mit SHA-256- und Authenticode-Prüfung herunter, legt Ihr Panel-Konto ohne Klartext-Passwörter in der CLI an und macht die gesamte Festung in einem Schritt einsatzbereit.
+> **Noch nie GitHub oder PowerShell verwendet?** Lesen Sie die **[Schritt-für-Schritt-Anleitung zur einfachen Installation](docs/INSTALACION-FACIL.de.md)** oder öffnen Sie [`LEEME-PRIMERO.txt`](LEEME-PRIMERO.txt). Der Installer lädt alles von offiziellen Seiten mit Prüfung der digitalen Signatur und SHA-256 herunter, richtet Ihr Panel unter `http://127.0.0.1:3000` ein und speichert Ihr Passwort sicher in `C:\AdGuardHome\PANEL-CREDENCIALES.txt`. **Snort und Fortress XDR sind optional** (wenn Sie Nein wählen, funktioniert alles andere genauso).
 
-> [!IMPORTANT]
-> **Zwei kompatible Releases für Snort IDS:** Der DNS- + XDR-Kern erscheint hier; **Snort IDS** besitzt zudem ein eigenes Repository ([jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)) für eigenständige Deployments. In diesem Repository ist Snort mit **76 verifizierten Regeln**, DPAPI-verschlüsselten `ntfy`-Benachrichtigungen über Tor und direkter Korrelation mit **Fortress XDR** integriert.
+### Ihre 5 1-Klick-Schaltflächen (ohne Konsole)
 
----
+| Datei | Wirkung beim Doppelklick |
+| :--- | :--- |
+| **[`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd)** | Installiert und konfiguriert alles automatisch von Grund auf |
+| **[`COMPROBAR.cmd`](COMPROBAR.cmd)** | Prüft, ob die Festung zu 100 % aktiv ist (**29/29 OK**) |
+| **[`DESINSTALAR.cmd`](DESINSTALAR.cmd)** | Macht alle Änderungen rückgängig und stellt Windows exakt wie zuvor her |
+| **[`COMPROBAR_SNORT.cmd`](COMPROBAR_SNORT.cmd)** | Prüft das Einbruchserkennungssystem Snort IDS (nur falls aktiviert) |
+| **[`GESTOR_SNORT.cmd`](GESTOR_SNORT.cmd)** | Öffnet ein einfaches Menü mit 12 Optionen zur Verwaltung von Snort |
 
-## 🏛️ 6-Schichten-Architektur (v3.0.0)
+### Windows- und Netzwerkkompatibilität (automatisch)
 
-> 📖 Formales Design, Fail-Closed-Invarianten und vollständige Datenflüsse in [docs/ARCHITECTURE.de.md](docs/ARCHITECTURE.de.md) und im [Offiziellen Wiki](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki).
+Läuft unter **Windows 10 und Windows 11 (64-Bit)** über **WLAN oder Ethernet-Kabel**. Der Installer erkennt Ihre Windows-Edition automatisch und wendet nur kompatible Maßnahmen an:
 
-```mermaid
-flowchart TD
-    subgraph Host ["💻 Windows 11 / 10 Workstation (Zero-Leak Loopback)"]
-        Apps["🌐 Browser + Anwendungen<br/>(Natives DoH/WebRTC deaktiviert)"]
-        Decoy["🎲 Decoy-DNS (decoy_dns.js)<br/>CSPRNG-Rauschen + Jitter"]
-        Apps -->|UDP/TCP 53 0ms Cache| AGH["🛡️ AdGuard Home (127.0.0.1:53)<br/>32 MB RAM Cache · DNSSEC · PSL"]
-        Decoy --> AGH
-
-        subgraph AI_Layer ["🧠 DNS-KI-Schicht + Fortress XDR v4.5.2 (100% Lokal)"]
-            Sentinel["🤖 AI DNS Sentinel (ai_dns_guard.js)<br/>18 Merkmale · Baseline · HMAC-Feedback"]
-            XDR["🧬 Fortress XDR API (127.0.0.1:18443)<br/>4 ONNX (DGA/Tunnel/PE/Behavior) · 400 Sigma · Lazy YARA"]
-            Sensors["📡 Native Live-Sensoren<br/>Sysmon wevtapi.dll · Streaming-JA4 tshark<br/>DNS-Bypass (ID 3 vs 22) · HVCI-RWX-Memscan"]
-            Graph["🕸️ Temporaler Graph + On-Demand-8B-LLM<br/>Foundation-Sec-8B + Advocatus Diaboli (0 MiB Idle-VRAM)"]
-            Sentinel <-->|Bearer-Token| XDR
-            Sensors --> XDR
-            XDR --> Graph
-        end
-
-        subgraph Ops_Layer ["🐕 Resilienz & Perimeter-NIDS"]
-            Watchdog["🐕 Watchdog v3.1 + Fail-Closed-Failsafe<br/>+ 1-Min-Analyzer + 10-Min-Wächter"]
-            Snort["🔎 Snort 2.9.20 IDS (Npcap · 76 Regeln)<br/>DoH-Bypass · Tunneling · C2 · Lateral · LOLBins"]
-        end
-
-        AGH <--> Sentinel
-        Snort -->|alert.ids| XDR
-        Watchdog -.->|Überwacht & Repariert| AGH
-        Watchdog -.->|Überwacht & Repariert| Snort
-    end
-
-    subgraph Transport ["🧅 Anonymität & Anti-DPI-Umgehung"]
-        Bridge["🔌 DoH/Tor-Brücke (127.0.0.1:5336)<br/>EDNS0-Padding 128B · IsolateSOCKSAuth"]
-        Unbound["🌱 Rekursiver Unbound (127.0.0.1:5335)<br/>Profil privacy · QNAME-Min · Anti-Rebinding"]
-        Tor["🧅 Tor SOCKS5 (9050) + DNSPort (5350)<br/>ControlPort 9051 CookieAuth"]
-        GDPI["⚡ GoodbyeDPI (WinDivert64)<br/>TCP-Segmentierung · SNI-Verschleierung"]
-    end
-
-    subgraph External ["🌍 Internet / Tor-Netzwerk"]
-        Resolvers["🔒 Quad9 Haupt- + Cloudflare Backup-Resolver (DoH)<br/>+ DNSSEC-Root-Nameserver (Profil privacy)"]
-        Onion["🧅 Versteckte .onion-Dienste"]
-    end
-
-    AGH -->|Profil tor| Bridge
-    AGH -->|Profil privacy| Unbound
-    AGH -->|.onion| Tor
-    Bridge -->|SOCKS5| Tor
-    Snort -->|DPAPI-Meldungen via Tor| Tor
-    Tor --> Resolvers
-    Tor --> Onion
-    Unbound --> Resolvers
-```
-
----
-
-## ✨ Technische Säulen von v3.0.0
-
-| Schicht | Komponenten | Verifizierte Garantien |
+| Edition | Angewendetes Profil | Automatisch aktiviert |
 | :--- | :--- | :--- |
-| **🧅 Gehärtete DNS-Ebene** | `AdGuardHome`, `doh-tor-bridge.js`, `tor.exe`, `unbound.exe` | 4 Profile (`tor`, `privacy`, `speed`, `censorship`), 128 B *EDNS0 Padding* (RFC 8467), `IsolateSOCKSAuth`-Rotation, `CookieAuthentication 1`, WFP-Sperre für DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` und bekannte DoH-IPs auf Port `443`. |
-| **🤖 AI DNS Sentinel** | `ai_dns_guard.js`, `ai_dns_features.js`, `ai_dns_baseline.js`, `ai_dns_feedback.js`, `ai_dns_llm.js` | 18 lokale Signale (DGA, Phishing/Homoglyphen, TXT/NXDOMAIN-Tunneling, Fast-Flux, Beaconing), gesalzener HMAC-Cache, respektierte Allowlist bei der Triage, strikte Schwärzung außerhalb von `AI_MODE=full` und atomare Quarantäne mit Rollback. |
-| **🧬 Lokales Fortress XDR v4.5.2** | `fortress-xdr/src/*.py`, `sysmon-fortress.xml` | Loopback-API `127.0.0.1:18443` mit 256-Bit-Bearer-Token, **4 ONNX-Engines**, **400 Sigma-Regeln**, **Lazy-YARA** (120 s TTL), **nativer `wevtapi.dll`-Sysmon-Leser** (null PowerShell-Subprozesse), **Streaming-JA4** (`tshark`), **DNS-Bypass-Detektor** (Sysmon 3 vs 22 + `Dnscache`), HVCI-kompatibler **RWX-Memscan**, Anti-FP-**Temporal-Graph** und **On-Demand-8B-LLM** mit **Advocatus-Diaboli**-Konsens, automatischer Bereinigung verwaister Prozesse und **0 MiB VRAM im Leerlauf**. |
-| **🔎 Perimeter-Snort-IDS** | `config/local.rules`, `setup-snort.ps1`, `snort-notify.ps1`, `snort-manager.ps1` | **76 lokale ASCII-Regeln** validiert mit `snort -T` (TCP/UDP/SNI-DoH-Bypass, DNS-Tunneling, `.onion`-Lecks, Cobalt Strike/Sliver/IRC-C2, Lateral Movement über WinRM/WMI/SMB/Kerberos, LOLBins CertUtil/BITS/HTA/DLL/MSI, Nmap, SSH/RDP, WPAD), Anti-Rausch-`threshold.conf`, bereichsbasierte ACLs und Fail-Closed-DPAPI-`ntfy`-Meldungen über Tor. |
-| **🐕 Selbstheilung & Härtung** | `watchdog.ps1`, `failsafe-dns.ps1`, `fortress-analyzer.ps1`, `protect-fortress.ps1`, `repair-system.ps1` | Gestufter Watchdog v3.1, standardmäßig Fail-Closed-Failsafe, Echtzeit-Analyzer alle 60 s, sichere Port-53-Arbitrierung (`IcsDnsEnabled=0`), automatische Bereinigung verbliebener ACEs (`S-1-5-21-...`), Abschaltung von LLMNR/NetBIOS/WPAD/SMBv1, SHA-256- + Authenticode-Manifest und Profile pro Windows-Edition. |
-| **🔬 Qualität, CI & Supply Chain** | `.github/workflows/*.yml`, `tests/`, `tools/` | **174 automatisierte Tests**, 7/7 CI-Jobs (Windows PS 5.1 + Ubuntu Node + Config + Release-Archiv + vollständiger Verlauf `gitleaks` + Docs/12 Sprachen/Mermaid/Links), **CodeQL v4 (JavaScript + Python)** und Releases mit **SLSA Build Provenance**. |
+| **Home** | Basis | Vollständiger DNS- + Tor- + Unbound-Kern + Firewall + Failsafe + Watchdog + Analyzer |
+| **Pro** | Erweitert | Alles aus Home + Firewall-/DNS-Protokollierung, Defender-Audit (ASR/NP/CFA), App Control, BitLocker und Hyper-V/Sandbox |
+| **Education** | Bildung | Alles aus Pro + AppLocker, Credential Guard und Application Guard (Nur-Lesen) |
+| **Enterprise** | Unternehmen | Alles aus Education + konsolidierter Bericht `edition-hardening.report.json` |
+
+Details unter [docs/EDICIONES-WINDOWS.de.md](docs/EDICIONES-WINDOWS.de.md) und [docs/DNS-ALL-INTERFACES-2026-11-28.de.md](docs/DNS-ALL-INTERFACES-2026-11-28.de.md).
+
+### 🆘 Was tun, wenn etwas fehlschlägt oder das Internet ausfällt?
+1. **Schnelldiagnose:** Führen Sie `powershell -ExecutionPolicy Bypass -File scripts\failsafe-dns.ps1 -Trace` aus.
+2. **In 10 Sekunden zurücksetzen:** Doppelklicken Sie auf [`DESINSTALAR.cmd`](DESINSTALAR.cmd) (und `revert_snort.ps1`, falls Snort aktiviert wurde).
+3. **Universitätsnetze, Hotels oder VPNs:** Lesen Sie [docs/TROUBLESHOOTING.de.md](docs/TROUBLESHOOTING.de.md) und [docs/LIMITS.de.md](docs/LIMITS.de.md).
 
 ---
 
-## 🚀 Schnellbereitstellung (Windows 11 / 10)
+## 🟡 Stufe 2 — Fortgeschritten: DNS-Profile, Datenschutz und Prüfung
 
-### Option A — Automatische 1-Klick-Installation (empfohlen)
-
-1. Laden Sie das verifizierte Paket aus [Releases](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases) herunter (oder `git clone`).
-2. Entpacken Sie es und doppelklicken Sie auf [`INSTALAR-TODO.cmd`](INSTALAR-TODO.cmd).
-3. Der Assistent lädt alle Komponenten mit **SHA-256 + Authenticode**-Prüfung herunter, konfiguriert AdGuard Home per API ohne Passwörter in der CLI (`PANEL-CREDENCIALES.txt` wird mit restriktiver ACL erstellt), richtet die Festung ein und fragt, ob Snort IDS integriert werden soll.
-
-### Option B — Erweiterte PowerShell-Bereitstellung (Administrator)
+### Erweitertes Deployment per PowerShell (Administrator)
 
 ```powershell
 git clone https://github.com/jpscalero/adguardhome-tor-dns-fortress.git
@@ -108,115 +72,155 @@ cd adguardhome-tor-dns-fortress
 # 1. DNS-Festung (Profile: tor | privacy | speed | censorship)
 powershell.exe -ExecutionPolicy Bypass -File scripts\install_fortress.ps1 -Profile tor
 
-# 2. (Optional) Eigener rekursiver Unbound-Resolver (Profil privacy)
+# 2. (Optional) Eigener rekursiver Resolver Unbound (Profil privacy, null Drittanbieter)
 powershell.exe -ExecutionPolicy Bypass -File scripts\setup-unbound.ps1 -PackagePath .\unbound.zip
 powershell.exe -ExecutionPolicy Bypass -File scripts\apply-dns-profile.ps1 -Profile privacy -Restart
 
-# 3. (Optional) Passives Snort IDS (76 Regeln + DPAPI-ntfy über Tor)
+# 3. (Optional) Passives Snort IDS (76 Regeln + DPAPI-Alarme über Tor)
 powershell.exe -ExecutionPolicy Bypass -File scripts\setup-snort.ps1 -DryRun
 powershell.exe -ExecutionPolicy Bypass -File scripts\setup-snort.ps1
 
-# 4. (Optional) Lokales Fortress XDR (Sysmon + ONNX + JA4 + API 18443)
+# 4. (Optional) Lokales Fortress XDR (4 ONNX + On-Demand-8B-LLM + Sysmon + JA4)
 powershell.exe -ExecutionPolicy Bypass -File fortress-xdr\scripts\install-xdr.ps1
 ```
 
-> Für Linux (gehärtetes `read_only`-Docker + Anti-Leck-IPv4/IPv6-`nftables`): siehe [docs/LINUX.de.md](docs/LINUX.de.md).
+> Für gehärtetes **Linux und Docker** (`read_only`, `cap_drop: ALL`, `nftables` IPv4/IPv6): siehe [docs/LINUX.de.md](docs/LINUX.de.md).
 
----
+### Datenschutz des Wächters: `AI_MODE`
 
-## 🧬 Lokales Fortress XDR (v4.5.2)
+| Modus | Was den Rechner verlässt | Haupt-Engine | Empfohlene Nutzung |
+| :--- | :--- | :--- | :--- |
+| `off` | **Nichts** | 18 lokale Heuristik-Signale | Maximale Einfachheit ohne XDR |
+| `local` | **Nichts** (`127.0.0.1:18443` / `11434`) | **Lokales Fortress XDR (4 ONNX + 8B LLM)** | **Maximaler Schutz + null Cloud** |
+| `aggregate` *(Standard)* | Nur gesalzener HMAC-Hash + Metriken | Heuristiken + lokale XDR-Brücke falls aktiv | Ausgewogener Alltag |
+| `full` | Vollständige Domain (über Tor `AI_USE_TOR=1`) | Tiefenanalyse beim Debugging | Nur kontrollierte Tests |
 
-Das Verzeichnis [`fortress-xdr/`](fortress-xdr/README.txt) enthält den vollständigen Quellcode der lokalen XDR-Engine ganz ohne Cloud-Abhängigkeiten (binäre `.onnx`/`.gguf`-Modelle und SQLite-Datenbanken werden lokal unter `C:\FortressXDR\` über die Skripte in `fortress-xdr/training/` und `xdr_intel_updater.py` trainiert oder geladen und niemals ins Repository eingecheckt):
-
-- **Verifizierte Produktionslatenz und Ressourcenbedarf:** Daemon ~15–85 MB RAM im Leerlauf, CPU-ONNX-Inferenz < 10 ms, **0 MiB VRAM im Leerlauf** (das LLM `Foundation-Sec-8B` wird nur bei Bedarf geladen, wenn ein Ereignis `LLM_MIN_CPU_SCORE` überschreitet oder eine Kill Chain auslöst, und nach 60 s Inaktivität inklusive Bereinigung verwaister Prozesse wieder entladen).
-- **Verifiziertes Red Teaming (echtes LLM):** `0/520` Fehlalarme, `98,64 %` DGA-Erkennung (`100 %` Wörterbuch-DGA), `100 %` DNS-Tunneling, `100 %` Phishing, `100 %` DNS-Bypass, `20/20` Kill Chains und `20/20` Konsens mit Advocatus Diaboli.
-- **Sicherer Standardmodus (`DRY_RUN=1`):** auditiert, korreliert und meldet Vorfälle, ohne kritische Prozesse zu beenden oder die DNS-Konnektivität zu unterbrechen.
-- **Fail-Closed-Integrität:** `xdr_integrity.py` prüft vor dem Laden den SHA-256-Hash jedes `.onnx`- und `.gguf`-Modells gegen das Manifest.
-
----
-
-## 🔎 Snort 2.9.20 Win64 IDS (76 Lokale Regeln)
-
-Passive Erfassung über **Npcap** in Koexistenz mit `WinDivert` (GoodbyeDPI), ohne Port `53` zu berühren. In `v3.0.0` wächst der Regelsatz [`config/local.rules`](config/local.rules) von **56 auf 76 mit `snort -T` validierte Regeln**:
-
-- **DNS/DoT/DoQ/DoH-Leckschutz (`1000050`–`1000051`, `1000080`, `1000113`–`1000120`):** erkennt UDP/TCP `:53`-Lecks, DoT `:853/TCP`, DoQ `:853/UDP`, **direktes TCP/UDP `443`-DoH** zu Cloudflare/Google/Quad9/OpenDNS, öffentliche DoH-SNI, überdimensionierte UDP-DNS-Anfragen (`dsize:>200`, Tunneling) sowie `.onion`-Lecks außerhalb von Tor.
-- **C2, Backdoors & Lateral Movement (`1000020`–`1000040`, `1000090`–`1000104`, `1000121`–`1000127`):** Nmap-Scans (SYN/FIN/XMAS/NULL/Payload), SSH/RDP/SMB-Brute-Force, klassische und moderne C2-Ports (`1337, 4444, 4443, 50050, 50051, 8444, 9999, 31337`), IRC-C2 (`NICK/JOIN/PRIVMSG`), WinRM (`5985/5986`), WMI/RPC (`135`) und Kerberos/LDAP (`88/389/636`).
-- **LOLBins, Gefährliche Downloads & LAN (`1000060`–`1000072`, `1000105`–`1000112`, `1000128`–`1000133`):** mDNS/LLMNR/NBT-NS, WPAD-Angriffe (`/wpad.dat`), User-Agents `curl`/`wget`/`PowerShell`/`CertUtil`/`BITS`/`python-requests`/`Go-http-client`, HTTP-Downloads `.exe`/`.ps1`/`.bat`/`.dll`/`.msi`/`.hta`/`.vbs` sowie NTP-Bursts (`:123`).
-
-Alle Details, der interaktive Manager (`GESTOR_SNORT.cmd`), die Prüfung (`COMPROBAR_SNORT.cmd`) und der vollständige Rückbau (`revert_snort.ps1`) stehen in [SNORT_WINDOWS_INTEGRATION.de.md](SNORT_WINDOWS_INTEGRATION.de.md).
-
----
-
-## 🪟 Kompatibilität nach Windows-Edition und Netzwerk
-
-| Edition | Angewendetes Profil | Automatische Abdeckung |
-| :--- | :--- | :--- |
-| **Home** | Basis | Kern-DNS/Tor/Unbound/Firewall/Failsafe/Watchdog/Analyzer |
-| **Pro** | Erweitert | Alles aus Home + Firewall-/DNS-Client-Protokollierung, Defender-Audit (ASR/NP/CFA), App Control, BitLocker und Hyper-V/Sandbox |
-| **Education** | Bildung | Alles aus Pro + AppLocker, Credential Guard und Application Guard (Nur-Lese-Audit) |
-| **Enterprise** | Unternehmen | Alles aus Education + konsolidierter Bericht `edition-hardening.report.json` |
-
-Funktioniert über **Ethernet, WLAN und virtuelle Adapter**: alle Nicht-Loopback-Adapter mit IP-Adresse setzen IPv4 `127.0.0.1` (sowie `::1`, sobald der IPv6-Stack aktiv ist). Siehe [docs/EDICIONES-WINDOWS.de.md](docs/EDICIONES-WINDOWS.de.md) und [docs/DNS-ALL-INTERFACES-2026-11-28.de.md](docs/DNS-ALL-INTERFACES-2026-11-28.de.md).
-
----
-
-## 🧪 Prüfung, Diagnose und Testsuite
+### Live-Prüfung und 174 automatisierte Tests
 
 ```powershell
-# Umfassende Live-Diagnose (29 Prüfungen, automatische UAC-Elevation)
+# Umfassende Live-Diagnose (29 Prüfungen, UAC-Auto-Elevation)
 powershell.exe -ExecutionPolicy Bypass -File scripts\test_fortress.ps1
 
-# Snort-IDS-Diagnose und interaktiver Manager mit 12 Optionen
-.\COMPROBAR_SNORT.cmd
-.\GESTOR_SNORT.cmd
-
-# Echtzeit-Analyzer (ein manueller Durchlauf)
+# Echtzeit-Analyzer (ein manueller Durchlauf; läuft jede Minute)
 powershell.exe -ExecutionPolicy Bypass -File scripts\fortress-analyzer.ps1 -Once
 
-# Automatisierte Repository-Testsuiten (174 Tests)
+# Automatisierte Repository-Suites (174 Tests)
 npm test                   # 140 Kern-, DoH-Brücken-, Watchdog- und Regressionstests
-npm run test:ai            # 11 DNS-KI-Tests (Features, Baseline, Feedback, Guard)
-npm run test:admin         # 3 erhöhte Windows-ACL- und Health-Tests
+npm run test:ai            # 11 DNS-KI-Tests (18 Features, Baseline, Feedback, Guard)
+npm run test:admin         # 3 erhöhte ACL- und Health-Tests unter Windows
 npm run test:xdr           # 20 pytest-Tests für Fortress XDR v4.5.2
 npm run lint:ps            # 71 .ps1-Skripte mit gültiger Syntax und UTF-8-BOM
-npm run validate:config    # YAML- + Datenschutz- + Anti-Leck-Invarianten
+npm run validate:config    # YAML- + Datenschutz- + Anti-Leak-Invarianten
 ```
 
-Unabhängige Negativtests (*Zero-Trust* gegen `8.8.8.8`/`853`, `dnssec-failed.org`, echten Tor-Exit, `alert.ids` und SHA-256-Integrität) in [docs/VERIFICACION-CERO-CONFIANZA.de.md](docs/VERIFICACION-CERO-CONFIANZA.de.md).
+Unabhängige Negativtests (*Zero-Trust* gegen `8.8.8.8`/`853`, `dnssec-failed.org`, echten Tor-Exit, `alert.ids` und SHA-256) in [docs/VERIFICACION-CERO-CONFIANZA.de.md](docs/VERIFICACION-CERO-CONFIANZA.de.md).
 
 ---
 
-## 🔒 Datenschutz des Sentinels: `AI_MODE`
+## 🟠 Stufe 3 — Erweitert: 6-Schichten-Architektur und Snort IDS (76 Regeln)
 
-| Modus | Was den Host verlässt | Haupt-Engine | Empfohlener Einsatz |
-| :--- | :--- | :--- | :--- |
-| `off` | **Nichts** | Lokale Heuristiken + 18 Merkmale | Absoluter Datenschutz ohne XDR |
-| `local` | **Nichts** (`127.0.0.1:18443` / `11434`) | **Lokales Fortress XDR (4 ONNX + 8B-LLM)** | **Maximaler Schutz + null Cloud** |
-| `aggregate` *(Standard)* | Nur gesalzener HMAC-Hash + statistische Kennzahlen | Heuristiken + lokales XDR falls aktiv | Ausgewogener Alltagsbetrieb |
-| `full` | Vollständige Domain (über Tor bei `AI_USE_TOR=1`) | Tiefenanalyse im Debugging | Nur für kontrollierte Tests |
+> 📖 Formales Design, DNS-Profile und Fail-Closed-Invarianten in [docs/ARCHITECTURE.de.md](docs/ARCHITECTURE.de.md) und im [Offiziellen Wiki](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Home-de).
+
+```mermaid
+flowchart TD
+    subgraph Host ["💻 Windows 11 / 10 Workstation (Zero-Leak Loopback)"]
+        Apps["🌐 Browser + Anwendungen<br/>(Natives DoH/WebRTC blockiert)"]
+        Decoy["🎲 Täuschungs-DNS (decoy_dns.js)<br/>CSPRNG-Rauschen + Jitter"]
+        Apps -->|UDP/TCP 53 0ms Cache| AGH["🛡️ AdGuard Home (127.0.0.1:53)<br/>32 MB RAM Cache · DNSSEC · PSL"]
+        Decoy --> AGH
+
+        subgraph AI_Layer ["🧠 DNS-KI-Schicht + Fortress XDR v4.5.2 (100 % Lokal)"]
+            Sentinel["🤖 AI DNS Sentinel (ai_dns_guard.js)<br/>18 Signale · Baseline · HMAC-Feedback"]
+            XDR["🧬 Fortress XDR API (127.0.0.1:18443)<br/>4 ONNX (DGA/Tunnel/PE/Behavior) · 400 Sigma · Lazy-YARA"]
+            Sensors["📡 Native Live-Sensoren<br/>Sysmon wevtapi.dll · Streaming-JA4 tshark<br/>DNS-Bypass (ID 3 vs 22) · HVCI RWX Memscan"]
+            Graph["🕸️ Zeitgraph + On-Demand-8B-LLM<br/>Foundation-Sec-8B + Advocatus Diaboli (0 MiB VRAM Leerlauf)"]
+            Sentinel <-->|Bearer Token| XDR
+            Sensors --> XDR
+            XDR --> Graph
+        end
+
+        subgraph Ops_Layer ["🐕 Resilienz und Perimeter-NIDS"]
+            Watchdog["🐕 Watchdog v3.1 + Fail-Closed-Failsafe<br/>+ 1-Min-Analyzer + 10-Min-Wächter"]
+            Snort["🔎 Snort 2.9.20 IDS (Npcap · 76 Regeln)<br/>DoH-Bypass · Tunneling · C2 · Lateral · LOLBins"]
+        end
+
+        AGH <--> Sentinel
+        Snort -->|alert.ids| XDR
+        Watchdog -.->|Überwacht und Repariert| AGH
+        Watchdog -.->|Überwacht und Repariert| Snort
+    end
+
+    subgraph Transport ["🧅 Anonymität und DPI-Umgehung"]
+        Bridge["🔌 DoH/Tor-Brücke (127.0.0.1:5336)<br/>EDNS0 Padding 128B · IsolateSOCKSAuth"]
+        Unbound["🌱 Rekursiver Unbound (127.0.0.1:5335)<br/>Profil privacy · QNAME Min · Anti-Rebinding"]
+        Tor["🧅 Tor SOCKS5 (9050) + DNSPort (5350)<br/>ControlPort 9051 CookieAuth"]
+        GDPI["⚡ GoodbyeDPI (WinDivert64)<br/>TCP-Segmentierung · SNI-Verschleierung"]
+    end
+
+    subgraph External ["🌍 Internet / Tor-Netzwerk"]
+        Resolvers["🔒 Primäres Quad9 + Backup Cloudflare (DoH)<br/>+ DNSSEC-Root-Server (Profil privacy)"]
+        Onion["🧅 Versteckte .onion-Dienste"]
+    end
+
+    AGH -->|Profil tor| Bridge
+    AGH -->|Profil privacy| Unbound
+    AGH -->|.onion| Tor
+    Bridge -->|SOCKS5| Tor
+    Snort -->|DPAPI-Meldungen über Tor| Tor
+    Tor --> Resolvers
+    Tor --> Onion
+    Unbound --> Resolvers
+```
+
+### Verifizierte Technische Säulen
+
+| Schicht | Komponenten | Verifizierte Garantien |
+| :--- | :--- | :--- |
+| **🧅 Gepanzerte DNS-Ebene** | `AdGuardHome`, `doh-tor-bridge.js`, `tor.exe`, `unbound.exe` | 4 Profile (`tor`, `privacy`, `speed`, `censorship`), *EDNS0 Padding* 128 B (RFC 8467), `IsolateSOCKSAuth`-Rotation, `CookieAuthentication 1`, WFP-Blockade von DoT `853/TCP`, DoQ `853/UDP`, mDNS `5353` und DoH-IPs `443`. |
+| **🤖 AI DNS Sentinel** | `ai_dns_guard.js`, `ai_dns_features.js`, `ai_dns_baseline.js`, `ai_dns_feedback.js`, `ai_dns_llm.js` | 18 lokale Signale (DGA, Phishing/Homoglyphen, TXT/NXDOMAIN-Tunneling, Fast-Flux, Beaconing), gesalzener HMAC-Cache, beim Triage respektierte Allowlist, strikte Schwärzung außerhalb von `AI_MODE=full` und atomare Quarantäne mit Rollback. |
+| **🔎 Perimeter-Snort-IDS** | `config/local.rules`, `setup-snort.ps1`, `snort-notify.ps1`, `snort-manager.ps1` | **76 lokale ASCII-Regeln**, validiert mit `snort -T` (DoH-Bypass TCP/UDP/SNI, DNS-Tunneling, `.onion`-Leaks, Cobalt Strike/Sliver/IRC C2, WinRM/WMI/SMB/Kerberos Lateral Movement, CertUtil/BITS/HTA/DLL/MSI LOLBins, Nmap, SSH/RDP, WPAD), Anti-Rausch-`threshold.conf`, bereichsbezogene ACLs und Fail-Closed-DPAPI-`ntfy`-Benachrichtigungen über Tor. |
+| **🐕 Selbstheilung und ACLs** | `watchdog.ps1`, `failsafe-dns.ps1`, `fortress-analyzer.ps1`, `protect-fortress.ps1`, `repair-system.ps1` | Gestaffelter Watchdog v3.1, Fail-Closed-Failsafe standardmäßig, 60-s-Analyzer, saubere Port-53-Arbitrierung (`IcsDnsEnabled=0`), automatische Bereinigung verbleibender ACEs (`S-1-5-21-...`), Sperrung von LLMNR/NetBIOS/WPAD/SMBv1 und SHA-256- + Authenticode-Manifest. |
+
+> [!IMPORTANT]
+> **Zwei kompatible Releases für Snort IDS:** Der DNS- + XDR-Kern wird hier mit **76 integrierten Regeln** veröffentlicht; **Snort IDS** besitzt zudem ein eigenes Repository ([jpscalero/snort-fortress](https://github.com/jpscalero/snort-fortress)) für eigenständige Installationen ohne AdGuard/Tor. Vollständige Anleitung in [SNORT_WINDOWS_INTEGRATION.de.md](SNORT_WINDOWS_INTEGRATION.de.md).
+
+### ⚠️ Bekannte Risiken und Betriebsgrenzen
+
+1. **GoodbyeDPI (`WinDivert`) und Anti-Cheats/EDRs:** Einige Kernel-Anti-Cheats (*Vanguard*, *EAC*, *BattlEye*) können mit `WinDivert64.sys` kollidieren; Sie können `GoodbyeDPI` stoppen, ohne DNS über Tor oder Fortress XDR zu verlieren.
+2. **Kaltstartlatenz über Tor:** Der erste Cache-Miss über 3 Hops dauert `200–800 ms`; der optimistische 32-MB-RAM-Cache fängt Wiederholungen in **0 ms** ab.
+3. **Hochrisiko-TLDs:** `.zip`, `.mov`, `.country` usw. werden standardmäßig blockiert; fügen Sie bei Bedarf gezielte Ausnahmen (`@@||beispiel.zip^`) in AdGuard hinzu.
 
 ---
 
-## 🗺️ Master-Roadmap & Tiefenforschung (`v3.1 → v5.0`)
+## 🔴 Stufe 4 — Tiefgang: Lokales Fortress XDR v4.5.2, STRIDE-Modell und 5 Projekte (`v3.1 → v5.0`)
 
-Die tiefgehende Weiterentwicklung des Projekts ist in **5 Milestones** und **28 technische RFC-Issues (`#6`–`#33`)** auf GitHub entlang von 6 Achsen gegliedert:
+### 🧬 Lokales Fortress XDR (v4.5.2 — 100 % Offline)
 
-- **KI & Fortress XDR (`area:ai-xdr`, `#6`–`#11`):** GraphSAGE-ONNX-GNN auf dem temporalen Graphen, 4 signierte QLoRA-GGUF-Adapter, Adversarial Training + Conformal Prediction, Active Learning + lokales Vektor-RAG, fortgeschrittene Injection-Erkennung (Sleep Mask / NTDLL) und reversible gestufte Auto-Response.
-- **DNS-Server & Kryptografie (`area:dns-privacy`, `#12`–`#19`):** HMAC-Multi-DoH-Sharding über disjunkte Tor-Circuits, **ODoH (RFC 9230)** über Tor, **SPKI-Pinning + Post-Quanten-TLS `X25519MLKEM768` (RFC 10024)**, Anti-Rebinding in der DoH-Brücke, SMHNR-Sperre + Event-Log-Überwachung 4946–4948, Captive-Portal-Modus mit hartem Auto-Close, End-to-End-ECH und Decoy-DNS der 2. Generation.
-- **Snort IDS & Next-Gen-NIDS (`area:snort-ids`, `#20`–`#24`):** Offline-PCAP-Testsuite für alle 76+ Regeln, **Snort 3 Win64 Npcap**, **Suricata 7/8 (Linux/Gateway) mit nativem JA4 + EVE JSON → XDR**, bidirektionale Korrelation Snort ↔ XDR ↔ AdGuard und Community-Feed-Updater über Tor mit Fail-Closed-`snort -T`.
-- **Kernel, Anti-Forensik & Kompartimentierung (`area:kernel-hardening`, `#25`–`#28`):** WFP-`default-deny`-Killswitch, **Arti (Rust) + Vanguards + CGO**, anonyme Zeitsynchronisation NTS/`sdwdate` + passives NCSI + ohne `hiberfil.sys` sowie Hyper-V-Gateway im Whonix-Stil + amnesisches RAM-Only-Profil.
-- **Supply Chain & Observability (`area:supply-chain` / `area:observability`, `#29`–`#33`):** virtuelle `NT SERVICE`-Konten, PowerShell `AllSigned` + HMAC-DPAPI-Manifest, CycloneDX-SBOM + reproduzierbare Builds + OpenSSF Scorecard ≥ 9.0, kontinuierliches DNS/SOCKS5/XDR-Fuzzing, Loopback-Web-Dashboard `127.0.0.1` + Prometheus sowie Linux-`systemd` + eBPF + OpenWrt-VLAN-Parität.
+Das Verzeichnis [`fortress-xdr/`](fortress-xdr/README.txt) enthält den vollständigen Quellcode der lokalen XDR-Engine ohne Cloud-Abhängigkeiten (`.onnx`/`.gguf`-Modelle und SQLite-Datenbanken werden lokal unter `C:\FortressXDR\` trainiert oder heruntergeladen und niemals ins Repository hochgeladen):
 
-Alle Details finden sich in [docs/ROADMAP-5.0.0.de.md](docs/ROADMAP-5.0.0.de.md), in den [RFC-Issues](https://github.com/jpscalero/adguardhome-tor-dns-fortress/issues) und auf der Wiki-Seite [Roadmap, Forschung und Projekte](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Roadmap-Investigacion-y-Proyectos). Zur Synchronisation des GitHub-Projects-v2-Boards mit allen 28 Issues nach `gh auth refresh -s project,read:project` dient `tools/sync-github-project.ps1`.
+- **Native Engines und Sensoren:** Loopback-API `127.0.0.1:18443` (256-Bit-Bearer), **4 ONNX-Engines** (`dga_cnn`, `tunnel_lgbm`, `pe_lgbm`, `behavior_iforest`) mit Fail-Closed-SHA-256-Prüfung (`xdr_integrity.py`), **400 Sigma-Regeln**, **Lazy-YARA** (120 s TTL), **nativer `wevtapi.dll`-Sysmon-Leser** (null PowerShell-Unterprozesse), **Streaming-JA4** (`tshark`), **DNS-Bypass**-Detektor (Sysmon 3 vs. 22 + `Dnscache`), **HVCI-RWX-Memscan** und Anti-FP-**Zeitgraph**.
+- **On-Demand-8B-LLM und verifiziertes Red Team:** `Foundation-Sec-8B-Instruct-Q4_K_M.gguf` mit **Advocatus-Diaboli**-Konsens, Bereinigung verwaister Prozesse und **0 MiB VRAM im Leerlauf** (~15–85 MB RAM). Reale Red-Team-Kennzahlen: **`0/520` FP**, `98,64 %` DGA (`100 %` Wörterbuch), `100 %` Tunneling/Phishing/Bypass und `20/20` Kill Chains. Läuft standardmäßig im Modus **`DRY_RUN=1`**.
 
----
+### 🗺️ 5 Spezialisierte Projekte und 28 RFC-Issues (`#6`–`#33`)
 
-## ⚠️ Bekannte Risiken und Betriebsgrenzen
+Die Tiefenforschungs-Roadmap (`v3.1 → v5.0`) gliedert sich in **5 thematische Projekte**, **5 Milestones** und **28 technische RFC-Issues**:
 
-1. **GoodbyeDPI (`WinDivert`) und Anti-Cheats/EDRs:** einige Kernel-Anti-Cheats (*Vanguard*, *EAC*, *BattlEye*) können mit `WinDivert64.sys` kollidieren; Sie können `GoodbyeDPI` stoppen, ohne DNS über Tor oder Fortress XDR zu verlieren.
-2. **Kaltstart-Latenz in Tor:** der erste Cache-Miss über 3 Hops dauert `200–800 ms`; der optimistische 32-MB-RAM-Cache beantwortet Wiederholungen in **0 ms**.
-3. **Hochrisiko-TLDs:** `.zip`, `.mov`, `.country` usw. werden standardmäßig blockiert; fügen Sie gezielte Ausnahmen (`@@||beispiel.zip^`) hinzu, falls benötigt.
-4. **Universitätsnetze, Captive Portals und VPNs:** lesen Sie [docs/TROUBLESHOOTING.de.md](docs/TROUBLESHOOTING.de.md) und die reale Abgrenzung in [docs/LIMITS.de.md](docs/LIMITS.de.md).
+| Projekt | Schwerpunkt der Tiefenforschung | RFC-Issues |
+| :--- | :--- | :---: |
+| **1. Lokale KI & Fortress XDR Next-Gen** | GraphSAGE-ONNX-GNN, 4 QLoRA-GGUF-Adapter, Adversarial Training + Conformal Prediction, Active Learning + Vektor-RAG, ETW-TI/Sleep Mask und reversible Auto-Response | `#6`–`#11`, `#23`, `#32` |
+| **2. DNS-Server, Datenschutz & Kryptografie** | Multi-DoH-HMAC-Sharding, **ODoH (RFC 9230)** über Tor, **SPKI-Pinning + Post-Quanten-TLS `X25519MLKEM768` (RFC 10024)**, Anti-Rebinding, SMHNR + Event Log, Captive Portal, ECH und Täuschungs-DNS v2 | `#12`–`#19` |
+| **3. Snort IDS, Suricata JA4 & NIDS Next-Gen** | Offline-PCAP-Suite in CI, bidirektionale Pipeline Snort↔XDR↔AdGuard, ET-Open-Updater über Tor, **Snort 3 Win64 Npcap** und **Suricata 7/8 + natives JA4 + EVE JSON** | `#20`–`#24` |
+| **4. Kernel-WFP, Arti Rust, Anti-Forensik & Hyper-V** | Kernel-WFP-Killswitch `default-deny`, **Arti (Rust) + Vanguards + CGO**, anonyme NTS/`sdwdate`-Zeit + passives NCSI + ohne `hiberfil.sys` sowie Whonix-artiges Hyper-V-Gateway + amnestischer RAM-Only-Modus | `#25`–`#28` |
+| **5. Supply Chain, AllSigned, Linux/OpenWrt & Qualität** | `NT SERVICE`, PowerShell `AllSigned` (TPM) + HMAC-DPAPI-Manifest, CycloneDX-SBOM + reproduzierbares ZIP + OpenSSF Scorecard ≥ 9.0, Fuzzing, Dashboard `127.0.0.1` + Prometheus und Linux `systemd`/eBPF/VLAN | `#29`–`#33` |
+
+Um alle **5 Projekte** automatisch im Tab **Projects** auf GitHub anzulegen und zu verknüpfen:
+
+```powershell
+gh auth refresh -s project,read:project
+powershell.exe -ExecutionPolicy Bypass -File tools\sync-github-project.ps1
+```
+
+Vollständige Details in [docs/ROADMAP-5.0.0.de.md](docs/ROADMAP-5.0.0.de.md), [docs/THREAT-MODEL.de.md](docs/THREAT-MODEL.de.md) und [RFC-Issues](https://github.com/jpscalero/adguardhome-tor-dns-fortress/issues).
 
 ---
 
@@ -224,54 +228,44 @@ Alle Details finden sich in [docs/ROADMAP-5.0.0.de.md](docs/ROADMAP-5.0.0.de.md)
 
 ```text
 adguardhome-tor-dns-fortress/
-├── config/                     # Vorlagen für AdGuard, Tor, Unbound, Snort (76 Regeln), PSL und .env.example
+├── INSTALAR-TODO.cmd / COMPROBAR.cmd / DESINSTALAR.cmd / LEEME-PRIMERO.txt  # Stufe 1: 1-Klick
+├── COMPROBAR_SNORT.cmd / GESTOR_SNORT.cmd / verify_snort.ps1 / revert_snort.ps1
+├── config/                     # Vorlagen für AdGuard, Tor, Unbound, Snort (76 Regeln), PSL & .env.example
 ├── scripts/                    # Installer, DoH/Tor-Brücke, AI DNS Sentinel (5 Module), Watchdog, Failsafe, Snort, Linux nftables
-├── fortress-xdr/               # Lokale XDR-Engine v4.5.2 (14 Python-Module, Sysmon XML, ONNX/QLoRA-Training, Red Team, 20 Tests)
+├── fortress-xdr/               # Lokale XDR-v4.5.2-Engine (14 Python-Module, Sysmon-XML, ONNX/QLoRA-Training, Red Team, 20 Tests)
 ├── launchers/                  # Stille .vbs-Starter ohne unsichere PATH-Suche
-├── extras/snort/               # Wrapper, synchronisierte Regeln und event_filter-Einträge (threshold.append)
-├── tests/                      # 140 Guard-Tests + 11 KI + 3 Admin + PowerShell-Fixtures
-├── tools/                      # CI-Validatoren (i18n, Links, Version, md-quality, Mermaid, YAML, PSSA, sync-github-project)
+├── extras/snort/               # Wrapper, synchronisierte Regeln & event_filter-Regeln (threshold.append)
+├── tests/                      # 140 Guard- + 11 KI- + 3 Admin-Tests + PowerShell-Fixtures
+├── tools/                      # CI-Validatoren (i18n, links, version, md-quality, mermaid, YAML, PSSA, sync-github-project)
 ├── docker/                     # Gehärtete Linux-Container (read_only, cap_drop ALL, nur Loopback)
-├── docs/                       # Architektur, STRIDE-Bedrohungsmodell, Roadmap v5.0, Grenzen, Anleitungen (12 Sprachen)
-├── .github/                    # 7-Job-CI, CodeQL v4 (JS + Python), SLSA-Release, Issue/PR/RFC-Vorlagen
-├── INSTALAR-TODO.cmd           # 1-Klick-Bereitstellung verifiziert via SHA-256 und Authenticode
-├── COMPROBAR.cmd / DESINSTALAR.cmd / COMPROBAR_SNORT.cmd / GESTOR_SNORT.cmd
-└── SNORT_WINDOWS_INTEGRATION.md / AUDITORIA.md / CHANGELOG.md / SECURITY.md / CONTRIBUTING.md
+├── docs/                       # Einfache Installation, Architektur, STRIDE Threat Model, v5.0 Roadmap, Limits (12 Sprachen)
+├── .github/                    # 7-Job-CI, CodeQL v4 (JS + Python), SLSA-Release, Issue-/PR-/RFC-Vorlagen
+└── SNORT_WINDOWS_INTEGRATION.de.md / AUDITORIA.de.md / CHANGELOG.de.md / SECURITY.de.md / CONTRIBUTING.de.md
 ```
 
 ---
 
-## 📚 Offizielles Wiki & Dokumentation (12 Sprachen)
+## 📚 Offizielles Wiki und Vollständige Dokumentation (12 Sprachen, Progressive Reihenfolge)
 
-Die gesamte enzyklopädische Dokumentation auf Stand **v3.0.0** befindet sich im **[Offiziellen GitHub-Wiki](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki)**:
-
-| Dokument im Repo | Seite im Wiki | Inhalt |
-| :--- | :--- | :--- |
-| [docs/INSTALACION-FACIL.de.md](docs/INSTALACION-FACIL.de.md) | [1-Klick-Installationsanleitung](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Guia-de-Instalacion) | Schritt-für-Schritt-Bereitstellung für Einsteiger und Profis |
-| [docs/ARCHITECTURE.de.md](docs/ARCHITECTURE.de.md) | [Architektur & Datenfluss](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Arquitectura-y-Flujo-de-Datos) | 6-Schichten-Topologie, DNS-Profile, XDR und Manipulationsschutz |
-| [fortress-xdr/README.txt](fortress-xdr/README.txt) | [Lokales Fortress XDR & KI](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Fortress-XDR-Local-IA) | 4 ONNX, 8B-LLM, natives Sysmon, Streaming-JA4, DNS-Bypass und Memscan |
-| [SNORT_WINDOWS_INTEGRATION.de.md](SNORT_WINDOWS_INTEGRATION.de.md) | [Natives Windows 11 Snort IDS](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11) | 76 Regeln, Npcap + WinDivert, DPAPI/Tor-`ntfy` und Manager |
-| [docs/THREAT-MODEL.de.md](docs/THREAT-MODEL.de.md) | [Zero-Trust-Verifizierung](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Verificacion-Cero-Confianza-y-Auditorias) | STRIDE/LINDDUN-Matrix, Schutzgüter und destruktive Tests |
-| [docs/ROADMAP-5.0.0.de.md](docs/ROADMAP-5.0.0.de.md) | [Roadmap, Forschung & Projekte](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Roadmap-Investigacion-y-Proyectos) | 28 RFC-Issues (`#6`–`#33`) und 5 Milestones (`v3.1` → `v5.0`) |
-| [docs/TROUBLESHOOTING.de.md](docs/TROUBLESHOOTING.de.md) | [Runbook & Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery) | Wiederherstellung, Campus/VPN-Betrieb und forensische Diagnose |
-| [docs/LIMITS.de.md](docs/LIMITS.de.md) | [Benchmarks & Leistung](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento) | Geschützter Bereich, Grenzen und reale Messwerte |
-| [docs/ANALYZER.de.md](docs/ANALYZER.de.md) | [KI-Sentinel & Decoy-Traffic](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Centinela-AI-y-Trafico-Senuelo) | 1-Min-Analyzer, DGA-Entropie, Baseline und Täuschungsverkehr |
-| [docs/WINDOWS_PORT_53_FIX.de.md](docs/WINDOWS_PORT_53_FIX.de.md) | [Port-53-Lösung Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Solucion-Puerto-53-Windows-11) | Reversible Neutralisierung von `SharedAccess` / ICS |
-
----
-
-## 🆘 Wenn etwas fehlschlägt
-
-1. **Kein Internet nach einer Änderung:** `powershell -ExecutionPolicy Bypass -File scripts\failsafe-dns.ps1 -Trace`
-2. **Status und automatische Reparaturen prüfen:** `Get-Content C:\AdGuardHome\data\analyzer-state.json`
-3. **Zustand des lokalen XDR prüfen:** `GET http://127.0.0.1:18443/v1/health` mit dem Bearer-Token aus `C:\FortressXDR\config\api.token` abfragen.
-4. **Vollständig rückgängig machen:** `scripts\uninstall_fortress.ps1` (behält Daten außer bei `-RemoveData`) und `revert_snort.ps1` für Snort.
+| Stufe | Dokument im Repo | Wiki-Seite | Inhalt |
+| :---: | :--- | :--- | :--- |
+| 🟢 1 | [docs/INSTALACION-FACIL.de.md](docs/INSTALACION-FACIL.de.md) | [1-Klick-Installationsanleitung](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Guia-de-Instalacion-de) | Kinderleichte Schritt-für-Schritt-Installation für Einsteiger |
+| 🟢 1 | [docs/EDICIONES-WINDOWS.de.md](docs/EDICIONES-WINDOWS.de.md) | [Port-53-Lösung Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Solucion-Puerto-53-Windows-11-de) | Kompatibilität Windows Home/Pro/Ent & Port-53-Arbitrierung |
+| 🟡 2 | [docs/TROUBLESHOOTING.de.md](docs/TROUBLESHOOTING.de.md) | [Runbook und Disaster Recovery](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Runbook-de-Operaciones-y-Disaster-Recovery-de) | Wiederherstellung, Campus/VPN, Captive Portals & täglicher Support |
+| 🟡 2 | [docs/ANALYZER.de.md](docs/ANALYZER.de.md) | [Browser- und OS-Härtung](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Hardening-Navegadores-y-Sistemas-de) | 1-Min-Analyzer, ECH, deaktiviertes DoH & LAN-Protokolle |
+| 🟠 3 | [docs/ARCHITECTURE.de.md](docs/ARCHITECTURE.de.md) | [Architektur und Datenfluss](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Arquitectura-y-Flujo-de-Datos-de) | 6-Schichten-Topologie, DNS-Profile, XDR & Manipulationsschutz |
+| 🟠 3 | [SNORT_WINDOWS_INTEGRATION.de.md](SNORT_WINDOWS_INTEGRATION.de.md) | [Natives Snort IDS Windows 11](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Snort-IDS-Nativo-Windows-11-de) | 76 Regeln, Npcap + WinDivert, DPAPI/Tor `ntfy` & Manager |
+| 🟠 3 | [docs/VERIFICACION-CERO-CONFIANZA.de.md](docs/VERIFICACION-CERO-CONFIANZA.de.md) | [AI Sentinel und Täuschungsverkehr](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Centinela-AI-y-Trafico-Senuelo-de) | 18 DNS-KI-Signale, CSPRNG-Täuschung & destruktive Tests |
+| 🔴 4 | [fortress-xdr/README.txt](fortress-xdr/README.txt) | [Fortress XDR Local und KI](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Fortress-XDR-Local-IA-de) | 4 ONNX, 8B LLM, `wevtapi.dll` Sysmon, JA4, DNS-Bypass & Memscan |
+| 🔴 4 | [docs/THREAT-MODEL.de.md](docs/THREAT-MODEL.de.md) | [Zero-Trust-Verifikation](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Verificacion-Cero-Confianza-y-Auditorias-de) | STRIDE-/LINDDUN-Matrix, kritische Assets & reale Grenzen |
+| 🔴 4 | [docs/ROADMAP-5.0.0.de.md](docs/ROADMAP-5.0.0.de.md) | [Roadmap, Forschung und Projekte](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Roadmap-Investigacion-y-Proyectos-de) | 5 thematische Projekte, 28 RFC-Issues (`#6`–`#33`) & 5 Milestones |
+| 🔴 4 | [docs/LIMITS.de.md](docs/LIMITS.de.md) | [Benchmarks und Leistung](https://github.com/jpscalero/adguardhome-tor-dns-fortress/wiki/Benchmarks-y-Pruebas-de-Rendimiento-de) | Transparente Grenzen, 0 ms Cache & 0 MiB VRAM im Leerlauf |
 
 ---
 
-## 💚 Projekt unterstützen & Lizenz
+## 💚 Projekt unterstützen und Lizenz
 
-100 % Open-Source-Projekt unter der [MIT-Lizenz](LICENSE). Wenn es Ihnen hilft, können Sie es direkt unter **[revolut.me/jpscalero](https://revolut.me/jpscalero)** ([`.github/FUNDING.yml`](.github/FUNDING.yml)) unterstützen.
+100 % Open Source unter der [MIT-Lizenz](LICENSE). Wenn Ihnen das Projekt hilft, können Sie es direkt unter **[revolut.me/jpscalero](https://revolut.me/jpscalero)** ([`.github/FUNDING.yml`](.github/FUNDING.yml)) unterstützen.
 
 - **Autor:** [@jpscalero](https://github.com/jpscalero)
 - **Richtlinien:** [CHANGELOG.de.md](CHANGELOG.de.md) · [AUDITORIA.de.md](AUDITORIA.de.md) · [SECURITY.de.md](SECURITY.de.md) · [CONTRIBUTING.de.md](CONTRIBUTING.de.md) · [Releases](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases) · [Issues](https://github.com/jpscalero/adguardhome-tor-dns-fortress/issues)

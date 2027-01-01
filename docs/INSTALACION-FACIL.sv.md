@@ -1,9 +1,23 @@
-# Enkel installation (för nybörjare)
+# 🟢 Superenkel Installation (För Nybörjare — 3 Klick)
 
 [English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md) · [Français](INSTALACION-FACIL.fr.md) · [Deutsch](INSTALACION-FACIL.de.md) · [Português](INSTALACION-FACIL.pt.md) · [Italiano](INSTALACION-FACIL.it.md) · [Polski](INSTALACION-FACIL.pl.md) · [Русский](INSTALACION-FACIL.ru.md) · [中文](INSTALACION-FACIL.zh.md) · [العربية](INSTALACION-FACIL.ar.md) · [Ελληνικά](INSTALACION-FACIL.el.md) · [Svenska](INSTALACION-FACIL.sv.md)
 
-Den guiden är för någon som **aldrig har använt GitHub, PowerShell och Tor**.
-Du behöver inte veta hur du programmerar: Bara ladda ner, dekomprimera och dubbelklicka.
+Den här guiden är utformad för personer som **aldrig har använt GitHub, PowerShell eller Tor**.
+Du behöver inte skriva ett enda kommando eller kunna programmering: bara **ladda ner, packa upp och dubbelklicka**.
+
+> [!TIP]
+> **Supersnabb sammanfattning på 3 klick (v3.0.0):**
+> 1. Ladda ner `fortress-v3.0.0.zip` från [Releases](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases) (eller klicka på den gröna knappen **`Code` → `Download ZIP`**).
+> 2. Högerklicka på ZIP-filen → **`Extrahera alla...`** → **`Extrahera`**.
+> 3. Öppna mappen och **dubbelklicka på `INSTALAR-TODO.cmd`** → klicka på **`Ja`** i Windows-rutan och vänta tills det är klart.
+>
+> **Hur kontrollerar man att allt fungerar?** Dubbelklicka på `COMPROBAR.cmd` (ska visa `29/29 OK`).  
+> **Hur tar man bort allt om man ångrar sig?** Dubbelklicka på `DESINSTALAR.cmd` så återställs Windows exakt som innan.
+
+> **Snabba vanliga frågor för nybörjare:**
+> - **Blir internet, YouTube eller spel långsammare?** Nej. Din vanliga surf och dina videor går INTE genom Tor; bara DNS-frågor (som dessutom sparas i RAM-cache på **0 ms**).
+> - **Är det normalt att Windows visar en blå varning "Windows skyddade din dator"?** Ja, det händer i alla kostnadsfria GitHub-projekt utan betald kommersiell signatur. Klicka på **Mer information → Kör ändå**. Alla nedladdade program verifieras automatiskt med kryptografiskt fingeravtryck **SHA-256**.
+> - **Måste jag installera Snort eller den avancerade AI:n Fortress XDR?** Nej, de är **100 % valfria**. I slutet frågar installeraren om du vill ha Snort; tryck `N` om du bara vill ha det grundläggande DNS-skyddet.
 
 > Alltid ladda ner filerna från detta officiella förvar eller från
 > officiella sidor av AdGuard, Tor och GoodbyeDPI listas nedan. Använd inte

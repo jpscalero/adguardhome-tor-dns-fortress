@@ -1,9 +1,23 @@
-# Instalación fácil (para principiantes)
+# 🟢 Instalación Súper Sencilla (Para Principiantes — 3 Clics)
 
 [English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md) · [Français](INSTALACION-FACIL.fr.md) · [Deutsch](INSTALACION-FACIL.de.md) · [Português](INSTALACION-FACIL.pt.md) · [Italiano](INSTALACION-FACIL.it.md) · [Polski](INSTALACION-FACIL.pl.md) · [Русский](INSTALACION-FACIL.ru.md) · [中文](INSTALACION-FACIL.zh.md) · [العربية](INSTALACION-FACIL.ar.md) · [Ελληνικά](INSTALACION-FACIL.el.md) · [Svenska](INSTALACION-FACIL.sv.md)
 
-Esta guía es para alguien que **nunca ha usado GitHub, PowerShell ni Tor**.
-No hace falta saber programar: solo descargar, descomprimir y hacer doble clic.
+Esta guía está pensada para personas que **nunca han usado GitHub, PowerShell ni Tor**.
+No necesitas escribir ni un solo comando ni saber programación: solo **descargar, descomprimir y hacer doble clic**.
+
+> [!TIP]
+> **Resumen ultrarrápido en 3 clics (v3.0.0):**
+> 1. Descarga `fortress-v3.0.0.zip` desde [Releases](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases) (o pulsa el botón verde **`Code` → `Download ZIP`**).
+> 2. Clic derecho en el archivo ZIP → **`Extraer todo...`** → **`Extraer`**.
+> 3. Abre la carpeta y haz **doble clic en `INSTALAR-TODO.cmd`** → pulsa **`Sí`** en el aviso de Windows y espera a que termine.
+>
+> **¿Cómo comprobar?** Doble clic en `COMPROBAR.cmd` (debe salir `29/29 OK`).  
+> **¿Cómo quitarlo todo si no te convence?** Doble clic en `DESINSTALAR.cmd` y Windows queda exactamente como antes.
+
+> **Preguntas frecuentes rápidas para principiantes:**
+> - **¿Me hará lento Internet, YouTube o los juegos?** No. Tu navegación y vídeos NO pasan por Tor; solo las consultas DNS (que además se guardan en caché en RAM a **0 ms**).
+> - **¿Es normal que Windows muestre un aviso azul "Windows protegió tu PC"?** Sí, pasa en cualquier proyecto gratuito de GitHub sin firma comercial de pago. Pulsa **Más información → Ejecutar de todas formas**. Todos los programas descargados se verifican automáticamente por huella criptográfica **SHA-256**.
+> - **¿Tengo que instalar Snort o la IA avanzada Fortress XDR?** No, son **100 % opcionales**. Al final el instalador pregunta si quieres Snort; pulsa `N` si solo quieres la protección DNS básica.
 
 > Descarga siempre los archivos desde este repositorio oficial o desde las
 > páginas oficiales de AdGuard, Tor y GoodbyeDPI que se indican abajo. No uses

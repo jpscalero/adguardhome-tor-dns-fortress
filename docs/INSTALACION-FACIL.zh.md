@@ -1,11 +1,23 @@
-# 方便安装(初学者)
+# 🟢 超简单安装指南（初学者适用 — 3 次点击）
 
 [English](INSTALACION-FACIL.en.md) · [Español](INSTALACION-FACIL.md) · [Français](INSTALACION-FACIL.fr.md) · [Deutsch](INSTALACION-FACIL.de.md) · [Português](INSTALACION-FACIL.pt.md) · [Italiano](INSTALACION-FACIL.it.md) · [Polski](INSTALACION-FACIL.pl.md) · [Русский](INSTALACION-FACIL.ru.md) · [中文](INSTALACION-FACIL.zh.md) · [العربية](INSTALACION-FACIL.ar.md) · [Ελληνικά](INSTALACION-FACIL.el.md) · [Svenska](INSTALACION-FACIL.sv.md)
 
-> 本指南说明端口 53、5353 与 5336 的配置。
+本指南专为**从未使用过 GitHub、PowerShell 或 Tor** 的用户编写。
+无需输入任何命令，也无需懂编程：只需**下载、解压并双击**即可完成。
 
-该指南针对的是**从未使用过GitHub,PowerShell和Tor**的人.
-不需要知道如何编程: 只是下载,解压和双击。
+> [!TIP]
+> **3 次点击极速摘要（v3.0.0）：**
+> 1. 从 [Releases](https://github.com/jpscalero/adguardhome-tor-dns-fortress/releases) 下载 `fortress-v3.0.0.zip`（或点击绿色按钮 **`Code` → `Download ZIP`**）。
+> 2. 右键点击该 ZIP 压缩包 → **`全部解压缩...`** → **`提取`**。
+> 3. 打开文件夹并**双击 `INSTALAR-TODO.cmd`** → 在 Windows 提示框中点击 **`是`** 并等待安装完成。
+>
+> **如何检查是否生效？** 双击 `COMPROBAR.cmd`（应显示 `29/29 OK`）。  
+> **如果不习惯想全部卸载怎么办？** 双击 `DESINSTALAR.cmd`，Windows 会立即恢复到安装前的状态。
+
+> **初学者常见快问快答：**
+> - **会拖慢网速、YouTube 或游戏吗？** 不会。您的网页浏览与视频流量**不会**经过 Tor，只有 DNS 查询会走 Tor（且重复查询会在内存中以 **0 ms** 缓存响应）。
+> - **Windows 弹出蓝色的“Windows 已保护你的电脑”提示正常吗？** 正常。任何没有购买商业收费签名的开源 GitHub 项目都会出现该提示。请点击**更多信息 → 仍要运行**。所有下载的程序都会自动通过 **SHA-256** 密码学摘要校验。
+> - **必须安装 Snort 或高级 AI Fortress XDR 吗？** 不需要，它们 **100% 可选**。安装结束前向导会询问是否启用 Snort；如果您只需要基础 DNS 防护，按 `N` 即可。
 
 > 总是从此正式仓库或从中下载文件
 > AdGuard、Tor和 GoodbyeDPI 以下列出。 不使用
@@ -243,7 +255,7 @@ BattlEye),GoodbyeDPI可能干扰. 这就是你的想法: DNS 和 Tor 数据
    - 将用户复制到装甲配置;
    - 使用您的证书创建 `config\.env`
    - 缺失时下载可移植节点
-   - 解除53 号端口的劫持事件
+   - 解除 53 号端口的劫持事件
    - 配置设备的 DNS 到 `127.0.0.1`
    - 制定反逃逸防火墙规则;
    - 记录监督员、无保障者、分析员和经核实的旋转(选择进入);
