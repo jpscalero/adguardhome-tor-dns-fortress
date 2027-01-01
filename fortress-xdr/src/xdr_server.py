@@ -271,7 +271,7 @@ def _modules_status() -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "FortressXDR/4.5.1"
+    server_version = "FortressXDR/4.5.2"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -310,7 +310,7 @@ class Handler(BaseHTTPRequestHandler):
                 200,
                 {
                     "status": "ok",
-                    "version": "4.5.1",
+                    "version": "4.5.2",
                     "dry_run": is_dry_run(),
                     "uptime_s": round(time.time() - STATE.started_at, 1),
                     "counters": STATE.counters,

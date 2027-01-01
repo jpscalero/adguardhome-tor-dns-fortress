@@ -56,7 +56,31 @@ def test_dns_bypass_detects_and_excludes():
     # tor.exe hacia nodo guarda no alerta
     f5 = det.check_connection(999, "198.51.100.50", "198.51.100.50", process_name="tor.exe")
     assert f5 == []
-    assert det.alerts >= 2
+    # cache DNS del host (Windows Dnscache): otra PID conectando a IP recien resuelta no dispara FP
+    f6 = det.check_connection(7777, "203.0.113.88", "203.0.113.88", process_name="gh.exe")
+    assert f6 == []
+    # deduplicacion 60s: segunda conexion inmediata a IP no resuelta no duplica alerta
+    f7 = det.check_connection(4321, "203.0.113.77", "203.0.113.77")
+    assert f7 == []
+    assert det.alerts == 2
+
+
+def test_persistence_registry_filter_and_llm_lock():
+    from xdr_daemon import is_persistence_registry_key
+    from xdr_llm_orchestrator import LlmOrchestrator
+
+    assert is_persistence_registry_key(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run\Evil") is True
+    assert is_persistence_registry_key(r"HKLM\SYSTEM\CurrentControlSet\Services\EvilSvc\ImagePath") is True
+    assert is_persistence_registry_key(r"HKLM\SYSTEM\CurrentControlSet\Services\EvilSvc\Parameters\ServiceDll") is True
+    assert is_persistence_registry_key(r"HKLM\SYSTEM\CurrentControlSet\Services\bam\State\UserSettings\S-1-5-21-1\foo") is False
+    assert is_persistence_registry_key(r"HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\abc") is False
+    orch = LlmOrchestrator(cleanup_orphans=False)
+    try:
+        assert hasattr(orch, "_start_lock")
+        assert hasattr(orch, "_cleanup_orphan_llama")
+        assert orch.is_running() is False
+    finally:
+        orch.shutdown()
 
 
 def test_memscan_readonly_self_scan():

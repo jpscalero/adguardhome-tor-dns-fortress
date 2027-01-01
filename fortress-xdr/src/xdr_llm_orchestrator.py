@@ -57,15 +57,51 @@ def _is_dry_run() -> bool:
 
 
 class LlmOrchestrator:
-    def __init__(self):
+    def __init__(self, cleanup_orphans: bool = True):
         self.proc: subprocess.Popen | None = None
         self.lock = threading.RLock()
+        self._start_lock = threading.Lock()
         self.last_request = 0.0
         self.started_at = 0.0
         self.lora_loaded = False
         self._stop = threading.Event()
+        if cleanup_orphans:
+            self._cleanup_orphan_llama()
         self._janitor = threading.Thread(target=self._idle_loop, daemon=True, name="llama-janitor")
         self._janitor.start()
+
+    def _cleanup_orphan_llama(self) -> int:
+        """Detiene procesos llama-server huerfanos en LLAMA_PORT (ej. tras reinicio abrupto del daemon)."""
+        killed = 0
+        try:
+            import psutil
+        except Exception:
+            return 0
+        with self.lock:
+            own_pid = self.proc.pid if (self.proc is not None and self.proc.poll() is None) else None
+        port_s = str(LLAMA_PORT)
+        for p in psutil.process_iter(["pid", "name", "cmdline"]):
+            try:
+                pid = int(p.info.get("pid") or 0)
+                if not pid or pid == own_pid:
+                    continue
+                name = str(p.info.get("name") or "").lower()
+                if "llama-server" not in name:
+                    continue
+                cmd = [str(x) for x in (p.info.get("cmdline") or [])]
+                if port_s not in cmd:
+                    continue
+                p.terminate()
+                try:
+                    p.wait(timeout=5)
+                except Exception:
+                    p.kill()
+                killed += 1
+            except Exception:
+                continue
+        if killed:
+            log_event("llm", f"limpiados {killed} llama-server huerfanos en puerto {LLAMA_PORT}")
+        return killed
 
     # ------------------ lifecycle ------------------
     def binary_available(self) -> bool:
@@ -88,60 +124,68 @@ class LlmOrchestrator:
             return self.proc is not None and self.proc.poll() is None
 
     def _start(self) -> bool:
-        if self.is_running():
-            self.last_request = time.time()
-            return True
-        if not self.binary_available():
-            return False
-        if free_ram_mb() < MIN_FREE_RAM_MB:
-            log_event("llm", f"RAM libre {free_ram_mb():.0f} MB < {MIN_FREE_RAM_MB} MB: no arranca llama-server")
-            return False
-        cmd = [
-            LLAMA_BIN,
-            "-m",
-            LLAMA_GGUF,
-            "--host",
-            LLAMA_HOST,
-            "--port",
-            str(LLAMA_PORT),
-            "-ngl",
-            "99",
-            "-c",
-            "2048",
-            # mmap activo por defecto (sin --no-mmap) para no duplicar RAM en host
-        ]
-        loras = sorted(Path(Path(LLAMA_GGUF).parent.parent / "lora").glob("*.gguf"))
-        # llama-server moderno admite multiples --lora; se anaden todos
-        for l in loras:
-            cmd.extend(["--lora", str(l)])
-        try:
-            creation = 0x08000000 if os.name == "nt" else 0
-            self.proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=creation,
-            )
-            self.started_at = time.time()
-            self.last_request = time.time()
-            self.lora_loaded = bool(loras)
-            deadline = time.time() + 90
-            while time.time() < deadline and self.proc.poll() is None:
-                try:
-                    with urllib.request.urlopen(f"http://{LLAMA_HOST}:{LLAMA_PORT}/health", timeout=2) as r:
-                        if r.status == 200:
-                            log_event("llm", f"llama-server listo en {time.time() - self.started_at:.1f}s loras={len(loras)}")
-                            return True
-                except Exception:
-                    pass
-                time.sleep(0.5)
-            log_event("llm", "llama-server no respondio a tiempo; se detiene")
-            self._stop_proc()
-            return False
-        except Exception as exc:
-            log_event("llm", f"error arrancando llama-server: {exc}")
-            self.proc = None
-            return False
+        with self._start_lock:
+            if self.is_running():
+                self.last_request = time.time()
+                return True
+            if not self.binary_available():
+                return False
+            self._cleanup_orphan_llama()
+            if free_ram_mb() < MIN_FREE_RAM_MB:
+                log_event("llm", f"RAM libre {free_ram_mb():.0f} MB < {MIN_FREE_RAM_MB} MB: no arranca llama-server")
+                return False
+            cmd = [
+                LLAMA_BIN,
+                "-m",
+                LLAMA_GGUF,
+                "--host",
+                LLAMA_HOST,
+                "--port",
+                str(LLAMA_PORT),
+                "-ngl",
+                "99",
+                "-c",
+                "2048",
+                # mmap activo por defecto (sin --no-mmap) para no duplicar RAM en host
+            ]
+            loras = sorted(Path(Path(LLAMA_GGUF).parent.parent / "lora").glob("*.gguf"))
+            # llama-server moderno admite multiples --lora; se anaden todos
+            for l in loras:
+                cmd.extend(["--lora", str(l)])
+            proc: subprocess.Popen | None = None
+            try:
+                creation = 0x08000000 if os.name == "nt" else 0
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=creation,
+                )
+                now = time.time()
+                with self.lock:
+                    self.proc = proc
+                    self.started_at = now
+                    self.last_request = now
+                    self.lora_loaded = bool(loras)
+                deadline = now + 90
+                while time.time() < deadline and proc.poll() is None:
+                    self.last_request = time.time()
+                    try:
+                        with urllib.request.urlopen(f"http://{LLAMA_HOST}:{LLAMA_PORT}/health", timeout=2) as r:
+                            if r.status == 200 and proc.poll() is None:
+                                self.last_request = time.time()
+                                log_event("llm", f"llama-server listo en {time.time() - self.started_at:.1f}s loras={len(loras)}")
+                                return True
+                    except Exception:
+                        pass
+                    time.sleep(0.5)
+                log_event("llm", "llama-server no respondio a tiempo; se detiene")
+                self._stop_proc()
+                return False
+            except Exception as exc:
+                log_event("llm", f"error arrancando llama-server: {exc}")
+                self._stop_proc()
+                return False
 
     def _stop_proc(self) -> None:
         with self.lock:

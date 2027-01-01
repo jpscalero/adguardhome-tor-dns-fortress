@@ -2536,47 +2536,49 @@ test('autoheal PS: bootstrap 45/100 sin cookie, failsafe sin Clear sin cambios y
   assert.match(health, /CooldownSeconds = 60/);
   assert.match(health, /lastNewNymAt/);
 
-  const authLines = [];
-  let phaseCalls = 0;
-  const server = net.createServer((sock) => {
-    let buf = '';
-    sock.on('data', (chunk) => {
-      buf += chunk.toString('utf8');
-      let nl;
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, nl).replace(/\r$/, '');
-        buf = buf.slice(nl + 1);
-        if (line.startsWith('AUTHENTICATE')) { authLines.push(line); sock.write('250 OK\r\n'); }
-        else if (line.startsWith('GETINFO status/bootstrap-phase')) {
-          const progress = phaseCalls === 0 ? 45 : 100;
-          phaseCalls++;
-          const tag = progress === 100 ? 'done' : 'conn';
-          const summary = progress === 100 ? 'Done' : 'Connecting';
-          sock.write('250-status/bootstrap-phase=PROGRESS=' + progress + ' TAG=' + tag + ' SUMMARY="' + summary + '"\r\n250 OK\r\n');
-        } else if (line.startsWith('QUIT')) { sock.end(); }
-      }
+  if (process.platform === 'win32') {
+    const authLines = [];
+    let phaseCalls = 0;
+    const server = net.createServer((sock) => {
+      let buf = '';
+      sock.on('data', (chunk) => {
+        buf += chunk.toString('utf8');
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).replace(/\r$/, '');
+          buf = buf.slice(nl + 1);
+          if (line.startsWith('AUTHENTICATE')) { authLines.push(line); sock.write('250 OK\r\n'); }
+          else if (line.startsWith('GETINFO status/bootstrap-phase')) {
+            const progress = phaseCalls === 0 ? 45 : 100;
+            phaseCalls++;
+            const tag = progress === 100 ? 'done' : 'conn';
+            const summary = progress === 100 ? 'Done' : 'Connecting';
+            sock.write('250-status/bootstrap-phase=PROGRESS=' + progress + ' TAG=' + tag + ' SUMMARY="' + summary + '"\r\n250 OK\r\n');
+          } else if (line.startsWith('QUIT')) { sock.end(); }
+        }
+      });
+      sock.on('error', () => {});
     });
-    sock.on('error', () => {});
-  });
-  await new Promise((res) => server.listen(0, '127.0.0.1', res));
-  const port = server.address().port;
-  let stdout = '';
-  let stderr = '';
-  try {
-    const hs = healthPath.replace(/'/g, "''");
-    const ps = ". '" + hs + "'; $a = Get-FortressTorBootstrapStatus -Port " + port + " -TimeoutMs 1500; $b = Get-FortressTorBootstrapStatus -Port " + port + " -TimeoutMs 1500; Write-Output ('R=' + $a.Reachable + ';P=' + $a.Progress + ';S=' + $a.Summary + ';R2=' + $b.Reachable + ';P2=' + $b.Progress)";
-    await new Promise((resolve) => {
-      const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true });
-      child.stdout.on('data', (d) => { stdout += d.toString('utf8'); });
-      child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
-      child.on('close', () => resolve());
-      child.on('error', () => resolve());
-    });
-  } finally {
-    await new Promise((res) => server.close(res));
+    await new Promise((res) => server.listen(0, '127.0.0.1', res));
+    const port = server.address().port;
+    let stdout = '';
+    let stderr = '';
+    try {
+      const hs = healthPath.replace(/'/g, "''");
+      const ps = ". '" + hs + "'; $a = Get-FortressTorBootstrapStatus -Port " + port + " -TimeoutMs 1500; $b = Get-FortressTorBootstrapStatus -Port " + port + " -TimeoutMs 1500; Write-Output ('R=' + $a.Reachable + ';P=' + $a.Progress + ';S=' + $a.Summary + ';R2=' + $b.Reachable + ';P2=' + $b.Progress)";
+      await new Promise((resolve) => {
+        const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true });
+        child.stdout.on('data', (d) => { stdout += d.toString('utf8'); });
+        child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
+        child.on('close', () => resolve());
+        child.on('error', () => resolve());
+      });
+    } finally {
+      await new Promise((res) => server.close(res));
+    }
+    assert.match(stdout, /R=True;P=45;S=Connecting;R2=True;P2=100/, 'bootstrap 45/100: ' + stdout + ' ' + stderr);
+    assert.ok(authLines.length >= 2 && authLines.every((l) => l.startsWith('AUTHENTICATE')), 'autenticacion por cookie hex o AUTHENTICATE sin cookie');
   }
-  assert.match(stdout, /R=True;P=45;S=Connecting;R2=True;P2=100/, 'bootstrap 45/100: ' + stdout + ' ' + stderr);
-  assert.ok(authLines.length >= 2 && authLines.every((l) => l.startsWith('AUTHENTICATE')), 'autenticacion por cookie hex o AUTHENTICATE sin cookie');
 
   const fsSafe = fs.readFileSync(path.join(root, 'scripts', 'failsafe-dns.ps1'), 'utf8');
   assert.match(fsSafe, /function Get-FailsafeBootstrapState/);

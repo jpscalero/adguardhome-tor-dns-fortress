@@ -32,13 +32,16 @@ class DnsBypassDetector:
     (y no es un nodo guarda de Tor ni rango privado), genera DNS_BYPASS_DETECTED.
     """
 
-    def __init__(self, window_s: int = 300, max_items: int = 4096):
+    def __init__(self, window_s: int = 300, max_items: int = 4096, dedup_s: float = 60.0):
         self.window_s = window_s
         self.max_items = max_items
+        self.dedup_s = float(dedup_s)
         self._lock = threading.Lock()
         # (pid, ip) -> timestamp de resolucion DNS
         self._dns: dict[tuple[str, str], float] = {}
-        # (pid, ip) -> timestamp de conexion ya vista
+        # ip -> ultimo timestamp de resolucion DNS en el host (cache Dnscache de Windows)
+        self._dns_ip: dict[str, float] = {}
+        # (pid, ip) -> timestamp de ultima alerta emitida
         self._conns: dict[tuple[str, str], float] = {}
         self.alerts = 0
         self.events = deque(maxlen=500)
@@ -50,11 +53,16 @@ class DnsBypassDetector:
         if not ip:
             return
         now = float(ts if ts is not None else time.time())
+        ip_s = str(ip)
         with self._lock:
-            self._dns[(self._pid(pid), str(ip))] = now
+            self._dns[(self._pid(pid), ip_s)] = now
+            self._dns_ip[ip_s] = now
             if len(self._dns) > self.max_items:
                 cutoff = now - self.window_s
                 self._dns = {k: v for k, v in self._dns.items() if v >= cutoff}
+            if len(self._dns_ip) > self.max_items:
+                cutoff = now - self.window_s
+                self._dns_ip = {k: v for k, v in self._dns_ip.items() if v >= cutoff}
 
     def note_connection(self, pid, ip: str, ts: float | None = None) -> None:
         now = float(ts if ts is not None else time.time())
@@ -87,12 +95,14 @@ class DnsBypassDetector:
         with self._lock:
             key = (p, ip)
             dns_ts = self._dns.get(key)
+            if dns_ts is None or (now - dns_ts) > self.window_s:
+                dns_ts = self._dns_ip.get(ip)
             bypass = dns_ts is None or (now - dns_ts) > self.window_s
             if not bypass:
                 return findings
-            # evitar alertas duplicadas de la misma conexion en rafaga
+            # evitar alertas duplicadas de la misma conexion en ventana de deduplicacion
             last = self._conns.get(key)
-            if last is not None and abs(now - last) < 1.0 and last == now:
+            if last is not None and (now - last) < self.dedup_s:
                 return findings
             self._conns[key] = now
             self.alerts += 1

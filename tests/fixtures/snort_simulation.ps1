@@ -1,8 +1,16 @@
 ﻿$ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $base = Join-Path $env:TEMP ('fortress-snort-' + [guid]::NewGuid().ToString('N'))
+Add-Type -Namespace FortressSnortSimWin32 -Name PathUtil -MemberDefinition @'
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern int GetLongPathName(string lpszShortPath, System.Text.StringBuilder lpszLongPath, int cchBuffer);
+'@
 try {
     New-Item -ItemType Directory -Path $base -Force | Out-Null
+    $sbLong = New-Object System.Text.StringBuilder 1024
+    if ([FortressSnortSimWin32.PathUtil]::GetLongPathName($base, $sbLong, $sbLong.Capacity) -gt 0) {
+        $base = $sbLong.ToString()
+    }
     $fakeSetup = @'
 param([string]$TargetDir = '', [string]$SnortDir = '')
 if ($env:SNORT_TEST_MARKER) {

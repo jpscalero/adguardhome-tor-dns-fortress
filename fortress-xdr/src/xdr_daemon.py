@@ -1,4 +1,4 @@
-"""Fortress XDR v4.5.1 - daemon principal: sensores + motores + grafo + DNS bypass + memscan + API 18443."""
+"""Fortress XDR v4.5.2 - daemon principal: sensores + motores + grafo + DNS bypass + memscan + API 18443."""
 from __future__ import annotations
 
 import argparse
@@ -31,6 +31,34 @@ JIT_ALLOWLIST = {
 
 _MEMSCAN_LOCK = threading.Lock()
 _MEMSCAN_LAST_PID: dict[int, float] = {}
+_PERSIST_LOCK = threading.Lock()
+_PERSIST_LAST: dict[tuple[str, str], float] = {}
+
+_SERVICE_EXEC_SUFFIXES = (
+    "\\imagepath",
+    "\\servicedll",
+    "\\failurecommand",
+    "\\parameters\\servicedll",
+)
+
+
+def is_persistence_registry_key(key: str) -> bool:
+    """Devuelve True solo para claves de persistencia reales (excluye contadores BAM/Tcpip de Windows)."""
+    if not key:
+        return False
+    kl = str(key).lower()
+    if any(
+        k in kl
+        for k in (
+            "\\currentversion\\run",
+            "\\image file execution options\\",
+            "\\explorer\\startupapproved\\",
+        )
+    ):
+        return True
+    if "\\currentcontrolset\\services\\" in kl:
+        return any(kl.endswith(suf) for suf in _SERVICE_EXEC_SUFFIXES)
+    return False
 
 
 def _maybe_trigger_memscan(state: XdrState, pid_raw, image: str) -> None:
@@ -229,14 +257,28 @@ def process_event(state: XdrState, ev: dict) -> None:
                 "dry_run": dry,
             }
         )
-    if etype == "registry" and ev.get("key"):
+    if etype == "registry":
         key = str(ev.get("key", ""))
-        if any(k in key for k in ("\\CurrentVersion\\Run", "\\CurrentControlSet\\Services\\")):
+        if not is_persistence_registry_key(key):
+            return
+        khash = hashlib.sha256(key.encode("utf-8", "ignore")).hexdigest()[:16]
+        now = time.time()
+        pkey = (str(ev.get("pid") or ""), khash)
+        should_record = False
+        with _PERSIST_LOCK:
+            if now - _PERSIST_LAST.get(pkey, 0.0) >= 60.0:
+                _PERSIST_LAST[pkey] = now
+                should_record = True
+                if len(_PERSIST_LAST) > 1024:
+                    cutoff = now - 300.0
+                    for k in [k for k, v in _PERSIST_LAST.items() if v < cutoff]:
+                        _PERSIST_LAST.pop(k, None)
+        if should_record:
             state.add_incident(
                 {
                     "type": "persistence",
-                    "key_hash": hashlib.sha256(key.encode("utf-8", "ignore")).hexdigest()[:16],
-                    "ts": time.time(),
+                    "key_hash": khash,
+                    "ts": now,
                     "dry_run": dry,
                 }
             )
@@ -267,7 +309,7 @@ def main() -> int:
             log_event("daemon", f"no se pudo iniciar API: {exc}")
     if state.ja4 is not None and state.ja4.available() and not args.once:
         state.ja4.start()
-    log_event("daemon", f"iniciado v4.5.1 dry_run={is_dry_run()} ram_libre_mb={free_ram_mb():.0f}")
+    log_event("daemon", f"iniciado v4.5.2 dry_run={is_dry_run()} ram_libre_mb={free_ram_mb():.0f}")
 
     running = True
 
@@ -289,6 +331,8 @@ def main() -> int:
                 events.extend(state.sysmon.poll())
             if state.snort is not None:
                 events.extend(state.snort.poll())
+            # Procesar eventos DNS antes que conexiones de red dentro del mismo lote
+            events.sort(key=lambda e: 0 if e.get("type") == "dns" else 1)
             for ev in events:
                 try:
                     process_event(state, ev)
@@ -305,7 +349,7 @@ def main() -> int:
                     DATA / "daemon_status.json",
                     {
                         "pid": os.getpid(),
-                        "version": "4.5.1",
+                        "version": "4.5.2",
                         "ts": time.time(),
                         "dry_run": is_dry_run(),
                         "ram_free_mb": round(free_ram_mb(), 1),

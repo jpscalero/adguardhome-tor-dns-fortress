@@ -13,17 +13,30 @@ if (-not $fn) { throw 'No se encontro Assert-SnortScriptNotUserWritable en fortr
 function Set-AclExact {
     param([string]$Target, [string[]]$Grants, [switch]$Directory)
     $suffix = if ($Directory) { '(OI)(CI)' } else { '' }
-    $argsList = @($Target, '/inheritance:r')
-    if (-not $Directory -and -not ($Grants -match '^S-1-5-32-545:')) {
-        $argsList += @('/remove:g', '*S-1-5-32-545')
+    $allowedSids = @()
+    foreach ($g in $Grants) {
+        $allowedSids += (($g -split ':', 2)[0])
     }
-    $argsList += '/grant:r'
+    $argsList = @($Target, '/inheritance:r', '/grant:r')
     foreach ($g in $Grants) {
         $parts = $g -split ':', 2
         $argsList += ('*' + $parts[0] + ':' + $suffix + $parts[1])
     }
     & icacls @argsList | Out-Null
     if ($LASTEXITCODE -ne 0) { throw ('icacls fallo con codigo ' + $LASTEXITCODE + ' sobre ' + $Target) }
+    $extraSids = @()
+    $aclNow = Get-Acl -LiteralPath $Target
+    foreach ($rule in $aclNow.Access) {
+        $sidVal = $null
+        try { $sidVal = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sidVal = $rule.IdentityReference.Value }
+        if ($sidVal -and ($sidVal -notin $allowedSids) -and ($sidVal -notin $extraSids)) {
+            $extraSids += $sidVal
+        }
+    }
+    foreach ($sid in $extraSids) {
+        & icacls $Target /remove:g ('*' + $sid) /remove:d ('*' + $sid) | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('icacls remove fallo con codigo ' + $LASTEXITCODE + ' para ' + $sid + ' sobre ' + $Target) }
+    }
 }
 
 $base = Join-Path $env:TEMP ('fortress-4g-a1-' + [guid]::NewGuid().ToString('N'))

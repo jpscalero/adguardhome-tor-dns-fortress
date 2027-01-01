@@ -34,7 +34,7 @@ _SUSPICIOUS_PROC_RE = re.compile(
     re.IGNORECASE,
 )
 _SUSPICIOUS_PS_RE = re.compile(
-    r"(-enc|-encodedcommand|frombase64string|downloadstring|invoke-expression|\biex\b|bypass|hidden)",
+    r"(-enc\b|-encodedcommand|frombase64string|downloadstring|invoke-expression|\biex\s*\(|amsiutils|amsiinitfailed|virtualalloc|reflection\.assembly)",
     re.IGNORECASE,
 )
 

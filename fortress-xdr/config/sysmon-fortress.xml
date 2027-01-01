@@ -10,7 +10,7 @@
         <Image condition="is">C:\ProgramData\Microsoft\Windows Defender\Platform\*\MsMpEng.exe</Image>
         <Image condition="is">C:\Program Files\Wireshark\tshark.exe</Image>
         <Image condition="is">C:\Program Files\Wireshark\dumpcap.exe</Image>
-        <Image condition="is">C:\FortressXDR\models\llm\llama-server.exe</Image>
+        <Image condition="is">C:\FortressXDR\bin\llama-server.exe</Image>
         <Image condition="is">C:\FortressXDR\.venv\Scripts\python.exe</Image>
       </ProcessCreate>
       <FileCreate onmatch="exclude">
@@ -27,7 +27,7 @@
         <Image condition="is">C:\Windows\System32\tor.exe</Image>
         <Image condition="is">C:\Snort\snort.exe</Image>
         <Image condition="is">C:\Program Files\Wireshark\tshark.exe</Image>
-        <Image condition="is">C:\FortressXDR\models\llm\llama-server.exe</Image>
+        <Image condition="is">C:\FortressXDR\bin\llama-server.exe</Image>
         <Image condition="is">C:\FortressXDR\.venv\Scripts\python.exe</Image>
       </DnsQuery>
     </RuleGroup>
@@ -53,7 +53,7 @@
         <Image condition="is">C:\Snort\snort.exe</Image>
         <Image condition="is">C:\Program Files\Wireshark\tshark.exe</Image>
         <Image condition="is">C:\Program Files\Wireshark\dumpcap.exe</Image>
-        <Image condition="is">C:\FortressXDR\models\llm\llama-server.exe</Image>
+        <Image condition="is">C:\FortressXDR\bin\llama-server.exe</Image>
         <Image condition="is">C:\FortressXDR\.venv\Scripts\python.exe</Image>
       </NetworkConnect>
     </RuleGroup>
